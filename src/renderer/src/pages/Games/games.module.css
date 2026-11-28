@@ -408,7 +408,8 @@
 }
 
 .kind {
-  width: 160px;
+  /* The longest kind, Spanish "Convertirse en criatura", fits whole */
+  width: 216px;
 }
 
 .thing {
