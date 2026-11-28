@@ -2,26 +2,37 @@ import {
   ALERT_TRIGGERS,
   type GameAction,
   GameActionSchema,
+  type GameId,
   GamesOverlaySchema,
+  type GameStep,
   GameStepSchema,
   type Profile,
+  ROBLOX_GAMES,
+  ROBLOX_GIVE_MAX_AMOUNT,
   TriggerSchema,
 } from "@/common/schemas";
 import {
   countedVariables,
   createAction,
   newRowTrigger,
+  gameIdOf,
+  gameLook,
   gameStepsText,
-  getMinecraftOverlayURL,
+  getGameOverlayURL,
   isRobloxGame,
   JAVA_ONLY_HAZARDS,
   JAVA_ONLY_STEPS,
   MINECRAFT_NAMES,
   NOT_MOBS,
   ROBLOX_ONLY_STEPS,
+  ROBLOX_STEPS,
   samplePlatform,
 } from "@/common/util";
-import { APP_EVENTS, APP_EVENTS_RESPONSE } from "@/common/types";
+import {
+  APP_EVENTS,
+  APP_EVENTS_RESPONSE,
+  type RobloxStatus,
+} from "@/common/types";
 import { z } from "zod";
 import {
   type CallToolResult,
@@ -36,8 +47,10 @@ import {
   PLATFORM_NOTE,
 } from "../common";
 import {
+  DESTROY,
   defineKind,
   defineSection,
+  defineTool,
   type Handler,
   type Kinds,
   type Sections,
@@ -68,11 +81,23 @@ async function saveActions(
   return { error };
 }
 
-// What would run nothing: an id the edition's lists don't have, or one of the
-// Tokio mod's steps on Bedrock
+const ROBLOX_KINDS: readonly GameStep["type"][] = ROBLOX_STEPS;
+
+// What would run nothing: another game's step, an id the edition's lists
+// don't have, one of the Tokio mod's steps on Bedrock, or more tools than a
+// Roblox game gives
 function stepProblem({ edition, steps }: GameAction): string | undefined {
-  // A0 guard: Roblox games and their steps aren't offered through MCP yet
-  if (isRobloxGame(edition)) return "Roblox games can't be set up here yet.";
+  if (isRobloxGame(edition)) {
+    for (const step of steps) {
+      if (!ROBLOX_KINDS.includes(step.type)) {
+        return `The ${step.type} step is Minecraft's: a Roblox game's steps are ${ROBLOX_STEPS.join(", ")}.`;
+      }
+      if (step.type === "give" && step.amount > ROBLOX_GIVE_MAX_AMOUNT) {
+        return `A Roblox game gives at most ${ROBLOX_GIVE_MAX_AMOUNT} tools at once.`;
+      }
+    }
+    return undefined;
+  }
   const { mobs, items } = MINECRAFT_NAMES[edition];
   for (const step of steps) {
     if (ROBLOX_ONLY_STEPS.includes(step.type)) {
@@ -120,39 +145,82 @@ const VARIABLES = ALERT_TRIGGERS.map((trigger) => {
   return `${trigger}: ${names.length ? names.map((v) => `{${v}}`).join(" ") : "none"}`;
 }).join("; ");
 
-export const sections: Sections = {
-  games_overlay: defineSection({
+// What a game's overlay URL is, and each column's when there are several
+const overlayURLs = (game: GameId, columns: number) => ({
+  overlayURL: getGameOverlayURL(game),
+  // A browser source per column, when there are several
+  columnURLs:
+    columns > 1
+      ? Array.from({ length: columns }, (_, i) =>
+          getGameOverlayURL(game, i + 1),
+        )
+      : [],
+});
+
+const LOOK_NOTES =
+  "layout list stacks the rows, horizontal puts them side by side, carousel shows one at a time. format sticker puts the event's picture on the corner of the action's. columns splits the rows into that many overlays, each at its own URL (columnURLs); an action's overlay.column picks one. Colors are #rrggbb or #rrggbbaa. font is a font installed on the PC that runs the streaming app, empty for Tokio's.";
+
+// A game's overlay look, for the active profile: Minecraft's in
+// games.overlay, a Roblox game's in games.looks
+const lookSection = (game: GameId, notes: string) =>
+  defineSection({
     schema: GamesOverlaySchema.strict(),
     read: async (handler) =>
-      GamesOverlaySchema.parse((await profileOf(handler)).games.overlay),
+      GamesOverlaySchema.parse(
+        gameLook((await profileOf(handler)).games, game),
+      ),
     write: async (handler, values) => {
       // The guard update_settings checked holds until the read's await
       const changed = guardProfile(handler);
       const games = (await profileOf(handler)).games;
       const { error } = await saveActions(
         handler,
-        { ...games, overlay: values },
+        game === "minecraft"
+          ? { ...games, overlay: values }
+          : { ...games, looks: { ...games.looks, [game]: values } },
         games.actions,
         changed,
       );
       return error ?? ok("Saved.");
     },
-    info: async (handler) => {
-      const { columns } = (await profileOf(handler)).games.overlay;
-      return {
-        overlayURL: getMinecraftOverlayURL(),
-        // A browser source per column, when there are several
-        columnURLs:
-          columns > 1
-            ? Array.from({ length: columns }, (_, i) =>
-                getMinecraftOverlayURL(i + 1),
-              )
-            : [],
-      };
-    },
-    notes:
-      "How the games overlay looks, for the active profile. Each game action is a row: the event's pictures or text, an arrow, then the action's picture and name (each action's own `overlay` field sets those). layout list stacks the rows, horizontal puts them side by side, carousel shows one at a time. format sticker puts the event's picture on the corner of the action's. columns splits the rows into that many overlays, each at its own URL (columnURLs); an action's overlay.column picks one. Colors are #rrggbb or #rrggbbaa. font is a font installed on the PC that runs the streaming app, empty for Tokio's.",
-  }),
+    info: async (handler) =>
+      overlayURLs(
+        game,
+        gameLook((await profileOf(handler)).games, game).columns,
+      ),
+    notes: `${notes} ${LOOK_NOTES}`,
+  });
+
+/** The Roblox connection's status as MCP shows it, field by field. */
+export const robloxStatus = ({
+  state,
+  error,
+  paired,
+  place,
+}: RobloxStatus) => ({
+  state,
+  error,
+  // The paired player's Roblox username
+  paired: paired?.name,
+  // The game they're in while connected, null for a place this Tokio
+  // doesn't know
+  game: place,
+});
+
+export const sections: Sections = {
+  games_overlay: lookSection(
+    "minecraft",
+    "How Minecraft's games overlay looks, for the active profile. Each Minecraft game action is a row: the event's pictures or text, an arrow, then the action's picture and name (each action's own `overlay` field sets those). Each Roblox game has its own overlay and look (<game>_overlay).",
+  ),
+  ...Object.fromEntries(
+    ROBLOX_GAMES.map((game) => [
+      `${game}_overlay`,
+      lookSection(
+        game,
+        `How the overlay of Tokio's Roblox game ${game} looks, for the active profile, apart from Minecraft's (games_overlay). Each of that game's actions is a row: the event's pictures or text, an arrow, then the action's name (Roblox actions have no picture).`,
+      ),
+    ]),
+  ),
   minecraft: defineSection({
     schema: z
       .object({
@@ -188,7 +256,51 @@ export const sections: Sections = {
       return { status: { state, edition, error } };
     },
     notes:
-      "minecraft.enabled makes Tokio listen for Minecraft on port 37892, the same for every profile. Then the player joins from the game's chat: Bedrock with /connect localhost:37892 in a world with cheats on (after Settings → General → Network settings → Enable WebSockets); Java Edition with /tokio connect, from the Tokio mod. status.state is off, waiting (no game yet), connected (with its edition) or error.",
+      "minecraft.enabled makes Tokio listen for Minecraft on port 37892, the same for every profile. Then the player joins from the game's chat: Bedrock with /connect localhost:37892 in a world with cheats on (after Settings → General → Network settings → Enable WebSockets); Java Edition with /tokio connect, from the Tokio mod. status.state is off, waiting (no game yet), connected (with its edition) or error. Tokio's Roblox games have their own section (roblox).",
+  }),
+  roblox: defineSection({
+    schema: z
+      .object({
+        roblox: z.object({ enabled: z.boolean() }).strict(),
+      })
+      .strict(),
+    read: ({ storeManagerService }) => ({
+      roblox: {
+        enabled: storeManagerService.getSettings().games.roblox.enabled,
+      },
+    }),
+    write: async (handler, values) => {
+      // Only Roblox's switch: the store merges it, Minecraft's stays
+      const { error, data } = await invokeOk(
+        handler,
+        APP_EVENTS.SET_GAMES_SETTINGS,
+        { settings: { roblox: { enabled: values.roblox.enabled } } },
+        APP_EVENTS_RESPONSE.GAMES,
+      );
+      const status = data?.data?.status.roblox;
+      return error ?? ok({ status: status && robloxStatus(status) });
+    },
+    info: ({ gamesService }) => {
+      const status = gamesService.status().roblox;
+      return {
+        status: robloxStatus(status),
+        // What each game's place offers its actions, once Tokio read it
+        places: Object.fromEntries(
+          Object.entries(status.games).map(([game, place]) => [
+            game,
+            {
+              models: [...place.models],
+              tools: [...place.tools],
+              events: place.events.map(({ id, label }) => ({
+                id,
+                label: { en: label.en, es: label.es },
+              })),
+            },
+          ]),
+        ),
+      };
+    },
+    notes: `roblox.enabled turns on Tokio's own Roblox games (${ROBLOX_GAMES.join(", ")}), all at once and the same for every profile. Tokio reaches them through its relay, once paired with the streamer's Roblox account: the streamer pairs on the app's Games page with the code the game shows, which can't be done from here. unpair_roblox forgets the pairing. status.state is off, unpaired (no player paired), waiting (the player isn't in any of Tokio's games), connected or error; paired is the player's Roblox username, and game the one they're in (null for a place this Tokio doesn't know). A game's actions run only while they're in it. places lists each game's models (a spawn step's mob), tools (a give step's item) and events (an event step's event), once Tokio has read them.`,
   }),
 };
 
@@ -200,11 +312,12 @@ export const kinds: Kinds = {
       .extend({ trigger: ActionTriggerSchema, steps: z.array(GameStepSchema) })
       .strict(),
     notes: [
-      "What a LIVE event does in Minecraft, in the active profile: when its trigger fires, its steps run in order, in a game of its edition (bedrock or java) that's connected. trigger works as an alert's: type is the event, gifts are gift ids (list gifts) with every_gift to run once per gift instead of once per streak, emotes are emote ids (list emotes), keyword is the chat's. On like, the action runs once every likes_every likes from all viewers.",
+      `What a LIVE event does in a game, in the active profile: when its trigger fires, its steps run in order, in its edition while that game is connected. edition is a Minecraft edition (bedrock or java) or one of Tokio's own Roblox games (${ROBLOX_GAMES.join(", ")}), which runs only while the paired player is in it (get_settings roblox). trigger works as an alert's: type is the event, gifts are gift ids (list gifts) with every_gift to run once per gift instead of once per streak, emotes are emote ids (list emotes), keyword is the chat's. On like, the action runs once every likes_every likes from all viewers.`,
       PLATFORM_NOTE,
-      "Mob and item ids are the game's own, like zombie or diamond_sword (chicken_jockey is Tokio's), and differ between the editions; an unknown one is refused. morph, unmorph and the meteor and laser hazards are the Tokio mod's, Java only. amount is how many (1 to the step's max). A command step is typed as in the game's chat and runs as the player.",
-      `Text in a command, a spawned mob's name and the overlay's texts can hold the trigger's variables: ${VARIABLES}.`,
-      "overlay sets its row on the games overlay: show, image (a {name, file} from list minecraft_pictures, or null), event and name (empty for automatic texts) and column. steps replace whole when changed. Ask before adding hazards that can kill the player or wreck their world (tnt, lava_lake, hole, random_boss, clear_inventory).",
+      "In Minecraft, mob and item ids are the game's own, like zombie or diamond_sword (chicken_jockey is Tokio's), and differ between the editions; an unknown one is refused. morph, unmorph and the meteor and laser hazards are the Tokio mod's, Java only. amount is how many (1 to the step's max). A command step is typed as in the game's chat and runs as the player.",
+      `A Roblox game takes only its own steps: ${ROBLOX_STEPS.join(", ")}. spawn's mob and give's item are names of the place's models and tools, and event's event the id of one of its events (places in get_settings roblox); give's amount is 1 to ${ROBLOX_GIVE_MAX_AMOUNT}. explosion knocks the player back (kill kills them), launch pushes them up about height studs (5 to 200), effect puts effect on them for seconds (1 to 120), reset respawns them, heal fills their health, message shows text on screen, and event can carry a text. Minecraft's steps are refused there, and the Roblox-only ones in Minecraft. An action stays in its game: Bedrock and Java can swap, but moving one between Minecraft and a Roblox game is refused, so make a new one.`,
+      `Text in a command, a spawned mob's name, a message, an event's text and the overlay's texts can hold the trigger's variables: ${VARIABLES}.`,
+      "overlay sets its row on its game's overlay (overlayURL): show, image (a {name, file} from list minecraft_pictures, or null; Roblox actions have none), event and name (empty for automatic texts) and column. steps replace whole when changed. Ask before adding hazards that can kill the player or wreck their world (tnt, lava_lake, hole, random_boss, clear_inventory).",
     ].join("\n"),
     list: async (handler, { query, limit }) => {
       const wanted = query?.toLowerCase();
@@ -227,12 +340,14 @@ export const kinds: Kinds = {
       const action = findAction((await profileOf(handler)).games, id);
       if (!action) return noAction(id);
       const stored = GameActionSchema.parse(action);
+      const game = gameIdOf(stored.edition);
       return ok({
         action: {
           ...stored,
           trigger: ActionTriggerSchema.parse(stored.trigger),
         },
-        overlayURL: getMinecraftOverlayURL(),
+        game,
+        overlayURL: getGameOverlayURL(game),
       });
     },
     save: async (handler, id, changes) => {
@@ -252,9 +367,21 @@ export const kinds: Kinds = {
       );
       if (!parsed.success) return invalid(parsed.error);
       const action = parsed.data;
+      const game = gameIdOf(action.edition);
+      // Its steps are its game's own
+      if (stored && gameIdOf(stored.edition) !== game) {
+        return fail(
+          `The action is ${gameIdOf(stored.edition)}'s and can't move to ${game}: make a new one there. Nothing was saved.`,
+        );
+      }
       const problem = stepProblem(action);
       if (problem) return fail(`${problem} Nothing was saved.`);
       const { image } = action.overlay;
+      if (image && game !== "minecraft") {
+        return fail(
+          "A Roblox game's action has no picture: leave overlay.image null. Nothing was saved.",
+        );
+      }
       if (
         image &&
         !handler.storeManagerService
@@ -270,7 +397,8 @@ export const kinds: Kinds = {
         : [...games.actions, action];
       const { error } = await saveActions(handler, games, actions, changed);
       return (
-        error ?? ok({ id: action.id, overlayURL: getMinecraftOverlayURL() })
+        error ??
+        ok({ id: action.id, game, overlayURL: getGameOverlayURL(game) })
       );
     },
     remove: async (handler, id) => {
@@ -366,4 +494,31 @@ export const kinds: Kinds = {
   }),
 };
 
-export const tools: ToolDef<any>[] = [];
+// Pairing is never offered: a code that reached the model from chat would
+// pair this Tokio with someone else's Roblox account, which would then get
+// the viewers' names
+export const tools: ToolDef<any>[] = [
+  defineTool({
+    name: "unpair_roblox",
+    title: "Unpair Roblox",
+    description:
+      "Forgets the Roblox player Tokio is paired with, so Tokio's Roblox games get no more game actions. Pairing again needs the streamer in the game and on the app's Games page, with the code the game shows: it can't be done from here.",
+    input: z.object({}).strict(),
+    annotations: DESTROY,
+    run: async (handler) => {
+      const { gamesService } = handler;
+      if (!gamesService.status().roblox.paired) {
+        return fail("Tokio isn't paired with a Roblox player.");
+      }
+      // Its handler pushes the window GAMES
+      const { error } = await invokeOk(
+        handler,
+        APP_EVENTS.UNPAIR_ROBLOX,
+        undefined,
+      );
+      return (
+        error ?? ok({ status: robloxStatus(gamesService.status().roblox) })
+      );
+    },
+  }),
+];
