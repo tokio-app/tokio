@@ -22,7 +22,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RobloxGame } from "@/common/schemas";
 import type { RobloxStatus } from "@/common/types";
 import { SPAWN_GAP_MS } from "./commands";
-import { GamesService, MAX_BACKLOG, RUN_GAP_MS, TEST_WAIT_MS } from "./index";
+import {
+  GamesService,
+  MAX_BACKLOG,
+  RUN_GAP_MS,
+  TEST_FIRST_READ_MS,
+  TEST_WAIT_MS,
+} from "./index";
 import type { PublishResult, RobloxResult } from "./roblox";
 import { RobloxRunMessage } from "./roblox-steps";
 
@@ -1435,6 +1441,7 @@ const fakeRoblox = (
     watch: vi.fn(),
     expectResults: vi.fn(() => () => {}),
     settled: vi.fn(async (_game?: RobloxGame) => {}),
+    refresh: vi.fn(async () => {}),
     publish: vi.fn(async (runs: RobloxRunMessage[], _gen?: number) => {
       fake.published.push(runs);
       return fake.answer();
@@ -1793,6 +1800,22 @@ describe("GamesService with Roblox", () => {
       steps,
     });
     const message: GameStep = { type: "message", text: "Hi {username}" };
+
+    it("reads the heartbeat early once the relay took it", async () => {
+      vi.useFakeTimers();
+      const roblox = fakeRoblox();
+      const games = new GamesService(fakeMinecraft("off"), roblox);
+
+      const tested = games.test(test([message]));
+      await vi.advanceTimersByTimeAsync(TEST_FIRST_READ_MS - 1);
+      expect(roblox.refresh).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(roblox.refresh).toHaveBeenCalledOnce();
+
+      const [[run]] = roblox.published;
+      roblox.results([{ id: run.id, steps: [{ ok: true }] }]);
+      expect((await tested).success).toBe(true);
+    });
 
     it("waits for its result once the relay took it, and translates it", async () => {
       vi.useFakeTimers();

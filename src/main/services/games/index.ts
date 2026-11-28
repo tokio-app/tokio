@@ -89,6 +89,10 @@ const ACTION_MAX = 40;
 // How long a Roblox Test waits for its result beyond its own length
 export const TEST_WAIT_MS = 10_000;
 
+// When a Test first reads its result, after the relay took it: the kit has
+// usually played it and written its heartbeat by then
+export const TEST_FIRST_READ_MS = 400;
+
 // One Roblox run: the kit's steps, and how long it plays
 type RobloxRun = { steps: RobloxStep[]; ms: number };
 
@@ -127,6 +131,7 @@ type Roblox = Pick<
   | "watch"
   | "expectResults"
   | "settled"
+  | "refresh"
   | "publish"
   | "stop"
   | "pair"
@@ -417,6 +422,10 @@ export class GamesService extends Service {
         };
       }
       this._track(id, { test: answer });
+      const early = setTimeout(
+        () => void this._roblox.refresh(),
+        TEST_FIRST_READ_MS,
+      );
       let timer: NodeJS.Timeout | undefined;
       const timeout = new Promise<null>((resolve) => {
         timer = setTimeout(
@@ -426,6 +435,7 @@ export class GamesService extends Service {
       });
       const answered = await Promise.race([result, timeout]);
       clearTimeout(timer);
+      clearTimeout(early);
       if (!answered) {
         this._tracked.delete(id);
         return {
