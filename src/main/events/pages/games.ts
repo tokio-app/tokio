@@ -43,6 +43,8 @@ const gamesData = ({
 events.push(
   APP_EVENTS.GET_GAMES,
   async (services, e) => {
+    // The page shows where the Roblox player is, so it's read for a while
+    services.gamesService.watch();
     e.reply(APP_EVENTS_RESPONSE.GAMES, {
       success: true,
       data: gamesData(services),
@@ -138,16 +140,82 @@ events.push(
   },
 );
 
-// A0 guard: placeholders until RobloxConnection pairs, so every request has
-// its one listener; they pair and unpair nothing
+const PairSchema = z.object({ code: z.string().max(20), request: z.number() });
+
+// The relay pairs this install with the player whose game shows the code.
+// GAMES carries the pairing to the page; the reply says how this try went.
 events.push(
   APP_EVENTS.PAIR_ROBLOX,
-  (_services, e, { request }) => {
-    e.reply(APP_EVENTS_RESPONSE.ROBLOX_PAIRED, { success: false, request });
+  async (services, e, data) => {
+    const { code, request } = PairSchema.parse(data);
+    const res = await services.gamesService.pairRoblox(code);
+    e.reply(APP_EVENTS_RESPONSE.GAMES, {
+      success: true,
+      data: gamesData(services),
+    });
+    if (!res.ok) {
+      if (res.saveFailed) throw saveFailure();
+      throw new AppFailure(FEEDBACK_CODES.ROBLOX_PAIR_FAILED, t(res.key), {
+        level: "warning",
+      });
+    }
+    e.reply(APP_EVENTS_RESPONSE.ROBLOX_PAIRED, {
+      success: true,
+      request,
+      name: res.name,
+    });
+    services.notifier.success(
+      "games",
+      FEEDBACK_CODES.ROBLOX_PAIRED,
+      t("main.roblox.paired", { name: res.name }),
+    );
   },
-  { notify: false },
+  {
+    failure: {
+      code: FEEDBACK_CODES.ROBLOX_PAIR_FAILED,
+      message: "main.failure.pairRoblox",
+    },
+    onError: (e, error, data) =>
+      e.reply(APP_EVENTS_RESPONSE.ROBLOX_PAIRED, {
+        success: false,
+        request: typeof data?.request === "number" ? data.request : 0,
+        error,
+      }),
+  },
 );
-events.push(APP_EVENTS.UNPAIR_ROBLOX, () => undefined, { notify: false });
+
+events.push(
+  APP_EVENTS.UNPAIR_ROBLOX,
+  async (services, e) => {
+    const paired = services.gamesService.status().roblox.paired !== undefined;
+    const res = await services.gamesService.unpairRoblox();
+    e.reply(APP_EVENTS_RESPONSE.GAMES, {
+      success: true,
+      data: gamesData(services),
+    });
+    if (!res.ok) {
+      throw new AppFailure(
+        FEEDBACK_CODES.ROBLOX_UNPAIR_FAILED,
+        t("main.roblox.unreachable"),
+        { level: "warning" },
+      );
+    }
+    if (!res.saved) throw saveFailure();
+    if (!paired) return;
+    services.notifier.success(
+      "games",
+      FEEDBACK_CODES.ROBLOX_UNPAIRED,
+      t("main.roblox.unpaired"),
+    );
+  },
+  {
+    failure: {
+      code: FEEDBACK_CODES.ROBLOX_UNPAIR_FAILED,
+      message: "main.failure.unpairRoblox",
+    },
+    onError: replyFailure(APP_EVENTS_RESPONSE.GAMES),
+  },
+);
 
 // The overlay section's Test lights the row up as a run does
 events.push(
