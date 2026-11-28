@@ -1,7 +1,7 @@
-import { MediaFile } from "@/common/schemas";
+import { GameId, MediaFile } from "@/common/schemas";
 import { APP_EVENTS, APP_EVENTS_RESPONSE, GamesData } from "@/common/types";
-import { defaultProfile } from "@/common/util";
-import { Page } from "@/components";
+import { defaultProfile, gameIdOf, GAMES, isRobloxGame } from "@/common/util";
+import { Page, Section } from "@/components";
 import { PlatformsContext } from "@/context/platforms";
 import {
   useEditableSettings,
@@ -10,19 +10,137 @@ import {
   useServerEnabled,
 } from "@/hooks";
 import { useTriggerChoices } from "@/pages/Alerts/useTriggerChoices";
-import { useRef, useState } from "react";
+import { useLanguage, useT } from "@/ui/i18n";
+import { Link, Navigate, useParams } from "@tanstack/react-router";
+import { ReactNode, useId, useRef, useState } from "react";
+import { GameArt } from "./GameArt";
+import styles from "./games.module.css";
+import { inRobloxGame, robloxStatusText, statusText } from "./helper";
 import { PicturePicker } from "./PicturePicker";
 import { ActionsSection } from "./sections/ActionsSection";
 import { MinecraftSection } from "./sections/MinecraftSection";
 import { OverlaySection } from "./sections/OverlaySection";
+import { RobloxSection } from "./sections/RobloxSection";
+import { StatusLine } from "./StatusLine";
 
 // Numbers the browses, kept while the page is away so a browse made on its
 // return can't get an older one's number
 let requests = 0;
 
-export function Games() {
-  // Until main's first push
+// Main's games, its first push and then each change. A failed one keeps
+// the last shown.
+function useGames() {
   const [games, setGames] = useState<GamesData | null>(null);
+  useIpcRequest(APP_EVENTS.GET_GAMES);
+  useIpcListener(APP_EVENTS_RESPONSE.GAMES, (res) => {
+    if (res?.success && res.data) setGames(res.data);
+  });
+  return [games, setGames] as const;
+}
+
+/** A card per game, each opening its page */
+export function Games() {
+  const t = useT();
+  const [games] = useGames();
+  return (
+    <Page width="wide">
+      <Section
+        title={t("nav.games")}
+        description={t("games.cards.description")}
+      >
+        <ul className={styles.cards}>
+          {GAMES.map((entry) => (
+            <GameCard
+              key={entry.id}
+              game={entry.id}
+              name={t(entry.name)}
+              line={t(entry.line)}
+              games={games}
+            />
+          ))}
+        </ul>
+      </Section>
+    </Page>
+  );
+}
+
+// The game's art, name and line, and its connection once main answers
+function GameCard({
+  game,
+  name,
+  line,
+  games,
+}: {
+  game: GameId;
+  name: string;
+  line: string;
+  games: GamesData | null;
+}) {
+  const language = useLanguage();
+  const id = useId();
+  let status: ReactNode = null;
+  if (games && game === "minecraft") {
+    const { minecraft } = games.status;
+    status = (
+      <StatusLine
+        id={`${id}-status`}
+        text={statusText(minecraft, language)}
+        live={minecraft.state === "connected"}
+        error={minecraft.state === "error"}
+      />
+    );
+  } else if (games && isRobloxGame(game)) {
+    const { roblox } = games.status;
+    status = (
+      <StatusLine
+        id={`${id}-status`}
+        text={robloxStatusText(roblox, game, language)}
+        live={inRobloxGame(roblox, game)}
+        error={roblox.state === "error"}
+      />
+    );
+  }
+  return (
+    <li>
+      <Link
+        to="/games/$game"
+        params={{ game }}
+        className={styles.card}
+        aria-labelledby={`${id}-name`}
+        aria-describedby={[`${id}-line`, status && `${id}-status`]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        <GameArt game={game} />
+        <span className={styles.card_text}>
+          <span id={`${id}-name`} className={styles.card_name}>
+            {name}
+          </span>
+          <span id={`${id}-line`} className={styles.card_line}>
+            {line}
+          </span>
+        </span>
+        {status}
+      </Link>
+    </li>
+  );
+}
+
+/** /games/$game: a game's own page, or back to the cards for one Tokio lacks */
+export function Game() {
+  const { game } = useParams({ from: "/games/$game" });
+  const entry = GAMES.find((known) => known.id === game);
+  if (!entry) return <Navigate to="/games" replace />;
+  return <GamePage key={entry.id} game={entry.id} />;
+}
+
+/**
+ * A game's page: its connection, then its actions and its overlay. The
+ * actions are one list for every game (games.actions); the page shows and
+ * changes only its game's.
+ */
+export function GamePage({ game }: { game: GameId }) {
+  const [games, setGames] = useGames();
   const { giftChoices, emoteChoices, emotes, setEmotes } = useTriggerChoices();
   // Id of the action whose overlay picture is being picked
   const [pictureFor, setPictureFor] = useState<string | null>(null);
@@ -51,14 +169,7 @@ export function Games() {
     },
   );
 
-  useIpcRequest(APP_EVENTS.GET_GAMES);
   const serverEnabled = useServerEnabled();
-
-  // The reply, then each change of a connection. A failed one keeps the
-  // last shown.
-  useIpcListener(APP_EVENTS_RESPONSE.GAMES, (res) => {
-    if (res?.success && res.data) setGames(res.data);
-  });
 
   const setPicture = (id: string, picture: MediaFile | null) =>
     update((s) => {
@@ -87,32 +198,57 @@ export function Games() {
   });
 
   const pictureAction = settings.actions.find((a) => a.id === pictureFor);
+  const actions = settings.actions.filter(
+    (action) => gameIdOf(action.edition) === game,
+  );
 
   return (
     <PlatformsContext value={platforms}>
       <Page width="wide">
-        {games && (
+        {isRobloxGame(game) ? (
+          <RobloxSection
+            game={game}
+            games={games}
+            onToggle={(enabled) => {
+              if (!games) return;
+              // Only this switch, so the others stay as saved
+              window.api.emit(APP_EVENTS.SET_GAMES_SETTINGS, {
+                settings: { roblox: { enabled } },
+              });
+              // Main's push brings the status
+              setGames({
+                ...games,
+                settings: { ...games.settings, roblox: { enabled } },
+              });
+            }}
+          />
+        ) : (
           <MinecraftSection
             games={games}
             onToggle={(enabled) => {
-              const changed = { ...games.settings, minecraft: { enabled } };
-              // A0 guard: only Minecraft's, so Roblox's switch stays as saved
+              if (!games) return;
               window.api.emit(APP_EVENTS.SET_GAMES_SETTINGS, {
                 settings: { minecraft: { enabled } },
               });
-              // Main's push brings the status
-              setGames({ ...games, settings: changed });
+              setGames({
+                ...games,
+                settings: { ...games.settings, minecraft: { enabled } },
+              });
             }}
           />
         )}
 
         <ActionsSection
           key={loads}
-          actions={settings.actions}
+          game={game}
+          actions={actions}
           connected={
             games?.status.minecraft.state === "connected"
               ? games.status.minecraft.edition
               : undefined
+          }
+          info={
+            isRobloxGame(game) ? games?.status.roblox.games[game] : undefined
           }
           gifts={giftChoices}
           emotes={emoteChoices}
@@ -120,6 +256,7 @@ export function Games() {
         />
 
         <OverlaySection
+          game={game}
           games={settings}
           gifts={giftChoices}
           emotes={emotes}

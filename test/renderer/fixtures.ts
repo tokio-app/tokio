@@ -18,6 +18,7 @@ import {
   CustomGift,
   Fan,
   FEEDBACK_CODES,
+  GamesData,
   Gifter,
   LiveSession,
   LiveSummary,
@@ -382,5 +383,29 @@ export function timerReply(recipe?: (data: TimerData) => void) {
     added: 0,
   };
   recipe?.(data);
+  return { success: true, data };
+}
+
+/**
+ * A GAMES reply or push: Minecraft and Roblox off unless `patch` says
+ * otherwise. A switch follows its status (on unless off) unless given.
+ */
+export function gamesReply(
+  patch: {
+    minecraft?: Partial<GamesData["status"]["minecraft"]>;
+    roblox?: Partial<GamesData["status"]["roblox"]>;
+    settings?: Partial<GamesData["settings"]>;
+  } = {},
+) {
+  const minecraft = { state: "off" as const, ...patch.minecraft };
+  const roblox = { state: "off" as const, games: {}, ...patch.roblox };
+  const data: GamesData = {
+    settings: {
+      minecraft: { enabled: minecraft.state !== "off" },
+      roblox: { enabled: roblox.state !== "off" },
+      ...patch.settings,
+    },
+    status: { minecraft, roblox },
+  };
   return { success: true, data };
 }

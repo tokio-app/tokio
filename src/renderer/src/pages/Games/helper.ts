@@ -6,6 +6,8 @@ import {
   GameAction,
   GameStep,
   MinecraftEdition,
+  ROBLOX_EFFECTS,
+  RobloxGame,
 } from "@/common/schemas";
 import {
   ALERT_TRIGGER_LABELS,
@@ -14,9 +16,15 @@ import {
   GameStatus,
   MINECRAFT_CONNECT_COMMANDS,
   MINECRAFT_EDITION_NAMES,
+  RobloxGameInfo,
+  RobloxStatus,
   TOKIO_EVENTS,
 } from "@/common/types";
 import {
+  createStep,
+  ROBLOX_EFFECT_NAMES,
+  ROBLOX_STEP_NAMES,
+  ROBLOX_STEPS,
   gameEventText,
   gameStepsText,
   HAZARD_NAMES,
@@ -195,7 +203,7 @@ export function withEdition(
   edition: MinecraftEdition,
 ): GameAction {
   const from = action.edition;
-  // A0 guard: moves between Minecraft editions only
+  // An action never changes game: only Minecraft's switch editions
   if (from === edition || isRobloxGame(from)) return action;
   const kept =
     edition === "bedrock"
@@ -239,26 +247,69 @@ export function enchantmentsText(items: readonly string[], language: string) {
 export function stepText(step: GameStep): string | null {
   if (step.type === "spawn") return step.name;
   if (step.type === "command") return step.command;
+  if (step.type === "message" || step.type === "event") return step.text;
   return null;
 }
 
 export function withText(step: GameStep, text: string): GameStep {
   if (step.type === "spawn") return { ...step, name: text };
   if (step.type === "command") return { ...step, command: text };
+  if (step.type === "message" || step.type === "event")
+    return { ...step, text };
   return step;
 }
 
-// How a test went, in a few words
-export function testSummary(results: CommandResult[], language: string) {
+// A Roblox game's step kinds, in the kit's order
+export const ROBLOX_STEP_KINDS = ROBLOX_STEPS.map((value) => ({
+  value,
+  label: ROBLOX_STEP_NAMES[value],
+}));
+
+export const ROBLOX_EFFECT_OPTIONS = ROBLOX_EFFECTS.map((value) => ({
+  value,
+  label: ROBLOX_EFFECT_NAMES[value],
+}));
+
+// A new step of a Roblox game, naming the first of its place's models,
+// tools or events, none until the game listed them
+export function createRobloxStep(
+  kind: StepKind,
+  info: RobloxGameInfo | undefined,
+): GameStep {
+  const step = createStep(kind);
+  if (step.type === "spawn") return { ...step, mob: info?.models[0] ?? "" };
+  if (step.type === "give") return { ...step, item: info?.tools[0] ?? "" };
+  if (step.type === "event")
+    return { ...step, event: info?.events[0]?.id ?? "" };
+  return step;
+}
+
+// How a test went, in a few words: a Roblox game runs steps, Minecraft
+// commands
+export function testSummary(
+  results: CommandResult[],
+  language: string,
+  roblox = false,
+) {
   const failed = results.filter((result) => !result.ok).length;
   const count = results.length;
-  if (failed === 0) return translate(language, "games.test.ran", { count });
+  if (failed === 0)
+    return translate(
+      language,
+      roblox ? "games.test.stepsRan" : "games.test.ran",
+      { count },
+    );
   if (failed === count)
-    return translate(language, "games.test.failed", { count });
-  return translate(language, "games.test.someFailed", {
-    count,
-    failed: String(failed),
-  });
+    return translate(
+      language,
+      roblox ? "games.test.stepsFailed" : "games.test.failed",
+      { count },
+    );
+  return translate(
+    language,
+    roblox ? "games.test.someStepsFailed" : "games.test.someFailed",
+    { count, failed: String(failed) },
+  );
 }
 
 const STATUS_TEXT: Record<GameStatus["state"], MessageKey> = {
@@ -277,5 +328,33 @@ export function statusText(status: GameStatus, language: string) {
   return (
     (status.state === "error" && status.error) ||
     translate(language, STATUS_TEXT[status.state])
+  );
+}
+
+// The streamer is in this Roblox game, the only state its actions run in
+export const inRobloxGame = (status: RobloxStatus, game: RobloxGame) =>
+  status.state === "connected" && status.place === game;
+
+const ROBLOX_STATUS_TEXT: Record<RobloxStatus["state"], MessageKey> = {
+  off: "games.status.off",
+  unpaired: "games.roblox.status.unpaired",
+  waiting: "games.roblox.status.waiting",
+  connected: "games.roblox.status.elsewhere",
+  error: "games.roblox.status.error",
+};
+
+// A Roblox game's status: in this game, in another of ours, waiting, not
+// paired, off, or why Tokio can't reach it (also while waiting)
+export function robloxStatusText(
+  status: RobloxStatus,
+  game: RobloxGame,
+  language: string,
+) {
+  if (inRobloxGame(status, game))
+    return translate(language, "games.roblox.status.here");
+  return (
+    ((status.state === "error" || status.state === "waiting") &&
+      status.error) ||
+    translate(language, ROBLOX_STATUS_TEXT[status.state])
   );
 }

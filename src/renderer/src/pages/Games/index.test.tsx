@@ -18,7 +18,7 @@ import { inList, section } from "@test/queries";
 import { renderWithProviders } from "@test/render";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Games } from ".";
+import { GamePage } from ".";
 import styles from "./games.module.css";
 import { createAction } from "@/common/util";
 
@@ -34,7 +34,7 @@ const command = (text: string): GameStep => ({
 });
 
 function setup() {
-  return renderWithProviders(<Games />, {
+  return renderWithProviders(<GamePage game="minecraft" />, {
     user: { advanceTimers: (ms) => vi.advanceTimersByTime(ms) },
   });
 }
@@ -95,14 +95,16 @@ describe("Games", () => {
 
   it("shows Minecraft once main first answers, and ignores failed replies", async () => {
     setup();
+    const listen = () =>
+      screen.queryByRole("checkbox", { name: "Listen for Minecraft" });
+    // The header shows at once, so the page can go back to the cards
     expect(
-      screen.queryByRole("heading", { name: "Minecraft" }),
-    ).not.toBeInTheDocument();
+      section("Minecraft").getByRole("button", { name: "Back to games" }),
+    ).toBeVisible();
+    expect(listen()).not.toBeInTheDocument();
 
     await send(APP_EVENTS_RESPONSE.GAMES, failure());
-    expect(
-      screen.queryByRole("heading", { name: "Minecraft" }),
-    ).not.toBeInTheDocument();
+    expect(listen()).not.toBeInTheDocument();
 
     await status({ state: "waiting" });
     expect(

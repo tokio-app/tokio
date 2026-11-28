@@ -1,3 +1,119 @@
+/* CARDS */
+
+/* Side by side, like a shelf of games; stacked when narrow */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-6);
+  list-style: none;
+}
+
+/* The whole card opens the game's page: its art across the top, then its
+   name, line and connection */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+  padding-bottom: var(--space-4);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: var(--background-tertiary);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color var(--transition-fast);
+}
+
+.card:hover {
+  border-color: var(--background-secondary-hover);
+}
+
+.card > :not(.art) {
+  margin-inline: var(--space-4);
+}
+
+.card_text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.card_name {
+  color: var(--font-primary);
+  font-size: var(--font-xl);
+  font-weight: 600;
+}
+
+.card_line {
+  color: var(--font-secondary);
+  font-size: var(--font-md);
+}
+
+/* Tokio's own drawing of the game, ink and paper under a faint rose dusk.
+   Opaque stops mixed into the panel, so the wash has no rings. */
+.art {
+  aspect-ratio: 5 / 2;
+  border-bottom: 1px solid var(--border);
+  background: radial-gradient(
+    420px 220px at 78% 0,
+    color-mix(in srgb, var(--accent-primary) 14%, var(--background-tertiary)),
+    var(--background-tertiary)
+  );
+}
+
+.art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.art_moon {
+  fill: color-mix(in srgb, var(--font-primary) 62%, var(--background-tertiary));
+}
+
+.art_far {
+  fill: color-mix(in srgb, var(--font-primary) 7%, var(--background-tertiary));
+}
+
+.art_stone {
+  fill: color-mix(in srgb, var(--font-primary) 9%, var(--background-tertiary));
+}
+
+.art_dirt {
+  fill: color-mix(in srgb, var(--font-primary) 14%, var(--background-tertiary));
+}
+
+.art_grass {
+  fill: color-mix(in srgb, var(--font-primary) 26%, var(--background-tertiary));
+}
+
+.art_trunk {
+  fill: color-mix(in srgb, var(--font-primary) 18%, var(--background-tertiary));
+}
+
+.art_leaves {
+  fill: color-mix(in srgb, var(--font-primary) 32%, var(--background-tertiary));
+}
+
+.art_track {
+  fill: color-mix(in srgb, var(--font-primary) 11%, var(--background-tertiary));
+}
+
+.art_lane {
+  fill: none;
+  stroke: color-mix(
+    in srgb,
+    var(--font-primary) 30%,
+    var(--background-tertiary)
+  );
+  stroke-width: 2;
+}
+
+.art_runner {
+  fill: color-mix(in srgb, var(--font-primary) 78%, var(--background-tertiary));
+}
+
 /* MINECRAFT */
 
 .panel {
@@ -106,6 +222,61 @@
   flex-direction: column;
   gap: var(--space-2);
   margin-top: auto;
+}
+
+/* ROBLOX */
+
+/* Who Tokio is paired with, and the way back into the game */
+.paired {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.paired_name {
+  color: var(--font-primary);
+  font-size: var(--font-md);
+  font-weight: 500;
+}
+
+.join {
+  flex-basis: 100%;
+  color: var(--font-secondary);
+  font-size: var(--font-md);
+}
+
+/* The last step: the code, typed beside its words */
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.pair_label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+/* As the game shows it, in the readout */
+.code {
+  width: calc(9ch + 2 * var(--space-3));
+  font-size: var(--font-lg);
+  font-stretch: var(--stretch-readout);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+
+.pair_error {
+  flex-basis: 100%;
+  color: var(--danger);
+  font-size: var(--font-sm);
 }
 
 /* ACTIONS */
@@ -250,6 +421,11 @@
 
 .name {
   width: 200px;
+}
+
+/* A Roblox message, as long as the row lets it */
+.message {
+  flex: 1 1 280px;
 }
 
 .command {
@@ -441,6 +617,15 @@
   grid-template-columns:
     auto 16px auto 14px var(--control-height)
     minmax(10rem, 1fr) 120px;
+}
+
+/* A Roblox game's rows have no picture to pick, so no slot */
+.recipes_text {
+  grid-template-columns: auto 16px auto 14px minmax(10rem, 1fr);
+}
+
+.recipes_text.recipes_columns {
+  grid-template-columns: auto 16px auto 14px minmax(10rem, 1fr) 120px;
 }
 
 /* Narrow, as its dots are */

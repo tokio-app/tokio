@@ -1,8 +1,11 @@
 import { MessageKey } from "@/common/i18n";
 import {
   GameAction,
+  GameId,
   GameOverlayItem,
   GAMES_OVERLAY_MAX_COLUMNS,
+  GamesOverlay,
+  GamesOverlaySchema,
   GamesOverlayFormat,
   GamesOverlayLayout,
   GamesOverlaySize,
@@ -20,9 +23,11 @@ import {
   gameCount,
   gameEventCount,
   gameEventText,
+  gameIdOf,
+  gameLook,
   gameOverlayRows,
   gameStepsText,
-  getMinecraftOverlayURL,
+  getGameOverlayURL,
   getPicturePreviewURL,
 } from "@/common/util";
 import {
@@ -78,6 +83,8 @@ const COLORS = [
 ] as const;
 
 type Props = {
+  // The game whose overlay this builds, from its actions and look
+  game: GameId;
   games: Profile["games"];
   gifts: CustomGift[];
   emotes: SavedEmote[];
@@ -93,6 +100,7 @@ type Props = {
  * preview. Test lights the next row, in the preview and on stream.
  */
 export function OverlaySection({
+  game,
   games,
   gifts,
   emotes,
@@ -105,20 +113,30 @@ export function OverlaySection({
   const layouts = useOptions(LAYOUTS);
   const formats = useOptions(FORMATS);
   const sizes = useOptions(SIZES);
-  const { actions, overlay: look } = games;
+  const actions = games.actions.filter((a) => gameIdOf(a.edition) === game);
+  const look = gameLook(games, game);
   const rows = gameOverlayRows(games, {
     gifts,
     emotes,
     mediaURL: getPicturePreviewURL,
     language,
-  });
+  }).filter((row) => row.game === game);
+  // Only Minecraft has a pictures library
+  const pictures = game === "minecraft";
   // How many times Test was pressed, and the row it lit last
   const [tests, setTests] = useState(0);
   const [run, setRun] = useState<{ id: string } | null>(null);
   // The row being dragged, and the row it's over
   const [drag, setDrag] = useState<{ id: string; over?: string } | null>(null);
   const from = actions.findIndex((a) => a.id === drag?.id);
-  const setLook = scopeUpdater(update, "overlay");
+  // Minecraft's look is games.overlay, a Roblox game's its own in looks
+  const setLook: Updater<GamesOverlay> =
+    game === "minecraft"
+      ? scopeUpdater(update, "overlay")
+      : (recipe) =>
+          update((s) => {
+            recipe((s.looks[game] ??= GamesOverlaySchema.parse({})));
+          });
   // Which of a row's gifts shows, all rows in step
   const pictureTurn = usePictureTurn();
   // Side by side, the overlay splits into rows instead of columns
@@ -131,13 +149,15 @@ export function OverlaySection({
       if (action) Object.assign(action.overlay, patch);
     });
 
-  // Puts an action at `to`: dropped on a row, it lands after it when moving
-  // down and before it when moving up
-  const move = (id: string, to: number) =>
+  // Puts an action where the row `to` is in games.actions, the one list
+  // of every game's: dropped on a row, it lands after it when moving down
+  // and before it when moving up
+  const move = (id: string, to: string | undefined) =>
     update((s) => {
       const at = s.actions.findIndex((a) => a.id === id);
-      if (at === -1 || at === to || to < 0 || to >= s.actions.length) return;
-      s.actions.splice(to, 0, ...s.actions.splice(at, 1));
+      const there = s.actions.findIndex((a) => a.id === to);
+      if (at === -1 || there === -1 || at === there) return;
+      s.actions.splice(there, 0, ...s.actions.splice(at, 1));
     });
 
   return (
@@ -171,7 +191,7 @@ export function OverlaySection({
           Array.from({ length: look.columns }, (_, i) => (
             <CopyField
               key={i}
-              value={getMinecraftOverlayURL(i + 1)}
+              value={getGameOverlayURL(game, i + 1)}
               title={
                 horizontal
                   ? t("games.overlay.copyRowURL", { row: String(i + 1) })
@@ -181,7 +201,7 @@ export function OverlaySection({
           ))
         ) : (
           <CopyField
-            value={getMinecraftOverlayURL()}
+            value={getGameOverlayURL(game)}
             title={t("games.overlay.copyURL")}
           />
         )}
@@ -201,6 +221,7 @@ export function OverlaySection({
                 className={cx(
                   styles.recipes,
                   look.columns > 1 && styles.recipes_columns,
+                  !pictures && styles.recipes_text,
                 )}
                 aria-label={t("games.overlay.rows")}
                 // Only a row's own drag drops here, not files or text
@@ -210,10 +231,7 @@ export function OverlaySection({
                 onDrop={(e) => {
                   if (!drag) return;
                   e.preventDefault();
-                  move(
-                    drag.id,
-                    actions.findIndex((a) => a.id === drag.over),
-                  );
+                  move(drag.id, drag.over);
                   setDrag(null);
                 }}
                 // Also when it's cancelled or dropped elsewhere: nothing moves
@@ -225,6 +243,7 @@ export function OverlaySection({
                     action={action}
                     columns={look.columns}
                     horizontal={horizontal}
+                    pictures={pictures}
                     pictureTurn={pictureTurn}
                     gifts={gifts}
                     emotes={emotes}
@@ -243,7 +262,8 @@ export function OverlaySection({
                       if (drag && drag.over !== action.id)
                         setDrag({ ...drag, over: action.id });
                     }}
-                    onStep={(by) => move(action.id, index + by)}
+                    // The next of this game's rows, wherever it is in the list
+                    onStep={(by) => move(action.id, actions[index + by]?.id)}
                   />
                 ))}
               </ul>
@@ -394,6 +414,8 @@ type RowProps = {
   // With more than one, the row picks its column (a row, when horizontal)
   columns: number;
   horizontal: boolean;
+  // Whether the action's picture can be picked, Minecraft's only
+  pictures: boolean;
   pictureTurn: number;
   gifts: CustomGift[];
   emotes: SavedEmote[];
@@ -414,6 +436,7 @@ function RecipeRow({
   action,
   columns,
   horizontal,
+  pictures: pickable,
   pictureTurn,
   gifts,
   emotes,
@@ -535,24 +558,26 @@ function RecipeRow({
         eventPictures || eventField
       )}
       <PixelArrow className={styles.recipe_arrow} />
-      <button
-        type="button"
-        className={styles.slot}
-        title={pick}
-        aria-label={pick}
-        onClick={onPickPicture}
-      >
-        {overlay.image ? (
-          <img src={getPicturePreviewURL(overlay.image.file)} alt="" />
-        ) : (
-          <FiPlus size={18} />
-        )}
-        {count !== "" && (
-          <span className={styles.slot_count} aria-hidden>
-            {count}
-          </span>
-        )}
-      </button>
+      {pickable && (
+        <button
+          type="button"
+          className={styles.slot}
+          title={pick}
+          aria-label={pick}
+          onClick={onPickPicture}
+        >
+          {overlay.image ? (
+            <img src={getPicturePreviewURL(overlay.image.file)} alt="" />
+          ) : (
+            <FiPlus size={18} />
+          )}
+          {count !== "" && (
+            <span className={styles.slot_count} aria-hidden>
+              {count}
+            </span>
+          )}
+        </button>
+      )}
       {/* Empty, what the steps make shows, as the event's text does */}
       <Input
         aria-label={t("games.overlay.name")}
