@@ -1170,6 +1170,7 @@ describe("init events", () => {
           expect(gamesSent(s, "tokio:games")).toEqual([
             {
               look: profile.games.overlay,
+              looks: { runner: profile.games.overlay },
               rows: [
                 {
                   id: "action-1",

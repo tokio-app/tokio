@@ -103,6 +103,10 @@ export type GameOverlayRow = {
 
 // What the games overlay gets (tokio:games), and its preview draws
 export type GamesOverlayData = {
+  // Minecraft's
   look: GamesOverlay;
+  // Each Roblox game's (gameLook), every one of them
+  looks: Partial<Record<RobloxGame, GamesOverlay>>;
+  // Every game's: each page keeps its own game's (row.game)
   rows: GameOverlayRow[];
 };

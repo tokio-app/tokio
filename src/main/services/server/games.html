@@ -56,13 +56,15 @@
       </svg>
     </template>
     <script>
-      // Minecraft's overlay, at /games/minecraft/ with every column, or at
-      // /games/minecraft/<column>/ with one (a row, when the layout is
-      // horizontal). Main sends the shown actions' rows and their look on
-      // connect and on every change, and each action's id as it runs
-      // (registerGames in init.ts). The Games page's preview
-      // (OverlayPreview) draws the same markup, so keep the two in step.
+      // A game's overlay, at /games/<game>/ with every column, or at
+      // /games/<game>/<column>/ with one (a row, when the layout is
+      // horizontal): Minecraft's or a Roblox game's. Main sends every game's
+      // shown rows and looks on connect and on every change, and each
+      // action's id as it runs (registerGames in init.ts); the page keeps
+      // its game's. The Games page's preview (OverlayPreview) draws the same
+      // markup, so keep the two in step.
       const games = document.getElementById("games");
+      const game = location.pathname.split("/")[2];
       // 0 for every column
       const column = Number(location.pathname.split("/")[3]) || 0;
       const list = document.getElementById("rows");
@@ -251,10 +253,14 @@
           : "";
       };
 
-      const update = ({ look, rows: all }) => {
+      // look is Minecraft's, looks each Roblox game's
+      const update = ({ look: minecraft, looks, rows: all }) => {
+        const look = game === "minecraft" ? minecraft : looks[game];
+        if (!look) return;
+        const mine = all.filter((row) => row.game === game);
         const changed = column
-          ? all.filter((row) => row.column === column)
-          : all;
+          ? mine.filter((row) => row.column === column)
+          : mine;
         games.style.setProperty("--games-text", look.text_color);
         games.style.setProperty("--games-accent", look.accent_color);
         games.style.setProperty("--games-arrow", look.arrow_color);

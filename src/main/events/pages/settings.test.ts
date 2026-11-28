@@ -1038,6 +1038,7 @@ describe("settings events", () => {
           type: "tokio:games",
           data: {
             look: baseProfile.games.overlay,
+            looks: { runner: baseProfile.games.overlay },
             rows: [
               {
                 id: "Stream",

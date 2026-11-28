@@ -16,7 +16,8 @@ import {
 import {
   ALERTS_PATH,
   formatError,
-  MINECRAFT_OVERLAY_PATH,
+  GAMES,
+  GAMES_PATH,
   SERVER_PORT,
   STUDIO_CAMERA_PATH,
   STUDIO_PATH,
@@ -110,10 +111,12 @@ export class ServerService extends Service {
     this._app.get(`/${STUDIO_PATH}/:id`, (_req, res) => {
       res.type("html").send(STUDIO_PAGE);
     });
-    // Minecraft's overlay, every column or one: the page reads its column
-    // from its path. Other names there, like its pictures' folder, pass on.
-    this._app.get(`/${MINECRAFT_OVERLAY_PATH}{/:column}`, (req, res, next) => {
-      const { column } = req.params;
+    // Each game's overlay (Minecraft's, each Roblox game's), every column or
+    // one: the page reads its game and column from its path. Other names
+    // there, like Minecraft's pictures' folder, pass on.
+    this._app.get(`/${GAMES_PATH}/:game{/:column}`, (req, res, next) => {
+      const { game, column } = req.params;
+      if (!GAMES.some(({ id }) => id === game)) return next();
       if (column !== undefined && !/^\d+$/.test(column)) return next();
       res.type("html").send(GAMES_PAGE);
     });
