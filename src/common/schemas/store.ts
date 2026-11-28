@@ -96,7 +96,7 @@ const TwitchAccountSchema = z
   .prefault({});
 
 // The Roblox player Tokio's relay paired this install with, the same for
-// every profile: id is their UserId, name their display name. key is the
+// every profile: id is their UserId, name their username. key is the
 // relay token, encrypted like Twitch's: never sent to the window, logged or
 // exported.
 const RobloxAccountSchema = z
