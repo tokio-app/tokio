@@ -73,6 +73,7 @@ const setup = () => {
         configure: async () => true,
         status: () => state.status,
         deletePicture: async () => ({ success: true }),
+        unpairRoblox: async () => ({ ok: true, saved: true }),
       },
       overlayService: {
         getGifts: async () => [],

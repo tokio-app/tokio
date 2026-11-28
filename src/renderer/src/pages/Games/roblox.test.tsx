@@ -1,6 +1,11 @@
 import { GameAction, GameId, GameStep } from "@/common/schemas";
 import { APP_EVENTS, APP_EVENTS_RESPONSE, RobloxStatus } from "@/common/types";
-import { createAction, getGameOverlayURL } from "@/common/util";
+import {
+  createAction,
+  getGameOverlayURL,
+  getRobloxGameURL,
+  ROBLOX_PLACE_IDS,
+} from "@/common/util";
 import { failure, gamesReply, profileReply } from "@test/fixtures";
 import { send, sent } from "@test/ipc";
 import { inList, section } from "@test/queries";
@@ -49,6 +54,7 @@ const runner = () => section("Runner");
 const codeField = () =>
   screen.getByRole("textbox", { name: "Type the code it shows" });
 const pairButton = () => screen.getByRole("button", { name: "Pair" });
+const gameLink = () => runner().queryByRole("link", { name: "Open Runner" });
 
 // An action's panel, by its Remove button
 const panelElements = () =>
@@ -85,13 +91,15 @@ describe("A Roblox game's page", () => {
     expect(toggle).toBeChecked();
   });
 
-  it("shows how to pair until paired, with no link while the game has no place", async () => {
+  it("shows how to pair until paired, with a link to the game", async () => {
     await load();
     await roblox({ state: "unpaired" });
 
     expect(runner().getByText("Not paired")).toBeVisible();
-    expect(runner().getByText("Open Runner on Roblox.")).toBeVisible();
-    expect(runner().queryByRole("link")).toBeNull();
+    expect(gameLink()).toHaveAttribute(
+      "href",
+      getRobloxGameURL(ROBLOX_PLACE_IDS.runner.prod),
+    );
     expect(
       runner().getByText("Press Pair with Tokio in the game."),
     ).toBeVisible();
@@ -154,7 +162,7 @@ describe("A Roblox game's page", () => {
     expect(runner().getByText("Paired with ana")).toBeVisible();
     expect(runner().getByText("Waiting for you to join")).toBeVisible();
     // The way back in, while not in the game
-    expect(runner().getByText("Open Runner on Roblox.")).toBeVisible();
+    expect(gameLink()).toBeVisible();
     expect(screen.queryByText("Press Pair with Tokio in the game.")).toBeNull();
 
     await user.click(runner().getByRole("button", { name: "Unpair" }));
@@ -167,11 +175,11 @@ describe("A Roblox game's page", () => {
 
     await roblox({ state: "connected", paired, place: "runner" });
     expect(runner().getByText("In the game")).toBeVisible();
-    expect(runner().queryByText("Open Runner on Roblox.")).toBeNull();
+    expect(gameLink()).toBeNull();
 
     await roblox({ state: "connected", paired, place: null });
     expect(runner().getByText("In another game")).toBeVisible();
-    expect(runner().getByText("Open Runner on Roblox.")).toBeVisible();
+    expect(gameLink()).toBeVisible();
 
     await roblox({ state: "error", paired, error: "Update Tokio." });
     expect(runner().getByText("Update Tokio.")).toBeVisible();
