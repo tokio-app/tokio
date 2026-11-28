@@ -342,19 +342,17 @@ export class RobloxConnection {
   }
 
   /**
-   * Pairs with the player whose game shows the code. A pairing from before
-   * goes first, on the relay too. If the store can't be saved, the new
-   * pairing is undone.
+   * Pairs with the player whose game shows the code. A re-pair keeps the
+   * token: the relay moves it to the new player only once the code works, so
+   * a wrong code leaves the pairing from before as it was. If the store
+   * can't be saved, the new pairing is undone, on the relay too.
    */
   public async pair(input: string): Promise<PairResult> {
     const code = input.trim().toUpperCase();
     if (!CODE.test(code)) return { ok: false, key: "main.roblox.wrongCode" };
-    if (this._account.key) {
-      const old = await this._unpairRelay(this._account.key);
-      if (!old) return { ok: false, key: "main.roblox.unreachable" };
-      await this._setAccount(NOBODY);
-    }
-    const token = (this._tryToken ??= randomBytes(32).toString("base64url"));
+    const token =
+      this._account.key ||
+      (this._tryToken ??= randomBytes(32).toString("base64url"));
     let res: Response;
     try {
       res = await this._fetch("/roblox/pair", {

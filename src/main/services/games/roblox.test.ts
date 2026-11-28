@@ -556,35 +556,33 @@ describe("RobloxConnection", () => {
       });
     });
 
-    it("unpairs the old player on the relay first, then pairs with a new token", async () => {
+    it("re-pairs with the same token, which the relay moves to the new player", async () => {
       r.on("POST /roblox/pair", () => json(200, { userId: 42, name: "bea" }));
       const { roblox, store } = connect();
 
       await roblox.pair("ABC234");
 
-      const [unpair, pair] = r.calls;
-      expect(unpair).toEqual(
+      expect(r.calls).toEqual([
         expect.objectContaining({
-          method: "DELETE",
+          method: "POST",
           path: "/roblox/pair",
           auth: `Bearer ${TOKEN}`,
         }),
-      );
-      expect(pair.method).toBe("POST");
-      expect(pair.auth).not.toBe(`Bearer ${TOKEN}`);
-      expect(store.account.name).toBe("bea");
+      ]);
+      expect(store.account).toEqual({ id: "42", name: "bea", key: TOKEN });
     });
 
-    it("keeps the old pairing when the relay can't unpair it", async () => {
-      r.on("DELETE /roblox/pair", () => json(502, { error: "upstream" }));
+    it("keeps the old pairing when a re-pair's code is wrong", async () => {
+      r.on("POST /roblox/pair", () => json(404, { error: "code_not_found" }));
       const { roblox, store } = connect();
 
       expect(await roblox.pair("ABC234")).toEqual({
         ok: false,
-        key: "main.roblox.unreachable",
+        key: "main.roblox.wrongCode",
       });
       expect(store.account).toEqual(ANA);
-      expect(r.calls.map((c) => c.method)).toEqual(["DELETE"]);
+      expect(store.updateRobloxAccount).not.toHaveBeenCalled();
+      expect(r.calls.map((c) => c.method)).toEqual(["POST"]);
     });
 
     it("undoes the new pairing when the store can't be saved", async () => {
