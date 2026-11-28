@@ -20,7 +20,7 @@ export const MINECRAFT_MOD_DOCS_URL =
 // API.md): every Tokio has it built in.
 export const ROBLOX_API_URL = "https://api.tokio.ialfaro.com/v1";
 // The dev relay, which main picks with TOKIO_ROBLOX=dev
-export const ROBLOX_DEV_API_URL = "https://api-dev.ialfaro.me/v1";
+export const ROBLOX_DEV_API_URL = "https://api-dev.ialfaro.dev/v1";
 
 // Each Roblox game's place, in Tokio's universe and its dev copy, which the
 // heartbeat's place names and the game's link opens.
