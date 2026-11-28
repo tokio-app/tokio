@@ -517,6 +517,15 @@ export function gameCommands(
     }
     case "help":
       return helpCommands(step, java);
+    // The Roblox kit's steps, which Minecraft has no command for
+    case "explosion":
+    case "launch":
+    case "effect":
+    case "reset":
+    case "heal":
+    case "message":
+    case "event":
+      return [];
     default: {
       // A command step
       const command = fill(step.command).trim().replace(/^\//, "");

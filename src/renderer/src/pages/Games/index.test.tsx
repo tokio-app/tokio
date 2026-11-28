@@ -53,7 +53,10 @@ async function load(actions: GameAction[] = []) {
 const status = (minecraft: GameStatus, enabled = minecraft.state !== "off") =>
   send(APP_EVENTS_RESPONSE.GAMES, {
     success: true,
-    data: { settings: { minecraft: { enabled } }, status: { minecraft } },
+    data: {
+      settings: { minecraft: { enabled }, roblox: { enabled: false } },
+      status: { minecraft, roblox: { state: "off", games: {} } },
+    },
   });
 
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
@@ -305,6 +308,7 @@ describe("Games", () => {
           },
         ],
         overlay: defaultProfile.games.overlay,
+        looks: {},
       },
     ]);
 
@@ -327,6 +331,7 @@ describe("Games", () => {
     expect(saves().at(-1)).toEqual({
       actions: [],
       overlay: defaultProfile.games.overlay,
+      looks: {},
     });
   });
 

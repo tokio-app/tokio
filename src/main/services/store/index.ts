@@ -6,6 +6,7 @@ import {
   EntityMetadata,
   GameAction,
   GamesSettingsSchema,
+  isRecord,
   MediaFile,
   OverlayMetadata,
   Profile,
@@ -592,7 +593,12 @@ export class StoreManagerService extends Service {
   // bad value would make every later save fail.
   public async updateGamesSettings(settings: unknown): Promise<boolean> {
     this._ensureInitialized();
-    const games = GamesSettingsSchema.parse(settings);
+    // A0 guard: a partial (SET_GAMES_SETTINGS) keeps the games it doesn't name
+    const games = GamesSettingsSchema.parse(
+      isRecord(settings)
+        ? { ...this._storeData!.settings.games, ...settings }
+        : settings,
+    );
     this._storeData!.settings.games = games;
     return this._queueSave();
   }

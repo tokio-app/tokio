@@ -1,3 +1,5 @@
+import type { RobloxGame } from "../../schemas/profile";
+
 // Tokio's source, linked from the About page.
 export const REPOSITORY_URL = "https://github.com/tokio-app/tokio";
 
@@ -13,3 +15,23 @@ export const EULER_PRICING_URL = `${EULER_STREAM_URL}/pricing`;
 // How to install the Tokio mod for Minecraft Java Edition, linked from Games.
 export const MINECRAFT_MOD_DOCS_URL =
   "https://tokio.ialfaro.com/docs/features/games/#java-edition";
+
+// NOTE: DO NOT CHANGE. Tokio's relay to its Roblox games (tokio-app/api's
+// API.md): every Tokio has it built in.
+export const ROBLOX_API_URL = "https://api.tokio.ialfaro.com/v1";
+// The dev relay, which main picks with TOKIO_ROBLOX=dev
+export const ROBLOX_DEV_API_URL = "https://api-dev.ialfaro.me/v1";
+
+// Each Roblox game's place, in Tokio's universe and its dev copy, which the
+// heartbeat's place names and the game's link opens.
+// shortcut: place ids are 0 until the Tokio universe exists, fill them in before release
+export const ROBLOX_PLACE_IDS: Record<
+  RobloxGame,
+  { prod: number; dev: number }
+> = {
+  runner: { prod: 0, dev: 0 },
+};
+
+// Where a Roblox game opens, to join it
+export const getRobloxGameURL = (placeId: number) =>
+  `https://www.roblox.com/games/${placeId}`;

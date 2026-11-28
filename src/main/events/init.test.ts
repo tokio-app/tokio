@@ -69,6 +69,7 @@ import type { TTSService } from "@/services/tts";
 import { TTSRequestError } from "@/services/tts/common";
 import type { UpdaterService } from "@/services/updater";
 import { app, globalShortcut, systemPreferences } from "@test/electron";
+import { gamesStatus } from "@test/games";
 import { createHandler, eventSource } from "@test/handler";
 import {
   afterEach,
@@ -980,7 +981,9 @@ describe("init events", () => {
 
     it("pushes each status change with the settings, while the window is open", async () => {
       const s = await live();
-      const status: GamesStatus = { minecraft: { state: "connected" } };
+      const status: GamesStatus = gamesStatus({
+        minecraft: { state: "connected" },
+      });
 
       s.gamesService.onStatus.mock.calls[0][0](status);
       s.h.win.close();
@@ -1170,6 +1173,7 @@ describe("init events", () => {
               rows: [
                 {
                   id: "action-1",
+                  game: "minecraft",
                   pictures: ["rose.png"],
                   event: "Rose",
                   withText: false,

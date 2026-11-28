@@ -21,6 +21,7 @@ import { defaultStoreData } from "@/common/util/constants/store";
 import Logger from "@/logger";
 import type { ServiceResult } from "@/services/shared";
 import { dialog } from "@test/electron";
+import { gamesSettings, gamesStatus } from "@test/games";
 import { createHandler } from "@test/handler";
 import {
   beforeEach,
@@ -32,8 +33,8 @@ import {
 } from "vitest";
 import games from "./games";
 
-const waiting: GamesStatus = { minecraft: { state: "waiting" } };
-const on: GamesSettings = { minecraft: { enabled: true } };
+const waiting: GamesStatus = gamesStatus({ minecraft: { state: "waiting" } });
+const on: GamesSettings = gamesSettings({ minecraft: true });
 
 // A store holding the games' settings, which updateGamesSettings changes
 const store = (saved = true) => {
@@ -96,6 +97,7 @@ const overlayData: GamesOverlayData = {
   rows: [
     {
       id: "action-1",
+      game: "minecraft",
       pictures: ["rose.png"],
       event: "Rose",
       withText: false,
@@ -156,9 +158,9 @@ describe("games events", () => {
     });
 
     it("shows a port in use only in the status", async () => {
-      const status: GamesStatus = {
+      const status: GamesStatus = gamesStatus({
         minecraft: { state: "error", error: "Port 37892 is in use." },
-      };
+      });
       const h = createHandler({
         storeManagerService: store(),
         gamesService: { configure: async () => false, status: () => status },
@@ -199,6 +201,7 @@ describe("games events", () => {
     const settings: Profile["games"] = {
       actions: [],
       overlay: GamesOverlaySchema.parse({}),
+      looks: {},
     };
 
     it("saves the actions without a notice, since it's an autosave", async () => {

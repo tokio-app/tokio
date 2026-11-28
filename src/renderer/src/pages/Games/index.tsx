@@ -96,8 +96,9 @@ export function Games() {
             games={games}
             onToggle={(enabled) => {
               const changed = { ...games.settings, minecraft: { enabled } };
+              // A0 guard: only Minecraft's, so Roblox's switch stays as saved
               window.api.emit(APP_EVENTS.SET_GAMES_SETTINGS, {
-                settings: changed,
+                settings: { minecraft: { enabled } },
               });
               // Main's push brings the status
               setGames({ ...games, settings: changed });

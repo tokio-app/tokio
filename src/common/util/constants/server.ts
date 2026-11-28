@@ -1,3 +1,4 @@
+import type { GameId } from "../../schemas/profile";
 import type { StudioCamera, StudioCameraQuality } from "../../schemas/studio";
 
 // NOTE: DO NOT CHANGE. browser sources and overlays point at this address.
@@ -79,6 +80,13 @@ export const MINECRAFT_PICTURES_PATH = `${MINECRAFT_OVERLAY_PATH}/pictures`;
 
 export const getMinecraftOverlayURL = (column?: number) =>
   `http://${APP_HOSTNAME}:${SERVER_PORT}/${MINECRAFT_OVERLAY_PATH}/${column ? `${column}/` : ""}`;
+
+// NOTE: DO NOT CHANGE. Each game's overlay, Minecraft's (MINECRAFT_OVERLAY_PATH)
+// and each Roblox game's: /games/<game>/, one column at /games/<game>/<column>/
+export const gameOverlayPath = (game: GameId) => `${GAMES_PATH}/${game}`;
+
+export const getGameOverlayURL = (game: GameId, column?: number) =>
+  `http://${APP_HOSTNAME}:${SERVER_PORT}/${gameOverlayPath(game)}/${column ? `${column}/` : ""}`;
 
 // NOTE: DO NOT CHANGE. Minecraft connects to Tokio on this port: players
 // type /connect <this PC's address>:37892 in the game's chat, and the docs

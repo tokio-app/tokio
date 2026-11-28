@@ -36,6 +36,7 @@ import {
   TIMER_PATH,
   timerTriggers,
   FAKE_LIVE,
+  isRobloxGame,
 } from "@/common/util";
 import config from "@/config";
 import { globalShortcut, systemPreferences } from "electron";
@@ -882,6 +883,8 @@ const registerGames = (handler: AppHandlerVariables) => {
         );
       }
     } else if (offline) {
+      // A0 guard: Roblox's own offline notice comes with RobloxConnection
+      if (isRobloxGame(action.edition)) return;
       // Named by edition: the other one may be connected
       const game = `Minecraft ${MINECRAFT_EDITION_NAMES[action.edition]}`;
       const connect = MINECRAFT_CONNECT_COMMANDS[action.edition];

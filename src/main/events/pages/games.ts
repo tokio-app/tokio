@@ -138,6 +138,17 @@ events.push(
   },
 );
 
+// A0 guard: placeholders until RobloxConnection pairs, so every request has
+// its one listener; they pair and unpair nothing
+events.push(
+  APP_EVENTS.PAIR_ROBLOX,
+  (_services, e, { request }) => {
+    e.reply(APP_EVENTS_RESPONSE.ROBLOX_PAIRED, { success: false, request });
+  },
+  { notify: false },
+);
+events.push(APP_EVENTS.UNPAIR_ROBLOX, () => undefined, { notify: false });
+
 // The overlay section's Test lights the row up as a run does
 events.push(
   APP_EVENTS.TEST_GAMES_OVERLAY,

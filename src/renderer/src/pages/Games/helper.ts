@@ -23,6 +23,7 @@ import {
   HELP_NAMES,
   JAVA_ONLY_HAZARDS,
   JAVA_ONLY_STEPS,
+  isRobloxGame,
   MINECRAFT_NAMES,
   MINECRAFT_PORT,
   NETHERITE_ARMOR,
@@ -194,7 +195,8 @@ export function withEdition(
   edition: MinecraftEdition,
 ): GameAction {
   const from = action.edition;
-  if (from === edition) return action;
+  // A0 guard: moves between Minecraft editions only
+  if (from === edition || isRobloxGame(from)) return action;
   const kept =
     edition === "bedrock"
       ? action.steps.filter((step) => !JAVA_ONLY_STEPS.includes(step.type))

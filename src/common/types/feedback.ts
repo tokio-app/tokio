@@ -179,6 +179,10 @@ export enum FEEDBACK_CODES {
   GAME_PICTURES_LOAD_FAILED = "game_pictures_load_failed",
   GAME_PICTURE_IMPORT_FAILED = "game_picture_import_failed",
   GAME_PICTURE_REMOVE_FAILED = "game_picture_remove_failed",
+  ROBLOX_PAIRED = "roblox_paired",
+  ROBLOX_PAIR_FAILED = "roblox_pair_failed",
+  ROBLOX_UNPAIRED = "roblox_unpaired",
+  ROBLOX_UNPAIR_FAILED = "roblox_unpair_failed",
 }
 
 export type FeedbackLevel = "success" | "info" | "warning" | "error";

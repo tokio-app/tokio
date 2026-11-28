@@ -1041,6 +1041,7 @@ describe("settings events", () => {
             rows: [
               {
                 id: "Stream",
+                game: "minecraft",
                 pictures: [EVENT_SPRITES[TOKIO_EVENTS.FOLLOW]],
                 event: "Follow",
                 withText: false,

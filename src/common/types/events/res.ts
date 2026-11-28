@@ -163,6 +163,7 @@ export enum APP_EVENTS_RESPONSE {
   GAMES = "app:games:res:games",
   UPDATE_GAMES_SETTINGS = "app:games:res:update:settings",
   TEST_GAME_ACTION = "app:games:res:test",
+  ROBLOX_PAIRED = "app:games:res:roblox:paired",
 
   // MINECRAFT PICTURES
   MINECRAFT_PICTURES = "app:games:res:pictures",
@@ -579,6 +580,13 @@ export interface AppEventsResponseMap {
     // The request's, failures included
     request: number;
     results: CommandResult[];
+  }>;
+  // PAIR_ROBLOX's answer, with the paired player's name. Private: GAMES
+  // carries the pairing to every page.
+  [APP_EVENTS_RESPONSE.ROBLOX_PAIRED]: Reply<{
+    // The request's, failures included
+    request: number;
+    name?: string;
   }>;
 
   // MINECRAFT PICTURES

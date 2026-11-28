@@ -19,6 +19,7 @@ import {
   createAction,
   newRowTrigger,
   createStep,
+  isRobloxGame,
   NETHERITE_ARMOR,
   rowVariables,
   samplePlatform,
@@ -136,7 +137,10 @@ export function ActionsSection({
     setSeen(connected);
     if (connected) setTab(connected);
   }
-  const shown = actions.filter((action) => action.edition === tab);
+  // A0 guard: Roblox actions get their own page; these tabs are Minecraft's
+  const shown = actions.filter(
+    (action): action is MinecraftAction => action.edition === tab,
+  );
 
   return (
     <Section
@@ -177,7 +181,11 @@ export function ActionsSection({
                       if (index !== -1) s.actions[index] = changed;
                     });
                     // Its new edition's tab, so the action stays in view
-                    if (changed.edition !== tab) setTab(changed.edition);
+                    if (
+                      !isRobloxGame(changed.edition) &&
+                      changed.edition !== tab
+                    )
+                      setTab(changed.edition);
                   }}
                   onDuplicate={() =>
                     update((s) => {
@@ -233,8 +241,11 @@ export function ActionsSection({
   );
 }
 
+// A0 guard: the rows here are a Minecraft edition's
+type MinecraftAction = GameAction & { edition: MinecraftEdition };
+
 type ItemProps = {
-  action: GameAction;
+  action: MinecraftAction;
   // The language Settings translates chat into, "" while it's off
   translation: string;
   gifts: CustomGift[];
@@ -812,6 +823,15 @@ function StepFields({
             })}
         </>
       );
+    // A0 guard: Roblox's steps aren't on Minecraft's rows
+    case "explosion":
+    case "launch":
+    case "effect":
+    case "reset":
+    case "heal":
+    case "message":
+    case "event":
+      return null;
     default:
       return (
         <Input

@@ -1,5 +1,6 @@
 import {
   GameAction,
+  GameEdition,
   GamesSettings,
   GameStep,
   MediaFile,
@@ -23,6 +24,7 @@ import {
   formatError,
   generateTriggerSample,
   IMAGE_EXTENSIONS,
+  isRobloxGame,
 } from "@/common/util";
 import type { MessageKey } from "@/common/i18n";
 import { t } from "@/helper/i18n";
@@ -149,7 +151,11 @@ export class GamesService extends Service {
   }
 
   public status(): GamesStatus {
-    return { minecraft: this._minecraft.status };
+    // A0 guard: Roblox stays off until RobloxConnection reports its own
+    return {
+      minecraft: this._minecraft.status,
+      roblox: { state: "off", games: {} },
+    };
   }
 
   // One listener, init.ts
@@ -212,6 +218,9 @@ export class GamesService extends Service {
     const runs: Promise<void>[] = [];
     for (const action of games.actions) {
       if (!action.enabled || action.steps.length === 0) continue;
+      // A0 guard: Roblox actions don't run (nor count likes) until
+      // RobloxConnection
+      if (isRobloxGame(action.edition)) continue;
       // The Games page has no minimum or roles: ones MCP saved before it
       // refused them would skip events for a reason no one can see
       const trigger = { ...action.trigger, min_coins: 0, roles: [] };
@@ -247,11 +256,21 @@ export class GamesService extends Service {
     platform,
     steps,
   }: {
-    edition: MinecraftEdition;
+    edition: GameEdition;
     trigger: AlertTrigger;
     platform?: Platform;
     steps: GameStep[];
   }): Promise<ServiceResult<CommandResult[]>> {
+    // A0 guard: no Roblox game is reachable until RobloxConnection
+    if (isRobloxGame(edition)) {
+      return {
+        success: false,
+        error: t("main.games.notConnected", {
+          listen: t("games.minecraft.listen"),
+          games: t("nav.games"),
+        }),
+      };
+    }
     const unreachable = this._unreachable(edition);
     if (unreachable) return { success: false, error: unreachable };
     const commands = this._commands(
@@ -385,6 +404,9 @@ export class GamesService extends Service {
   // Skips them when the backlog is full, but for gifts and likes.
   private _queue(action: GameAction, commands: GameCommand[], times: number) {
     if (commands.length === 0) return Promise.resolve();
+    const { edition } = action;
+    // A0 guard: only Minecraft's runs are queued until RobloxConnection
+    if (isRobloxGame(edition)) return Promise.resolve();
     const { type } = action.trigger;
     // Counted only when capped: a gift action's backlog can grow long
     const waiting =
@@ -404,7 +426,7 @@ export class GamesService extends Service {
     }
     return new Promise<void>((resolve, reject) => {
       const batch = {
-        edition: action.edition,
+        edition,
         commands,
         times,
         switches: this._switches,
@@ -443,7 +465,8 @@ export class GamesService extends Service {
         if (!batch) break;
         // Turned off: dropped quietly, as handle skips everything then
         if (this._unusable()) break;
-        const unreachable = this._unreachable(action.edition);
+        // The batch's edition is the action's, the loop above made sure
+        const unreachable = this._unreachable(batch.edition);
         if (unreachable) {
           this._onError?.(action, { offline: true, message: unreachable });
           break;
@@ -461,7 +484,7 @@ export class GamesService extends Service {
           // A game that left or was replaced midway fails the commands it
           // hadn't answered, and drops the rest. Replaced by a game of its
           // edition, the run counts as done and the rest go to the new one.
-          const offline = this._unreachable(action.edition) !== undefined;
+          const offline = this._unreachable(batch.edition) !== undefined;
           if (offline || !failed.dropped) {
             this._onError?.(action, {
               offline,

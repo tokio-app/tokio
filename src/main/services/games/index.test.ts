@@ -14,6 +14,7 @@ import {
   TOKIO_EVENTS,
 } from "@/common/types";
 import Logger from "@/logger";
+import { gamesSettings, gamesStatus } from "@test/games";
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -127,7 +128,9 @@ describe("GamesService", () => {
     const minecraft = fakeMinecraft("off");
     const games = service(minecraft);
     expect(minecraft.setEnabled).not.toHaveBeenCalled();
-    expect(await games.configure({ minecraft: { enabled: true } })).toBe(true);
+    expect(await games.configure(gamesSettings({ minecraft: true }))).toBe(
+      true,
+    );
     expect(minecraft.setEnabled).toHaveBeenCalledWith(true);
   });
 
@@ -149,13 +152,13 @@ describe("GamesService", () => {
     );
 
     expect(listener.mock.calls).toEqual([
-      [{ minecraft: { state: "waiting" } }],
-      [{ minecraft: { state: "connected", edition: "bedrock" } }],
-      [{ minecraft: { state: "connected", edition: "java" } }],
+      [gamesStatus({ minecraft: { state: "waiting" } })],
+      [gamesStatus({ minecraft: { state: "connected", edition: "bedrock" } })],
+      [gamesStatus({ minecraft: { state: "connected", edition: "java" } })],
       [
-        {
+        gamesStatus({
           minecraft: { state: "error", error: "El puerto 37892 está en uso." },
-        },
+        }),
       ],
     ]);
     expect(debug.mock.calls).toEqual([
@@ -169,9 +172,11 @@ describe("GamesService", () => {
         "games.log",
       ],
     ]);
-    expect(games.status()).toEqual({
-      minecraft: { state: "error", error: "El puerto 37892 está en uso." },
-    });
+    expect(games.status()).toEqual(
+      gamesStatus({
+        minecraft: { state: "error", error: "El puerto 37892 está en uso." },
+      }),
+    );
   });
 
   describe("handle", () => {

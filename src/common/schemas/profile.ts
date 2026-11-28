@@ -250,6 +250,11 @@ const AlertItemsSchema = z.preprocess(
 // The most mobs a spawn step summons, or items a give step gives, at once
 export const GAME_STEP_MAX_AMOUNT = 100;
 
+// The most tools a give step gives in a Roblox game (the kit's PROTOCOL.md).
+// The schema takes GAME_STEP_MAX_AMOUNT for every game, so a step stays valid
+// when its action moves; the page, MCP and main cap Roblox's.
+export const ROBLOX_GIVE_MAX_AMOUNT = 10;
+
 const GameAmountSchema = z
   .number()
   .int()
@@ -308,9 +313,21 @@ export const GAME_HELPS = [
   "invisibility",
 ] as const;
 
-// One thing a game action does in Minecraft. Mob and item ids are the
-// game's, like "zombie". Text can hold the trigger's variables, see
-// ALERT_MESSAGE_VARIABLES.
+// The timed effects a Roblox game's effect step puts on the player
+export const ROBLOX_EFFECTS = [
+  "speed",
+  "jump",
+  "low_gravity",
+  "freeze",
+  "giant",
+  "tiny",
+] as const;
+
+// One thing a game action does in its game. Minecraft's mob and item ids are
+// the game's, like "zombie"; a Roblox game's spawn mob and give item are the
+// names of its place's models and tools. Text can hold the trigger's
+// variables, see ALERT_MESSAGE_VARIABLES. The Roblox kinds, after help, are
+// the kit's steps (its PROTOCOL.md), offered only on Roblox (ROBLOX_STEPS).
 export const GameStepSchema = z.discriminatedUnion("type", [
   // Typed as in the game's chat, with or without the slash
   z.object({ type: z.literal("command"), command: z.string() }),
@@ -374,6 +391,33 @@ export const GameStepSchema = z.discriminatedUnion("type", [
     // The kit's, as a give's
     replace: z.boolean().default(false),
   }),
+  // Knocks the player back, and kills them with kill
+  z.object({ type: z.literal("explosion"), kill: z.boolean().default(false) }),
+  // An upward push reaching about height studs. Not the Minecraft hazard
+  // "launch", a hazard step's
+  z.object({
+    type: z.literal("launch"),
+    height: z.number().int().min(5).max(200).default(50),
+  }),
+  // Undone after seconds; the same effect again restarts its time
+  z.object({
+    type: z.literal("effect"),
+    effect: z.enum(ROBLOX_EFFECTS).default("speed"),
+    seconds: z.number().int().min(1).max(120).default(10),
+  }),
+  // The character dies and respawns
+  z.object({ type: z.literal("reset") }),
+  // Full health
+  z.object({ type: z.literal("heal") }),
+  // On screen for every player in the server. Tokio cuts the filled text to
+  // the kit's bytes, so the template isn't capped here.
+  z.object({ type: z.literal("message"), text: z.string().default("") }),
+  // The place's own event, by the id it registered, with an optional text
+  z.object({
+    type: z.literal("event"),
+    event: z.string().default(""),
+    text: z.string().default(""),
+  }),
 ]);
 
 // Before release, the creeper's hiss was a hazard and other armor sets were
@@ -413,6 +457,14 @@ const GameStepsSchema = z.preprocess(
 // Bedrock connects by itself; Java through the Tokio mod
 export const MINECRAFT_EDITIONS = ["bedrock", "java"] as const;
 
+// Tokio's own Roblox games, places of its universe that run the kit. Each is
+// its own edition of a game action, and has its overlay at /games/<game>/.
+export const ROBLOX_GAMES = ["runner"] as const;
+
+// What a game action runs in: a Minecraft edition or one of Tokio's Roblox
+// games. Older Tokio versions can't load an action of a newer value.
+export const GAME_EDITIONS = [...MINECRAFT_EDITIONS, ...ROBLOX_GAMES] as const;
+
 // Not trimmed, like the timer's title: main's echo of a save would drop a
 // space being typed
 const overlayText = () => z.string().max(40).default("");
@@ -442,11 +494,12 @@ const GameOverlayItemSchema = z.object({
 });
 
 // Runs its steps, in order, each time its trigger fires, in the edition it's
-// made for. Actions saved before Java existed are Bedrock's.
+// made for: a Minecraft edition or a Roblox game. Actions saved before Java
+// existed are Bedrock's.
 export const GameActionSchema = z.object({
   id: z.string(),
   enabled: z.boolean(),
-  edition: z.enum(MINECRAFT_EDITIONS).default("bedrock"),
+  edition: z.enum(GAME_EDITIONS).default("bedrock"),
   trigger: z.preprocess(kicksRow, TriggerSchema),
   // On Like, it runs once every likes_every likes from all viewers, as the
   // countdown timer counts them
@@ -590,7 +643,12 @@ export const ProfileSchema = z.object({
   games: z
     .object({
       actions: z.array(GameActionSchema).default([]),
+      // Minecraft's look; older versions read it
       overlay: GamesOverlaySchema.prefault({}),
+      // Each Roblox game's look, the defaults while it has none
+      looks: z
+        .partialRecord(z.enum(ROBLOX_GAMES), GamesOverlaySchema)
+        .default({}),
     })
     .prefault({}),
 });
@@ -603,7 +661,12 @@ export type ViewerRole = Trigger["roles"][number];
 export type Alert = z.infer<typeof AlertSchema>;
 export type GameStep = z.infer<typeof GameStepSchema>;
 export type GameAction = z.infer<typeof GameActionSchema>;
-export type MinecraftEdition = GameAction["edition"];
+export type MinecraftEdition = (typeof MINECRAFT_EDITIONS)[number];
+export type RobloxGame = (typeof ROBLOX_GAMES)[number];
+export type GameEdition = GameAction["edition"];
+// A game with its own page and overlay: Minecraft, or a Roblox game
+export type GameId = "minecraft" | RobloxGame;
+export type RobloxEffect = (typeof ROBLOX_EFFECTS)[number];
 export type GameOverlayItem = GameAction["overlay"];
 export type GamesOverlay = Profile["games"]["overlay"];
 export type GamesOverlayLayout = GamesOverlay["layout"];

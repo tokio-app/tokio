@@ -13,10 +13,12 @@ import {
   newRowTrigger,
   gameStepsText,
   getMinecraftOverlayURL,
+  isRobloxGame,
   JAVA_ONLY_HAZARDS,
   JAVA_ONLY_STEPS,
   MINECRAFT_NAMES,
   NOT_MOBS,
+  ROBLOX_ONLY_STEPS,
   samplePlatform,
 } from "@/common/util";
 import { APP_EVENTS, APP_EVENTS_RESPONSE } from "@/common/types";
@@ -58,7 +60,7 @@ async function saveActions(
   const { error } = await invokeOk(
     handler,
     APP_EVENTS.UPDATE_GAMES_SETTINGS,
-    { settings: { actions, overlay: games.overlay } },
+    { settings: { actions, overlay: games.overlay, looks: games.looks } },
     APP_EVENTS_RESPONSE.UPDATE_GAMES_SETTINGS,
   );
   // Also after a failed save: the window shows what main holds
@@ -69,8 +71,13 @@ async function saveActions(
 // What would run nothing: an id the edition's lists don't have, or one of the
 // Tokio mod's steps on Bedrock
 function stepProblem({ edition, steps }: GameAction): string | undefined {
+  // A0 guard: Roblox games and their steps aren't offered through MCP yet
+  if (isRobloxGame(edition)) return "Roblox games can't be set up here yet.";
   const { mobs, items } = MINECRAFT_NAMES[edition];
   for (const step of steps) {
+    if (ROBLOX_ONLY_STEPS.includes(step.type)) {
+      return `The ${step.type} step is a Roblox game's, not Minecraft's.`;
+    }
     if (
       (step.type === "spawn" || step.type === "morph") &&
       !Object.hasOwn(mobs, step.mob)

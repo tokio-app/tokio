@@ -16,6 +16,7 @@ const row = (
   patch: Partial<GameOverlayRow> = {},
 ): GameOverlayRow => ({
   id,
+  game: "minecraft",
   pictures: [],
   event: "Any gift",
   withText: false,
