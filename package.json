@@ -1,7 +1,7 @@
 {
   "name": "tokio",
   "version": "0.3.0-beta.1",
-  "description": "Make your TikTok LIVE react to chat, gifts, likes and more",
+  "description": "Make your live stream react to chat, gifts, likes and more",
   "main": "./out/main/index.js",
   "type": "module",
   "author": "Akuqt",

@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 const root = resolve(import.meta.dirname, "../..");
 
 const INTRO =
-  "Make your TikTok LIVE react to chat, gifts, likes and more: text-to-speech, music requests, sound alerts and overlays.";
+  "Make your live stream react to chat, gifts, likes and more: text-to-speech, music requests, sound alerts and overlays.";
 
 /**
  * Release note sections in order. Each pull request goes to the first section
