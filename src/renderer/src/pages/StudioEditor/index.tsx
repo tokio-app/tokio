@@ -373,12 +373,13 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     () =>
       games && {
         look: games.overlay,
+        // The stream frames /games/minecraft/, so only Minecraft's rows
         rows: gameOverlayRows(games, {
           gifts: giftChoices,
           emotes,
           mediaURL: getPicturePreviewURL,
           language,
-        }),
+        }).filter((row) => row.game === "minecraft"),
       },
     [games, giftChoices, emotes, language],
   );
