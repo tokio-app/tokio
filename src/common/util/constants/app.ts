@@ -24,12 +24,12 @@ export const ROBLOX_DEV_API_URL = "https://api-dev.ialfaro.me/v1";
 
 // Each Roblox game's place, in Tokio's universe and its dev copy, which the
 // heartbeat's place names and the game's link opens.
-// shortcut: place ids are 0 until the Tokio universe exists, fill them in before release
+// shortcut: prod place ids are 0 until the Tokio universe exists, fill them in before release
 export const ROBLOX_PLACE_IDS: Record<
   RobloxGame,
   { prod: number; dev: number }
 > = {
-  runner: { prod: 0, dev: 0 },
+  runner: { prod: 0, dev: 123909966703038 },
 };
 
 // Where a Roblox game opens, to join it
