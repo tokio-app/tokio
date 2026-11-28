@@ -90,10 +90,10 @@ const connect = (account?: RobloxAccount, saved?: boolean) => {
   return { roblox, statuses, store: kept };
 };
 
-const run = (id: string) => ({
+const run = (id: string, text = "hi") => ({
   id,
   action: "a1",
-  steps: [{ type: "message" as const, text: "hi" }],
+  steps: [{ type: "message" as const, text }],
 });
 
 describe("RobloxConnection", () => {
@@ -356,6 +356,47 @@ describe("RobloxConnection", () => {
       expect(r.calls.at(-1)?.auth).toBe(`Bearer ${TOKEN}`);
     });
 
+    it("packs the runs waiting behind a message into it, within 1 KiB, never across a gen", async () => {
+      const { roblox } = connect();
+      roblox.setEnabled(true);
+      const gen = roblox.gen;
+
+      const first = roblox.publish([run("1")], gen);
+      const waiting = [
+        roblox.publish([run("2")], gen),
+        roblox.publish([run("3")], gen),
+        // A Test takes the gen it goes out with
+        roblox.publish([{ ...run("4"), action: "test:4" }]),
+      ];
+      // 932 bytes alone, over 1 KiB with the three before it
+      const big = Array.from({ length: 7 }, (_, i) =>
+        run(`big-${i}`, "x".repeat(60)),
+      );
+      const later = roblox.publish(big, gen);
+      await flush();
+      expect(await first).toEqual({ ok: true });
+
+      await vi.advanceTimersByTimeAsync(PUBLISH_GAP_MS);
+      for (const sent of waiting) expect(await sent).toEqual({ ok: true });
+      await vi.advanceTimersByTimeAsync(PUBLISH_GAP_MS);
+      expect(await later).toEqual({ ok: true });
+
+      expect(r.published()).toEqual([
+        { v: 1, gen, runs: [run("1")] },
+        {
+          v: 1,
+          gen,
+          runs: [run("2"), run("3"), { ...run("4"), action: "test:4" }],
+        },
+        { v: 1, gen, runs: big },
+      ]);
+      for (const body of r.calls
+        .filter((c) => c.path === "/roblox/publish")
+        .map((c) => c.body ?? "")) {
+        expect(Buffer.byteLength(body)).toBeLessThanOrEqual(1024);
+      }
+    });
+
     it("sends nothing while off or unpaired", async () => {
       const { roblox } = connect({ id: "", name: "", key: "" });
       roblox.setEnabled(true);
@@ -497,11 +538,12 @@ describe("RobloxConnection", () => {
 
       const done = roblox.expectResults();
       await vi.advanceTimersByTimeAsync(10_000);
-      expect(r.reads()).toBe(5);
+      // Every 750 ms
+      expect(r.reads()).toBe(13);
       done();
       await vi.advanceTimersByTimeAsync(60_000);
 
-      expect(r.reads()).toBe(5);
+      expect(r.reads()).toBe(13);
     });
   });
 

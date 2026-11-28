@@ -41,12 +41,7 @@ import { unlink } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { MEDIA_MAX_BYTES } from "../alerts";
 import { Service, type ServiceResult } from "../shared";
-import {
-  commandValue,
-  GameCommand,
-  gameCommands,
-  SPAWN_GAP_MS,
-} from "./commands";
+import { commandValue, GameCommand, gameCommands } from "./commands";
 import { MinecraftConnection } from "./minecraft";
 import {
   RobloxConnection,
@@ -694,7 +689,7 @@ export class GamesService extends Service {
 
   // Sends one run at a time, RUN_GAP_MS after the last one was answered,
   // until the backlog is empty. Each action has its own, side by side. A
-  // Roblox game's go a publish at a time, see _publish.
+  // Roblox game's go all at once, as many as fit a message, see _publish.
   private async _pump(id: string, backlog: Batch[]) {
     this._backlogs.set(id, backlog);
     try {
@@ -728,14 +723,16 @@ export class GamesService extends Service {
           this._onError?.(action, { offline: true, message: unreachable });
           break;
         }
-        const stale = () => batch.switches !== this._switches;
         const { edition } = batch;
         if (isRobloxGame(edition)) {
           if (!batch.run) break;
-          if (!(await this._publish(action, batch, batch.run, stale))) break;
-          if (batch.times <= 0) backlog.shift()?.resolve();
+          if (!(await this._publish(action, backlog))) break;
+          while (backlog.length > 0 && backlog[0].times <= 0) {
+            backlog.shift()?.resolve();
+          }
           continue;
         }
+        const stale = () => batch.switches !== this._switches;
         this._onRun?.(action);
         const failed = (await this._send(batch.commands, edition, stale)).find(
           (r) => !r.ok,
@@ -768,50 +765,55 @@ export class GamesService extends Service {
     }
   }
 
-  // Publishes as many of the batch's runs as fit in one message, each with
-  // its own id, then waits as long as they play, in gaps where a pause stops
-  // it. False when the rest of the backlog should drop: Roblox turned
-  // unusable, or Tokio can't reach it (with one notice).
+  // Publishes every waiting run of the action that fits in one message, from
+  // each batch still current, each with its own id, and doesn't wait for them
+  // to play: the kit plays an action's runs in order by itself, so a burst
+  // goes out as it comes. False when the rest of the backlog should drop:
+  // Roblox turned unusable, or Tokio can't reach it (with one notice).
   private async _publish(
     action: GameAction,
-    batch: Batch,
-    run: RobloxRun,
-    stale: () => boolean,
+    backlog: Batch[],
   ): Promise<boolean> {
     const gen = this._roblox.gen;
     const name = action.id.slice(0, ACTION_MAX);
     const runs: RobloxRunMessage[] = [];
-    while (runs.length < batch.times) {
-      const next = [
-        ...runs,
-        { id: this._runId(), action: name, steps: run.steps },
-      ];
-      const bytes = byteLength(robloxMessage(gen, { runs: next }));
-      if (bytes > ROBLOX_MESSAGE_MAX_BYTES) break;
-      runs.splice(0, runs.length, ...next);
+    const taken: [Batch, number][] = [];
+    for (const batch of backlog) {
+      const current =
+        batch.switches === this._switches && batch.edition === action.edition;
+      if (!current || !batch.run) break;
+      let count = 0;
+      while (count < batch.times) {
+        const run = { id: this._runId(), action: name, steps: batch.run.steps };
+        const bytes = byteLength(robloxMessage(gen, { runs: [...runs, run] }));
+        if (bytes > ROBLOX_MESSAGE_MAX_BYTES) break;
+        runs.push(run);
+        count++;
+      }
+      if (count > 0) taken.push([batch, count]);
+      if (count < batch.times) break;
     }
     if (runs.length === 0) {
+      // The first run alone is too big for one message
       this._onError?.(action, {
         offline: false,
         message: t("main.roblox.tooLarge"),
         key: "main.roblox.tooLarge",
       });
-      batch.times = 0;
+      backlog[0].times = 0;
       return true;
     }
     const sent = await this._roblox.publish(runs, gen);
+    const done = () => {
+      for (const [batch, count] of taken) batch.times -= count;
+    };
     if (sent.ok) {
       for (const { id } of runs) this._track(id, { action: action.id });
       this._onRun?.(action);
-      let left = runs.length * run.ms;
-      while (left > 0 && !stale()) {
-        await delay(Math.min(SPAWN_GAP_MS, left));
-        left -= SPAWN_GAP_MS;
-      }
-      batch.times -= runs.length;
+      done();
       return true;
     }
-    // Dropped by a pause or a switch: the loop drops the batch
+    // Dropped by a pause or a switch: the loop drops the batches
     if (sent.reason === "stopped") return true;
     if (sent.reason === "unusable") return false;
     this._onError?.(action, {
@@ -819,9 +821,9 @@ export class GamesService extends Service {
       message: sent.key ? t(sent.key) : "",
       key: sent.key,
     });
-    // A refused run fails alone; the others go on
+    // A refused message fails alone; the runs after it go on
     if (sent.reason === "rejected") {
-      batch.times -= runs.length;
+      done();
       return true;
     }
     return false;

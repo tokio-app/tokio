@@ -12,6 +12,8 @@ import Logger from "@/logger";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import {
+  byteLength,
+  ROBLOX_MESSAGE_MAX_BYTES,
   ROBLOX_PROTOCOL,
   robloxMessage,
   RobloxRunMessage,
@@ -183,7 +185,7 @@ export class RobloxConnection {
   constructor({
     dev = false,
     pollMs = 10_000,
-    testPollMs = 2000,
+    testPollMs = 750,
     timeoutMs = 10_000,
   }: Options = {}) {
     this._dev = dev;
@@ -569,6 +571,24 @@ export class RobloxConnection {
     entry.resolve(result);
   }
 
+  // The entries a message carries: the first, and the runs waiting behind it
+  // with the same gen, in order, while the message stays within the kit's
+  // bytes. So a burst, or one gift for several actions, goes out at once.
+  private _together(first: Outgoing): Outgoing[] {
+    const gen = first.gen ?? this._gen;
+    const together = [first];
+    let runs = first.runs ?? [];
+    for (const entry of this._outbox.slice(1)) {
+      if (entry.stop || (entry.gen ?? this._gen) !== gen) break;
+      const next = [...runs, ...(entry.runs ?? [])];
+      const bytes = byteLength(robloxMessage(gen, { runs: next }));
+      if (bytes > ROBLOX_MESSAGE_MAX_BYTES) break;
+      together.push(entry);
+      runs = next;
+    }
+    return together;
+  }
+
   // Sends the outbox in order, PUBLISH_GAP_MS apart, waiting out a 429
   private async _drain() {
     if (this._draining) return;
@@ -587,14 +607,17 @@ export class RobloxConnection {
           this._take(entry, { ok: false, reason: "unusable" });
           continue;
         }
+        const sending = entry.stop ? [entry] : this._together(entry);
         const body = entry.stop
           ? robloxMessage(this._gen, { stop: true })
-          : robloxMessage(entry.gen ?? this._gen, { runs: entry.runs ?? [] });
+          : robloxMessage(entry.gen ?? this._gen, {
+              runs: sending.flatMap((sent) => sent.runs ?? []),
+            });
         this._publishedAt = Date.now();
         this._inFlight = entry;
         const result = await this._send(body);
         if (result === "retry") continue;
-        this._take(entry, result);
+        for (const sent of sending) this._take(sent, result);
       }
     } finally {
       this._draining = false;

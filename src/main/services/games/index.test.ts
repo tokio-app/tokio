@@ -1592,7 +1592,7 @@ describe("GamesService with Roblox", () => {
     expect(onRun).toHaveBeenCalledExactlyOnceWith(runner());
   });
 
-  it("packs a burst's runs into messages of at most 1 KiB, waiting as long as they play", async () => {
+  it("packs a burst's runs into messages of at most 1 KiB, without waiting for them to play", async () => {
     vi.useFakeTimers();
     const roblox = fakeRoblox();
     const games = new GamesService(fakeMinecraft("off"), roblox);
@@ -1615,10 +1615,8 @@ describe("GamesService with Roblox", () => {
     expect(first.length).toBeLessThan(30);
     expect(bytes).toBeLessThanOrEqual(1024);
 
-    // Each run plays its two gaps between the three walls
-    await vi.advanceTimersByTimeAsync(first.length * 2 * SPAWN_GAP_MS - 1);
-    expect(roblox.published).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(1 + RUN_GAP_MS);
+    // The next message follows the first's answer, not the walls' gaps
+    await vi.advanceTimersByTimeAsync(RUN_GAP_MS);
     expect(roblox.published).toHaveLength(2);
 
     await vi.advanceTimersByTimeAsync(60_000);
@@ -1629,22 +1627,52 @@ describe("GamesService with Roblox", () => {
     expect(onRun).toHaveBeenCalledTimes(roblox.published.length);
   });
 
-  it("stops waiting out a run's length on a pause", async () => {
+  it("sends the events that came while a message was out in the next one", async () => {
     vi.useFakeTimers();
     const roblox = fakeRoblox();
+    let answer = (_: PublishResult) => {};
+    roblox.answer = () => new Promise((resolve) => (answer = resolve));
     const games = new GamesService(fakeMinecraft("off"), roblox);
-    const spawns = runner({
-      trigger: trigger(TOKIO_EVENTS.GIFT, { every_gift: true }),
-      steps: [{ type: "spawn", mob: "Wall", amount: 100, name: "" }],
-    });
 
-    const handled = games.handle(TOKIO_EVENTS.GIFT, gift(30), {
-      actions: [spawns],
-    });
-    await vi.advanceTimersByTimeAsync(SPAWN_GAP_MS * 3);
+    const handled = [
+      games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions: [runner()] }),
+    ];
+    await vi.advanceTimersByTimeAsync(0);
+    for (let i = 0; i < 3; i++) {
+      handled.push(
+        games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions: [runner()] }),
+      );
+    }
+    await vi.advanceTimersByTimeAsync(0);
+    expect(roblox.published.map((runs) => runs.length)).toEqual([1]);
+
+    roblox.answer = async () => ({ ok: true });
+    answer({ ok: true });
+    await vi.advanceTimersByTimeAsync(RUN_GAP_MS);
+    await Promise.all(handled);
+
+    expect(roblox.published.map((runs) => runs.length)).toEqual([1, 3]);
+  });
+
+  it("drops the runs not sent yet on a pause", async () => {
+    vi.useFakeTimers();
+    const roblox = fakeRoblox();
+    let answer = (_: PublishResult) => {};
+    roblox.answer = () => new Promise((resolve) => (answer = resolve));
+    const games = new GamesService(fakeMinecraft("off"), roblox);
+
+    const handled = [
+      games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions: [runner()] }),
+    ];
+    await vi.advanceTimersByTimeAsync(0);
+    handled.push(
+      games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions: [runner()] }),
+    );
+    await vi.advanceTimersByTimeAsync(0);
     games.stopRuns();
-    await vi.advanceTimersByTimeAsync(SPAWN_GAP_MS + RUN_GAP_MS);
-    await handled;
+    answer({ ok: true });
+    await vi.advanceTimersByTimeAsync(RUN_GAP_MS);
+    await Promise.all(handled);
 
     expect(roblox.stop).toHaveBeenCalledOnce();
     expect(roblox.published).toHaveLength(1);
@@ -1701,7 +1729,7 @@ describe("GamesService with Roblox", () => {
     });
   });
 
-  it("goes on after a refused run", async () => {
+  it("goes on after a refused message", async () => {
     vi.useFakeTimers();
     const roblox = fakeRoblox();
     let refused = true;
@@ -1716,6 +1744,7 @@ describe("GamesService with Roblox", () => {
     const actions = [runner()];
 
     const first = games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions });
+    await vi.advanceTimersByTimeAsync(0);
     const second = games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions });
     await vi.advanceTimersByTimeAsync(RUN_GAP_MS * 2);
     await Promise.all([first, second]);
