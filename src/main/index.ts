@@ -17,6 +17,7 @@ import { ConnectorService } from "@/services/connector";
 import { ControlsService } from "@/services/controls";
 import { FansService } from "@/services/fans";
 import { GamesService } from "@/services/games";
+import { RobloxConnection } from "@/services/games/roblox";
 import { HistoryService } from "@/services/history";
 import { JSONManagerService } from "@/services/json";
 import { LicensesService } from "@/services/licenses";
@@ -112,7 +113,11 @@ const services: AppServices = {
   timerService: new TimerService(),
   fansService: new FansService(),
   historyService: new HistoryService(),
-  gamesService: new GamesService(),
+  // TOKIO_ROBLOX=dev talks to the dev relay and the games' dev places
+  gamesService: new GamesService(
+    undefined,
+    new RobloxConnection({ dev: process.env.TOKIO_ROBLOX === "dev" }),
+  ),
   studioService: new StudioService(),
   trayService: new TrayService(),
   translationService: new TranslationService(),
