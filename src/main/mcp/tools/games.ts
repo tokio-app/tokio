@@ -291,16 +291,17 @@ export const sections: Sections = {
             {
               models: [...place.models],
               tools: [...place.tools],
-              events: place.events.map(({ id, label }) => ({
+              events: place.events.map(({ id, label, text }) => ({
                 id,
                 label: { en: label.en, es: label.es },
+                text: text !== false,
               })),
             },
           ]),
         ),
       };
     },
-    notes: `roblox.enabled turns on Tokio's own Roblox games (${ROBLOX_GAMES.join(", ")}), all at once and the same for every profile. Tokio reaches them through its relay, once paired with the streamer's Roblox account: the streamer pairs on the app's Games page with the code the game shows, which can't be done from here. unpair_roblox forgets the pairing. status.state is off, unpaired (no player paired), waiting (the player isn't in any of Tokio's games), connected or error; paired is the player's Roblox username, and game the one they're in (null for a place this Tokio doesn't know). A game's actions run only while they're in it. places lists each game's models (a spawn step's mob), tools (a give step's item) and events (an event step's event), once Tokio has read them.`,
+    notes: `roblox.enabled turns on Tokio's own Roblox games (${ROBLOX_GAMES.join(", ")}), all at once and the same for every profile. Tokio reaches them through its relay, once paired with the streamer's Roblox account: the streamer pairs on the app's Games page with the code the game shows, which can't be done from here. unpair_roblox forgets the pairing. status.state is off, unpaired (no player paired), waiting (the player isn't in any of Tokio's games), connected or error; paired is the player's Roblox username, and game the one they're in (null for a place this Tokio doesn't know). A game's actions run only while they're in it. places lists each game's models (a spawn step's mob), tools (a give step's item) and events (an event step's event; text false when it ignores the step's text), once Tokio has read them.`,
   }),
 };
 

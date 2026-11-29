@@ -129,6 +129,7 @@ const PlaceSchema = z.object({
           en: z.string().catch(""),
           es: z.string().catch(""),
         }),
+        text: z.boolean().optional().catch(undefined),
       }),
     )
     .catch([]),

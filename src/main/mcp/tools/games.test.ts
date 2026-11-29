@@ -380,7 +380,10 @@ describe("games MCP tools", () => {
             runner: {
               models: ["Wall"],
               tools: ["Boost"],
-              events: [{ id: "wall", label: { en: "Wall", es: "Muro" } }],
+              // A list that doesn't say takes the text, as the page assumes
+              events: [
+                { id: "wall", label: { en: "Wall", es: "Muro" }, text: true },
+              ],
             },
           },
         },

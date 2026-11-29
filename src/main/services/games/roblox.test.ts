@@ -238,7 +238,11 @@ describe("RobloxConnection", () => {
     });
 
     it("lists each game's models, tools and events", async () => {
-      const events = [{ id: "wall", label: { en: "Wall", es: "Muro" } }];
+      const events = [
+        { id: "wall", label: { en: "Wall", es: "Muro" }, text: true },
+        { id: "slow", label: { en: "Slow", es: "Lento" }, text: false },
+        { id: "old", label: { en: "Old", es: "Viejo" } },
+      ];
       r.on("GET /roblox/places", () =>
         json(200, {
           places: [

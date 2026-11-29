@@ -317,6 +317,39 @@ describe("A Roblox game's page", () => {
     }
   });
 
+  it("offers an event's text only when the game says the event shows it", async () => {
+    const { user } = await load([
+      action("r1", "runner", {
+        steps: [{ type: "event", event: "slow_motion", text: "" }],
+      }),
+    ]);
+    const panel = within(panelElements()[0]);
+    // Before the game lists its events, Tokio can't tell
+    expect(panel.getByRole("textbox", { name: "Event text" })).toBeVisible();
+
+    await roblox({
+      state: "waiting",
+      games: {
+        runner: {
+          ...RUNNER,
+          events: [
+            ...RUNNER.events.map((event) => ({ ...event, text: true })),
+            {
+              id: "slow_motion",
+              label: { en: "Slow motion", es: "Cámara lenta" },
+              text: false,
+            },
+          ],
+        },
+      },
+    });
+    expect(panel.queryByRole("textbox", { name: "Event text" })).toBeNull();
+
+    await user.click(panel.getByRole("combobox", { name: "Event" }));
+    await user.click(inList(panelElements()[0], "Wall ahead")!);
+    expect(panel.getByRole("textbox", { name: "Event text" })).toBeVisible();
+  });
+
   it("takes typed names until the game lists its own, and keeps one it no longer lists", async () => {
     const { user } = await load([
       action("r1", "runner", {

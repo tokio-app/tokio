@@ -1033,15 +1033,18 @@ function RobloxStepFields({
             value={step.event}
             onChange={(event) => onChange({ ...step, event })}
           />
-          <Input
-            ref={textRef}
-            className={styles.name}
-            aria-label={t("games.robloxStep.eventText")}
-            placeholder={t("games.overlay.noText")}
-            value={step.text}
-            onFocus={onFocusText}
-            onChange={(e) => onChange({ ...step, text: e.target.value })}
-          />
+          {/* Only for an event that shows it, when the game says which */}
+          {info?.events.find(({ id }) => id === step.event)?.text !== false && (
+            <Input
+              ref={textRef}
+              className={styles.name}
+              aria-label={t("games.robloxStep.eventText")}
+              placeholder={t("games.overlay.noText")}
+              value={step.text}
+              onFocus={onFocusText}
+              onChange={(e) => onChange({ ...step, text: e.target.value })}
+            />
+          )}
         </>
       );
     // Reset and heal take nothing; Minecraft's steps aren't offered here

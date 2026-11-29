@@ -29,11 +29,11 @@ export const MINECRAFT_CONNECT_COMMANDS: Record<MinecraftEdition, string> = {
 
 // What a Roblox game's place offers its actions, from its tokio-places item
 // (the kit's PROTOCOL.md): names of its models and tools, and its own events
-// with their labels
+// with their labels. text is false for an event that ignores the step's text.
 export type RobloxGameInfo = {
   models: string[];
   tools: string[];
-  events: { id: string; label: { en: string; es: string } }[];
+  events: { id: string; label: { en: string; es: string }; text?: boolean }[];
 };
 
 // Tokio's Roblox connection, through its relay: off, not paired with a
