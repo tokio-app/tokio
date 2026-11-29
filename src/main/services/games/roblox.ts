@@ -62,9 +62,10 @@ type Read = {
 };
 
 type Outgoing = {
-  // A stop, or runs sent with gen: undefined for a Test, which takes the
-  // latest and isn't dropped by a stop
+  // A stop, a hello, or runs sent with gen: undefined for a Test, which takes
+  // the latest and isn't dropped by a stop
   stop?: true;
+  hello?: true;
   runs?: RobloxRunMessage[];
   gen?: number;
   resolve: (result: PublishResult) => void;
@@ -74,6 +75,9 @@ type Outgoing = {
 export const WATCH_MS = 5 * 60_000;
 // The relay takes 10 publishes per 10 s per token
 export const PUBLISH_GAP_MS = 1000;
+// The game shows the player Tokio is connected while messages come: a read
+// that finds them says hello if nothing went out for this long
+export const HELLO_MS = 60_000;
 // A read older than this is read again before a run, see settled
 export const FRESH_MS = 3000;
 // Passing failures in a row before Tokio says it can't reach Roblox
@@ -137,7 +141,9 @@ const PlacesSchema = z.object({
 /**
  * Tokio's Roblox games, through Tokio's relay (tokio-app/api's API.md): runs
  * go out as published messages, and the kit's heartbeat says where the
- * paired player is and how Tests went.
+ * paired player is and how Tests went. While Tokio reads the heartbeat and
+ * finds the player, a hello at least once a minute lets the game show it's
+ * connected.
  *
  * Statuses: off while disabled; unpaired with no player; waiting until the
  * heartbeat says the player is in one of the games, and when it says they
@@ -504,10 +510,12 @@ export class RobloxConnection {
       return this._failed("the heartbeat couldn't be read");
     }
     this._failures = 0;
-    this._set({
-      state: "connected",
-      place: this._gameOf(heartbeat.data.place),
-    });
+    const place = this._gameOf(heartbeat.data.place);
+    // Just joined, or in another of the games: a new server, so hello now
+    const found =
+      this._read.state !== "connected" || this._read.place !== place;
+    this._set({ state: "connected", place });
+    if (found || Date.now() - this._publishedAt >= HELLO_MS) this._hello();
     if (heartbeat.data.results.length > 0) {
       this._onResults?.(heartbeat.data.results);
     }
@@ -561,6 +569,13 @@ export class RobloxConnection {
     })();
   }
 
+  // Anything waiting to go out says it already
+  private _hello() {
+    if (this._outbox.length > 0) return;
+    this._outbox.push({ hello: true, resolve: () => {} });
+    void this._drain();
+  }
+
   private _stale(entry: Outgoing) {
     return entry.gen !== undefined && entry.gen < this._gen;
   }
@@ -579,7 +594,7 @@ export class RobloxConnection {
     const together = [first];
     let runs = first.runs ?? [];
     for (const entry of this._outbox.slice(1)) {
-      if (entry.stop || (entry.gen ?? this._gen) !== gen) break;
+      if (!entry.runs || (entry.gen ?? this._gen) !== gen) break;
       const next = [...runs, ...(entry.runs ?? [])];
       const bytes = byteLength(robloxMessage(gen, { runs: next }));
       if (bytes > ROBLOX_MESSAGE_MAX_BYTES) break;
@@ -607,12 +622,15 @@ export class RobloxConnection {
           this._take(entry, { ok: false, reason: "unusable" });
           continue;
         }
-        const sending = entry.stop ? [entry] : this._together(entry);
-        const body = entry.stop
-          ? robloxMessage(this._gen, { stop: true })
-          : robloxMessage(entry.gen ?? this._gen, {
+        const sending = entry.runs ? this._together(entry) : [entry];
+        const body = entry.runs
+          ? robloxMessage(entry.gen ?? this._gen, {
               runs: sending.flatMap((sent) => sent.runs ?? []),
-            });
+            })
+          : robloxMessage(
+              this._gen,
+              entry.stop ? { stop: true } : { hello: true },
+            );
         this._publishedAt = Date.now();
         this._inFlight = entry;
         const result = await this._send(body);

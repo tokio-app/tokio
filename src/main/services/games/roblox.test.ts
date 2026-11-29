@@ -3,7 +3,13 @@ import type { RobloxStatus } from "@/common/types";
 import { ROBLOX_API_URL, ROBLOX_PLACE_IDS } from "@/common/util";
 import Logger from "@/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FRESH_MS, PUBLISH_GAP_MS, RobloxConnection, WATCH_MS } from "./roblox";
+import {
+  FRESH_MS,
+  HELLO_MS,
+  PUBLISH_GAP_MS,
+  RobloxConnection,
+  WATCH_MS,
+} from "./roblox";
 import {
   cutBytes,
   ROBLOX_NAME_MAX_BYTES,
@@ -330,6 +336,49 @@ describe("RobloxConnection", () => {
       await flush();
 
       expect(roblox.status.state).toBe("off");
+    });
+  });
+
+  describe("hello", () => {
+    it("says hello when it finds the player, after a quiet minute, and when they come back", async () => {
+      const { roblox } = connect();
+      roblox.setEnabled(true);
+      r.inGame();
+      roblox.setLive(true);
+      await flush();
+      const hello = { v: 1, gen: roblox.gen, hello: true };
+      expect(r.published()).toEqual([hello]);
+
+      await vi.advanceTimersByTimeAsync(HELLO_MS - 10_000);
+      expect(r.published()).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(r.published()).toEqual([hello, hello]);
+
+      r.left();
+      await vi.advanceTimersByTimeAsync(10_000);
+      r.inGame();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(r.published()).toEqual([hello, hello, hello]);
+    });
+
+    it("says none while other messages go out, or while it isn't reading", async () => {
+      const { roblox } = connect();
+      roblox.setEnabled(true);
+      r.inGame();
+      roblox.setLive(true);
+      await flush();
+      await vi.advanceTimersByTimeAsync(30_000);
+      await roblox.publish([run("1")], roblox.gen);
+      const hellos = () => r.published().map((m) => m.hello === true);
+
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(hellos()).toEqual([true, false]);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(hellos()).toEqual([true, false, true]);
+
+      roblox.setLive(false);
+      await vi.advanceTimersByTimeAsync(5 * HELLO_MS);
+      expect(hellos()).toHaveLength(3);
     });
   });
 
@@ -685,7 +734,9 @@ describe("RobloxConnection", () => {
     roblox.setLive(true);
     await flush();
     r.on("POST /roblox/publish", () => json(502, { error: "upstream" }));
-    await roblox.publish([run("1")], roblox.gen);
+    const failed = roblox.publish([run("1")], roblox.gen);
+    await vi.advanceTimersByTimeAsync(PUBLISH_GAP_MS); // behind the hello
+    await failed;
     r.on("GET /roblox/heartbeat", () => json(500, { error: "internal" }));
     await vi.advanceTimersByTimeAsync(30_000);
     await roblox.pair("ABC234");

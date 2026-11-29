@@ -37,7 +37,7 @@ export type RobloxRunMessage = {
 // A message as the relay publishes it
 export const robloxMessage = (
   gen: number,
-  body: { runs: RobloxRunMessage[] } | { stop: true },
+  body: { runs: RobloxRunMessage[] } | { stop: true } | { hello: true },
 ) => JSON.stringify({ v: ROBLOX_PROTOCOL, gen, ...body });
 
 export const byteLength = (text: string) => Buffer.byteLength(text, "utf8");
