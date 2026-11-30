@@ -6,11 +6,13 @@ import {
   EntityMetadata,
   GameAction,
   GamesSettingsSchema,
+  isRecord,
   MediaFile,
   OverlayMetadata,
   Profile,
   ProfileSchema,
   RemoteSettingsSchema,
+  RobloxAccount,
   SavedEmote,
   ShortcutsSchema,
   StoreSchema,
@@ -373,8 +375,31 @@ export class StoreManagerService extends Service {
       ...this._twitchAccount(clonedSettings),
       key: "",
     };
+    // Nor the Roblox relay's token: a window that had it could pair as us
+    clonedSettings.accounts.roblox = {
+      ...this._robloxAccount(clonedSettings),
+      key: "",
+    };
 
     return clonedSettings;
+  }
+
+  // The Roblox player the relay paired this install with, its token
+  // decrypted. Main only (GamesService).
+  public getRobloxAccount(): RobloxAccount {
+    this._ensureInitialized();
+    return this._robloxAccount(this._storeData!.settings);
+  }
+
+  // Each pairing and unpairing, the token encrypted. Never logged.
+  public async updateRobloxAccount(account: RobloxAccount): Promise<boolean> {
+    this._ensureInitialized();
+    const { key } = await this._encryptProviderKey({
+      name: "roblox",
+      key: account.key,
+    });
+    this._storeData!.settings.accounts.roblox = { ...account, key };
+    return this._queueSave();
   }
 
   // The Twitch account signed in to, its token decrypted
@@ -592,7 +617,12 @@ export class StoreManagerService extends Service {
   // bad value would make every later save fail.
   public async updateGamesSettings(settings: unknown): Promise<boolean> {
     this._ensureInitialized();
-    const games = GamesSettingsSchema.parse(settings);
+    // A partial (SET_GAMES_SETTINGS) keeps the games it doesn't name
+    const games = GamesSettingsSchema.parse(
+      isRecord(settings)
+        ? { ...this._storeData!.settings.games, ...settings }
+        : settings,
+    );
     this._storeData!.settings.games = games;
     return this._queueSave();
   }
@@ -1489,6 +1519,7 @@ export class StoreManagerService extends Service {
         settings.activeConnProvider,
         settings.activeTTSProvider,
         settings.accounts.twitch,
+        settings.accounts.roblox,
       ]
         .map((p) => p.key)
         .filter(isEncrypted),
@@ -1534,5 +1565,14 @@ export class StoreManagerService extends Service {
     return decrypted
       ? { id, login, key: decrypted }
       : { id: "", login: "", key: "" };
+  }
+
+  // A token that couldn't be decrypted reads as unpaired
+  private _robloxAccount(settings: AppSettings): RobloxAccount {
+    const { id, name, key } = settings.accounts.roblox;
+    const decrypted = this._withKey({ name: "roblox", key }).key;
+    return decrypted
+      ? { id, name, key: decrypted }
+      : { id: "", name: "", key: "" };
   }
 }

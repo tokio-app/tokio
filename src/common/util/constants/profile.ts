@@ -123,5 +123,6 @@ export const defaultProfile: Profile = {
   games: {
     actions: [],
     overlay: GamesOverlaySchema.parse({}),
+    looks: {},
   },
 };

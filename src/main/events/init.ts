@@ -36,6 +36,7 @@ import {
   TIMER_PATH,
   timerTriggers,
   FAKE_LIVE,
+  isRobloxGame,
 } from "@/common/util";
 import config from "@/config";
 import { globalShortcut, systemPreferences } from "electron";
@@ -860,7 +861,10 @@ const registerGames = (handler: AppHandlerVariables) => {
     });
   });
   // Logged once per notice, as they can repeat on every event
-  games.onError((action, { offline, full, message, key }) => {
+  games.onError((action, { offline, full, message, key, params }) => {
+    const roblox = isRobloxGame(action.edition)
+      ? t(`roblox.games.${action.edition}.name`)
+      : undefined;
     const label = t(ALERT_TRIGGER_LABELS[action.trigger.type]);
     // Logs stay English
     const logged = translate(
@@ -878,6 +882,20 @@ const registerGames = (handler: AppHandlerVariables) => {
       ) {
         Logger.warn(
           `<Games> The ${logged} action has ${MAX_BACKLOG} runs waiting, new ones are skipped.`,
+          paths.files.logs.games,
+        );
+      }
+    } else if (offline && isRobloxGame(action.edition)) {
+      if (
+        notifier.warn(
+          "games",
+          FEEDBACK_CODES.GAME_NOT_CONNECTED,
+          t("main.init.robloxNotConnected", { game: roblox ?? "", label }),
+          { key: `game:${action.edition}:offline`, windowMs: 60_000 },
+        )
+      ) {
+        Logger.warn(
+          `<Games> The ${logged} action didn't run, the player isn't in the ${action.edition} game.`,
           paths.files.logs.games,
         );
       }
@@ -907,18 +925,32 @@ const registerGames = (handler: AppHandlerVariables) => {
       notifier.warn(
         "games",
         FEEDBACK_CODES.GAME_COMMAND_FAILED,
-        t("main.init.gameCommandFailed", { label, message }),
+        roblox
+          ? t("main.init.robloxStepFailed", { label, game: roblox, message })
+          : t("main.init.gameCommandFailed", { label, message }),
         { key: `game:${action.id}`, windowMs: REPEAT_NOTICE_MS },
       )
     ) {
       Logger.warn(
-        `<Games> A command of the ${logged} action failed -- ${key ? translate(DEFAULT_LANGUAGE, key) : message}`,
+        `<Games> A ${roblox ? "step" : "command"} of the ${logged} action failed -- ${key ? translate(DEFAULT_LANGUAGE, key, params) : message}`,
         paths.files.logs.games,
       );
     }
   });
-  // Gift streaks' ends may be missed
-  conn.on(TOKIO_EVENTS.DISCONNECTED, () => games.clear());
+  // Gift streaks' ends may be missed. Roblox's heartbeat is read only during
+  // a LIVE session.
+  conn.on(TOKIO_EVENTS.CONNECTED, () => games.setLive(true));
+  conn.on(TOKIO_EVENTS.DISCONNECTED, () => {
+    games.clear();
+    games.setLive(false);
+  });
+  games.onRobloxUnpaired(() =>
+    notifier.warn(
+      "games",
+      FEEDBACK_CODES.ROBLOX_UNPAIRED,
+      t("main.roblox.relayUnpaired", { games: t("nav.games") }),
+    ),
+  );
 
   games.onRun((action) => sendGamesRun(handler, action.id));
   handler.serverService.onConnect((id) => {
@@ -1428,6 +1460,7 @@ const startApp = async (handler: AppHandlerVariables) => {
     );
   }
   timerService.initialize({ store: storeManagerService });
+  gamesService.initialize({ store: storeManagerService });
   fansService.initialize({
     json: jsonManagerService,
     folder: pathManagerService.folders.fansFolder,

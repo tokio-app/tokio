@@ -69,6 +69,7 @@ import type { TTSService } from "@/services/tts";
 import { TTSRequestError } from "@/services/tts/common";
 import type { UpdaterService } from "@/services/updater";
 import { app, globalShortcut, systemPreferences } from "@test/electron";
+import { gamesStatus } from "@test/games";
 import { createHandler, eventSource } from "@test/handler";
 import {
   afterEach,
@@ -446,6 +447,11 @@ function setup() {
     handle: vi.fn(async (..._args: Parameters<GamesService["handle"]>) => {}),
     skip: vi.fn((..._args: Parameters<GamesService["skip"]>) => {}),
     clear: vi.fn(),
+    initialize: vi.fn((..._args: Parameters<GamesService["initialize"]>) => {}),
+    setLive: vi.fn((_live: boolean) => {}),
+    onRobloxUnpaired: vi.fn(
+      (..._args: Parameters<GamesService["onRobloxUnpaired"]>) => {},
+    ),
   };
   const yamlManagerService = { setLogFile: vi.fn() };
   const studioService = new StudioService();
@@ -978,9 +984,90 @@ describe("init events", () => {
       expect(s.gamesService.clear).toHaveBeenCalledOnce();
     });
 
+    it("reads Roblox's heartbeat only during a LIVE session", async () => {
+      const s = await live();
+
+      s.conn.emit(TOKIO_EVENTS.CONNECTED, undefined);
+      s.conn.emit(TOKIO_EVENTS.DISCONNECTED, undefined);
+
+      expect(s.gamesService.setLive.mock.calls).toEqual([[true], [false]]);
+    });
+
+    it("warns when the relay forgot the Roblox pairing", async () => {
+      const s = await live();
+
+      s.gamesService.onRobloxUnpaired.mock.calls[0][0]();
+
+      expect(s.h.notices).toEqual([
+        expect.objectContaining({
+          level: "warning",
+          source: "games",
+          code: FEEDBACK_CODES.ROBLOX_UNPAIRED,
+          message: "Roblox unpaired Tokio. Pair it again on Games.",
+        }),
+      ]);
+    });
+
+    it("warns at most once a minute that the player isn't in a Roblox game, per game", async () => {
+      const s = await live();
+      const fail = s.gamesService.onError.mock.calls[0][0];
+      vi.useFakeTimers();
+      const runner = { ...action, edition: "runner" as const };
+      const offline = { offline: true, message: "Join the Runner first." };
+
+      fail(runner, offline);
+      fail({ ...runner, id: "action-2" }, offline);
+      fail(action, offline);
+
+      expect(s.h.notices).toEqual([
+        expect.objectContaining({
+          code: FEEDBACK_CODES.GAME_NOT_CONNECTED,
+          message:
+            "You're not in Runner on Roblox, so the Follow action didn't run.",
+        }),
+        expect.objectContaining({ code: FEEDBACK_CODES.GAME_NOT_CONNECTED }),
+      ]);
+      expect(logWarn.mock.calls[0]).toEqual([
+        "<Games> The Follow action didn't run, the player isn't in the runner game.",
+        "games.log",
+      ]);
+    });
+
+    it("names the Roblox game a step failed in, logging the result in English", async () => {
+      const s = await live();
+      setLanguage("es-419");
+      const fail = s.gamesService.onError.mock.calls[0][0];
+
+      fail(
+        { ...action, edition: "runner" },
+        {
+          offline: false,
+          message: "El juego no tiene un modelo llamado Wall.",
+          key: "roblox.result.unknown_model",
+          params: { name: "Wall" },
+        },
+      );
+
+      expect(s.h.notices).toEqual([
+        expect.objectContaining({
+          code: FEEDBACK_CODES.GAME_COMMAND_FAILED,
+          message:
+            "Un paso de la acción “Seguir” falló en Runner: El juego no tiene un modelo llamado Wall.",
+        }),
+      ]);
+      expect(logWarn.mock.calls).toEqual([
+        [
+          "<Games> A step of the Follow action failed -- The game has no model named Wall.",
+          "games.log",
+        ],
+      ]);
+    });
+
     it("pushes each status change with the settings, while the window is open", async () => {
       const s = await live();
-      const status: GamesStatus = { minecraft: { state: "connected" } };
+      const status: GamesStatus = gamesStatus({
+        minecraft: { state: "connected" },
+      });
 
       s.gamesService.onStatus.mock.calls[0][0](status);
       s.h.win.close();
@@ -1167,9 +1254,11 @@ describe("init events", () => {
           expect(gamesSent(s, "tokio:games")).toEqual([
             {
               look: profile.games.overlay,
+              looks: { runner: profile.games.overlay },
               rows: [
                 {
                   id: "action-1",
+                  game: "minecraft",
                   pictures: ["rose.png"],
                   event: "Rose",
                   withText: false,
@@ -4240,6 +4329,13 @@ describe("init events", () => {
         s.storeManagerService.initialize.mock.invocationCallOrder[0],
       ).toBeLessThan(s.gamesService.configure.mock.invocationCallOrder[0]);
       expect(noticesFor(s, FEEDBACK_CODES.GAME_LISTEN_FAILED)).toEqual([]);
+      // Roblox's pairing comes from the store, before it's turned on
+      expect(s.gamesService.initialize).toHaveBeenCalledExactlyOnceWith({
+        store: s.storeManagerService,
+      });
+      expect(
+        s.gamesService.initialize.mock.invocationCallOrder[0],
+      ).toBeLessThan(s.gamesService.configure.mock.invocationCallOrder[0]);
     });
 
     it("warns when it can't listen for Minecraft, keeping the setting", async () => {

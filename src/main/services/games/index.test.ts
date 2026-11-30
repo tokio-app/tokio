@@ -14,12 +14,23 @@ import {
   TOKIO_EVENTS,
 } from "@/common/types";
 import Logger from "@/logger";
+import { gamesSettings, gamesStatus } from "@test/games";
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { RobloxGame } from "@/common/schemas";
+import type { RobloxStatus } from "@/common/types";
 import { SPAWN_GAP_MS } from "./commands";
-import { GamesService, MAX_BACKLOG, RUN_GAP_MS } from "./index";
+import {
+  GamesService,
+  MAX_BACKLOG,
+  RUN_GAP_MS,
+  TEST_FIRST_READ_MS,
+  TEST_WAIT_MS,
+} from "./index";
+import type { PublishResult, RobloxResult } from "./roblox";
+import { RobloxRunMessage } from "./roblox-steps";
 
 // Stands in for the game's WebSocket: records the commands, answers each
 // with `answer`. Connected, it's the edition's game.
@@ -127,7 +138,9 @@ describe("GamesService", () => {
     const minecraft = fakeMinecraft("off");
     const games = service(minecraft);
     expect(minecraft.setEnabled).not.toHaveBeenCalled();
-    expect(await games.configure({ minecraft: { enabled: true } })).toBe(true);
+    expect(await games.configure(gamesSettings({ minecraft: true }))).toBe(
+      true,
+    );
     expect(minecraft.setEnabled).toHaveBeenCalledWith(true);
   });
 
@@ -149,13 +162,13 @@ describe("GamesService", () => {
     );
 
     expect(listener.mock.calls).toEqual([
-      [{ minecraft: { state: "waiting" } }],
-      [{ minecraft: { state: "connected", edition: "bedrock" } }],
-      [{ minecraft: { state: "connected", edition: "java" } }],
+      [gamesStatus({ minecraft: { state: "waiting" } })],
+      [gamesStatus({ minecraft: { state: "connected", edition: "bedrock" } })],
+      [gamesStatus({ minecraft: { state: "connected", edition: "java" } })],
       [
-        {
+        gamesStatus({
           minecraft: { state: "error", error: "El puerto 37892 está en uso." },
-        },
+        }),
       ],
     ]);
     expect(debug.mock.calls).toEqual([
@@ -169,9 +182,11 @@ describe("GamesService", () => {
         "games.log",
       ],
     ]);
-    expect(games.status()).toEqual({
-      minecraft: { state: "error", error: "El puerto 37892 está en uso." },
-    });
+    expect(games.status()).toEqual(
+      gamesStatus({
+        minecraft: { state: "error", error: "El puerto 37892 está en uso." },
+      }),
+    );
   });
 
   describe("handle", () => {
@@ -1399,3 +1414,489 @@ function profileGames(actions: Record<string, GameAction>) {
     actions: Object.entries(actions).map(([id, a]) => ({ ...a, id })),
   };
 }
+
+// Stands in for Tokio's relay: records each publish, answers with `answer`.
+// Connected, the player is in place.
+const fakeRoblox = (
+  state: RobloxStatus["state"] = "connected",
+  place: RobloxGame | null = "runner",
+) => {
+  let listener: ((status: RobloxStatus, cause?: string) => void) | undefined;
+  let results: ((results: RobloxResult[]) => void) | undefined;
+  const fake = {
+    status: (state === "connected"
+      ? { state, place, paired: { name: "ana" }, games: {} }
+      : { state, games: {} }) as RobloxStatus,
+    gen: 1,
+    published: [] as RobloxRunMessage[][],
+    answer: async (): Promise<PublishResult> => ({ ok: true }),
+    onStatus: (l: (status: RobloxStatus, cause?: string) => void) =>
+      (listener = l),
+    onResults: (l: (results: RobloxResult[]) => void) => (results = l),
+    onUnpaired: vi.fn(),
+    setLogFile: vi.fn(),
+    setStore: vi.fn(),
+    setEnabled: vi.fn(),
+    setLive: vi.fn(),
+    watch: vi.fn(),
+    expectResults: vi.fn(() => () => {}),
+    settled: vi.fn(async (_game?: RobloxGame) => {}),
+    refresh: vi.fn(async () => {}),
+    publish: vi.fn(async (runs: RobloxRunMessage[], _gen?: number) => {
+      fake.published.push(runs);
+      return fake.answer();
+    }),
+    stop: vi.fn(() => {
+      fake.gen++;
+    }),
+    pair: vi.fn(),
+    unpair: vi.fn(),
+    set: (status: RobloxStatus) => {
+      fake.status = status;
+      listener?.(status);
+    },
+    results: (list: RobloxResult[]) => results?.(list),
+  };
+  return fake;
+};
+
+const runner = (overrides: Partial<GameAction> = {}): GameAction =>
+  action({
+    id: "runner-1",
+    edition: "runner",
+    steps: [{ type: "message", text: "Thanks {username}" }],
+    ...overrides,
+  });
+
+const likes = (likeCount: number) => ({ user, likeCount, totalLikes: 0 });
+
+describe("GamesService with Roblox", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("turns Roblox on without waiting for it, Minecraft's listen deciding", async () => {
+    const minecraft = fakeMinecraft("off");
+    minecraft.setEnabled.mockResolvedValue(false);
+    const roblox = fakeRoblox("off");
+    const games = new GamesService(minecraft, roblox);
+
+    expect(
+      await games.configure(gamesSettings({ minecraft: true, roblox: true })),
+    ).toBe(false);
+    expect(roblox.setEnabled).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it("pushes and logs Roblox's status changes", () => {
+    const debug = vi.spyOn(Logger, "debug");
+    const roblox = fakeRoblox("off");
+    const games = new GamesService(fakeMinecraft("off"), roblox);
+    games.setLogFile("games.log");
+    const listener = vi.fn();
+    games.onStatus(listener);
+
+    roblox.set({ state: "connected", place: "runner", games: {} });
+
+    expect(listener).toHaveBeenCalledExactlyOnceWith(
+      gamesStatus({
+        roblox: { state: "connected", place: "runner", games: {} },
+      }),
+    );
+    expect(debug).toHaveBeenCalledWith(
+      "<Games> Roblox is connected (runner).",
+      "games.log",
+    );
+    expect(roblox.setLogFile).toHaveBeenCalledWith("games.log");
+  });
+
+  it("keeps Minecraft quiet while it's off and Roblox is on, counting no likes for it", async () => {
+    const minecraft = fakeMinecraft("off");
+    const roblox = fakeRoblox();
+    const games = new GamesService(minecraft, roblox);
+    const onError = vi.fn();
+    games.onError(onError);
+    const like = trigger(TOKIO_EVENTS.LIKE);
+    const actions = [
+      action({ trigger: like, likes_every: 10, steps: [say("say like")] }),
+      runner({ trigger: like, likes_every: 10 }),
+    ];
+
+    await games.handle(TOKIO_EVENTS.LIKE, likes(15), { actions });
+    minecraft.set({ state: "connected", edition: "bedrock" });
+    await games.handle(TOKIO_EVENTS.LIKE, likes(5), { actions });
+
+    // Roblox's counted 15 then 5: twice. Minecraft's only the last 5.
+    expect(roblox.published).toHaveLength(2);
+    expect(minecraft.sent).toEqual([]);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("behaves as before for Minecraft-only users: nothing counts while Minecraft is off", async () => {
+    const minecraft = fakeMinecraft("off");
+    const roblox = fakeRoblox("off");
+    const games = new GamesService(minecraft, roblox);
+    const every = action({
+      trigger: trigger(TOKIO_EVENTS.GIFT, { every_gift: true }),
+      steps: [say("{count}")],
+    });
+
+    await games.handle(TOKIO_EVENTS.GIFT, gift(2), { actions: [every] });
+    minecraft.set({ state: "connected", edition: "bedrock" });
+    await games.handle(TOKIO_EVENTS.GIFT, gift(3), { actions: [every] });
+
+    // The streak's first 2 weren't counted while off, so 3 runs, not 1
+    expect(minecraft.sent).toEqual(["3", "3", "3"]);
+    expect(roblox.publish).not.toHaveBeenCalled();
+    expect(roblox.settled).not.toHaveBeenCalled();
+  });
+
+  it("runs a Runner action only while the player is in the Runner", async () => {
+    const roblox = fakeRoblox("connected", null);
+    const games = new GamesService(fakeMinecraft("off"), roblox);
+    const onError = vi.fn();
+    games.onError(onError);
+
+    await games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions: [runner()] });
+
+    expect(roblox.settled).toHaveBeenCalledWith("runner");
+    expect(roblox.publish).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledExactlyOnceWith(runner(), {
+      offline: true,
+      message: "Join Runner on Roblox first.",
+    });
+  });
+
+  it("drops a Roblox action quietly while Roblox is off or unpaired", async () => {
+    const roblox = fakeRoblox("unpaired");
+    const games = new GamesService(fakeMinecraft(), roblox);
+    const onError = vi.fn();
+    games.onError(onError);
+
+    await games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions: [runner()] });
+
+    expect(roblox.publish).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("publishes the runs filled, with its action and the gen", async () => {
+    const roblox = fakeRoblox();
+    const games = new GamesService(fakeMinecraft("off"), roblox);
+    const onRun = vi.fn();
+    games.onRun(onRun);
+
+    await games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions: [runner()] });
+
+    expect(roblox.publish).toHaveBeenCalledExactlyOnceWith(
+      [
+        {
+          id: expect.any(String),
+          action: "runner-1",
+          steps: [{ type: "message", text: "Thanks Viewer" }],
+        },
+      ],
+      1,
+    );
+    expect(onRun).toHaveBeenCalledExactlyOnceWith(runner());
+  });
+
+  it("packs a burst's runs into messages of at most 1 KiB, without waiting for them to play", async () => {
+    vi.useFakeTimers();
+    const roblox = fakeRoblox();
+    const games = new GamesService(fakeMinecraft("off"), roblox);
+    const onRun = vi.fn();
+    games.onRun(onRun);
+    const spawns = runner({
+      trigger: trigger(TOKIO_EVENTS.GIFT, { every_gift: true }),
+      steps: [{ type: "spawn", mob: "Wall", amount: 3, name: "{username}" }],
+    });
+
+    const handled = games.handle(TOKIO_EVENTS.GIFT, gift(30), {
+      actions: [spawns],
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    const [first] = roblox.published;
+    const bytes = Buffer.byteLength(
+      JSON.stringify({ v: 1, gen: 1, runs: first }),
+    );
+    expect(first.length).toBeGreaterThan(1);
+    expect(first.length).toBeLessThan(30);
+    expect(bytes).toBeLessThanOrEqual(1024);
+
+    // The next message follows the first's answer, not the walls' gaps
+    await vi.advanceTimersByTimeAsync(RUN_GAP_MS);
+    expect(roblox.published).toHaveLength(2);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    await handled;
+    const runs = roblox.published.flat();
+    expect(runs).toHaveLength(30);
+    expect(new Set(runs.map((run) => run.id)).size).toBe(30);
+    expect(onRun).toHaveBeenCalledTimes(roblox.published.length);
+  });
+
+  it("sends the events that came while a message was out in the next one", async () => {
+    vi.useFakeTimers();
+    const roblox = fakeRoblox();
+    let answer = (_: PublishResult) => {};
+    roblox.answer = () => new Promise((resolve) => (answer = resolve));
+    const games = new GamesService(fakeMinecraft("off"), roblox);
+
+    const handled = [
+      games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions: [runner()] }),
+    ];
+    await vi.advanceTimersByTimeAsync(0);
+    for (let i = 0; i < 3; i++) {
+      handled.push(
+        games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions: [runner()] }),
+      );
+    }
+    await vi.advanceTimersByTimeAsync(0);
+    expect(roblox.published.map((runs) => runs.length)).toEqual([1]);
+
+    roblox.answer = async () => ({ ok: true });
+    answer({ ok: true });
+    await vi.advanceTimersByTimeAsync(RUN_GAP_MS);
+    await Promise.all(handled);
+
+    expect(roblox.published.map((runs) => runs.length)).toEqual([1, 3]);
+  });
+
+  it("drops the runs not sent yet on a pause", async () => {
+    vi.useFakeTimers();
+    const roblox = fakeRoblox();
+    let answer = (_: PublishResult) => {};
+    roblox.answer = () => new Promise((resolve) => (answer = resolve));
+    const games = new GamesService(fakeMinecraft("off"), roblox);
+
+    const handled = [
+      games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions: [runner()] }),
+    ];
+    await vi.advanceTimersByTimeAsync(0);
+    handled.push(
+      games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions: [runner()] }),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    games.stopRuns();
+    answer({ ok: true });
+    await vi.advanceTimersByTimeAsync(RUN_GAP_MS);
+    await Promise.all(handled);
+
+    expect(roblox.stop).toHaveBeenCalledOnce();
+    expect(roblox.published).toHaveLength(1);
+  });
+
+  it("fails a run too big for one message with Tokio's own message", async () => {
+    const roblox = fakeRoblox();
+    const games = new GamesService(fakeMinecraft("off"), roblox);
+    const onError = vi.fn();
+    games.onError(onError);
+    const long = runner({
+      steps: Array.from({ length: 6 }, () => ({
+        type: "message" as const,
+        text: "x".repeat(200),
+      })),
+    });
+
+    await games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions: [long] });
+
+    expect(roblox.publish).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledExactlyOnceWith(long, {
+      offline: false,
+      message: "Its texts are too long for Roblox.",
+      key: "main.roblox.tooLarge",
+    });
+  });
+
+  it("lights no row for a failed publish, and stops the backlog with one notice", async () => {
+    vi.useFakeTimers();
+    const roblox = fakeRoblox();
+    roblox.answer = async () => ({
+      ok: false,
+      reason: "failed",
+      key: "main.roblox.unreachable",
+    });
+    const games = new GamesService(fakeMinecraft("off"), roblox);
+    const onRun = vi.fn();
+    const onError = vi.fn();
+    games.onRun(onRun);
+    games.onError(onError);
+    const actions = [runner()];
+
+    const first = games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions });
+    const second = games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions });
+    await vi.advanceTimersByTimeAsync(RUN_GAP_MS * 2);
+    await Promise.all([first, second]);
+
+    expect(roblox.publish).toHaveBeenCalledOnce();
+    expect(onRun).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledExactlyOnceWith(runner(), {
+      offline: false,
+      message: "Tokio can't reach Roblox.",
+      key: "main.roblox.unreachable",
+    });
+  });
+
+  it("goes on after a refused message", async () => {
+    vi.useFakeTimers();
+    const roblox = fakeRoblox();
+    let refused = true;
+    roblox.answer = async () => {
+      if (!refused) return { ok: true };
+      refused = false;
+      return { ok: false, reason: "rejected", key: "main.roblox.rejected" };
+    };
+    const games = new GamesService(fakeMinecraft("off"), roblox);
+    const onError = vi.fn();
+    games.onError(onError);
+    const actions = [runner()];
+
+    const first = games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions });
+    await vi.advanceTimersByTimeAsync(0);
+    const second = games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions });
+    await vi.advanceTimersByTimeAsync(RUN_GAP_MS * 2);
+    await Promise.all([first, second]);
+
+    expect(roblox.publish).toHaveBeenCalledTimes(2);
+    expect(onError).toHaveBeenCalledOnce();
+  });
+
+  it("reports each live run's failed step once, ignoring runs it doesn't know", async () => {
+    const roblox = fakeRoblox();
+    const games = new GamesService(fakeMinecraft("off"), roblox);
+    const onError = vi.fn();
+    games.onError(onError);
+    await games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions: [runner()] });
+    const [{ id }] = roblox.published[0];
+    const failed: RobloxResult = {
+      id,
+      steps: [{ ok: false, code: "unknown_model", params: { name: "Wall" } }],
+    };
+
+    roblox.results([failed, { id: "unknown", steps: [{ ok: false }] }]);
+    roblox.results([failed]);
+
+    expect(onError).toHaveBeenCalledExactlyOnceWith(runner(), {
+      offline: false,
+      message: "The game has no model named Wall.",
+      key: "roblox.result.unknown_model",
+      params: { name: "Wall" },
+    });
+  });
+
+  it("stops the kit's runs with Tokio's", () => {
+    const roblox = fakeRoblox();
+    const games = new GamesService(fakeMinecraft(), roblox);
+
+    games.stopRuns();
+    games.setGames({ actions: [] }, true);
+
+    expect(roblox.stop).toHaveBeenCalledTimes(2);
+  });
+
+  describe("test", () => {
+    const test = (steps: GameStep[]): Parameters<GamesService["test"]>[0] => ({
+      edition: "runner" as const,
+      trigger: TOKIO_EVENTS.FOLLOW,
+      steps,
+    });
+    const message: GameStep = { type: "message", text: "Hi {username}" };
+
+    it("reads the heartbeat early once the relay took it", async () => {
+      vi.useFakeTimers();
+      const roblox = fakeRoblox();
+      const games = new GamesService(fakeMinecraft("off"), roblox);
+
+      const tested = games.test(test([message]));
+      await vi.advanceTimersByTimeAsync(TEST_FIRST_READ_MS - 1);
+      expect(roblox.refresh).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(roblox.refresh).toHaveBeenCalledOnce();
+
+      const [[run]] = roblox.published;
+      roblox.results([{ id: run.id, steps: [{ ok: true }] }]);
+      expect((await tested).success).toBe(true);
+    });
+
+    it("waits for its result once the relay took it, and translates it", async () => {
+      vi.useFakeTimers();
+      const roblox = fakeRoblox();
+      // The relay takes 5 s, a 429 waited out
+      roblox.answer = () =>
+        new Promise((resolve) => setTimeout(() => resolve({ ok: true }), 5000));
+      const games = new GamesService(fakeMinecraft("off"), roblox);
+
+      const tested = games.test(
+        test([message, { type: "spawn", mob: "Wall", amount: 1, name: "" }]),
+      );
+      await vi.advanceTimersByTimeAsync(5000 + TEST_WAIT_MS - 1);
+      const [[run]] = roblox.published;
+      expect(run.action).toBe(`test:${run.id}`);
+      roblox.results([
+        {
+          id: run.id,
+          steps: [
+            { ok: true },
+            { ok: false, code: "unknown_model", params: { name: "Wall" } },
+          ],
+        },
+      ]);
+
+      expect(await tested).toEqual({
+        success: true,
+        data: [
+          { command: "Message on screen", ok: true, message: "" },
+          {
+            command: "Spawn model",
+            ok: false,
+            message: "The game has no model named Wall.",
+          },
+        ],
+      });
+      expect(roblox.watch).toHaveBeenCalled();
+      expect(roblox.expectResults).toHaveBeenCalledOnce();
+    });
+
+    it("says the game didn't answer when no result came while in it", async () => {
+      vi.useFakeTimers();
+      const roblox = fakeRoblox();
+      const games = new GamesService(fakeMinecraft("off"), roblox);
+
+      const tested = games.test(
+        test([{ type: "spawn", mob: "Wall", amount: 100, name: "" }]),
+      );
+      // A hundred walls play 99 gaps first
+      await vi.advanceTimersByTimeAsync(99 * SPAWN_GAP_MS + TEST_WAIT_MS - 1);
+      let done = false;
+      void tested.then(() => (done = true));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(await tested).toEqual({
+        success: false,
+        error: "The game didn't answer.",
+      });
+    });
+
+    it("fails while Roblox is off, unpaired or elsewhere, sending nothing", async () => {
+      const roblox = fakeRoblox("off");
+      const games = new GamesService(fakeMinecraft(), roblox);
+
+      expect(await games.test(test([message]))).toEqual({
+        success: false,
+        error: "Turn on Roblox on Games first.",
+      });
+      roblox.set({ state: "unpaired", games: {} });
+      expect(await games.test(test([message]))).toEqual({
+        success: false,
+        error: "Pair Tokio with Roblox on Games first.",
+      });
+      roblox.set({ state: "waiting", games: {} });
+      expect(await games.test(test([message]))).toEqual({
+        success: false,
+        error: "Join Runner on Roblox first.",
+      });
+      expect(roblox.publish).not.toHaveBeenCalled();
+    });
+  });
+});

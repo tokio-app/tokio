@@ -1,5 +1,11 @@
 import type { MessageKey } from "../i18n";
-import { GamesOverlay, GamesSettings, MinecraftEdition } from "../schemas";
+import {
+  GameId,
+  GamesOverlay,
+  GamesSettings,
+  MinecraftEdition,
+  RobloxGame,
+} from "../schemas";
 
 // A game's connection: off, waiting for the game to connect, connected, or
 // unable to work, with why in error, for the user.
@@ -21,8 +27,32 @@ export const MINECRAFT_CONNECT_COMMANDS: Record<MinecraftEdition, string> = {
   java: "/tokio connect",
 };
 
+// What a Roblox game's place offers its actions, from its tokio-places item
+// (the kit's PROTOCOL.md): names of its models and tools, and its own events
+// with their labels. text is false for an event that ignores the step's text.
+export type RobloxGameInfo = {
+  models: string[];
+  tools: string[];
+  events: { id: string; label: { en: string; es: string }; text?: boolean }[];
+};
+
+// Tokio's Roblox connection, through its relay: off, not paired with a
+// player, waiting for them to join one of the games, in one (place), or
+// unable to work, with why in error, for the user
+export type RobloxStatus = {
+  state: "off" | "unpaired" | "waiting" | "connected" | "error";
+  error?: string;
+  // The paired Roblox player
+  paired?: { name: string };
+  // The game the player is in, only while connected; null for a place Tokio
+  // doesn't know
+  place?: RobloxGame | null;
+  // Each game's lists, for the pickers, once the relay listed them
+  games: Partial<Record<RobloxGame, RobloxGameInfo>>;
+};
+
 // Keyed by game, like the settings
-export type GamesStatus = Record<keyof GamesSettings, GameStatus>;
+export type GamesStatus = { minecraft: GameStatus; roblox: RobloxStatus };
 
 // What main sends the Games page about the connections
 export type GamesData = {
@@ -48,6 +78,8 @@ export type CommandResult = {
 export type GameOverlayRow = {
   // The action's, which tokio:games:run names
   id: string;
+  // The game whose overlay shows it (gameIdOf the action's edition)
+  game: GameId;
   // The event's pictures, its gifts' or emotes' or Tokio's own, and its
   // text, which shows only without them, or with withText ("" for none)
   pictures: string[];
@@ -71,6 +103,10 @@ export type GameOverlayRow = {
 
 // What the games overlay gets (tokio:games), and its preview draws
 export type GamesOverlayData = {
+  // Minecraft's
   look: GamesOverlay;
+  // Each Roblox game's (gameLook), every one of them
+  looks: Partial<Record<RobloxGame, GamesOverlay>>;
+  // Every game's: each page keeps its own game's (row.game)
   rows: GameOverlayRow[];
 };

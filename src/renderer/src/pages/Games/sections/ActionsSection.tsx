@@ -2,15 +2,18 @@ import { bestEnchantments } from "@/common/games/enchantments";
 import {
   GAME_STEP_MAX_AMOUNT,
   GameAction,
+  GameId,
   GameStep,
   MinecraftEdition,
   Profile,
+  ROBLOX_GIVE_MAX_AMOUNT,
 } from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
   CommandResult,
   CustomGift,
+  RobloxGameInfo,
   TOKIO_EVENTS,
 } from "@/common/types";
 import {
@@ -19,9 +22,11 @@ import {
   createAction,
   newRowTrigger,
   createStep,
+  isRobloxGame,
   NETHERITE_ARMOR,
   rowVariables,
   samplePlatform,
+  StepKind,
 } from "@/common/util";
 import { usePlatforms } from "@/context/platforms";
 import {
@@ -63,6 +68,7 @@ import {
 import styles from "../games.module.css";
 import {
   actionName,
+  createRobloxStep,
   EDITIONS,
   enchantmentsText,
   GAME_TRIGGERS,
@@ -73,6 +79,8 @@ import {
   MORPH_LENGTHS,
   MORPH_MOBS,
   NETHERITE_KIT_ITEMS,
+  ROBLOX_EFFECT_OPTIONS,
+  ROBLOX_STEP_KINDS,
   STEP_KINDS,
   stepText,
   testSummary,
@@ -83,17 +91,23 @@ import {
 } from "../helper";
 
 type Props = {
+  // The game whose page this is, and its actions only
+  game: GameId;
   actions: GameAction[];
-  // The connected game's edition, whose tab shows when it connects
+  // Minecraft's connected edition, whose tab shows when it connects
   connected?: MinecraftEdition;
+  // A Roblox game's models, tools and events, once the relay listed them
+  info?: RobloxGameInfo;
   gifts: CustomGift[];
   emotes: EmoteOption[];
   update: Updater<Profile["games"]>;
 };
 
 export function ActionsSection({
+  game,
   actions,
   connected,
+  info,
   gifts,
   emotes,
   update,
@@ -136,7 +150,11 @@ export function ActionsSection({
     setSeen(connected);
     if (connected) setTab(connected);
   }
-  const shown = actions.filter((action) => action.edition === tab);
+  // Minecraft's editions take tabs; a Roblox game is one edition
+  const minecraft = game === "minecraft";
+  const shown = minecraft
+    ? actions.filter((action) => action.edition === tab)
+    : actions;
 
   return (
     <Section
@@ -155,9 +173,19 @@ export function ActionsSection({
       description={t("games.actions.description")}
     >
       <div id={body} className={styles.actions_body} hidden={!open}>
-        <Tabs tabs={EDITIONS} value={tab} onChange={setTab} panelId={panelId} />
+        {minecraft && (
+          <Tabs
+            tabs={EDITIONS}
+            value={tab}
+            onChange={setTab}
+            panelId={panelId}
+          />
+        )}
         {/* The edition's actions and its add button, spaced as the body */}
-        <div {...tabPanel(panelId, tab)} className={styles.actions_body}>
+        <div
+          {...(minecraft && tabPanel(panelId, tab))}
+          className={styles.actions_body}
+        >
           {shown.length === 0 ? (
             <EmptyState>{t("games.actions.empty")}</EmptyState>
           ) : (
@@ -166,6 +194,7 @@ export function ActionsSection({
                 <ActionItem
                   key={action.id}
                   action={action}
+                  info={info}
                   translation={translation}
                   gifts={gifts}
                   emotes={emotes}
@@ -177,7 +206,11 @@ export function ActionsSection({
                       if (index !== -1) s.actions[index] = changed;
                     });
                     // Its new edition's tab, so the action stays in view
-                    if (changed.edition !== tab) setTab(changed.edition);
+                    if (
+                      !isRobloxGame(changed.edition) &&
+                      changed.edition !== tab
+                    )
+                      setTab(changed.edition);
                   }}
                   onDuplicate={() =>
                     update((s) => {
@@ -207,7 +240,12 @@ export function ActionsSection({
             className={styles.add}
             onClick={() =>
               update((s) => {
-                s.actions.push(createAction(tab, newRowTrigger(platforms)));
+                s.actions.push(
+                  createAction(
+                    game === "minecraft" ? tab : game,
+                    newRowTrigger(platforms),
+                  ),
+                );
               })
             }
           >
@@ -235,6 +273,7 @@ export function ActionsSection({
 
 type ItemProps = {
   action: GameAction;
+  info?: RobloxGameInfo;
   // The language Settings translates chat into, "" while it's off
   translation: string;
   gifts: CustomGift[];
@@ -267,6 +306,7 @@ const sentence = (message: string, fields: Record<string, ReactNode>) =>
 
 function ActionItem({
   action,
+  info,
   translation,
   gifts,
   emotes,
@@ -277,7 +317,12 @@ function ActionItem({
   const t = useT();
   const language = useLanguage();
   const triggers = useOptions(GAME_TRIGGERS);
-  const kinds = useOptions(STEP_KINDS[action.edition]);
+  const roblox = isRobloxGame(action.edition);
+  const kinds = useOptions<{ value: StepKind; label: MessageKey }>(
+    isRobloxGame(action.edition)
+      ? ROBLOX_STEP_KINDS
+      : STEP_KINDS[action.edition],
+  );
   const { trigger, steps } = action;
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<TestResult | null>(null);
@@ -325,13 +370,16 @@ function ActionItem({
           checked={action.enabled}
           onChange={(e) => onChange({ ...action, enabled: e.target.checked })}
         />
-        <Select
-          className={styles.edition_select}
-          aria-label={t("games.actions.edition")}
-          options={EDITIONS}
-          value={action.edition}
-          onChange={(edition) => onChange(withEdition(action, edition))}
-        />
+        {/* A Roblox game is its own page; Minecraft's editions switch */}
+        {!isRobloxGame(action.edition) && (
+          <Select
+            className={styles.edition_select}
+            aria-label={t("games.actions.edition")}
+            options={EDITIONS}
+            value={action.edition}
+            onChange={(edition) => onChange(withEdition(action, edition))}
+          />
+        )}
         <TriggerSelect
           className={styles.trigger}
           aria-label={t("games.actions.trigger")}
@@ -417,16 +465,30 @@ function ActionItem({
                 options={kinds}
                 value={step.type}
                 onChange={(kind) => {
-                  if (kind !== step.type) setStep(index, createStep(kind));
+                  if (kind === step.type) return;
+                  setStep(
+                    index,
+                    roblox ? createRobloxStep(kind, info) : createStep(kind),
+                  );
                 }}
               />
-              <StepFields
-                step={step}
-                edition={action.edition}
-                textRef={index === target ? textRef : undefined}
-                onFocusText={() => setFocused(index)}
-                onChange={(changed) => setStep(index, changed)}
-              />
+              {isRobloxGame(action.edition) ? (
+                <RobloxStepFields
+                  step={step}
+                  info={info}
+                  textRef={index === target ? textRef : undefined}
+                  onFocusText={() => setFocused(index)}
+                  onChange={(changed) => setStep(index, changed)}
+                />
+              ) : (
+                <StepFields
+                  step={step}
+                  edition={action.edition}
+                  textRef={index === target ? textRef : undefined}
+                  onFocusText={() => setFocused(index)}
+                  onChange={(changed) => setStep(index, changed)}
+                />
+              )}
               <Btn
                 variant="icon"
                 className={styles.remove_step}
@@ -444,7 +506,14 @@ function ActionItem({
       )}
 
       <div className={styles.action_footer}>
-        <Btn onClick={() => setSteps([...steps, createStep("spawn")])}>
+        <Btn
+          onClick={() =>
+            setSteps([
+              ...steps,
+              roblox ? createStep("message") : createStep("spawn"),
+            ])
+          }
+        >
           <FiPlus size={16} /> {t("games.actions.addStep")}
         </Btn>
         {target !== -1 && (
@@ -470,7 +539,7 @@ function ActionItem({
             <details open className={styles.result_log}>
               <summary className={styles.result_summary}>
                 <FiChevronRight size={16} />
-                {testSummary(result.results, language)}
+                {testSummary(result.results, language, roblox)}
               </summary>
               {result.results.length > RESULTS_SHOWN && (
                 <p className={styles.result_note}>
@@ -812,6 +881,15 @@ function StepFields({
             })}
         </>
       );
+    // Roblox's steps are only on a Roblox game's rows
+    case "explosion":
+    case "launch":
+    case "effect":
+    case "reset":
+    case "heal":
+    case "message":
+    case "event":
+      return null;
     default:
       return (
         <Input
@@ -826,6 +904,195 @@ function StepFields({
         />
       );
   }
+}
+
+// The rest of a Roblox step's sentence. Its models, tools and events are
+// the place's own, from what the game listed.
+function RobloxStepFields({
+  step,
+  info,
+  textRef,
+  onFocusText,
+  onChange,
+}: Omit<FieldsProps, "edition"> & { info?: RobloxGameInfo }) {
+  const t = useT();
+  const language = useLanguage();
+  const effects = useOptions(ROBLOX_EFFECT_OPTIONS);
+  const names = (list?: string[]) =>
+    list?.map((name) => ({ value: name, label: name }));
+  switch (step.type) {
+    case "message":
+      return (
+        <Input
+          ref={textRef}
+          className={styles.message}
+          aria-label={t("games.robloxStep.message")}
+          placeholder={t("games.robloxStep.messagePlaceholder")}
+          value={step.text}
+          onFocus={onFocusText}
+          onChange={(e) => onChange({ ...step, text: e.target.value })}
+        />
+      );
+    case "spawn":
+      return (
+        <>
+          <PlaceName
+            label={t("games.robloxStep.model")}
+            options={names(info?.models)}
+            value={step.mob}
+            onChange={(mob) => onChange({ ...step, mob })}
+          />
+          <Amount
+            value={step.amount}
+            onChange={(amount) => onChange({ ...step, amount })}
+          />
+          <span className={styles.word}>{t("games.step.named")}</span>
+          <Input
+            ref={textRef}
+            className={styles.name}
+            aria-label={t("common.name")}
+            placeholder={t("games.overlay.noName")}
+            value={step.name}
+            onFocus={onFocusText}
+            onChange={(e) => onChange({ ...step, name: e.target.value })}
+          />
+        </>
+      );
+    case "give":
+      return (
+        <>
+          <PlaceName
+            label={t("games.robloxStep.tool")}
+            options={names(info?.tools)}
+            value={step.item}
+            onChange={(item) => onChange({ ...step, item })}
+          />
+          <Amount
+            value={step.amount}
+            max={ROBLOX_GIVE_MAX_AMOUNT}
+            onChange={(amount) => onChange({ ...step, amount })}
+          />
+        </>
+      );
+    case "explosion":
+      return (
+        <Check
+          label={t("games.robloxStep.deadly")}
+          checked={step.kill}
+          onChange={(e) => onChange({ ...step, kill: e.target.checked })}
+        />
+      );
+    case "launch":
+      return sentence(t("games.robloxStep.launch"), {
+        height: (
+          <NumberInput
+            className={styles.amount}
+            aria-label={t("games.robloxStep.heightLabel")}
+            integer
+            min={5}
+            max={200}
+            value={step.height}
+            onChange={(height) => onChange({ ...step, height })}
+          />
+        ),
+      });
+    case "effect":
+      return (
+        <>
+          <Select
+            className={styles.thing}
+            aria-label={t("roblox.steps.effect")}
+            options={effects}
+            value={step.effect}
+            onChange={(effect) => onChange({ ...step, effect })}
+          />
+          {sentence(t("games.step.duration"), {
+            duration: (
+              <NumberInput
+                className={styles.amount}
+                aria-label={t("common.durationSeconds")}
+                integer
+                min={1}
+                max={120}
+                value={step.seconds}
+                onChange={(seconds) => onChange({ ...step, seconds })}
+              />
+            ),
+          })}
+        </>
+      );
+    case "event":
+      return (
+        <>
+          <PlaceName
+            label={t("games.robloxStep.event")}
+            options={info?.events.map(({ id, label }) => ({
+              value: id,
+              label: language.split("-")[0] === "es" ? label.es : label.en,
+            }))}
+            value={step.event}
+            onChange={(event) => onChange({ ...step, event })}
+          />
+          {/* Only for an event that shows it, when the game says which */}
+          {info?.events.find(({ id }) => id === step.event)?.text !== false && (
+            <Input
+              ref={textRef}
+              className={styles.name}
+              aria-label={t("games.robloxStep.eventText")}
+              placeholder={t("games.overlay.noText")}
+              value={step.text}
+              onFocus={onFocusText}
+              onChange={(e) => onChange({ ...step, text: e.target.value })}
+            />
+          )}
+        </>
+      );
+    // Reset and heal take nothing; Minecraft's steps aren't offered here
+    default:
+      return null;
+  }
+}
+
+// A model, tool or event of the place: picked from what the game listed,
+// typed until it lists any. A saved one it no longer lists stays picked.
+function PlaceName({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options?: { value: string; label: string }[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const t = useT();
+  if (!options?.length) {
+    return (
+      <Input
+        className={styles.thing}
+        aria-label={label}
+        placeholder={t("games.robloxStep.typeName")}
+        spellCheck={false}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
+  }
+  const listed =
+    !value || options.some((option) => option.value === value)
+      ? options
+      : [...options, { value, label: value }];
+  return (
+    <Select
+      searchable
+      className={styles.thing}
+      aria-label={label}
+      options={listed}
+      value={value || undefined}
+      onChange={onChange}
+    />
+  );
 }
 
 // Java's only: Bedrock can't enchant what it gives. Checked, the
@@ -880,9 +1147,11 @@ function Replace({
 
 function Amount({
   value,
+  max = GAME_STEP_MAX_AMOUNT,
   onChange,
 }: {
   value: number;
+  max?: number;
   onChange: (value: number) => void;
 }) {
   const t = useT();
@@ -894,7 +1163,7 @@ function Amount({
         aria-label={t("games.step.amount")}
         integer
         min={1}
-        max={GAME_STEP_MAX_AMOUNT}
+        max={max}
         value={value}
         onChange={onChange}
       />

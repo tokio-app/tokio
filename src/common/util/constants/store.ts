@@ -69,9 +69,13 @@ export const defaultStoreData: StoreSchema = {
       youtube: { ...EVERY_KIND },
       kick: { ...EVERY_KIND },
     },
-    accounts: { twitch: { id: "", login: "", key: "" } },
+    accounts: {
+      twitch: { id: "", login: "", key: "" },
+      roblox: { id: "", name: "", key: "" },
+    },
     games: {
       minecraft: { enabled: false },
+      roblox: { enabled: false },
     },
     shortcuts: {
       skipSong: "",

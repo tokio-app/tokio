@@ -1038,9 +1038,11 @@ describe("settings events", () => {
           type: "tokio:games",
           data: {
             look: baseProfile.games.overlay,
+            looks: { runner: baseProfile.games.overlay },
             rows: [
               {
                 id: "Stream",
+                game: "minecraft",
                 pictures: [EVENT_SPRITES[TOKIO_EVENTS.FOLLOW]],
                 event: "Follow",
                 withText: false,

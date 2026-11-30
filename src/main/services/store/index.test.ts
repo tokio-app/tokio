@@ -795,6 +795,50 @@ describe("StoreManagerService", () => {
     });
   });
 
+  describe("the Roblox account", () => {
+    const account = { id: "123", name: "ana", key: "relay-token" };
+
+    it("saves the token encrypted, and never hands it to the window", async () => {
+      const store = await init();
+
+      expect(await store.updateRobloxAccount(account)).toBe(true);
+
+      expect(await readFile(storeFile, "utf-8")).not.toContain("relay-token");
+      expect(store.getRobloxAccount()).toEqual(account);
+      expect(store.getSettings().accounts.roblox).toEqual({
+        ...account,
+        key: "",
+      });
+    });
+
+    it("decrypts the saved token once at startup", async () => {
+      const first = await init();
+      await first.updateRobloxAccount(account);
+      const decrypt = vi.spyOn(safeStorage, "decryptStringAsync");
+
+      const store = await init();
+
+      expect(decrypt).toHaveBeenCalledOnce();
+      expect(store.getRobloxAccount()).toEqual(account);
+      store.getRobloxAccount();
+      expect(decrypt).toHaveBeenCalledOnce();
+    });
+
+    it("reads a token it can't decrypt as unpaired", async () => {
+      const first = await init();
+      await first.updateRobloxAccount(account);
+      vi.spyOn(safeStorage, "decryptStringAsync").mockRejectedValue(
+        new Error("Decryption failed"),
+      );
+
+      const store = await init();
+
+      const none = { id: "", name: "", key: "" };
+      expect(store.getRobloxAccount()).toEqual(none);
+      expect(store.getSettings().accounts.roblox).toEqual(none);
+    });
+  });
+
   describe("updates", () => {
     it("turns automatic checks on for stores saved before the setting", async () => {
       const { updates: _updates, ...settings } = defaultStoreData.settings;
@@ -1027,6 +1071,7 @@ describe("StoreManagerService", () => {
       expect(store.wasRebuilt()).toBe(false);
       expect(store.getSettings().games).toEqual({
         minecraft: { enabled: false },
+        roblox: { enabled: false },
       });
     });
 
@@ -1039,9 +1084,23 @@ describe("StoreManagerService", () => {
 
       expect((await readJSON(storeFile)).settings.games).toEqual({
         minecraft: { enabled: true },
+        roblox: { enabled: false },
       });
       expect((await init()).getSettings().games).toEqual({
         minecraft: { enabled: true },
+        roblox: { enabled: false },
+      });
+    });
+
+    it("keeps the games a change doesn't name", async () => {
+      const store = await init();
+      await store.updateGamesSettings({ roblox: { enabled: true } });
+
+      await store.updateGamesSettings({ minecraft: { enabled: true } });
+
+      expect(store.getSettings().games).toEqual({
+        minecraft: { enabled: true },
+        roblox: { enabled: true },
       });
     });
 
@@ -1054,6 +1113,7 @@ describe("StoreManagerService", () => {
 
       expect(store.getSettings().games).toEqual({
         minecraft: { enabled: false },
+        roblox: { enabled: false },
       });
       // Later saves still pass the store's schema
       expect(await store.updateTraySettings(false)).toBe(true);

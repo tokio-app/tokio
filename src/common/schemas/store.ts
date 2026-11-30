@@ -95,6 +95,18 @@ const TwitchAccountSchema = z
   })
   .prefault({});
 
+// The Roblox player Tokio's relay paired this install with, the same for
+// every profile: id is their UserId, name their username. key is the
+// relay token, encrypted like Twitch's: never sent to the window, logged or
+// exported.
+const RobloxAccountSchema = z
+  .object({
+    id: z.string().default(""),
+    name: z.string().default(""),
+    key: z.string().default(""),
+  })
+  .prefault({});
+
 // Game connections, the same for every profile. Keyed by game, each off
 // until turned on, so stores saved before games load.
 export const GamesSettingsSchema = z
@@ -102,6 +114,9 @@ export const GamesSettingsSchema = z
     // Tokio listens for Minecraft on MINECRAFT_PORT, the game joins with
     // /connect from its chat
     minecraft: z.object({ enabled: z.boolean().default(false) }).prefault({}),
+    // Tokio's Roblox games, all of them at once, through Tokio's relay
+    // (ROBLOX_API_URL) once paired (accounts.roblox)
+    roblox: z.object({ enabled: z.boolean().default(false) }).prefault({}),
   })
   .prefault({});
 
@@ -188,7 +203,9 @@ const AppSettingsSchema = z.object({
   }),
   activityFeed: ActivityFeedSchema.prefault({}),
   // Accounts signed in to on platforms that need one
-  accounts: z.object({ twitch: TwitchAccountSchema }).prefault({}),
+  accounts: z
+    .object({ twitch: TwitchAccountSchema, roblox: RobloxAccountSchema })
+    .prefault({}),
   games: GamesSettingsSchema,
   shortcuts: ShortcutsSchema,
   remote: RemoteSettingsSchema,
@@ -218,6 +235,7 @@ export type TestOverlay = z.infer<typeof TestOverlaySchema>;
 export type FeedKinds = z.infer<typeof FeedKindsSchema>;
 export type ActivityFeed = z.infer<typeof ActivityFeedSchema>;
 export type TwitchAccount = z.infer<typeof TwitchAccountSchema>;
+export type RobloxAccount = z.infer<typeof RobloxAccountSchema>;
 export type GamesSettings = z.infer<typeof GamesSettingsSchema>;
 export type Shortcuts = z.infer<typeof ShortcutsSchema>;
 export type RemoteSettings = z.infer<typeof RemoteSettingsSchema>;

@@ -1,11 +1,19 @@
 import { listOf, MessageKey, translate } from "@/common/i18n";
-import type {
-  GameAction,
-  GameStep,
-  MinecraftEdition,
-  Profile,
-  SavedEmote,
+import {
+  GamesOverlaySchema,
+  ROBLOX_GAMES,
+  type GameAction,
+  type GameEdition,
+  type GameId,
+  type GamesOverlay,
+  type GameStep,
+  type MinecraftEdition,
+  type Profile,
+  type RobloxEffect,
+  type RobloxGame,
+  type SavedEmote,
 } from "@/common/schemas";
+import { gameOverlayPath } from "./constants/server";
 import {
   ALERT_TRIGGER_LABELS,
   AlertTrigger,
@@ -23,6 +31,60 @@ type Weather = Extract<GameStep, { type: "weather" }>["weather"];
 type Time = Extract<GameStep, { type: "time" }>["time"];
 type Hazard = Extract<GameStep, { type: "hazard" }>["hazard"];
 type Help = Extract<GameStep, { type: "help" }>["help"];
+
+// How Tokio reaches a game: Minecraft's socket, or the relay to its Roblox
+// games
+export type GameKind = "minecraft" | "roblox";
+
+export type GameEntry = {
+  id: GameId;
+  kind: GameKind;
+  // Locale keys of its name and its one line on the Games page
+  name: MessageKey;
+  line: MessageKey;
+  // Where its overlay is served, see gameOverlayPath
+  overlayPath: string;
+};
+
+// Every game Tokio drives, in the Games page's order. A new Roblox game is a
+// new ROBLOX_GAMES value with its locale keys. The renderer maps their art.
+export const GAMES: readonly GameEntry[] = [
+  {
+    id: "minecraft",
+    kind: "minecraft",
+    name: "minecraft.game.name",
+    line: "minecraft.game.line",
+    overlayPath: gameOverlayPath("minecraft"),
+  },
+  ...ROBLOX_GAMES.map((game): GameEntry => ({
+    id: game,
+    kind: "roblox",
+    name: `roblox.games.${game}.name`,
+    line: `roblox.games.${game}.line`,
+    overlayPath: gameOverlayPath(game),
+  })),
+];
+
+export const isRobloxGame = (edition: string): edition is RobloxGame =>
+  (ROBLOX_GAMES as readonly string[]).includes(edition);
+
+// The kind of game an action's edition runs in
+export const gameOf = (edition: GameEdition): GameKind =>
+  isRobloxGame(edition) ? "roblox" : "minecraft";
+
+// The game whose page and overlay an action's edition belongs to
+export const gameIdOf = (edition: GameEdition): GameId =>
+  isRobloxGame(edition) ? edition : "minecraft";
+
+// A game's overlay look: Minecraft's in games.overlay, each Roblox game's in
+// games.looks, the defaults while it has none
+export const gameLook = (
+  games: Profile["games"],
+  game: GameId,
+): GamesOverlay =>
+  game === "minecraft"
+    ? games.overlay
+    : (games.looks[game] ?? GamesOverlaySchema.parse({}));
 
 // Tokio's own mob in both editions, a baby zombie riding a chicken (see
 // gameCommands), listed after the chicken
@@ -153,6 +215,65 @@ export const JAVA_ONLY_STEPS: readonly GameStep["type"][] = [
   "unmorph",
 ];
 
+// The steps Tokio's Roblox games take, the kit's (its PROTOCOL.md), in the
+// page's order. Spawn and give name the place's models and tools.
+export const ROBLOX_STEPS = [
+  "message",
+  "spawn",
+  "give",
+  "explosion",
+  "launch",
+  "effect",
+  "reset",
+  "heal",
+  "event",
+] as const satisfies readonly GameStep["type"][];
+export type RobloxStepKind = (typeof ROBLOX_STEPS)[number];
+
+// The Roblox steps Minecraft has nothing like
+export const ROBLOX_ONLY_STEPS: readonly GameStep["type"][] =
+  ROBLOX_STEPS.filter((kind) => kind !== "spawn" && kind !== "give");
+
+// Keys of the Roblox steps' names, in the step picker and the overlay
+export const ROBLOX_STEP_NAMES: Record<RobloxStepKind, MessageKey> = {
+  message: "roblox.steps.message",
+  spawn: "roblox.steps.spawn",
+  give: "roblox.steps.give",
+  explosion: "roblox.steps.explosion",
+  launch: "roblox.steps.launch",
+  effect: "roblox.steps.effect",
+  reset: "roblox.steps.reset",
+  heal: "roblox.steps.heal",
+  event: "roblox.steps.event",
+};
+
+export const ROBLOX_EFFECT_NAMES: Record<RobloxEffect, MessageKey> = {
+  speed: "roblox.effect.speed",
+  jump: "roblox.effect.jump",
+  low_gravity: "roblox.effect.low_gravity",
+  freeze: "roblox.effect.freeze",
+  giant: "roblox.effect.giant",
+  tiny: "roblox.effect.tiny",
+};
+
+// The result codes the kit reports for a step (its PROTOCOL.md)
+export const ROBLOX_RESULT_CODES = [
+  "unknown_step",
+  "unknown_model",
+  "unknown_tool",
+  "unknown_event",
+  "no_character",
+  "bad_value",
+  "failed",
+] as const;
+
+// What a step's result code says, in Tokio's words; a code from a newer kit
+// gets the general one. Its params fill the text (name, event, field).
+export function robloxResultKey(code: string): MessageKey {
+  const known = ROBLOX_RESULT_CODES.find((listed) => listed === code);
+  return known ? `roblox.result.${known}` : "roblox.result.other";
+}
+
 // The Tokio mod's own hazards, each with the Bedrock one closest to it, which
 // an action switched to Bedrock takes
 export const JAVA_ONLY_HAZARDS: Partial<Record<Hazard, Hazard>> = {
@@ -245,7 +366,9 @@ export function gameCount({ steps }: GameAction, language: string) {
 /**
  * What the action makes, the default of its name on the games overlay:
  * "Primed TNT", "Zombie ×5, Thunder". Mobs and items as the game names them
- * in English, Tokio's own steps in the language. Commands have none.
+ * in English, a Roblox game's models and tools as its place names them,
+ * Tokio's own steps in the language. Commands, messages and Roblox events
+ * have none.
  * With `counted`, its picture shows the first mob's or item's count, so the
  * name leaves it out: "Zombie, Thunder".
  */
@@ -254,7 +377,7 @@ export function gameStepsText(
   language: string,
   counted = false,
 ) {
-  const { mobs, items } = MINECRAFT_NAMES[edition];
+  const names = isRobloxGame(edition) ? undefined : MINECRAFT_NAMES[edition];
   const first = counted ? firstCounted(steps) : undefined;
   const t = (key: MessageKey) => translate(language, key);
   // An id the list doesn't have names nothing, "constructor" included
@@ -264,8 +387,15 @@ export function gameStepsText(
       : amount > 1 && step !== first
         ? `${name} ×${amount}`
         : name;
-  const listed = (names: Names, id: string) =>
-    Object.hasOwn(names, id) ? names[id] : undefined;
+  // Without a list (Roblox), the name is the id itself, none when empty
+  const listed = (list: Names | undefined, id: string) =>
+    list
+      ? Object.hasOwn(list, id)
+        ? list[id]
+        : undefined
+      : id.trim() || undefined;
+  const mobs = names?.mobs;
+  const items = names?.items;
   return steps
     .flatMap((step) => {
       if (step.type === "spawn") {
@@ -292,6 +422,15 @@ export function gameStepsText(
         );
       }
       if (step.type === "help") return t(HELP_NAMES[step.help]);
+      if (step.type === "effect") return t(ROBLOX_EFFECT_NAMES[step.effect]);
+      if (
+        step.type === "explosion" ||
+        step.type === "launch" ||
+        step.type === "reset" ||
+        step.type === "heal"
+      ) {
+        return t(ROBLOX_STEP_NAMES[step.type]);
+      }
       return [];
     })
     .join(", ");
@@ -346,9 +485,11 @@ export function gameOverlayRows(
     if (!action.enabled || !overlay.show || (!overlay.image && !name)) {
       return [];
     }
+    const game = gameIdOf(action.edition);
     return [
       {
         id: action.id,
+        game,
         pictures: gameEventPictures(action, gifts, emotes),
         event: overlay.event.trim() || gameEventText(action, gifts, language),
         // A chat's message shows beside its bubble
@@ -358,7 +499,7 @@ export function gameOverlayRows(
         name,
         count,
         timed: count !== "" && firstCounted(action.steps)?.type === "morph",
-        column: Math.min(overlay.column, games.overlay.columns),
+        column: Math.min(overlay.column, gameLook(games, game).columns),
       },
     ];
   });
@@ -401,16 +542,26 @@ const NEW_STEPS: { [K in StepKind]: Step<K> } = {
     replace: false,
   },
   command: { type: "command", command: "" },
+  explosion: { type: "explosion", kill: false },
+  launch: { type: "launch", height: 50 },
+  effect: { type: "effect", effect: "speed", seconds: 10 },
+  reset: { type: "reset" },
+  heal: { type: "heal" },
+  message: { type: "message", text: "" },
+  event: { type: "event", event: "", text: "" },
 };
 
+// A Roblox game's spawn and give start as Minecraft's zombie and diamond:
+// the page picks the place's first model or tool
 export const createStep = (kind: StepKind): GameStep => ({
   ...NEW_STEPS[kind],
 });
 
-// A new game action: a follow spawns a zombie
+// A new game action: a follow spawns a zombie in Minecraft, and shows a
+// message in a Roblox game, whose models are the place's own
 // type: the event it starts on, newRowTrigger's for the profile
 export function createAction(
-  edition: MinecraftEdition,
+  edition: GameEdition,
   type: AlertTrigger = TOKIO_EVENTS.FOLLOW,
 ): GameAction {
   return {
@@ -428,7 +579,7 @@ export function createAction(
       roles: [],
     },
     likes_every: 100,
-    steps: [createStep("spawn")],
+    steps: [createStep(isRobloxGame(edition) ? "message" : "spawn")],
     overlay: { show: true, image: null, event: "", name: "", column: 1 },
   };
 }

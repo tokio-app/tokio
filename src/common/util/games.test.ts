@@ -9,7 +9,12 @@ import {
 import { EMOTE_TRIGGER, TOKIO_EVENTS } from "../types/connector";
 import { CustomGift } from "../types/overlay";
 import {
+  createAction,
   gameCount,
+  GAMES,
+  gameIdOf,
+  gameOf,
+  robloxResultKey,
   gameEventCount,
   gameEventPictures,
   gameEventText,
@@ -53,6 +58,7 @@ describe("giftNames", () => {
 const games = (actions: GameAction[], columns = 1): Profile["games"] => ({
   actions,
   overlay: GamesOverlaySchema.parse({ columns }),
+  looks: {},
 });
 
 const sources = {
@@ -86,6 +92,7 @@ describe("gameOverlayRows", () => {
     expect(rows(tnt, zombie)).toEqual([
       {
         id: "tnt",
+        game: "minecraft",
         pictures: ["Rose.png"],
         event: "Rose",
         withText: false,
@@ -98,6 +105,7 @@ describe("gameOverlayRows", () => {
       },
       {
         id: "zombie",
+        game: "minecraft",
         pictures: [EVENT_SPRITES[TOKIO_EVENTS.FOLLOW]],
         event: "Follow",
         withText: false,
@@ -558,5 +566,78 @@ describe("gameEventCount", () => {
     expect(gameEventCount(likes(100))).toBe(100);
     expect(gameEventCount(likes(1))).toBe(0);
     expect(gameEventCount(action((a) => (a.likes_every = 100)))).toBe(0);
+  });
+});
+
+describe("Roblox games", () => {
+  const runner = (steps: GameAction["steps"], name = "") =>
+    action((a) => {
+      a.edition = "runner";
+      a.steps = steps;
+      a.overlay.name = name;
+    });
+
+  it("lists Minecraft, then each Roblox game with its overlay", () => {
+    expect(
+      GAMES.map(({ id, kind, overlayPath }) => [id, kind, overlayPath]),
+    ).toEqual([
+      ["minecraft", "minecraft", "games/minecraft"],
+      ["runner", "roblox", "games/runner"],
+    ]);
+    expect(gameOf("java")).toBe("minecraft");
+    expect(gameOf("runner")).toBe("roblox");
+    expect(gameIdOf("bedrock")).toBe("minecraft");
+    expect(gameIdOf("runner")).toBe("runner");
+  });
+
+  it("starts a Roblox action with a message, Minecraft's with a zombie", () => {
+    expect(createAction("runner").steps).toEqual([
+      { type: "message", text: "" },
+    ]);
+    expect(createAction("java").steps[0]).toMatchObject({ mob: "zombie" });
+  });
+
+  it("names the place's models and tools as they are, and Tokio's steps", () => {
+    const a = runner([
+      { type: "spawn", mob: "Wall", amount: 3, name: "" },
+      {
+        type: "give",
+        item: "Boost",
+        amount: 1,
+        enchanted: false,
+        replace: false,
+      },
+      { type: "explosion", kill: true },
+      { type: "effect", effect: "low_gravity", seconds: 10 },
+      { type: "message", text: "Hi" },
+      { type: "event", event: "wall", text: "" },
+      { type: "spawn", mob: " ", amount: 1, name: "" },
+    ]);
+
+    expect(gameStepsText(a, "en")).toBe(
+      "Wall ×3, Boost, Explosion, Low gravity",
+    );
+    expect(gameStepsText(a, "es-419")).toBe(
+      "Wall ×3, Boost, Explosión, Gravedad baja",
+    );
+    expect(gameCount(a, "en")).toBe("3");
+  });
+
+  it("puts each row in its game's look's columns", () => {
+    const shown = gameOverlayRows(
+      {
+        ...games([runner([], "Run")]),
+        looks: { runner: GamesOverlaySchema.parse({ columns: 2 }) },
+      },
+      sources,
+    );
+    expect(shown).toMatchObject([{ game: "runner", name: "Run", column: 1 }]);
+  });
+
+  it("words the kit's result codes, a newer one too", () => {
+    expect(robloxResultKey("unknown_model")).toBe(
+      "roblox.result.unknown_model",
+    );
+    expect(robloxResultKey("brand_new")).toBe("roblox.result.other");
   });
 });

@@ -154,7 +154,49 @@ describe("ProfileSchema", () => {
     expect(ProfileSchema.parse(saved).games).toEqual({
       actions: [],
       overlay: defaultProfile.games.overlay,
+      looks: {},
     });
+  });
+
+  it("loads Roblox actions and looks, and their steps' defaults", () => {
+    const saved = structuredClone(defaultProfile);
+    const games: Partial<Profile["games"]> = saved.games;
+    delete games.looks;
+    const parsed = ProfileSchema.parse({
+      ...saved,
+      games: {
+        ...games,
+        actions: [
+          {
+            id: "r1",
+            enabled: true,
+            edition: "runner",
+            trigger: { type: TOKIO_EVENTS.FOLLOW, gifts: [] },
+            steps: [
+              { type: "launch" },
+              { type: "effect" },
+              { type: "message" },
+              { type: "event", event: "wall" },
+            ],
+          },
+        ],
+      },
+    }).games;
+
+    expect(parsed.looks).toEqual({});
+    expect(parsed.actions[0].edition).toBe("runner");
+    expect(parsed.actions[0].steps).toEqual([
+      { type: "launch", height: 50 },
+      { type: "effect", effect: "speed", seconds: 10 },
+      { type: "message", text: "" },
+      { type: "event", event: "wall", text: "" },
+    ]);
+    expect(
+      ProfileSchema.safeParse({
+        ...saved,
+        games: { ...games, looks: { runner: { columns: 2 } } },
+      }).data?.games.looks.runner?.columns,
+    ).toBe(2);
   });
 
   it("gives games saved before the overlay its default look", () => {

@@ -3,6 +3,7 @@ import controls from "@/events/pages/controls";
 import { ControlsService } from "@/services/controls";
 import { ServerService } from "@/services/server";
 import { createHandler } from "@test/handler";
+import { gamesStatus } from "@test/games";
 import { answerFlushes } from "@test/mcp";
 import {
   Client,
@@ -32,7 +33,7 @@ describe("MCP route", () => {
         alertsService: { clear: vi.fn() },
         gamesService: {
           stopRuns: vi.fn(),
-          status: () => ({ minecraft: { state: "off" } }),
+          status: () => gamesStatus(),
         },
         storeManagerService: {
           getRemote: () => remote,

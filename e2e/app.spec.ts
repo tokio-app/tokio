@@ -156,7 +156,7 @@ test("opens every page from the sidebar", async () => {
     ["TTS", "Voice"],
     ["Alerts", "Alerts"],
     ["Music", "Controls"],
-    ["Games", "Actions"],
+    ["Games", "Games"],
     ["Tools", "Tools"],
     ["About", "Online services"],
     ["Settings", "Profiles"],

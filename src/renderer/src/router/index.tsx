@@ -15,6 +15,7 @@ import {
   CoinStats,
   CountdownTimer,
   Fans,
+  Game,
   Games,
   Home,
   Library,
@@ -117,6 +118,14 @@ const gamesRoute = createRoute({
   component: Games,
 });
 
+// A game's page, opened from its card. Under /games, so the sidebar keeps
+// Games active; an unknown game goes back to the cards.
+const gameRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/games/$game",
+  component: Game,
+});
+
 const toolsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/tools",
@@ -183,6 +192,7 @@ const routeTree = rootRoute.addChildren([
   libraryRoute,
   musicRoute,
   gamesRoute,
+  gameRoute,
   toolsRoute,
   countdownTimerRoute,
   studioRoute,

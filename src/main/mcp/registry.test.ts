@@ -1,3 +1,4 @@
+import { gamesStatus } from "@test/games";
 import { createHandler } from "@test/handler";
 import { mcpClient } from "@test/mcp";
 import { describe, expect, it, vi } from "vitest";
@@ -347,7 +348,17 @@ describe("MCP registry", () => {
             { title: "Song", thumbnail: "t", playing: true, played: false },
           ],
         },
-        gamesService: { status: () => ({ minecraft: { state: "off" } }) },
+        gamesService: {
+          status: () =>
+            gamesStatus({
+              roblox: {
+                state: "connected",
+                paired: { name: "Ana" },
+                place: "runner",
+                games: { runner: { models: [], tools: [], events: [] } },
+              },
+            }),
+        },
         timerService: {
           get: () => ({ state: { status: "idle", remaining: 1000 } }),
         },
@@ -387,6 +398,8 @@ describe("MCP registry", () => {
         queue: [{ title: "Song", playing: true, played: false }],
       },
       minecraft: { state: "off" },
+      // Never the places' lists
+      roblox: { state: "connected", paired: "Ana", game: "runner" },
       timer: { status: "idle", remainingMs: 1000 },
       overlayServer: { enabled: true, port: 37891 },
       update: { state: "idle" },

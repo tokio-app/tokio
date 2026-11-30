@@ -21,6 +21,7 @@ import { defaultStoreData } from "@/common/util/constants/store";
 import Logger from "@/logger";
 import type { ServiceResult } from "@/services/shared";
 import { dialog } from "@test/electron";
+import { gamesSettings, gamesStatus } from "@test/games";
 import { createHandler } from "@test/handler";
 import {
   beforeEach,
@@ -32,8 +33,8 @@ import {
 } from "vitest";
 import games from "./games";
 
-const waiting: GamesStatus = { minecraft: { state: "waiting" } };
-const on: GamesSettings = { minecraft: { enabled: true } };
+const waiting: GamesStatus = gamesStatus({ minecraft: { state: "waiting" } });
+const on: GamesSettings = gamesSettings({ minecraft: true });
 
 // A store holding the games' settings, which updateGamesSettings changes
 const store = (saved = true) => {
@@ -93,9 +94,11 @@ const overlay = () => ({
 
 const overlayData: GamesOverlayData = {
   look: defaultProfile.games.overlay,
+  looks: { runner: defaultProfile.games.overlay },
   rows: [
     {
       id: "action-1",
+      game: "minecraft",
       pictures: ["rose.png"],
       event: "Rose",
       withText: false,
@@ -118,14 +121,16 @@ describe("games events", () => {
   });
 
   describe("GET_GAMES", () => {
-    it("replies the settings and the connections' status", async () => {
+    it("replies the settings and the connections' status, reading Roblox's for a while", async () => {
+      const watch = vi.fn();
       const h = createHandler({
         storeManagerService: store(),
-        gamesService: { status: () => waiting },
+        gamesService: { status: () => waiting, watch },
       });
 
       await h.invoke(games, APP_EVENTS.GET_GAMES);
 
+      expect(watch).toHaveBeenCalledOnce();
       expect(h.replies(APP_EVENTS_RESPONSE.GAMES)).toEqual([
         {
           success: true,
@@ -156,9 +161,9 @@ describe("games events", () => {
     });
 
     it("shows a port in use only in the status", async () => {
-      const status: GamesStatus = {
+      const status: GamesStatus = gamesStatus({
         minecraft: { state: "error", error: "Port 37892 is in use." },
-      };
+      });
       const h = createHandler({
         storeManagerService: store(),
         gamesService: { configure: async () => false, status: () => status },
@@ -199,6 +204,7 @@ describe("games events", () => {
     const settings: Profile["games"] = {
       actions: [],
       overlay: GamesOverlaySchema.parse({}),
+      looks: {},
     };
 
     it("saves the actions without a notice, since it's an autosave", async () => {
@@ -724,6 +730,180 @@ describe("games events", () => {
       expect(h.replies(APP_EVENTS_RESPONSE.MINECRAFT_PICTURE_REMOVED)).toEqual(
         [],
       );
+    });
+  });
+
+  describe("PAIR_ROBLOX", () => {
+    const paired = gamesStatus({
+      roblox: { state: "waiting", paired: { name: "ana" } },
+    });
+
+    it("pairs, pushes the games and tells who with", async () => {
+      const pairRoblox = vi.fn(async (_code: string) => ({
+        ok: true as const,
+        name: "ana",
+      }));
+      const h = createHandler({
+        storeManagerService: store(),
+        gamesService: { pairRoblox, status: () => paired },
+      });
+
+      await h.invoke(games, APP_EVENTS.PAIR_ROBLOX, {
+        code: "abc234",
+        request: 3,
+      });
+
+      expect(pairRoblox).toHaveBeenCalledExactlyOnceWith("abc234");
+      expect(h.replies(APP_EVENTS_RESPONSE.GAMES)).toEqual([
+        {
+          success: true,
+          data: { settings: defaultStoreData.settings.games, status: paired },
+        },
+      ]);
+      expect(h.replies(APP_EVENTS_RESPONSE.ROBLOX_PAIRED)).toEqual([
+        { success: true, request: 3, name: "ana" },
+      ]);
+      expect(h.notices).toEqual([
+        expect.objectContaining({
+          level: "success",
+          source: "games",
+          code: FEEDBACK_CODES.ROBLOX_PAIRED,
+          message: "Paired with ana on Roblox.",
+        }),
+      ]);
+    });
+
+    it("answers a wrong code with its request", async () => {
+      const h = createHandler({
+        storeManagerService: store(),
+        gamesService: {
+          pairRoblox: async () => ({
+            ok: false as const,
+            key: "main.roblox.wrongCode" as const,
+          }),
+          status: () => waiting,
+        },
+      });
+
+      await h.invoke(games, APP_EVENTS.PAIR_ROBLOX, {
+        code: "ZZZZZZ",
+        request: 4,
+      });
+
+      const error = {
+        code: FEEDBACK_CODES.ROBLOX_PAIR_FAILED,
+        message: "That code is wrong or expired. Get a new one in the game.",
+      };
+      expect(h.replies(APP_EVENTS_RESPONSE.ROBLOX_PAIRED)).toEqual([
+        { success: false, request: 4, error },
+      ]);
+      expect(h.notices).toEqual([
+        expect.objectContaining({ level: "warning", ...error }),
+      ]);
+    });
+
+    it("reports an unsaved store as a save failure", async () => {
+      const h = createHandler({
+        storeManagerService: store(),
+        gamesService: {
+          pairRoblox: async () => ({
+            ok: false as const,
+            key: "main.roblox.unreachable" as const,
+            saveFailed: true as const,
+          }),
+          status: () => waiting,
+        },
+      });
+
+      await h.invoke(games, APP_EVENTS.PAIR_ROBLOX, {
+        code: "ABC234",
+        request: 5,
+      });
+
+      expect(h.replies(APP_EVENTS_RESPONSE.ROBLOX_PAIRED)).toEqual([
+        {
+          success: false,
+          request: 5,
+          error: expect.objectContaining({
+            code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
+          }),
+        },
+      ]);
+    });
+  });
+
+  describe("UNPAIR_ROBLOX", () => {
+    const paired = gamesStatus({
+      roblox: { state: "waiting", paired: { name: "ana" } },
+    });
+
+    it("unpairs and says so", async () => {
+      let status = paired;
+      const unpairRoblox = vi.fn(async () => {
+        status = gamesStatus({ roblox: { state: "unpaired" } });
+        return { ok: true, saved: true };
+      });
+      const h = createHandler({
+        storeManagerService: store(),
+        gamesService: { unpairRoblox, status: () => status },
+      });
+
+      await h.invoke(games, APP_EVENTS.UNPAIR_ROBLOX);
+
+      expect(h.replies(APP_EVENTS_RESPONSE.GAMES)).toEqual([
+        {
+          success: true,
+          data: { settings: defaultStoreData.settings.games, status },
+        },
+      ]);
+      expect(h.notices).toEqual([
+        expect.objectContaining({
+          level: "success",
+          code: FEEDBACK_CODES.ROBLOX_UNPAIRED,
+          message: "Unpaired from Roblox.",
+        }),
+      ]);
+    });
+
+    it("says nothing when nothing was paired", async () => {
+      const h = createHandler({
+        storeManagerService: store(),
+        gamesService: {
+          unpairRoblox: async () => ({ ok: true, saved: true }),
+          status: () => waiting,
+        },
+      });
+
+      await h.invoke(games, APP_EVENTS.UNPAIR_ROBLOX);
+
+      expect(h.notices).toEqual([]);
+    });
+
+    it("keeps the pairing when the relay can't be reached", async () => {
+      const h = createHandler({
+        storeManagerService: store(),
+        gamesService: {
+          unpairRoblox: async () => ({ ok: false, saved: true }),
+          status: () => paired,
+        },
+      });
+
+      await h.invoke(games, APP_EVENTS.UNPAIR_ROBLOX);
+
+      const error = {
+        code: FEEDBACK_CODES.ROBLOX_UNPAIR_FAILED,
+        message: "Tokio can't reach Roblox.",
+      };
+      expect(h.replies(APP_EVENTS_RESPONSE.GAMES)).toEqual([
+        {
+          success: true,
+          data: { settings: defaultStoreData.settings.games, status: paired },
+        },
+        { success: false, error },
+      ]);
+      expect(h.notices).toEqual([
+        expect.objectContaining({ level: "warning", ...error }),
+      ]);
     });
   });
 });

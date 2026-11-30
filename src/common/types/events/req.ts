@@ -4,9 +4,9 @@ import { CameraChunk, CameraFailure } from "../studio";
 import {
   ActivityFeed,
   AlertTts,
+  GameEdition,
   GameStep,
   GamesSettings,
-  MinecraftEdition,
   OverlayConfig,
   Profile,
   Shortcuts,
@@ -168,6 +168,8 @@ export enum APP_EVENTS {
   UPDATE_GAMES_SETTINGS = "app:games:update:settings",
   TEST_GAME_ACTION = "app:games:test",
   TEST_GAMES_OVERLAY = "app:games:test:overlay",
+  PAIR_ROBLOX = "app:games:roblox:pair",
+  UNPAIR_ROBLOX = "app:games:roblox:unpair",
 
   // MINECRAFT PICTURES
   GET_MINECRAFT_PICTURES = "app:games:pictures:get",
@@ -531,7 +533,9 @@ export interface AppEventsMap {
   // GAMES
   // The connections' requests are answered by the GAMES push
   [APP_EVENTS.GET_GAMES]: void;
-  [APP_EVENTS.SET_GAMES_SETTINGS]: { settings: GamesSettings };
+  // Only the games it names change, so a page or MCP sending one game's
+  // switch can't wipe another's
+  [APP_EVENTS.SET_GAMES_SETTINGS]: { settings: Partial<GamesSettings> };
   [APP_EVENTS.UPDATE_GAMES_SETTINGS]: {
     settings: Profile["games"];
   };
@@ -539,7 +543,7 @@ export interface AppEventsMap {
   [APP_EVENTS.TEST_GAME_ACTION]: {
     // The action, which the reply names
     id: string;
-    edition: MinecraftEdition;
+    edition: GameEdition;
     trigger: AlertTrigger;
     // Where the trigger's sample comes from (samplePlatform)
     platform?: Platform;
@@ -551,6 +555,15 @@ export interface AppEventsMap {
   [APP_EVENTS.TEST_GAMES_OVERLAY]: {
     id: string;
   };
+  // Pairs Tokio with the Roblox player whose game shows the code, answered
+  // by ROBLOX_PAIRED
+  [APP_EVENTS.PAIR_ROBLOX]: {
+    code: string;
+    // Comes back on the reply, so a late one for an older try is dropped
+    request: number;
+  };
+  // Forgets the paired player, answered by the GAMES push
+  [APP_EVENTS.UNPAIR_ROBLOX]: void;
 
   // MINECRAFT PICTURES
   [APP_EVENTS.GET_MINECRAFT_PICTURES]: void;

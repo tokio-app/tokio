@@ -1,7 +1,9 @@
+import { ROBLOX_GAMES } from "@/common/schemas";
 import { GamesOverlayData } from "@/common/types";
 import {
   formatError,
   GAMES_PATH,
+  gameLook,
   gameOverlayRows,
   MINECRAFT_PICTURES_PATH,
 } from "@/common/util";
@@ -23,7 +25,8 @@ const mediaURL = (file: string) =>
   `/${MINECRAFT_PICTURES_PATH}/${encodeURIComponent(file)}`;
 
 /**
- * Sends the active profile's game actions and look to the games overlays.
+ * Sends the active profile's game actions and each game's look to the games
+ * overlays, every game's at once: each page keeps its own.
  * Best effort: a failure is logged, never thrown, so it can't fail the
  * change that called it.
  */
@@ -49,6 +52,9 @@ export async function sendGamesOverlay({
     ];
     const data: GamesOverlayData = {
       look: profile.games.overlay,
+      looks: Object.fromEntries(
+        ROBLOX_GAMES.map((game) => [game, gameLook(profile.games, game)]),
+      ),
       rows: gameOverlayRows(profile.games, {
         gifts,
         emotes: profile.emotes,

@@ -7,14 +7,13 @@ import {
   MINECRAFT_EDITION_NAMES,
 } from "@/common/types";
 import { MINECRAFT_MOD_DOCS_URL } from "@/common/util";
-import { CopyField, Section, Toggle } from "@/components";
-import { cx } from "@/helper";
+import { BackButton, CopyField, Section, Toggle } from "@/components";
 import { useIpcListener, useIpcRequest } from "@/hooks";
-import homeStyles from "@/pages/Home/home.module.css";
 import { rich, useLanguage, useT } from "@/ui/i18n";
 import { ReactNode, useState } from "react";
 import styles from "../games.module.css";
 import { connectCommand, EDITIONS, statusText } from "../helper";
+import { StatusLine } from "../StatusLine";
 
 // Each edition's way in, side by side until a game connects
 const SETUP: Record<MinecraftEdition, MessageKey[]> = {
@@ -43,11 +42,25 @@ const docsLink = (text: ReactNode) => (
 );
 
 type Props = {
-  games: GamesData;
+  // Null until main first answers: the header shows, so the page can go back
+  games: GamesData | null;
   onToggle: (enabled: boolean) => void;
 };
 
 export function MinecraftSection({ games, onToggle }: Props) {
+  const t = useT();
+  return (
+    <Section
+      icon={<BackButton to="/games" title={t("games.back")} />}
+      title="Minecraft"
+      description={t("games.minecraft.description")}
+    >
+      {games && <MinecraftPanel games={games} onToggle={onToggle} />}
+    </Section>
+  );
+}
+
+function MinecraftPanel({ games, onToggle }: Props & { games: GamesData }) {
   const t = useT();
   const language = useLanguage();
   const { settings } = games;
@@ -64,73 +77,60 @@ export function MinecraftSection({ games, onToggle }: Props) {
   });
 
   return (
-    <Section title="Minecraft" description={t("games.minecraft.description")}>
-      <div className={styles.panel}>
-        <div className={styles.status_row}>
-          <Toggle
-            aria-label={t("games.minecraft.listen")}
-            checked={settings.minecraft.enabled}
-            onChange={(e) => onToggle(e.target.checked)}
-          />
-          <p
-            className={cx(
-              homeStyles.status,
-              state === "connected" && homeStyles.status_live,
-              state === "error" && styles.status_error,
-            )}
-          >
-            <span
-              className={cx(
-                homeStyles.dot,
-                state === "connected" && homeStyles.dot_on,
-                state === "error" && styles.dot_error,
-              )}
-            />
-            {statusText(status, language)}
-          </p>
-        </div>
-
-        {state !== "connected" && (
-          <div className={styles.setup}>
-            {EDITIONS.map(({ value: edition, label }) => (
-              <div key={edition} className={styles.edition}>
-                <h3 className={styles.edition_name}>
-                  {MINECRAFT_EDITION_NAMES[edition]}
-                </h3>
-                <ol className={styles.setup_steps}>
-                  {SETUP[edition].map((step, i) => (
-                    <li key={i}>
-                      <span>{rich(t(step), { link: docsLink })}</span>
-                    </li>
-                  ))}
-                </ol>
-                {addresses && (
-                  <div className={styles.commands}>
-                    {hosts.map((host, i) => (
-                      <CopyField
-                        key={host}
-                        code
-                        value={connectCommand(host, edition)}
-                        title={t("games.minecraft.copyCommand", {
-                          edition: label,
-                        })}
-                        display={
-                          <>
-                            {connectCommand(host, edition)}
-                            {i === 0 && state === "waiting" && (
-                              <span className={styles.caret} aria-hidden />
-                            )}
-                          </>
-                        }
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
+    <div className={styles.panel}>
+      <div className={styles.status_row}>
+        <Toggle
+          aria-label={t("games.minecraft.listen")}
+          checked={settings.minecraft.enabled}
+          onChange={(e) => onToggle(e.target.checked)}
+        />
+        <StatusLine
+          text={statusText(status, language)}
+          live={state === "connected"}
+          error={state === "error"}
+        />
       </div>
-    </Section>
+
+      {state !== "connected" && (
+        <div className={styles.setup}>
+          {EDITIONS.map(({ value: edition, label }) => (
+            <div key={edition} className={styles.edition}>
+              <h3 className={styles.edition_name}>
+                {MINECRAFT_EDITION_NAMES[edition]}
+              </h3>
+              <ol className={styles.setup_steps}>
+                {SETUP[edition].map((step, i) => (
+                  <li key={i}>
+                    <span>{rich(t(step), { link: docsLink })}</span>
+                  </li>
+                ))}
+              </ol>
+              {addresses && (
+                <div className={styles.commands}>
+                  {hosts.map((host, i) => (
+                    <CopyField
+                      key={host}
+                      code
+                      value={connectCommand(host, edition)}
+                      title={t("games.minecraft.copyCommand", {
+                        edition: label,
+                      })}
+                      display={
+                        <>
+                          {connectCommand(host, edition)}
+                          {i === 0 && state === "waiting" && (
+                            <span className={styles.caret} aria-hidden />
+                          )}
+                        </>
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

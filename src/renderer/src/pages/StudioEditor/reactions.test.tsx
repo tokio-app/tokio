@@ -1027,6 +1027,17 @@ describe("StudioEditor", () => {
               column: 1,
             },
           },
+          // The stream frames Minecraft's overlay, not a Roblox game's
+          {
+            ...createAction("runner"),
+            overlay: {
+              show: true,
+              image: null,
+              event: "",
+              name: "Wall",
+              column: 1,
+            },
+          },
         ];
       }),
     );
@@ -1038,6 +1049,7 @@ describe("StudioEditor", () => {
       drawn(timer.id).querySelector("[class*=preview_bare]"),
     ).not.toBeNull();
     expect(drawn(games.id)).toHaveTextContent("TNT rain");
+    expect(drawn(games.id)).not.toHaveTextContent("Wall");
     expect(
       drawn(games.id).querySelector("[class*=preview_bare]"),
     ).not.toBeNull();

@@ -16,6 +16,7 @@ const row = (
   patch: Partial<GameOverlayRow> = {},
 ): GameOverlayRow => ({
   id,
+  game: "minecraft",
   pictures: [],
   event: "Any gift",
   withText: false,
@@ -43,12 +44,14 @@ describe("games overlay", () => {
     server.stop();
   });
 
-  it("serves Minecraft's page, every column or one, with the font and its look inlined", async () => {
+  it("serves each game's page, every column or one, with the font and its look inlined", async () => {
     for (const path of [
       "/games/minecraft/",
       "/games/minecraft",
       "/games/minecraft/2/",
       "/games/minecraft/2",
+      "/games/runner/",
+      "/games/runner/3/",
     ]) {
       const res = await fetch(url(path));
 
@@ -73,7 +76,13 @@ describe("games overlay", () => {
       const picture = await fetch(url("/games/minecraft/pictures/tnt.png"));
       expect(picture.status).toBe(200);
       expect(await picture.text()).toBe("png");
-      for (const path of ["/games/", "/games/minecraft/two/"]) {
+      for (const path of [
+        "/games/",
+        "/games/minecraft/two/",
+        "/games/runner/pictures/",
+        "/games/fortnite/",
+        "/games/constructor/",
+      ]) {
         expect((await fetch(url(path))).status).toBe(404);
       }
     } finally {
@@ -84,10 +93,18 @@ describe("games overlay", () => {
   describe("page", () => {
     let dom: JSDOM;
     const document = () => dom.window.document;
-    const send = (rows: GameOverlayRow[], lookPatch: object = {}) =>
+    const send = (
+      rows: GameOverlayRow[],
+      lookPatch: object = {},
+      runnerPatch: object = {},
+    ) =>
       server.sendToClient(GAMES_PATH, {
         type: "tokio:games",
-        data: { look: { ...look, ...lookPatch }, rows },
+        data: {
+          look: { ...look, ...lookPatch },
+          looks: { runner: { ...look, ...runnerPatch } },
+          rows,
+        },
       });
     const run = (id: string) =>
       server.sendToClient(GAMES_PATH, {
@@ -484,6 +501,48 @@ describe("games overlay", () => {
         });
       } finally {
         second.window.close();
+      }
+    });
+
+    it("keeps its game's rows and look: a Roblox game's never reach Minecraft's", async () => {
+      const rows = [
+        row("a"),
+        row("r1", { game: "runner", image: null }),
+        row("r2", { game: "runner", image: null, column: 2 }),
+      ];
+      send(rows, { text_color: "#111111" }, { text_color: "#222222" });
+      await vi.waitFor(() => expect(texts()).toEqual([["Any gift", "A"]]));
+      const games = document().getElementById("games")!;
+      expect(games.style.getPropertyValue("--games-text")).toBe("#111111");
+
+      const open = async (path: string) => {
+        const page = url(path);
+        return new JSDOM(await (await fetch(page)).text(), {
+          url: page,
+          runScripts: "dangerously",
+        });
+      };
+      const runner = await open("/games/runner/");
+      const column = await open("/games/runner/2/");
+      try {
+        const names = (window: JSDOM) =>
+          [...window.window.document.querySelectorAll(".games-name")].map(
+            (name) => name.textContent,
+          );
+        await vi.waitFor(() => {
+          send(rows, { text_color: "#111111" }, { text_color: "#222222" });
+          expect(names(runner)).toEqual(["R1", "R2"]);
+          expect(names(column)).toEqual(["R2"]);
+        });
+        expect(
+          runner.window.document
+            .getElementById("games")!
+            .style.getPropertyValue("--games-text"),
+        ).toBe("#222222");
+        expect(texts()).toEqual([["Any gift", "A"]]);
+      } finally {
+        runner.window.close();
+        column.window.close();
       }
     });
 

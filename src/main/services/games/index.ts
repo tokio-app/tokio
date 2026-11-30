@@ -1,10 +1,12 @@
 import {
   GameAction,
+  GameEdition,
   GamesSettings,
   GameStep,
   MediaFile,
   MinecraftEdition,
   Profile,
+  RobloxGame,
 } from "@/common/schemas";
 import {
   AlertTrigger,
@@ -21,8 +23,13 @@ import {
   delay,
   formatAlertMessage,
   formatError,
+  gameOf,
+  GameKind,
   generateTriggerSample,
   IMAGE_EXTENSIONS,
+  isRobloxGame,
+  ROBLOX_STEP_NAMES,
+  robloxResultKey,
 } from "@/common/util";
 import type { MessageKey } from "@/common/i18n";
 import { t } from "@/helper/i18n";
@@ -36,19 +43,34 @@ import { MEDIA_MAX_BYTES } from "../alerts";
 import { Service, type ServiceResult } from "../shared";
 import { commandValue, GameCommand, gameCommands } from "./commands";
 import { MinecraftConnection } from "./minecraft";
+import {
+  RobloxConnection,
+  type RobloxResult,
+  type RobloxStore,
+} from "./roblox";
+import {
+  byteLength,
+  ROBLOX_MESSAGE_MAX_BYTES,
+  robloxMessage,
+  robloxRun,
+  RobloxRunMessage,
+  RobloxStep,
+  robloxValue,
+} from "./roblox-steps";
 
 /**
  * Why an action's commands didn't all run: offline when no game of the
  * action's edition was connected, otherwise the game refused one, with its
  * reply in message. full when the action had MAX_BACKLOG runs waiting, so
  * the event's were skipped. key is message's when Tokio failed the command,
- * not the game.
+ * or a Roblox game's result, filled with params.
  */
 type GameError = {
   offline: boolean;
   full?: boolean;
   message: string;
   key?: MessageKey;
+  params?: Record<string, string>;
 };
 
 // The wait between two runs of an action, so a burst doesn't flood the game
@@ -58,10 +80,28 @@ export const RUN_GAP_MS = 100;
 // gift and like count runs
 export const MAX_BACKLOG = 100;
 
-// Runs of one action for one event, filled with its values, waiting their turn
+// The runs whose results Tokio still listens for, see _track
+const MAX_TRACKED = 1000;
+
+// The kit's action names are at most 40 characters
+const ACTION_MAX = 40;
+
+// How long a Roblox Test waits for its result beyond its own length
+export const TEST_WAIT_MS = 10_000;
+
+// When a Test first reads its result, after the relay took it: the kit has
+// usually played it and written its heartbeat by then
+export const TEST_FIRST_READ_MS = 400;
+
+// One Roblox run: the kit's steps, and how long it plays
+type RobloxRun = { steps: RobloxStep[]; ms: number };
+
+// Runs of one action for one event, filled with its values, waiting their
+// turn: Minecraft's commands, or a Roblox game's run
 type Batch = {
-  edition: MinecraftEdition;
+  edition: GameEdition;
   commands: GameCommand[];
+  run?: RobloxRun;
   times: number;
   // _switches when it was queued: a batch from before a switch or a pause
   // is dropped
@@ -76,8 +116,35 @@ type Connection = Pick<
   "status" | "onStatus" | "setEnabled" | "send" | "settled"
 >;
 
-const STATES: Record<GameStatus["state"], string> = {
+// And of the Roblox one
+type Roblox = Pick<
+  RobloxConnection,
+  | "status"
+  | "gen"
+  | "onStatus"
+  | "onResults"
+  | "onUnpaired"
+  | "setLogFile"
+  | "setStore"
+  | "setEnabled"
+  | "setLive"
+  | "watch"
+  | "expectResults"
+  | "settled"
+  | "refresh"
+  | "publish"
+  | "stop"
+  | "pair"
+  | "unpair"
+>;
+
+// A Roblox run whose result Tokio listens for: a live run's action, or a
+// Test waiting
+type Tracked = { action: string } | { test: (result: RobloxResult) => void };
+
+const STATES: Record<GameStatus["state"] | "unpaired", string> = {
   off: "is off",
+  unpaired: "isn't paired",
   waiting: "is waiting for the game",
   connected: "is connected",
   error: "can't work",
@@ -101,13 +168,33 @@ export class GamesService extends Service {
   private _onStatus?: (status: GamesStatus) => void;
   private _onError?: (action: GameAction, error: GameError) => void;
   private _onRun?: (action: GameAction) => void;
+  private _onUnpaired?: () => void;
   private _picturesFolder = "";
+  // Roblox runs by id, until their result comes or MAX_TRACKED newer ones
+  // push them out
+  private _tracked = new Map<string, Tracked>();
+  private readonly _runPrefix = Date.now().toString(36);
+  private _runCount = 0;
 
-  // Opens nothing until configure turns Minecraft on
+  // Opens nothing until configure turns a game on
   constructor(
     private readonly _minecraft: Connection = new MinecraftConnection(),
+    private readonly _roblox: Roblox = new RobloxConnection(),
   ) {
     super();
+    _roblox.onStatus((status, cause) => {
+      const why = cause
+        ? `: ${cause}`
+        : status.state === "connected"
+          ? ` (${status.place ?? "another place"}).`
+          : ".";
+      const line = `<Games> Roblox ${STATES[status.state]}${why}`;
+      if (status.state === "error") Logger.warn(line, this._logFile);
+      else Logger.debug(line, this._logFile);
+      this._onStatus?.(this.status());
+    });
+    _roblox.onResults((results) => this._results(results));
+    _roblox.onUnpaired(() => this._onUnpaired?.());
     // The connection tells only changes
     _minecraft.onStatus((status, cause) => {
       const why = cause
@@ -120,6 +207,16 @@ export class GamesService extends Service {
       else Logger.debug(line, this._logFile);
       this._onStatus?.(this.status());
     });
+  }
+
+  public override setLogFile(logFile: string): void {
+    super.setLogFile(logFile);
+    this._roblox.setLogFile(logFile);
+  }
+
+  /** The store, once loaded, which keeps the Roblox pairing. */
+  public initialize({ store }: { store: RobloxStore }) {
+    this._roblox.setStore(store);
   }
 
   public setPicturesFolder(folder: string): void {
@@ -138,18 +235,49 @@ export class GamesService extends Service {
 
   // Drops every run still waiting, and stops the one being sent at its next
   // gap between mobs, as a switch does: a pause plays nothing from before it
-  // later
+  // later. Roblox's kit gets a stop too, for what it holds.
   public stopRuns(): void {
     this._switches++;
+    this._roblox.stop();
   }
 
-  /** Turns the connections on or off. False when one can't listen. */
+  /**
+   * Turns the connections on or off. False when Minecraft can't listen:
+   * Roblox's never waits for the network.
+   */
   public configure(settings: GamesSettings): Promise<boolean> {
+    this._roblox.setEnabled(settings.roblox.enabled);
     return this._minecraft.setEnabled(settings.minecraft.enabled);
   }
 
   public status(): GamesStatus {
-    return { minecraft: this._minecraft.status };
+    return {
+      minecraft: this._minecraft.status,
+      roblox: this._roblox.status,
+    };
+  }
+
+  /** The LIVE session started or ended: Roblox's heartbeat is read in one. */
+  public setLive(live: boolean) {
+    this._roblox.setLive(live);
+  }
+
+  /** The Games page asked: Roblox's heartbeat is read for a while. */
+  public watch() {
+    this._roblox.watch();
+  }
+
+  public pairRoblox(code: string) {
+    return this._roblox.pair(code);
+  }
+
+  public unpairRoblox() {
+    return this._roblox.unpair();
+  }
+
+  // One listener, init.ts: the relay no longer knew the pairing
+  public onRobloxUnpaired(listener: () => void) {
+    this._onUnpaired = listener;
   }
 
   // One listener, init.ts
@@ -204,7 +332,7 @@ export class GamesService extends Service {
     games: Pick<Profile["games"], "actions">,
   ) {
     this._games = games;
-    if (this._unusable()) return;
+    if (this._unusable("minecraft") && this._unusable("roblox")) return;
 
     // Once per event, whichever actions it runs
     const { added, total, values } = streakOf(this._streaks, type, payload);
@@ -212,6 +340,8 @@ export class GamesService extends Service {
     const runs: Promise<void>[] = [];
     for (const action of games.actions) {
       if (!action.enabled || action.steps.length === 0) continue;
+      // Before _times, so a Like action of a game turned off counts nothing
+      if (this._unusable(gameOf(action.edition))) continue;
       // The Games page has no minimum or roles: ones MCP saved before it
       // refused them would skip events for a reason no one can see
       const trigger = { ...action.trigger, min_coins: 0, roles: [] };
@@ -219,13 +349,7 @@ export class GamesService extends Service {
 
       const times = this._times(action, payload, added);
       if (times === 0) continue;
-      runs.push(
-        this._queue(
-          action,
-          this._commands(action.steps, values, action.edition),
-          times,
-        ),
-      );
+      runs.push(this._queue(action, values, times));
     }
     await Promise.all(runs);
   }
@@ -233,7 +357,7 @@ export class GamesService extends Service {
   // Counts a live event that a pause holds back, so the gifts of a streak
   // sent during it don't run once it ends
   public skip<K extends AppEvents>(type: K, payload: TokioEventMap[K]) {
-    if (this._unusable()) return;
+    if (this._unusable("minecraft") && this._unusable("roblox")) return;
     streakOf(this._streaks, type, payload);
   }
 
@@ -247,19 +371,91 @@ export class GamesService extends Service {
     platform,
     steps,
   }: {
-    edition: MinecraftEdition;
+    edition: GameEdition;
     trigger: AlertTrigger;
     platform?: Platform;
     steps: GameStep[];
   }): Promise<ServiceResult<CommandResult[]>> {
+    const sample = generateTriggerSample(trigger, platform);
+    if (isRobloxGame(edition)) return this._testRoblox(edition, steps, sample);
     const unreachable = this._unreachable(edition);
     if (unreachable) return { success: false, error: unreachable };
-    const commands = this._commands(
-      steps,
-      generateTriggerSample(trigger, platform),
-      edition,
-    );
+    const commands = this._commands(steps, sample, edition);
     return { success: true, data: await this._send(commands, edition) };
+  }
+
+  // Sent as its own action, so it never waits behind a backlog. Its timer
+  // starts once the relay took it; its result comes in the heartbeat.
+  private async _testRoblox(
+    game: RobloxGame,
+    steps: GameStep[],
+    sample: TokioEventMap[AppEvents],
+  ): Promise<ServiceResult<CommandResult[]>> {
+    this._roblox.watch();
+    const unusable = this._robloxUnusable();
+    if (unusable) return { success: false, error: unusable };
+    await this._roblox.settled(game);
+    const unreachable = this._unreachable(game);
+    if (unreachable) return { success: false, error: unreachable };
+    const run = this._robloxRun(steps, sample);
+    if (run.steps.length === 0) return { success: true, data: [] };
+    const id = this._runId();
+    const runs = [{ id, action: `test:${id}`, steps: run.steps }];
+    if (
+      byteLength(robloxMessage(this._roblox.gen, { runs })) >
+      ROBLOX_MESSAGE_MAX_BYTES
+    ) {
+      return { success: false, error: t("main.roblox.tooLarge") };
+    }
+
+    let answer: (result: RobloxResult) => void = () => {};
+    const result = new Promise<RobloxResult>((resolve) => (answer = resolve));
+    const done = this._roblox.expectResults();
+    try {
+      const sent = await this._roblox.publish(runs);
+      if (!sent.ok) {
+        return {
+          success: false,
+          error: sent.key
+            ? t(sent.key)
+            : (this._robloxUnusable() ?? t("main.roblox.unreachable")),
+        };
+      }
+      this._track(id, { test: answer });
+      const early = setTimeout(
+        () => void this._roblox.refresh(),
+        TEST_FIRST_READ_MS,
+      );
+      let timer: NodeJS.Timeout | undefined;
+      const timeout = new Promise<null>((resolve) => {
+        timer = setTimeout(
+          () => resolve(null),
+          Math.max(TEST_WAIT_MS, run.ms + TEST_WAIT_MS),
+        );
+      });
+      const answered = await Promise.race([result, timeout]);
+      clearTimeout(timer);
+      clearTimeout(early);
+      if (!answered) {
+        this._tracked.delete(id);
+        return {
+          success: false,
+          error: this._unreachable(game) ?? t("main.roblox.noAnswer"),
+        };
+      }
+      return {
+        success: true,
+        data: answered.steps.map((step, i) => ({
+          command: t(ROBLOX_STEP_NAMES[run.steps[i]?.type ?? "message"]),
+          ok: step.ok,
+          message: step.ok
+            ? ""
+            : t(robloxResultKey(step.code ?? ""), step.params),
+        })),
+      };
+    } finally {
+      done();
+    }
   }
 
   /**
@@ -297,14 +493,39 @@ export class GamesService extends Service {
     return 1;
   }
 
-  // Nothing could reach the game: off, or the port is taken
-  private _unusable() {
+  // Nothing could reach the game: Minecraft off, or its port taken; Roblox
+  // off, unpaired, or a kit newer than Tokio. Its runs drop quietly.
+  private _unusable(game: GameKind) {
+    if (game === "roblox") return this._robloxUnusable() !== undefined;
     const { state } = this._minecraft.status;
     return state === "off" || state === "error";
   }
 
-  // Why the edition's commands can't run: no game, or the other edition's
-  private _unreachable(edition: MinecraftEdition): string | undefined {
+  // Why Roblox is unusable, for a Test
+  private _robloxUnusable(): string | undefined {
+    const status = this._roblox.status;
+    const games = t("nav.games");
+    if (status.state === "off") return t("main.games.robloxOff", { games });
+    if (status.state === "unpaired") {
+      return t("main.games.robloxUnpaired", { games });
+    }
+    if (status.state === "error") return status.error;
+    return undefined;
+  }
+
+  // Why the edition's commands can't run: no game, or the other edition's.
+  // A Roblox game's run only while the player is in that game.
+  private _unreachable(edition: GameEdition): string | undefined {
+    if (isRobloxGame(edition)) {
+      const status = this._roblox.status;
+      if (status.state === "connected" && status.place === edition) {
+        return undefined;
+      }
+      return (
+        status.error ??
+        t("main.games.joinRoblox", { game: t(`roblox.games.${edition}.name`) })
+      );
+    }
     const status = this._minecraft.status;
     if (status.state !== "connected")
       return t("main.games.notConnected", {
@@ -328,6 +549,51 @@ export class GamesService extends Service {
     const fill = (text: string) =>
       formatAlertMessage(text, payload, commandValue);
     return steps.flatMap((step) => gameCommands(step, fill, edition));
+  }
+
+  // One Roblox run, each value made safe for the kit
+  private _robloxRun(steps: GameStep[], payload: TokioEventMap[AppEvents]) {
+    return robloxRun(steps, (text) =>
+      formatAlertMessage(text, payload, (value) => robloxValue(value)),
+    );
+  }
+
+  // Unique among this session's runs, at most 32 characters
+  private _runId() {
+    return `${this._runPrefix}-${(++this._runCount).toString(36)}`;
+  }
+
+  // Listens for the run's result, forgetting the oldest past MAX_TRACKED:
+  // runs that went fine never get one
+  private _track(id: string, tracked: Tracked) {
+    this._tracked.set(id, tracked);
+    if (this._tracked.size > MAX_TRACKED) {
+      this._tracked.delete(this._tracked.keys().next().value!);
+    }
+  }
+
+  // The kit's results, which every heartbeat repeats: each run's handled
+  // once, others ignored. A live run's failure becomes a notice.
+  private _results(results: RobloxResult[]) {
+    for (const result of results) {
+      const tracked = this._tracked.get(result.id);
+      if (!tracked) continue;
+      this._tracked.delete(result.id);
+      if ("test" in tracked) {
+        tracked.test(result);
+        continue;
+      }
+      const failed = result.steps.find((step) => !step.ok);
+      const action = this._games.actions.find((a) => a.id === tracked.action);
+      if (!failed || !action) continue;
+      const key = robloxResultKey(failed.code ?? "");
+      this._onError?.(action, {
+        offline: false,
+        message: t(key, failed.params),
+        key,
+        params: failed.params,
+      });
+    }
   }
 
   // Sent at once, in order, as the connection queues them, up to a wait: the
@@ -383,8 +649,21 @@ export class GamesService extends Service {
 
   // Adds the runs to the action's backlog, and starts its pump if it's idle.
   // Skips them when the backlog is full, but for gifts and likes.
-  private _queue(action: GameAction, commands: GameCommand[], times: number) {
-    if (commands.length === 0) return Promise.resolve();
+  private _queue(
+    action: GameAction,
+    payload: TokioEventMap[AppEvents],
+    times: number,
+  ) {
+    const { edition } = action;
+    const run = isRobloxGame(edition)
+      ? this._robloxRun(action.steps, payload)
+      : undefined;
+    const commands = isRobloxGame(edition)
+      ? []
+      : this._commands(action.steps, payload, edition);
+    if (run ? run.steps.length === 0 : commands.length === 0) {
+      return Promise.resolve();
+    }
     const { type } = action.trigger;
     // Counted only when capped: a gift action's backlog can grow long
     const waiting =
@@ -403,9 +682,10 @@ export class GamesService extends Service {
       return Promise.resolve();
     }
     return new Promise<void>((resolve, reject) => {
-      const batch = {
-        edition: action.edition,
+      const batch: Batch = {
+        edition,
         commands,
+        run,
         times,
         switches: this._switches,
         resolve,
@@ -418,14 +698,18 @@ export class GamesService extends Service {
   }
 
   // Sends one run at a time, RUN_GAP_MS after the last one was answered,
-  // until the backlog is empty. Each action has its own, side by side.
+  // until the backlog is empty. Each action has its own, side by side. A
+  // Roblox game's go all at once, as many as fit a message, see _publish.
   private async _pump(id: string, backlog: Batch[]) {
     this._backlogs.set(id, backlog);
     try {
       for (let first = true; backlog.length > 0; first = false) {
         if (!first) await delay(RUN_GAP_MS);
-        // A Bedrock game that took over in the gap is still in its handshake
-        await this._minecraft.settled();
+        // A Bedrock game that took over in the gap is still in its handshake,
+        // and a Roblox player who just joined isn't in the last heartbeat
+        const next = backlog[0].edition;
+        if (isRobloxGame(next)) await this._roblox.settled(next);
+        else await this._minecraft.settled();
         // Stopped when the latest profile removed or disabled the action; runs
         // it accepted keep their commands if only steps changed
         const action = this._games.actions.find((a) => a.id === id);
@@ -442,26 +726,36 @@ export class GamesService extends Service {
         const batch = backlog[0];
         if (!batch) break;
         // Turned off: dropped quietly, as handle skips everything then
-        if (this._unusable()) break;
-        const unreachable = this._unreachable(action.edition);
+        if (this._unusable(gameOf(batch.edition))) break;
+        // The batch's edition is the action's, the loop above made sure
+        const unreachable = this._unreachable(batch.edition);
         if (unreachable) {
           this._onError?.(action, { offline: true, message: unreachable });
           break;
         }
-        this._onRun?.(action);
+        const { edition } = batch;
+        if (isRobloxGame(edition)) {
+          if (!batch.run) break;
+          if (!(await this._publish(action, backlog))) break;
+          while (backlog.length > 0 && backlog[0].times <= 0) {
+            backlog.shift()?.resolve();
+          }
+          continue;
+        }
         const stale = () => batch.switches !== this._switches;
-        const failed = (
-          await this._send(batch.commands, batch.edition, stale)
-        ).find((r) => !r.ok);
+        this._onRun?.(action);
+        const failed = (await this._send(batch.commands, edition, stale)).find(
+          (r) => !r.ok,
+        );
         if (failed) {
           // A Bedrock game that took over is connected once its handshake ends
           if (failed.dropped) await this._minecraft.settled();
           // Turned off midway, which failed what the game hadn't answered
-          if (this._unusable()) break;
+          if (this._unusable("minecraft")) break;
           // A game that left or was replaced midway fails the commands it
           // hadn't answered, and drops the rest. Replaced by a game of its
           // edition, the run counts as done and the rest go to the new one.
-          const offline = this._unreachable(action.edition) !== undefined;
+          const offline = this._unreachable(edition) !== undefined;
           if (offline || !failed.dropped) {
             this._onError?.(action, {
               offline,
@@ -481,6 +775,69 @@ export class GamesService extends Service {
     }
   }
 
+  // Publishes every waiting run of the action that fits in one message, from
+  // each batch still current, each with its own id, and doesn't wait for them
+  // to play: the kit plays an action's runs in order by itself, so a burst
+  // goes out as it comes. False when the rest of the backlog should drop:
+  // Roblox turned unusable, or Tokio can't reach it (with one notice).
+  private async _publish(
+    action: GameAction,
+    backlog: Batch[],
+  ): Promise<boolean> {
+    const gen = this._roblox.gen;
+    const name = action.id.slice(0, ACTION_MAX);
+    const runs: RobloxRunMessage[] = [];
+    const taken: [Batch, number][] = [];
+    for (const batch of backlog) {
+      const current =
+        batch.switches === this._switches && batch.edition === action.edition;
+      if (!current || !batch.run) break;
+      let count = 0;
+      while (count < batch.times) {
+        const run = { id: this._runId(), action: name, steps: batch.run.steps };
+        const bytes = byteLength(robloxMessage(gen, { runs: [...runs, run] }));
+        if (bytes > ROBLOX_MESSAGE_MAX_BYTES) break;
+        runs.push(run);
+        count++;
+      }
+      if (count > 0) taken.push([batch, count]);
+      if (count < batch.times) break;
+    }
+    if (runs.length === 0) {
+      // The first run alone is too big for one message
+      this._onError?.(action, {
+        offline: false,
+        message: t("main.roblox.tooLarge"),
+        key: "main.roblox.tooLarge",
+      });
+      backlog[0].times = 0;
+      return true;
+    }
+    const sent = await this._roblox.publish(runs, gen);
+    const done = () => {
+      for (const [batch, count] of taken) batch.times -= count;
+    };
+    if (sent.ok) {
+      for (const { id } of runs) this._track(id, { action: action.id });
+      this._onRun?.(action);
+      done();
+      return true;
+    }
+    // Dropped by a pause or a switch: the loop drops the batches
+    if (sent.reason === "stopped") return true;
+    if (sent.reason === "unusable") return false;
+    this._onError?.(action, {
+      offline: false,
+      message: sent.key ? t(sent.key) : "",
+      key: sent.key,
+    });
+    // A refused message fails alone; the runs after it go on
+    if (sent.reason === "rejected") {
+      done();
+      return true;
+    }
+    return false;
+  }
   private _fail(action: string, error: unknown) {
     const message = formatError(error);
     Logger.error(`<Games> ${action} -- ${message}`, this._logFile, error);
