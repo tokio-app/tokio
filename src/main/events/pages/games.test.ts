@@ -418,7 +418,7 @@ describe("games events", () => {
 
       const error = {
         code: FEEDBACK_CODES.GAME_PICTURES_LOAD_FAILED,
-        message: "Unable to load the Minecraft pictures.",
+        message: "Unable to load the pictures.",
       };
       expect(h.replies(APP_EVENTS_RESPONSE.MINECRAFT_PICTURES)).toEqual([
         { success: false, data: [], error },
