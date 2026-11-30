@@ -509,11 +509,6 @@ describe("games MCP tools", () => {
         { steps: [{ type: "give", item: "Boost", amount: 11 }] },
         "at most 10",
       ],
-      [
-        "r1",
-        { overlay: { image: { name: "New", file: "new.png" } } },
-        "no picture",
-      ],
       ["r1", { edition: "bedrock" }, "can't move to minecraft"],
       ["a1", { edition: "runner" }, "can't move to runner"],
       ["a1", { steps: [{ type: "launch", height: 50 }] }, "Roblox game's"],
@@ -532,6 +527,22 @@ describe("games MCP tools", () => {
       expect(res.isError).toBe(true);
       expect(res.text).toContain(message);
       expect(updateProfileData).not.toHaveBeenCalled();
+    });
+
+    it("puts a picture from the library on a Roblox action", async () => {
+      const { h, state } = setup();
+      const { call } = await mcpClient(h.handler);
+
+      const res = await call("save_item", {
+        kind: "game_action",
+        id: "r1",
+        changes: { overlay: { image: { name: "New", file: "new.png" } } },
+      });
+
+      expect(res.isError).toBeFalsy();
+      expect(
+        state.games.actions.find((a) => a.id === "r1")?.overlay.image,
+      ).toEqual({ name: "New", file: "new.png" });
     });
 
     it("reads a Roblox action with its game's overlay", async () => {

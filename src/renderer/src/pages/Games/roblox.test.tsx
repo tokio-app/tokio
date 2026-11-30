@@ -424,7 +424,7 @@ describe("A Roblox game's overlay", () => {
       screen.getByRole("list", { name: "Actions on the overlay" }),
     ).getAllByRole("listitem");
 
-  it("gives its own URL and previews only its actions, with no pictures to pick", async () => {
+  it("gives its own URL and previews only its actions", async () => {
     await load([
       named("m1", "bedrock", "Creeper"),
       named("r1", "runner", "Wall"),
@@ -436,7 +436,28 @@ describe("A Roblox game's overlay", () => {
     expect(preview()).toHaveTextContent("Wall");
     expect(preview()).not.toHaveTextContent("Creeper");
     expect(recipeElements()).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: /picture/i })).toBeNull();
+  });
+
+  it("picks a row's picture from the pictures every game shares", async () => {
+    const { user } = await load([named("r1", "runner", "Wall")]);
+    const crate = { name: "Crate", file: "crate.png" };
+
+    await user.click(screen.getByRole("button", { name: "Pick a picture" }));
+    const picker = screen.getByRole("dialog", { name: "Select a picture" });
+    expect(sent(APP_EVENTS.GET_MINECRAFT_PICTURES)).toHaveLength(1);
+    await send(APP_EVENTS_RESPONSE.MINECRAFT_PICTURES, {
+      success: true,
+      data: [crate],
+    });
+    await user.click(within(picker).getByRole("button", { name: "Crate" }));
+    await wait(300);
+
+    expect(saves().at(-1)!.actions[0].overlay.image).toEqual(crate);
+    expect(
+      screen
+        .getByRole("button", { name: "Change the picture" })
+        .querySelector("img"),
+    ).toHaveAttribute("src", "tokio-media:///games/minecraft/crate.png");
   });
 
   it("saves its look in its own place, leaving Minecraft's", async () => {

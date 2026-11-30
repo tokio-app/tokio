@@ -121,8 +121,6 @@ export function OverlaySection({
     mediaURL: getPicturePreviewURL,
     language,
   }).filter((row) => row.game === game);
-  // Only Minecraft has a pictures library
-  const pictures = game === "minecraft";
   // How many times Test was pressed, and the row it lit last
   const [tests, setTests] = useState(0);
   const [run, setRun] = useState<{ id: string } | null>(null);
@@ -221,7 +219,6 @@ export function OverlaySection({
                 className={cx(
                   styles.recipes,
                   look.columns > 1 && styles.recipes_columns,
-                  !pictures && styles.recipes_text,
                 )}
                 aria-label={t("games.overlay.rows")}
                 // Only a row's own drag drops here, not files or text
@@ -243,7 +240,6 @@ export function OverlaySection({
                     action={action}
                     columns={look.columns}
                     horizontal={horizontal}
-                    pictures={pictures}
                     pictureTurn={pictureTurn}
                     gifts={gifts}
                     emotes={emotes}
@@ -414,8 +410,6 @@ type RowProps = {
   // With more than one, the row picks its column (a row, when horizontal)
   columns: number;
   horizontal: boolean;
-  // Whether the action's picture can be picked, Minecraft's only
-  pictures: boolean;
   pictureTurn: number;
   gifts: CustomGift[];
   emotes: SavedEmote[];
@@ -436,7 +430,6 @@ function RecipeRow({
   action,
   columns,
   horizontal,
-  pictures: pickable,
   pictureTurn,
   gifts,
   emotes,
@@ -558,26 +551,24 @@ function RecipeRow({
         eventPictures || eventField
       )}
       <PixelArrow className={styles.recipe_arrow} />
-      {pickable && (
-        <button
-          type="button"
-          className={styles.slot}
-          title={pick}
-          aria-label={pick}
-          onClick={onPickPicture}
-        >
-          {overlay.image ? (
-            <img src={getPicturePreviewURL(overlay.image.file)} alt="" />
-          ) : (
-            <FiPlus size={18} />
-          )}
-          {count !== "" && (
-            <span className={styles.slot_count} aria-hidden>
-              {count}
-            </span>
-          )}
-        </button>
-      )}
+      <button
+        type="button"
+        className={styles.slot}
+        title={pick}
+        aria-label={pick}
+        onClick={onPickPicture}
+      >
+        {overlay.image ? (
+          <img src={getPicturePreviewURL(overlay.image.file)} alt="" />
+        ) : (
+          <FiPlus size={18} />
+        )}
+        {count !== "" && (
+          <span className={styles.slot_count} aria-hidden>
+            {count}
+          </span>
+        )}
+      </button>
       {/* Empty, what the steps make shows, as the event's text does */}
       <Input
         aria-label={t("games.overlay.name")}
