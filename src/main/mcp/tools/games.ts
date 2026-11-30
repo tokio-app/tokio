@@ -318,7 +318,7 @@ export const kinds: Kinds = {
       "In Minecraft, mob and item ids are the game's own, like zombie or diamond_sword (chicken_jockey is Tokio's), and differ between the editions; an unknown one is refused. morph, unmorph and the meteor and laser hazards are the Tokio mod's, Java only. amount is how many (1 to the step's max). A command step is typed as in the game's chat and runs as the player.",
       `A Roblox game takes only its own steps: ${ROBLOX_STEPS.join(", ")}. spawn's mob and give's item are names of the place's models and tools, and event's event the id of one of its events (places in get_settings roblox); give's amount is 1 to ${ROBLOX_GIVE_MAX_AMOUNT}. explosion knocks the player back (kill kills them), launch pushes them up about height studs (5 to 200), effect puts effect on them for seconds (1 to 120), reset respawns them, heal fills their health, message shows text on screen, and event can carry a text. Minecraft's steps are refused there, and the Roblox-only ones in Minecraft. An action stays in its game: Bedrock and Java can swap, but moving one between Minecraft and a Roblox game is refused, so make a new one.`,
       `Text in a command, a spawned mob's name, a message, an event's text and the overlay's texts can hold the trigger's variables: ${VARIABLES}.`,
-      "overlay sets its row on its game's overlay (overlayURL): show, image (a {name, file} from list minecraft_pictures, or null; Roblox actions have none), event and name (empty for automatic texts) and column. steps replace whole when changed. Ask before adding hazards that can kill the player or wreck their world (tnt, lava_lake, hole, random_boss, clear_inventory).",
+      "overlay sets its row on its game's overlay (overlayURL): show, image (a {name, file} from list minecraft_pictures, the pictures every game shares, or null), event and name (empty for automatic texts) and column. steps replace whole when changed. Ask before adding hazards that can kill the player or wreck their world (tnt, lava_lake, hole, random_boss, clear_inventory).",
     ].join("\n"),
     list: async (handler, { query, limit }) => {
       const wanted = query?.toLowerCase();
@@ -378,11 +378,6 @@ export const kinds: Kinds = {
       const problem = stepProblem(action);
       if (problem) return fail(`${problem} Nothing was saved.`);
       const { image } = action.overlay;
-      if (image && game !== "minecraft") {
-        return fail(
-          "A Roblox game's action has no picture: leave overlay.image null. Nothing was saved.",
-        );
-      }
       if (
         image &&
         !handler.storeManagerService
@@ -390,7 +385,7 @@ export const kinds: Kinds = {
           .some((p) => p.file === image.file)
       ) {
         return fail(
-          `${image.file} isn't in the Minecraft pictures: list minecraft_pictures gives them. Nothing was saved.`,
+          `${image.file} isn't in the pictures: list minecraft_pictures gives them. Nothing was saved.`,
         );
       }
       const actions = stored
@@ -461,7 +456,7 @@ export const kinds: Kinds = {
   }),
   minecraft_pictures: defineKind({
     notes:
-      "The pictures game actions show on the games overlay, shared by every profile. The id is the file. add_to_library adds one. Removing one takes it off every action in every profile, then deletes the file.",
+      "The pictures game actions show on their game's overlay, Minecraft's and Roblox's alike, shared by every profile. The id is the file. add_to_library adds one. Removing one takes it off every action in every profile, then deletes the file.",
     list: ({ storeManagerService }, { query, limit }) => {
       const wanted = query?.toLowerCase();
       const found = storeManagerService
@@ -481,7 +476,7 @@ export const kinds: Kinds = {
         .some((p) => p.file === id);
       if (!known) {
         return fail(
-          `There's no Minecraft picture ${id}: list minecraft_pictures gives them.`,
+          `There's no picture ${id}: list minecraft_pictures gives them.`,
         );
       }
       const { error } = await invokeOk(

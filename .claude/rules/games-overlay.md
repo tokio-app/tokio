@@ -64,9 +64,9 @@ Builds on `.claude/rules/games.md`. The **Overlay** section builds the games ove
 - `OverlayPreview` writes `--fit` in a layout effect, so measuring doesn't render again. `bare` draws only the overlay, for Overlay Studio's editor, which scales it.
 - Horizontal stacks the preview's rows (`preview_rows`) above the builder's, so a strip previews near its size on stream.
 
-## Minecraft pictures library
+## Pictures library
 
-- Only for Minecraft, shared by all profiles: `settings.minecraftPictures` (`{ name, file }[]`), files in `Folders.minecraftFolder` (`~/.tokio/games/minecraft`; later games get folders beside it), named by a hash of their content.
+- One library for every game, Minecraft's and Roblox's rows alike (the user's call), shared by all profiles. Its names keep Minecraft's (they predate the Roblox games, and MCP's `minecraft_pictures` kind is a tool contract): `settings.minecraftPictures` (`{ name, file }[]`), files in `Folders.minecraftFolder` (`~/.tokio/games/minecraft`), named by a hash of their content.
 - A rebuilt store recovers the folder with `_findFiles`, named from the actions' `image`s, else "Recovered picture N".
 - Imports go through `importFile` (`src/main/helper/library.ts`, shared with `AlertsService`).
 - The overlay server mounts the folder at `MINECRAFT_PICTURES_PATH` (`/games/minecraft/pictures/`). The windows load `tokio-media:///games/minecraft/<file>` (`getPicturePreviewURL`); `mediaFile` serves only images right in that folder.

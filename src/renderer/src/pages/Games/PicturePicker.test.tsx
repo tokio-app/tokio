@@ -38,7 +38,7 @@ describe("PicturePicker", () => {
     expect(sent(APP_EVENTS.GET_MINECRAFT_PICTURES)).toHaveLength(1);
     expect(
       screen.getByText(
-        "No pictures yet. Browse for the items and mobs your actions make.",
+        "No pictures yet. Browse for what your actions make or do.",
       ),
     ).toBeInTheDocument();
 

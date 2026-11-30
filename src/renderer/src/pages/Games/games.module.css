@@ -624,15 +624,6 @@
     minmax(10rem, 1fr) 120px;
 }
 
-/* A Roblox game's rows have no picture to pick, so no slot */
-.recipes_text {
-  grid-template-columns: auto 16px auto 14px minmax(10rem, 1fr);
-}
-
-.recipes_text.recipes_columns {
-  grid-template-columns: auto 16px auto 14px minmax(10rem, 1fr) 120px;
-}
-
 /* Narrow, as its dots are */
 .grip {
   padding: 6px 2px;
