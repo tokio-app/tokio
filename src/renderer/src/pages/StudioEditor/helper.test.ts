@@ -1356,6 +1356,9 @@ describe("cropping", () => {
     expect(pictureSource(element("media", { file: "a.png" }))).toBe("a.png");
     expect(pictureSource(element("gift", { gift: 5655 }))).toBe(5655);
     expect(pictureSource(element("emote"))).toBeNull();
+    const timer = element("overlay", { source: { type: "timer" } });
+    expect(pictureSource(timer)).toBe(sourceValue({ type: "timer" }));
+    expect(pictureSource(element("overlay"))).toBeNull();
     expect(pictureSource(element("shape"))).toBeNull();
   });
 });

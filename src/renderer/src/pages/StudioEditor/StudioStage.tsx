@@ -264,6 +264,7 @@ const CANVAS_CROPS = new Set<StudioElementKind>([
   "camera",
   "gift",
   "emote",
+  "overlay",
 ]);
 
 // Each crop handle's place on the frame
