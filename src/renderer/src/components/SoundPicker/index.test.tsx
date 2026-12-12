@@ -6,7 +6,7 @@ import {
   TOKIO_EVENTS,
 } from "@/common/types";
 import { ALERT_MESSAGE_VARIABLES } from "@/common/util";
-import { createAlert } from "@/common/util";
+import { createAlert, triggersOf } from "@/common/util";
 import { intersect } from "@test/dom";
 import { alertSound, engine, failure, voice } from "@test/fixtures";
 import { send, sent } from "@test/ipc";
@@ -57,7 +57,10 @@ function setup(
   };
   const view = renderWithProviders(
     <SoundPicker
-      alert={item}
+      id={item.id}
+      sound={item.sound}
+      tts={item.tts}
+      triggers={triggersOf(item)}
       ttsDefaults={DEFAULTS}
       testing={null}
       lengths={{}}
