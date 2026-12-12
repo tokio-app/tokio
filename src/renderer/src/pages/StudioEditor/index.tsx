@@ -28,6 +28,7 @@ import {
   getMinecraftOverlayURL,
   getOverlayURL,
   getPicturePreviewURL,
+  getSoundPreviewURL,
   getStudioOverlayURL,
   mediaKind,
   newStudioElement,
@@ -352,6 +353,8 @@ function Editor({ saved }: { saved: StudioOverlay }) {
           mediaKind(file) === "video"
             ? `${getMediaPreviewURL(file)}?player=${encodeURIComponent(elementId)}`
             : getMediaPreviewURL(file),
+        soundURL: (file, elementId) =>
+          `${getSoundPreviewURL(file)}?player=${encodeURIComponent(elementId)}`,
         embedPath: (source) =>
           source.type === "installed"
             ? getOverlayURL(source.id)

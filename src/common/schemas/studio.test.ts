@@ -7,6 +7,7 @@ import {
   STUDIO_MAX_ELEMENTS,
   STUDIO_MAX_GROUPS,
   STUDIO_MAX_GUIDES,
+  STUDIO_TEXT_MAX_LENGTH,
   StoredStudioOverlaysSchema,
   StudioElementSchema,
   StudioGroupSchema,
@@ -233,6 +234,37 @@ describe("StudioElementSchema", () => {
     expect(parses({ camera: { id: long, label: "Desk" } })).toBe(false);
     expect(parses({ camera: { id: "a", label: long } })).toBe(false);
     expect(parses({ camera: "a" })).toBe(false);
+  });
+
+  it("plays no sound once at full volume, and takes an alert's cut sound or message", () => {
+    expect(StudioElementSchema.parse(element({ kind: "sound" }))).toMatchObject(
+      { sound: null, tts: null, loop: false, volume: 100 },
+    );
+    const parses = (fields: object) =>
+      StudioElementSchema.safeParse(element({ kind: "sound", ...fields }))
+        .success;
+    const voice = { engine: "edge", name: "Aria", lang: "en-US" };
+    const tts = (message: string) => ({ voice, message, speed: 1, pitch: 1 });
+
+    expect(
+      StudioElementSchema.parse(
+        element({ kind: "sound", sound: { name: "Boom", file: "3f2a.mp3" } }),
+      ),
+    ).toMatchObject({
+      sound: { name: "Boom", file: "3f2a.mp3", start: 0, end: null },
+    });
+    expect(
+      parses({ sound: { name: "B", file: "a.mp3", start: 1, end: 2 } }),
+    ).toBe(true);
+    expect(parses({ tts: tts("x".repeat(STUDIO_TEXT_MAX_LENGTH)) })).toBe(true);
+    expect(parses({ tts: tts("x".repeat(STUDIO_TEXT_MAX_LENGTH + 1)) })).toBe(
+      false,
+    );
+    expect(parses({ tts: { ...tts("hi"), speed: 3 } })).toBe(false);
+    expect(parses({ sound: { name: "B", file: "../tokio.json" } })).toBe(false);
+    expect(parses({ sound: { name: "B", file: "sub/a.mp3" } })).toBe(false);
+    expect(parses({ sound: { name: "B", file: "" } })).toBe(false);
+    expect(parses({ volume: 101 })).toBe(false);
   });
 
   it("keeps an emote's picture to https", () => {

@@ -16,6 +16,7 @@ import {
   LuSmile,
   LuTrophy,
   LuUserPlus,
+  LuVolume2,
   LuWebcam,
 } from "react-icons/lu";
 import styles from "./studioeditor.module.css";
@@ -159,6 +160,8 @@ export function LayerThumb({
       return icon(LuWebcam);
     case "viewer":
       return icon(LuCircleUserRound);
+    case "sound":
+      return icon(LuVolume2);
     case "bar": {
       // Thick enough to see its fill, which shows as the canvas's sample
       const scale = SHAPE_PX / Math.max(element.width, element.height);

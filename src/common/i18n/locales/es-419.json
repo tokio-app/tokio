@@ -1088,6 +1088,7 @@
   "settings.profiles.renameDescription": "Solo cambia el nombre. Su configuración, sus fans y su historial de LIVEs quedan igual.",
   "settings.profiles.delete": "Eliminar perfil",
   "settings.profiles.deleteOnly": "Tokio necesita al menos un perfil",
+  "studio.kinds.sound": "Sonido",
   "alerts.editor.title": "Alerta: {trigger}",
   "tts.voice.title": "Voz",
   "tts.voice.description": "La voz que lee el chat en voz alta.",

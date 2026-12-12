@@ -13,6 +13,7 @@ import {
 import {
   alertMediaPath,
   ALERTS_PATH,
+  alertSoundPath,
   formatError,
   goalValue,
   listInUsd,
@@ -137,6 +138,7 @@ function viewOf(
     gifts,
     served: (id) => served.has(id),
     mediaURL: alertMediaPath,
+    soundURL: alertSoundPath,
     embedPath,
     camera: (element) =>
       studioCameraPath(
@@ -294,6 +296,7 @@ export async function studioSampleView(
     gifts,
     served: (id) => served.has(id),
     mediaURL: alertMediaPath,
+    soundURL: alertSoundPath,
     embedPath,
     camera: () => null,
     label: () => "",

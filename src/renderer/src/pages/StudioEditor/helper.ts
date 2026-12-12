@@ -30,6 +30,7 @@ import { EmoteOption, eventName } from "@/components";
 export const KIND_NAMES: Record<StudioElementKind, MessageKey> = {
   text: "studio.kinds.text",
   media: "studio.kinds.media",
+  sound: "studio.kinds.sound",
   camera: "studio.kinds.camera",
   gift: "studio.kinds.gift",
   emote: "studio.kinds.emote",

@@ -16,6 +16,11 @@ export const ALERTS_PATH = "alerts";
 export const alertMediaPath = (file: string) =>
   `/${ALERTS_PATH}/media/${encodeURIComponent(file)}`;
 
+// A sound library file, where the server mounts the folder for Overlay
+// Studio's pages
+export const alertSoundPath = (file: string) =>
+  `/${ALERTS_PATH}/sounds/${encodeURIComponent(file)}`;
+
 export const getAlertOverlayURL = (id: string) =>
   `http://${APP_HOSTNAME}:${SERVER_PORT}/${ALERTS_PATH}/${encodeURIComponent(id)}/`;
 

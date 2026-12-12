@@ -874,6 +874,7 @@ describe("the canvas's geometry", () => {
     gifts: [],
     served: () => true,
     mediaURL: (file: string) => file,
+    soundURL: (file: string) => file,
     embedPath: () => "",
     camera: () => null,
     text: () => "",

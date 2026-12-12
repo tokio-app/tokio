@@ -91,8 +91,8 @@ export const CUT = {
   end: z.number().min(0).nullable().default(null),
 };
 
-// An alert's sound, cut
-const AlertClipSchema = AlertSoundSchema.extend(CUT);
+// An alert's sound, cut, and an Overlay Studio sound element's
+export const AlertClipSchema = AlertSoundSchema.extend(CUT);
 
 // Seconds an alert's image or video shows at least, until changed, and the
 // most it can be set to
@@ -120,7 +120,8 @@ const VoiceSchema = z.object({
   id: z.string().optional(),
 });
 
-const AlertTtsSchema = z.object({
+// An alert's message, and an Overlay Studio sound element's
+export const AlertTtsSchema = z.object({
   voice: VoiceSchema,
   // Can hold the trigger's variables, see ALERT_MESSAGE_VARIABLES
   message: z.string(),
