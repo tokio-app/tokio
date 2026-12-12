@@ -1354,4 +1354,6 @@ export const pictureSource = (element: StudioElement) =>
       ? element.gift
       : element.kind === "emote"
         ? (element.emote?.id ?? null)
-        : null;
+        : element.kind === "overlay"
+          ? (sourceValue(element.source) ?? null)
+          : null;

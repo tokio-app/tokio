@@ -965,7 +965,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
                   ) {
                     fitting.current = changed.id;
                   }
-                  // Another gift or emote starts uncropped
+                  // Another gift, emote or embed starts uncropped
                   const other =
                     "crop" in changed &&
                     pictureSource(changed) !== pictureSource(element);

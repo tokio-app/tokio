@@ -265,9 +265,9 @@ const StudioCropSchema = z
   })
   .refine((crop) => crop.left + crop.right < 1 && crop.top + crop.bottom < 1);
 
-// The kinds that draw a picture, which they crop and round
+// The kinds that crop and round: the pictures, and embeds
 export type StudioPictureKind =
-  "media" | "camera" | "gift" | "emote" | "viewer";
+  "media" | "camera" | "gift" | "emote" | "viewer" | "overlay";
 
 // A camera as the app's window lists it: its id there, and its name, which
 // finds it when the id doesn't (ids differ per origin, as in a dev build)
@@ -433,6 +433,7 @@ export const StudioElementSchema = z.discriminatedUnion("kind", [
   // games overlay, framed at its own path
   z.object({
     ...ELEMENT,
+    ...PICTURE,
     kind: z.literal("overlay"),
     source: z
       // One member per type, so a chain of ifs on type narrows to the last

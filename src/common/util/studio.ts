@@ -484,6 +484,7 @@ function elementView(
         (source.type !== "installed" || deps.served(source.id));
       return {
         ...base,
+        ...picture(element),
         kind: element.kind,
         source,
         src: loads ? deps.embedPath(source) : null,

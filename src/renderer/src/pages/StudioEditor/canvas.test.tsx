@@ -4,6 +4,7 @@ import { StudioElementOf, StudioItem, StudioOverlay } from "@/common/schemas";
 import { APP_EVENTS_RESPONSE } from "@/common/types";
 import { studioOverlay } from "@test/fixtures";
 import { send } from "@test/ipc";
+import { inList } from "@test/queries";
 import {
   act,
   fireEvent,
@@ -1328,6 +1329,96 @@ describe("StudioEditor", () => {
 
       fireEvent.doubleClick(stage(), { clientX: 150, clientY: 100 });
       expect(document.querySelector("[data-crop]")).toBeNull();
+    });
+
+    // A 400 × 200 embed at 100, 100: its whole is its box, since it has no
+    // size of its own to read
+    const frame = (patch: Partial<StudioElementOf<"overlay">> = {}) =>
+      elementOf("overlay", {
+        label: "Frame",
+        source: { type: "timer" },
+        x: 100,
+        y: 100,
+        width: 400,
+        height: 200,
+        ...patch,
+      });
+
+    it("crops an embed from its fields, its box trimmed so it stays put", async () => {
+      const { user } = await open(holding(frame()));
+      await user.click(row(/^Frame/));
+
+      await user.clear(side("Left"));
+      await user.type(side("Left"), "25");
+      await waitFor(() =>
+        expect(lastSave()?.items[0]).toMatchObject({
+          crop: { ...WHOLE, left: 0.25 },
+          x: 200,
+          y: 100,
+          width: 300,
+          height: 200,
+        }),
+      );
+
+      await studio(lastSave()!);
+      await user.click(page().getByRole("button", { name: "Reset the crop" }));
+      await waitFor(() =>
+        expect(lastSave()?.items[0]).toMatchObject({
+          crop: WHOLE,
+          x: 100,
+          width: 400,
+        }),
+      );
+    });
+
+    it("crops an embed on the canvas, its box and crop saved as one step", async () => {
+      const shown = frame();
+      const { user } = await open(holding(shown));
+      sized();
+
+      fireEvent.doubleClick(stage(), { clientX: 150, clientY: 100 });
+      expect(stage()).toHaveAccessibleDescription(/^Cropping\./);
+      fireEvent.pointerDown(cropHandle("e"), {
+        button: 0,
+        clientX: 250,
+        clientY: 100,
+      });
+      fireEvent.pointerMove(stage(), { clientX: 200, clientY: 100 });
+      fireEvent.pointerUp(stage());
+      fireEvent.keyDown(stage(), { key: "Enter" });
+
+      await waitFor(() =>
+        expect(lastSave()?.items[0]).toMatchObject({
+          crop: { ...WHOLE, right: 0.25 },
+          x: 100,
+          y: 100,
+          width: 300,
+          height: 200,
+        }),
+      );
+
+      await studio(lastSave()!);
+      await user.click(undo());
+      await waitFor(() =>
+        expect(lastSave()?.items[0]).toMatchObject({ crop: WHOLE, width: 400 }),
+      );
+    });
+
+    it("starts another embed source uncropped, its box kept", async () => {
+      const cropped = frame({ crop: { ...WHOLE, left: 0.25 } });
+      const { user } = await open(holding(cropped));
+      await user.click(row(/^Frame/));
+
+      const overlay = () => page().getByRole("group", { name: "Overlay" });
+      await user.click(within(overlay()).getByText("Countdown"));
+      await user.click(inList(overlay(), "Games overlay")!);
+      await waitFor(() =>
+        expect(lastSave()?.items[0]).toMatchObject({
+          source: { type: "games", column: null },
+          crop: WHOLE,
+          width: 400,
+        }),
+      );
     });
 
     it("starts another emote uncropped", async () => {

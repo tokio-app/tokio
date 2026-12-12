@@ -51,7 +51,8 @@
  *             overlay  iframe.studio-embed on stream, .studio-slot in the
  *                      editor, nothing when it can't load
  *           A picture that fails to load gets .studio-failed. One that's
- *           cropped or rounded gets .studio-cut, its place and clip inline.
+ *           cropped or rounded gets .studio-cut, its place and clip inline,
+ *           and so does an embed's iframe or slot.
  *       .studio-layer                a group's: the same, but its elements
  *         .studio-group              sit in one wrapper, the group's mover,
  *           .studio-element ...      at the box around their turned boxes
