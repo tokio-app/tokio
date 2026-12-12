@@ -1720,6 +1720,51 @@ describe("StudioEditor", () => {
       ).toHaveAttribute("aria-pressed", "false");
     });
 
+    it("places and hides a sound per view, its Test and its group's box the shown view's", async () => {
+      const boom = { name: "Boom", file: "boom.mp3", start: 0, end: null };
+      const sound = (label: string, x: number, y: number, other: object) =>
+        elementOf("sound", {
+          ...{ label, sound: boom, when: "event", x, y },
+          ...{ width: 160, height: 160 },
+          other: otherBox({ width: 160, height: 160, ...other }),
+        });
+      const box = shape();
+      // Beep is hidden in landscape, Bell shows in both
+      const beep = sound("Beep", 700, 1500, { x: 1600, y: 600, hidden: true });
+      const bell = sound("Bell", 900, 1700, { x: 1600, y: 800 });
+      const { user } = await open(both(scene(box, beep, bell)));
+      const frame = () =>
+        drawn(box.id).closest<HTMLElement>(".studio-group")!.style;
+      const at = (id: string) => [drawn(id).style.left, drawn(id).style.top];
+      const testButton = () => page().getByRole("button", { name: "Test" });
+
+      // The group's box is the shape's alone, the sounds placed inside it
+      expect([frame().left, frame().top, frame().width]).toEqual([
+        "100px",
+        "200px",
+        "300px",
+      ]);
+      expect(at(beep.id)).toEqual(["600px", "1300px"]);
+      await user.click(row(/^Beep/));
+      expect(testButton()).toBeEnabled();
+
+      await user.click(viewTab("Landscape"));
+      expect([frame().left, frame().top, frame().width]).toEqual([
+        "500px",
+        "300px",
+        "300px",
+      ]);
+      expect(drawn(beep.id)).toBeNull();
+      expect(at(bell.id)).toEqual(["1100px", "500px"]);
+      expect(testButton()).toBeDisabled();
+
+      await user.click(row(/^Bell/));
+      await user.click(testButton());
+      expect(sent(APP_EVENTS.TEST_STUDIO_OVERLAY)).toEqual([
+        { id: ID, item: bell.id },
+      ]);
+    });
+
     it("keeps each view's guides", async () => {
       const { user } = await open(
         both({

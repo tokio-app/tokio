@@ -1476,10 +1476,29 @@ describe("cropping", () => {
       flip_y: false,
       hidden: true,
     };
+    const media = { ...box, kind: "media" as const };
     expect(
-      recropOther({ ...box, other }, own, { ...WHOLE, left: 0.5 }),
+      recropOther({ ...media, other }, own, { ...WHOLE, left: 0.5 }),
     ).toEqual({ ...other, x: 1150, y: 525, width: 150, height: 150 });
-    expect(recropOther({ ...box, other: null }, own, WHOLE)).toBeNull();
+    expect(recropOther({ ...media, other: null }, own, WHOLE)).toBeNull();
+  });
+
+  it("trims an embed's other box to the part its own whole keeps", () => {
+    // Shown 300 × 200, a square in the other view: each its own page
+    const embed = { ...pictured(), kind: "overlay" as const };
+    const other = {
+      ...{ x: 1000, y: 500, width: 200, height: 200, rotation: 0 },
+      ...{ flip_x: false, flip_y: false, hidden: false },
+    };
+    // The shown view's whole, which the other view's page isn't
+    const own = { width: 300, height: 200 };
+
+    const kept = recropOther({ ...embed, other }, own, {
+      ...WHOLE,
+      left: 0.25,
+    });
+    // The square page's right three quarters, unscaled where it was
+    expect(kept).toEqual({ ...other, x: 1050, width: 150, height: 200 });
   });
 
   it("drags a crop's sides within the picture, and the picture under it", () => {

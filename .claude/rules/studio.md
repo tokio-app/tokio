@@ -40,6 +40,7 @@ paths:
   - `settleViews` lays out the missing `other` boxes with both views and nulls them all with one, so a leftover or pasted box never stands for the wrong canvas. Every save path settles (the editor's and MCP's).
   - The missing boxes are laid out by `layoutOther`'s rule, per unit (an element on its own, or a group's elements without one, together): its size kept, shrunk to fit the other canvas keeping its shape; each axis placed by the third the unit's center is in (first: same gap to the left or top edge, last: to the right or bottom, middle: the same share); whole px, never `-0`.
   - `swapItem` swaps one item, for a clipboard that keeps the orientation its boxes are in.
+  - Sound elements spread `ELEMENT`, so they get `other` like every kind; crop fractions are shared, and a crop recrops each view's box (`.claude/rules/studio-editor.md`). A Test of one item is `testable` per view: the editor reads the view shown, MCP takes either.
   - It imports `extent` and `unionBox` from `src/common/studio/stage.ts`, which has no DOM at module level, so `common/util` stays safe for main.
 - The caps (`STUDIO_MAX_ELEMENTS`, `STUDIO_MAX_GROUPS` and the rest) stay tight: each autosave rewrites and flushes the whole `tokio.json`.
 - A media element saves a library basename; the only URL an element saves is an emote's `image`, kept to `https:`.

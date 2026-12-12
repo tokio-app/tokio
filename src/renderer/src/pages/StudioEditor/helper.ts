@@ -20,7 +20,12 @@ import {
   Trigger,
   TriggerSchema,
 } from "@/common/schemas";
-import { extent, type StageFit, unionBox } from "@/common/studio/stage";
+import {
+  embedSize,
+  extent,
+  type StageFit,
+  unionBox,
+} from "@/common/studio/stage";
 import { CustomGift, Platform, StudioView, TOKIO_EVENTS } from "@/common/types";
 import {
   ALERT_MESSAGE_VARIABLES,
@@ -1350,19 +1355,22 @@ export function recrop(
 /**
  * An element's other box (both_views) for a new crop, recropped as recrop
  * does the shown one: the crop is shared, so without it the other view would
- * keep the old shape and show the picture letterboxed. Null in one view.
+ * keep the old shape and show the picture letterboxed. Null in one view. An
+ * embed's whole is its box uncropped, so the other view's is its own box's,
+ * not `own` (the shown one's).
  */
 export function recropOther(
-  element: Pictured & { other: StudioOtherBox | null },
+  element: Pictured & {
+    kind: StudioElementKind;
+    other: StudioOtherBox | null;
+  },
   own: Size,
   crop: StudioCrop,
 ): StudioOtherBox | null {
   if (!element.other) return null;
-  const { x, y, width, height } = recrop(
-    { ...element, ...element.other },
-    own,
-    crop,
-  );
+  const box = { ...element, ...element.other };
+  const whole = element.kind === "overlay" ? embedSize(box, box.crop) : own;
+  const { x, y, width, height } = recrop(box, whole, crop);
   return { ...element.other, x, y, width, height };
 }
 

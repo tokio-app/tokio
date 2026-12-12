@@ -122,9 +122,10 @@ An overlay with `both_views` (`.claude/rules/studio.md`) is edited one view at a
 - **Canvas** (`onCanvas`) is one step on the saved form. Both lays out the other view by the rule and shows it. Portrait or Landscape from Both keeps that view's layout only, with no dialog: Undo brings the other back (the user's call). Undo and Redo don't switch views.
 - Copy URL (the header's) copies the view shown with `?view=`; with Both, the settings show a URL per view. The list page has a copy button per view.
 - The clipboard keeps the canvas its boxes are on: an item with both views pasted on the other canvas is swapped (`swapItem`), so it lands with the box made for it, and `copyItem` moves both boxes.
-- Crop fractions are shared, boxes per view: a crop recrops the other view's box too (`recropOther`), or it would show the picture letterboxed. A crop's frame turns the view switch off.
+- Crop fractions are shared, boxes per view: a crop, from the fields or the canvas, recrops the other view's box too (`recropOther`), or it would show the picture letterboxed. An embed's whole there is its other box uncropped (`embedSize`), not `stage.picture`'s, which is the shown box's: its page in that view is laid out at its own box. A crop's frame turns the view switch off.
 - Text fitting grows both boxes: the stage measures the shown text (`onFit`) and the editor runs `fitText` on each box, the other at its own width, since the words and font are shared.
 - With both, an eye's title names the view it hides in.
+- A sound element has its place and hiding per view like any element, so its placeholder is the shown view's, and a sound hidden in the shown view has its Test off there (the header's Test and main's still play it on the view that shows it).
 
 ## Library sweep
 

@@ -1541,6 +1541,52 @@ describe("StudioEditor", () => {
       );
     });
 
+    describe("an embed with both views", () => {
+      // A square in landscape: its page there is its own, 200 × 200
+      const twoViews = () =>
+        frame({ other: otherBox({ x: 600, y: 300, width: 200, height: 200 }) });
+
+      it("crops both boxes from its fields, each to its own page's kept part", async () => {
+        const { user } = await open(both(holding(twoViews())));
+        await user.click(row(/^Frame/));
+
+        await user.clear(side("Left"));
+        await user.type(side("Left"), "25");
+        await waitFor(() =>
+          expect(lastSave()?.items[0]).toMatchObject({
+            crop: { ...WHOLE, left: 0.25 },
+            x: 200,
+            width: 300,
+            height: 200,
+            other: { x: 650, y: 300, width: 150, height: 200 },
+          }),
+        );
+      });
+
+      it("crops both boxes on the canvas, each to its own page's kept part", async () => {
+        await open(both(holding(twoViews())));
+        sized();
+
+        fireEvent.doubleClick(stage(), { clientX: 150, clientY: 100 });
+        fireEvent.pointerDown(cropHandle("e"), {
+          button: 0,
+          clientX: 250,
+          clientY: 100,
+        });
+        fireEvent.pointerMove(stage(), { clientX: 200, clientY: 100 });
+        fireEvent.pointerUp(stage());
+        fireEvent.keyDown(stage(), { key: "Enter" });
+
+        await waitFor(() =>
+          expect(lastSave()?.items[0]).toMatchObject({
+            crop: { ...WHOLE, right: 0.25 },
+            width: 300,
+            other: { x: 600, y: 300, width: 150, height: 200 },
+          }),
+        );
+      });
+    });
+
     it("starts another embed source uncropped, its box kept", async () => {
       const cropped = frame({ crop: { ...WHOLE, left: 0.25 } });
       const { user } = await open(holding(cropped));
