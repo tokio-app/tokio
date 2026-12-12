@@ -15,6 +15,8 @@ type Tab<T> = {
   value: T;
   label: ReactNode;
   icon?: ReactNode;
+  // Shown on hover, for a tab whose label is hidden behind its icon
+  title?: string;
   // Icon color while the tab is active, e.g. a brand color
   accent?: string;
   // A tab that can be closed gets a × inside it, named by closeLabel
@@ -172,6 +174,7 @@ export function Tabs<T extends string>({
             id={panelId ? tabId(panelId, tab.value) : undefined}
             aria-selected={active}
             aria-controls={panelId}
+            title={tab.title}
             tabIndex={tab.value === stop ? 0 : -1}
             disabled={disabled}
             aria-keyshortcuts={

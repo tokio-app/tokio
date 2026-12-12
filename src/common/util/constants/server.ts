@@ -44,11 +44,15 @@ export const MCP_URL = `http://127.0.0.1:${SERVER_PORT}/${MCP_PATH}`;
 
 // NOTE: DO NOT CHANGE. Each Overlay Studio overlay is served at
 // /studio/<overlay id>/, connects with studio:<overlay id>, and browser
-// sources point at it.
+// sources point at it, an overlay with both views with ?view=portrait or
+// ?view=landscape (without, its first view).
 export const STUDIO_PATH = "studio";
 
-export const getStudioOverlayURL = (id: string) =>
-  `http://${APP_HOSTNAME}:${SERVER_PORT}/${STUDIO_PATH}/${encodeURIComponent(id)}/`;
+export const getStudioOverlayURL = (
+  id: string,
+  view?: "portrait" | "landscape",
+) =>
+  `http://${APP_HOSTNAME}:${SERVER_PORT}/${STUDIO_PATH}/${encodeURIComponent(id)}/${view ? `?view=${view}` : ""}`;
 
 // What a studio overlay's socket id starts with, for onConnect to spot it
 export const STUDIO_SOCKET_PREFIX = `${STUDIO_PATH}:`;

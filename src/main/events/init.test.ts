@@ -1369,7 +1369,9 @@ describe("init events", () => {
         id: ID,
         name: "Main",
         size: "portrait",
+        both_views: false,
         rulers: false,
+        other_guides: { x: [], y: [], locked: false },
         guides: { x: [], y: [], locked: false },
         counters,
         items: itemsOf(elements),
@@ -1410,7 +1412,7 @@ describe("init events", () => {
       await vi.waitFor(() => expect(texts(s)).toEqual([["Hi"]]));
       expect(s.serverService.sendToClient).toHaveBeenCalledWith("studio:gone", {
         type: "tokio:studio",
-        data: { view: null },
+        data: { view: null, other: null },
       });
     });
 
@@ -1577,7 +1579,9 @@ describe("init events", () => {
         id: "7a2e3d2f-5c6b-4d4e-8f9a-1b2c3d4e5f60",
         name: "Plain",
         size: "portrait",
+        both_views: false,
         rulers: false,
+        other_guides: { x: [], y: [], locked: false },
         guides: { x: [], y: [], locked: false },
         counters: [],
         items: itemsOf([element("p", { kind: "text", text: "Hi" })]),

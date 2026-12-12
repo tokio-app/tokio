@@ -681,6 +681,7 @@ describe("overlays MCP tools", () => {
             id: ID,
             name: "Overlay 1",
             size: "portrait",
+            both_views: false,
             items: 0,
             url: `http://tokio-app.local:37891/studio/${ID}/`,
           },
@@ -758,6 +759,44 @@ describe("overlays MCP tools", () => {
         expect((await testOne("mute")).res.isError).toBe(true);
       });
 
+      it("plays an item a two-view overlay shows in one view only", async () => {
+        const s = setup();
+        const other = (hidden: boolean) => ({
+          ...{ x: 0, y: 0, width: 100, height: 100, rotation: 0 },
+          ...{ flip_x: false, flip_y: false, hidden },
+        });
+        s.held[0] = StudioOverlaySchema.parse({
+          id: ID,
+          name: "Overlay 1",
+          both_views: true,
+          items: [
+            // Hidden in portrait only, and in both
+            {
+              ...text,
+              id: "p",
+              when: "event",
+              hidden: true,
+              other: other(false),
+            },
+            {
+              ...text,
+              id: "q",
+              when: "event",
+              hidden: true,
+              other: other(true),
+            },
+          ],
+        });
+        const { call } = await mcpClient(s.h.handler);
+        const test = (item: string) =>
+          call("test", { kind: "studio_overlay", id: ID, args: { item } });
+
+        expect((await test("p")).isError).toBe(false);
+        expect(s.studioTest.mock.calls[0][3]).toBe("p");
+        expect((await test("q")).isError).toBe(true);
+        expect(s.studioTest).toHaveBeenCalledOnce();
+      });
+
       it("refuses an argument it doesn't know", async () => {
         const { h, studioTest } = seeded();
         const { call } = await mcpClient(h.handler);
@@ -771,6 +810,60 @@ describe("overlays MCP tools", () => {
         expect(res.isError).toBe(true);
         expect(studioTest).not.toHaveBeenCalled();
       });
+    });
+
+    it("lays out a second view on save, with a URL for each, and drops it again", async () => {
+      const { h, held } = setup();
+      const { call } = await mcpClient(h.handler);
+      const urls = {
+        portrait: `http://tokio-app.local:37891/studio/${ID}/?view=portrait`,
+        landscape: `http://tokio-app.local:37891/studio/${ID}/?view=landscape`,
+      };
+
+      const res = await call("save_item", {
+        kind: "studio_overlay",
+        id: ID,
+        changes: { both_views: true, items: [{ ...text, x: 640, y: 1720 }] },
+      });
+
+      expect(res.value).toMatchObject({ urls });
+      // The right and bottom thirds keep their gaps to the edges
+      expect(held[0].items[0].other).toEqual({
+        ...{ x: 1480, y: 880, width: 400, height: 100, rotation: 0 },
+        ...{ flip_x: false, flip_y: false, hidden: false },
+      });
+      expect((await call("list", { kind: "studio_overlay" })).value).toEqual({
+        total: 1,
+        overlays: [expect.objectContaining({ both_views: true, urls })],
+      });
+      expect(
+        (await call("get", { kind: "studio_overlay", id: ID })).value,
+      ).toMatchObject({ both_views: true, urls });
+
+      await call("save_item", {
+        kind: "studio_overlay",
+        id: ID,
+        changes: { both_views: false },
+      });
+      expect(held[0].items[0].other).toBeNull();
+    });
+
+    it("refuses a key a second view's box doesn't have", async () => {
+      const { h, store } = setup();
+      const { call } = await mcpClient(h.handler);
+
+      const res = await call("save_item", {
+        kind: "studio_overlay",
+        id: ID,
+        changes: {
+          both_views: true,
+          items: [{ ...text, other: { x: 1, turn: 90 } }],
+        },
+      });
+
+      expect(res).toMatchObject({ isError: true });
+      expect(res.text).toContain("items.0.other.turn");
+      expect(store.saveStudioOverlay).not.toHaveBeenCalled();
     });
 
     describe("edit_studio_overlay", () => {
@@ -808,6 +901,119 @@ describe("overlays MCP tools", () => {
           id: ID,
           ops,
         });
+
+      it("edits the view asked for, centering what it adds there", async () => {
+        const { h, held, store } = seeded();
+        held[0] = { ...held[0], both_views: true };
+        const { call } = await mcpClient(h.handler);
+
+        const res = await call("edit_studio_overlay", {
+          id: ID,
+          view: "landscape",
+          ops: [
+            { op: "change", id: "t1", set: { x: 900, hidden: true } },
+            { op: "add", item: { kind: "shape", id: "s" } },
+          ],
+        });
+
+        expect(res.isError).toBe(false);
+        expect(store.saveStudioOverlay).toHaveBeenCalledOnce();
+        const [, t1, s] = held[0].items;
+        expect(t1).toMatchObject({
+          x: 0,
+          hidden: false,
+          other: { x: 900, hidden: true },
+        });
+        // Centered on landscape, laid out on portrait by the rule
+        expect(s).toMatchObject({
+          x: 220,
+          y: 800,
+          other: { x: 640, y: 380, width: 640, height: 320 },
+        });
+      });
+
+      it("places and hides a sound in the view asked for, its sound shared", async () => {
+        const { h, held } = seeded();
+        held[0] = { ...held[0], both_views: true };
+        const { call } = await mcpClient(h.handler);
+
+        const res = await call("edit_studio_overlay", {
+          id: ID,
+          view: "landscape",
+          ops: [
+            {
+              op: "add",
+              item: { kind: "sound", id: "s", sound: { file: "boom.mp3" } },
+            },
+            {
+              op: "change",
+              id: "s",
+              set: { x: 100, hidden: true, volume: 50 },
+            },
+          ],
+        });
+
+        expect(res.isError).toBe(false);
+        expect(held[0].items.find((i) => i.id === "s")).toMatchObject({
+          hidden: false,
+          volume: 50,
+          sound: { name: "Boom", file: "boom.mp3" },
+          other: { x: 100, hidden: true },
+        });
+      });
+
+      it("crops an embed from either view, each view's box kept", async () => {
+        const { h, held } = seeded();
+        held[0] = { ...held[0], both_views: true };
+        const { call } = await mcpClient(h.handler);
+        await call("edit_studio_overlay", {
+          id: ID,
+          ops: [
+            {
+              op: "add",
+              item: { kind: "overlay", id: "e", crop: { left: 0.2 } },
+            },
+          ],
+        });
+        const before = held[0].items.find((i) => i.id === "e");
+        if (before?.kind !== "overlay" || !before.other) {
+          throw new Error("no embed with both views");
+        }
+
+        const res = await call("edit_studio_overlay", {
+          id: ID,
+          view: "landscape",
+          ops: [
+            { op: "change", id: "e", set: { crop: { top: 0.1 }, width: 500 } },
+          ],
+        });
+
+        expect(res.isError).toBe(false);
+        const after = held[0].items.find((i) => i.id === "e")!;
+        expect(after).toMatchObject({
+          crop: { left: 0.2, top: 0.1, right: 0, bottom: 0 },
+          width: before.width,
+          height: before.height,
+          other: { width: 500, height: before.other.height },
+        });
+      });
+
+      it("refuses a view a one-view overlay hasn't, saving nothing", async () => {
+        const { h, store } = seeded();
+        const { call } = await mcpClient(h.handler);
+
+        const res = await call("edit_studio_overlay", {
+          id: ID,
+          view: "landscape",
+          ops: [{ op: "change", id: "t1", set: { x: 900 } }],
+        });
+
+        expect(res).toMatchObject({
+          isError: true,
+          text: "This overlay has one canvas, portrait; set both_views first. Nothing was saved.",
+        });
+        expect(store.saveStudioOverlay).not.toHaveBeenCalled();
+      });
 
       it("starts new elements on the profile's platforms", async () => {
         const { h, held, store } = seeded();

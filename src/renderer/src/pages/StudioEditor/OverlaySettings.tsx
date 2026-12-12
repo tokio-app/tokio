@@ -5,9 +5,10 @@ import {
   STUDIO_SIZES,
   StudioGuides,
   StudioOverlay,
+  StudioSize,
 } from "@/common/schemas";
 import { CustomGift } from "@/common/types";
-import { getStudioOverlayURL } from "@/common/util";
+import { getStudioOverlayURL, OTHER_SIZE } from "@/common/util";
 import {
   Btn,
   CopyField,
@@ -27,19 +28,44 @@ import { CountersFields } from "./CountersFields";
 import { Axis, AXES, withGuide } from "./helper";
 import styles from "./studioeditor.module.css";
 
+// The Canvas field's choices: one canvas, or both views
+type Canvas = StudioSize | "both";
+
+const VIEWS: StudioSize[] = ["portrait", "landscape"];
+// Each view's URL field and what its copy says
+const URL_TEXT: Record<StudioSize, { label: MessageKey; copy: MessageKey }> = {
+  portrait: {
+    label: "studio.settings.portraitUrl",
+    copy: "studio.copyUrlPortrait",
+  },
+  landscape: {
+    label: "studio.settings.landscapeUrl",
+    copy: "studio.copyUrlLandscape",
+  },
+};
+
 type Props = {
+  // As the view shown has it
   overlay: StudioOverlay;
   onChange: (overlay: StudioOverlay) => void;
+  // One canvas picked, or both views
+  onCanvas: (canvas: Canvas) => void;
   // What its counters can count
   gifts: CustomGift[];
   emotes: EmoteOption[];
 };
 
 /**
- * With nothing selected: the overlay's name, canvas and URL, its counters,
- * and its guides while the rulers show them.
+ * With nothing selected: the overlay's name, canvas and URL (one per view
+ * with both), its counters, and its guides while the rulers show them.
  */
-export function OverlaySettings({ overlay, onChange, gifts, emotes }: Props) {
+export function OverlaySettings({
+  overlay,
+  onChange,
+  onCanvas,
+  gifts,
+  emotes,
+}: Props) {
   const t = useT();
   return (
     <div className={styles.settings}>
@@ -53,9 +79,9 @@ export function OverlaySettings({ overlay, onChange, gifts, emotes }: Props) {
         />
       </Field>
       <Field label={t("studio.settings.canvas")}>
-        <RadioGroup
+        <RadioGroup<Canvas>
           name="studio-size"
-          value={overlay.size}
+          value={overlay.both_views ? "both" : overlay.size}
           options={[
             {
               value: "portrait",
@@ -67,16 +93,40 @@ export function OverlaySettings({ overlay, onChange, gifts, emotes }: Props) {
               label: t("studio.settings.landscape"),
               description: sizeText("landscape"),
             },
+            {
+              value: "both",
+              label: t("studio.settings.both"),
+              description: t("studio.settings.bothDescription"),
+            },
           ]}
-          onChange={(size) => onChange({ ...overlay, size })}
+          onChange={onCanvas}
         />
+        {/* One line: the layout rule is in the docs */}
+        <p className={styles.view_rule}>
+          {overlay.both_views
+            ? t("studio.views.shared")
+            : t("studio.views.rule.start", {
+                size: sizeText(OTHER_SIZE[overlay.size]),
+              })}
+        </p>
       </Field>
-      <Field label={t("common.overlayUrl")}>
-        <CopyField
-          value={getStudioOverlayURL(overlay.id)}
-          title={t("studio.copyUrl")}
-        />
-      </Field>
+      {overlay.both_views ? (
+        VIEWS.map((view) => (
+          <Field key={view} label={t(URL_TEXT[view].label)}>
+            <CopyField
+              value={getStudioOverlayURL(overlay.id, view)}
+              title={t(URL_TEXT[view].copy)}
+            />
+          </Field>
+        ))
+      ) : (
+        <Field label={t("common.overlayUrl")}>
+          <CopyField
+            value={getStudioOverlayURL(overlay.id)}
+            title={t("studio.copyUrl")}
+          />
+        </Field>
+      )}
       <CountersFields
         counters={overlay.counters}
         gifts={gifts}

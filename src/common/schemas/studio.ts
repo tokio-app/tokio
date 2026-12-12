@@ -210,6 +210,19 @@ const REACTION = {
   idle: z.enum(STUDIO_LOOPS).default("float"),
 };
 
+// An element's box on its overlay's other canvas (both_views): its own
+// place, size, turn, flips and hiding there
+const StudioOtherBoxSchema = z.object({
+  x: z.number(),
+  y: z.number(),
+  width: z.number().min(1),
+  height: z.number().min(1),
+  rotation: z.number().min(-180).max(180),
+  flip_x: z.boolean(),
+  flip_y: z.boolean(),
+  hidden: z.boolean(),
+});
+
 // Every kind's box and reaction
 const ELEMENT = {
   id: z.string().min(1),
@@ -248,6 +261,8 @@ const ELEMENT = {
   locked: z.boolean().default(false),
   // Off the canvas and the stream
   hidden: z.boolean().default(false),
+  // Its box on the other canvas, null in a one-view overlay
+  other: StudioOtherBoxSchema.nullable().default(null),
   ...REACTION,
 };
 
@@ -482,6 +497,14 @@ export const StudioElementSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
+// A group's own on its overlay's other canvas (both_views)
+const StudioGroupOtherSchema = z.object({
+  rotation: z.number().min(-180).max(180),
+  flip_x: z.boolean(),
+  flip_y: z.boolean(),
+  hidden: z.boolean(),
+});
+
 // What a group holds besides its elements, which go back to front: the
 // first is the back
 const GROUP = {
@@ -502,6 +525,9 @@ const GROUP = {
   flip_y: z.boolean().default(false),
   // Over its elements' own, on stream too
   opacity: z.number().min(0).max(1).default(1),
+  // Its frame's turn and flips, and its hiding, on the other canvas
+  // (both_views), null in a one-view overlay
+  other: StudioGroupOtherSchema.nullable().default(null),
   // As one, around its elements, which keep their own
   ...REACTION,
 };
@@ -564,10 +590,17 @@ export const StudioOverlaySchema = z.object({
   id: z.uuid(),
   // Empty while it's retyped
   name: z.string().max(STUDIO_NAME_MAX_LENGTH).default(""),
+  // Its first view, the one its plain URL shows
   size: z.enum(["portrait", "landscape"]).default("portrait"),
+  // A second view on the other canvas, at its URL's ?view=: each element
+  // and group keeps its box there in other. Not a third size: an older
+  // Tokio would drop the overlay.
+  both_views: z.boolean().default(false),
   // The editor shows its rulers, and the guides with them
   rulers: z.boolean().default(false),
   guides: StudioGuidesSchema.prefault({}),
+  // The other view's guides
+  other_guides: StudioGuidesSchema.prefault({}),
   // Each counted from its LIVE's start
   counters: z.array(StudioCounterSchema).max(STUDIO_MAX_COUNTERS).default([]),
   // Its groups and the elements in none, back to front: the first is the
@@ -606,6 +639,7 @@ const StoredStudioGroupSchema = z.object({
   exit: orDefault(REACTION.exit),
   animation: orDefault(REACTION.animation),
   idle: orDefault(REACTION.idle),
+  other: orDefault(GROUP.other),
   elements: z
     .preprocess(parsing(StudioElementSchema), z.array(StudioElementSchema))
     .default([]),
@@ -631,16 +665,16 @@ const withItems = (overlay: unknown): unknown =>
       }
     : overlay;
 
+// Fresh each time: the editor builds on what the store loads
+const noGuides = () => ({ x: [], y: [], locked: false });
+
 // Drops an item, or a counter, that still doesn't parse instead of the
 // overlay, and the guides too
 const StoredStudioOverlaySchema = z.preprocess(
   withItems,
   StudioOverlaySchema.extend({
-    guides: StudioGuidesSchema.prefault({}).catch(() => ({
-      x: [],
-      y: [],
-      locked: false,
-    })),
+    guides: StudioGuidesSchema.prefault({}).catch(noGuides),
+    other_guides: StudioGuidesSchema.prefault({}).catch(noGuides),
     counters: z
       .preprocess(
         parsing(StudioCounterSchema),
@@ -670,6 +704,8 @@ export type StudioOverlay = z.infer<typeof StudioOverlaySchema>;
 export type StudioCounter = z.infer<typeof StudioCounterSchema>;
 export type StudioTrigger = z.infer<typeof StudioTriggerSchema>;
 export type StudioGuides = z.infer<typeof StudioGuidesSchema>;
+export type StudioOtherBox = z.infer<typeof StudioOtherBoxSchema>;
+export type StudioGroupOther = z.infer<typeof StudioGroupOtherSchema>;
 export type StudioCrop = z.infer<typeof StudioCropSchema>;
 export type StudioGroup = z.infer<typeof StudioGroupSchema>;
 export type StudioItem = z.infer<typeof StudioItemSchema>;

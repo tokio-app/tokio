@@ -7,14 +7,17 @@ import {
   StudioElementOf,
   StudioElementSchema,
   StudioGroup,
+  StudioGroupOther,
   StudioGroupSchema,
   StudioItem,
   StudioListSource,
+  StudioOtherBox,
   StudioOverlay,
   StudioPictureKind,
   StudioSize,
   StudioSource,
 } from "../schemas/studio";
+import { extent, unionBox } from "../studio/stage";
 import {
   EMOTE_TRIGGER,
   TOKIO_EVENTS,
@@ -563,6 +566,168 @@ export function studioView(
     }),
   };
 }
+
+// The canvas an overlay's second view (both_views) is on
+export const OTHER_SIZE: Record<StudioSize, StudioSize> = {
+  portrait: "landscape",
+  landscape: "portrait",
+};
+
+// What an element keeps per view, every key named: the swap must give back
+// exactly what it took, or main's echo never deep-equals the editor's save
+const boxOf = (e: StudioOtherBox): StudioOtherBox => ({
+  x: e.x,
+  y: e.y,
+  width: e.width,
+  height: e.height,
+  rotation: e.rotation,
+  flip_x: e.flip_x,
+  flip_y: e.flip_y,
+  hidden: e.hidden,
+});
+
+// What a group keeps per view
+const groupOtherOf = (g: StudioGroupOther): StudioGroupOther => ({
+  rotation: g.rotation,
+  flip_x: g.flip_x,
+  flip_y: g.flip_y,
+  hidden: g.hidden,
+});
+
+// Whole px, never -0
+const whole = (n: number) => Math.round(n) || 0;
+
+// Where a frame starts on the other canvas, along one side: in the first
+// third it keeps its gap to the start, in the last its gap to the end, in
+// the middle its center's share of the side
+const placed = (
+  start: number,
+  length: number,
+  newLength: number,
+  from: number,
+  to: number,
+) => {
+  const center = start + length / 2;
+  if (center < from / 3) return start;
+  if (center > (from * 2) / 3) return to - (from - start - length) - newLength;
+  return (center / from) * to - newLength / 2;
+};
+
+// The elements' boxes on the other canvas, laid out as one unit: kept at
+// their size (shrunk to fit, keeping its shape), placed by placed() above
+const layoutUnit = (
+  elements: StudioElement[],
+  from: StudioSize,
+): StudioOtherBox[] => {
+  const frame = unionBox(elements.map(extent));
+  if (!frame) return [];
+  const a = STUDIO_SIZES[from];
+  const b = STUDIO_SIZES[OTHER_SIZE[from]];
+  const scale = Math.min(1, b.width / frame.width, b.height / frame.height);
+  const x = placed(frame.x, frame.width, frame.width * scale, a.width, b.width);
+  const y = placed(
+    frame.y,
+    frame.height,
+    frame.height * scale,
+    a.height,
+    b.height,
+  );
+  return elements.map((e) => ({
+    ...boxOf(e),
+    x: whole(x + (e.x - frame.x) * scale),
+    y: whole(y + (e.y - frame.y) * scale),
+    width: Math.max(1, whole(e.width * scale)),
+    height: Math.max(1, whole(e.height * scale)),
+  }));
+};
+
+/**
+ * The item with an other box for each element that has none, laid out on
+ * the other canvas from its box on `from`'s by Tokio's rule: an element on
+ * its own, or a group's elements without one together, keep their size
+ * (shrunk to fit, keeping its shape) and their place by the third their
+ * center is in (the first keeps its gap to the left or top edge, the last to
+ * the right or bottom, the middle its center's share). Turns, flips and
+ * hiding are copied, a group's too.
+ */
+export function layoutOther(item: StudioItem, from: StudioSize): StudioItem {
+  if (item.kind !== "group") {
+    return item.other ? item : { ...item, other: layoutUnit([item], from)[0] };
+  }
+  const missing = item.elements.filter((e) => !e.other);
+  if (missing.length === 0 && item.other) return item;
+  const boxes = new Map(
+    layoutUnit(missing, from).map((box, i) => [missing[i], box]),
+  );
+  return {
+    ...item,
+    other: item.other ?? groupOtherOf(item),
+    elements: item.elements.map((e) =>
+      e.other ? e : { ...e, other: boxes.get(e) ?? null },
+    ),
+  };
+}
+
+const swapElement = (e: StudioElement): StudioElement =>
+  e.other ? { ...e, ...e.other, other: boxOf(e) } : e;
+
+/**
+ * The item as `from`'s other canvas shows it: its other boxes and its own
+ * swapped, the missing ones laid out first (layoutOther). Its own inverse
+ * from the other side: swapItem(swapItem(item, from), OTHER_SIZE[from]).
+ */
+export function swapItem(item: StudioItem, from: StudioSize): StudioItem {
+  const laid = layoutOther(item, from);
+  if (laid.kind !== "group") return swapElement(laid);
+  return {
+    ...laid,
+    ...(laid.other ?? groupOtherOf(laid)),
+    other: groupOtherOf(laid),
+    elements: laid.elements.map(swapElement),
+  };
+}
+
+/**
+ * The overlay as its other view shows it, a plain overlay on the other
+ * canvas: every box and guide swapped with its other. Its own inverse, so
+ * a change made to it is saved by swapping it back.
+ */
+export const otherView = (overlay: StudioOverlay): StudioOverlay => ({
+  ...overlay,
+  size: OTHER_SIZE[overlay.size],
+  guides: overlay.other_guides,
+  other_guides: overlay.guides,
+  items: overlay.items.map((item) => swapItem(item, overlay.size)),
+});
+
+/** The overlay as the view on `size` shows it: its first view in one-view overlays. */
+export const inView = (overlay: StudioOverlay, size: StudioSize) =>
+  overlay.both_views && size !== overlay.size ? otherView(overlay) : overlay;
+
+/**
+ * The overlay with its other boxes in order: laid out where missing with
+ * both views, all null with one, so a box pasted or left over never stands
+ * for the wrong canvas. Running it again changes nothing.
+ */
+export const settleViews = (overlay: StudioOverlay): StudioOverlay => ({
+  ...overlay,
+  items: overlay.items.map((item) =>
+    overlay.both_views ? layoutOther(item, overlay.size) : withoutOther(item),
+  ),
+});
+
+const withoutOther = (item: StudioItem): StudioItem =>
+  item.kind !== "group"
+    ? item.other
+      ? { ...item, other: null }
+      : item
+    : {
+        ...item,
+        other: null,
+        elements: item.elements.map((e) =>
+          e.other ? { ...e, other: null } : e,
+        ),
+      };
 
 // The box a new element of each kind starts with, in px of the canvas
 const NEW_BOXES: Record<StudioElementKind, { width: number; height: number }> =

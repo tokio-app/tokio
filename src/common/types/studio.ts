@@ -213,8 +213,13 @@ export type StudioNumbers = {
 export const STUDIO_MESSAGE = "tokio:studio";
 export const STUDIO_REACT_MESSAGE = "tokio:studio:react";
 
-// tokio:studio: the overlay to draw, null when it was removed
-export type StudioMessage = { view: StudioView | null };
+// tokio:studio: the overlay to draw, null when it was removed, and its
+// second view (both_views), which a page with ?view= on its canvas draws
+// instead, else null
+export type StudioMessage = {
+  view: StudioView | null;
+  other: StudioView | null;
+};
 
 // tokio:studio:react: an element's or a group's trigger fired. The text (a
 // text's) and the picture and name (a viewer's) replace what it shows; a

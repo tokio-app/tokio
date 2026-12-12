@@ -12,6 +12,7 @@ import {
   StudioGroup,
   StudioGuides,
   StudioItem,
+  StudioOtherBox,
   StudioOverlay,
   StudioSource,
   StudioTrigger,
@@ -19,7 +20,12 @@ import {
   Trigger,
   TriggerSchema,
 } from "@/common/schemas";
-import { extent, type StageFit, unionBox } from "@/common/studio/stage";
+import {
+  embedSize,
+  extent,
+  type StageFit,
+  unionBox,
+} from "@/common/studio/stage";
 import { CustomGift, Platform, StudioView, TOKIO_EVENTS } from "@/common/types";
 import {
   ALERT_MESSAGE_VARIABLES,
@@ -947,7 +953,8 @@ export function withView(
 
 /**
  * A copy of a group or an element to paste, with new ids (they're unique
- * across both), moved `by` px right and down: a group's elements with it.
+ * across both), moved `by` px right and down: a group's elements with it,
+ * in both views.
  */
 export function copyItem(item: StudioItem, by: number): StudioItem {
   const moved = (element: StudioElement): StudioElement => ({
@@ -955,6 +962,11 @@ export function copyItem(item: StudioItem, by: number): StudioItem {
     id: crypto.randomUUID(),
     x: element.x + by,
     y: element.y + by,
+    other: element.other && {
+      ...element.other,
+      x: element.other.x + by,
+      y: element.other.y + by,
+    },
   });
   return item.kind === "group"
     ? { ...item, id: crypto.randomUUID(), elements: item.elements.map(moved) }
@@ -1338,6 +1350,28 @@ export function recrop(
 ): Box & { crop: StudioCrop } {
   const { picture } = pictureFrames(element, own);
   return { ...roundBox(boxOn(element, frameOf(picture, crop, element))), crop };
+}
+
+/**
+ * An element's other box (both_views) for a new crop, recropped as recrop
+ * does the shown one: the crop is shared, so without it the other view would
+ * keep the old shape and show the picture letterboxed. Null in one view. An
+ * embed's whole is its box uncropped, so the other view's is its own box's,
+ * not `own` (the shown one's).
+ */
+export function recropOther(
+  element: Pictured & {
+    kind: StudioElementKind;
+    other: StudioOtherBox | null;
+  },
+  own: Size,
+  crop: StudioCrop,
+): StudioOtherBox | null {
+  if (!element.other) return null;
+  const box = { ...element, ...element.other };
+  const whole = element.kind === "overlay" ? embedSize(box, box.crop) : own;
+  const { x, y, width, height } = recrop(box, whole, crop);
+  return { ...element.other, x, y, width, height };
 }
 
 // The crop frame's handles: its corners and its sides' middles

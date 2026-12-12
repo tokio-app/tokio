@@ -48,7 +48,7 @@ Builds on `.claude/rules/studio.md` (the data) and `.claude/rules/studio-stage.m
 - `textHeight` and `textWidth` measure inside `still()`, which puts `.measuring` on the root: `transform: none !important` on every mover beats a running motion without restarting it (`animation: none` would), since a rect counts its parents' transforms and fitting never shrinks a box. The crop view draws the cropped element and its group always on screen, so no motion moves the picture from under the frame.
 - A text's box can't get shorter than its words on the canvas, nor narrower than its longest word, so its height can't run away (the user's call). `textHeight` measures the words with a `Range`, at the resize's width and unturned, so wrapped lines count; `textWidth` measures at `min-content` with `overflow-wrap: normal`, since on stream a word too long for its box breaks anywhere.
 - `textHeight`'s `Range` selects `.studio-words`' contents: over `.studio-text` it would count the span's line boxes, about 0.06 em taller.
-- A change to its words in its settings (`WORDS`) grows its box to them too, as a corner drag would (the user's call), once the stage has drawn them (`fitting`, then `fitText` in a layout effect), around where they show so they stay put. It never shrinks the box, and Test's samples don't grow it.
+- A change to its words in its settings (`WORDS`) grows its box to them too, as a corner drag would (the user's call), once the stage has drawn them (`fitting`, then `onFit` from a layout effect, and `fitText` on each view's box), around where they show so they stay put. It never shrinks the box, and Test's samples don't grow it.
 - The box fields keep a text to its words too (the user's call): Width and Height take the stage's measures (`onWords`, `heightAt`) as their `min`, and a narrower Width grows the Height. `BoxFields`' `sizing` keeps the size a run of changes to one field began from, so a wider Width gives the Height back, keystrokes on the way to a number (the 45 of 450) don't leave it tall, and linked proportions don't drift by rounding. A size the fields didn't make starts over.
 - Scaling a group can still squash a text below its words.
 
@@ -111,6 +111,21 @@ Builds on `.claude/rules/studio.md` (the data) and `.claude/rules/studio-stage.m
 - A dragged corner sticks the same way (`stickCorner`), with Link on too (the user's call): it keeps to the diagonal, so it sticks on the closer axis only.
 - Alt (Option), held during a drag, turns sticking off for moves, corners and guides (the user's call). On Linux desktops that move a window with Alt and a drag, Alt has to go down after the press.
 - Arrows, fields, Align and turning never stick (the user's call), so a box can still sit a few px off a line.
+
+## Views
+
+An overlay with `both_views` (`.claude/rules/studio.md`) is edited one view at a time, picked in the canvas bar (`Tabs variant="pill"`), which isn't saved or a step.
+
+- The editor keeps the overlay as saved (`stored`, which `useHistory` and the autosave hold) and everything else reads the view shown, `inView(stored, showing)`: a plain overlay on that canvas. So the stage, the fields, the list, sticking, the guides (`other_guides` swapped in), Align, groups' frames and Test's `testable` follow the view with no code of their own.
+- `setOverlay` takes an updater or a whole value (`OverlaySettings` sends whole ones), runs it on the projection, and swaps the result back by the saved overlay's `size`: the projection's `size` is already the view, so `inView` would hand it back unswapped. Then `settleViews` lays out a new element's other box, or drops a pasted one's in a one-view overlay.
+- `fold`, the rulers and the library sweep stay on the saved form: they touch only shared fields.
+- **Canvas** (`onCanvas`) is one step on the saved form. Both lays out the other view by the rule and shows it. Portrait or Landscape from Both keeps that view's layout only, with no dialog: Undo brings the other back (the user's call). Undo and Redo don't switch views.
+- Copy URL (the header's) copies the view shown with `?view=`; with Both, the settings show a URL per view. The list page has a copy button per view.
+- The clipboard keeps the canvas its boxes are on: an item with both views pasted on the other canvas is swapped (`swapItem`), so it lands with the box made for it, and `copyItem` moves both boxes.
+- Crop fractions are shared, boxes per view: a crop, from the fields or the canvas, recrops the other view's box too (`recropOther`), or it would show the picture letterboxed. An embed's whole there is its other box uncropped (`embedSize`), not `stage.picture`'s, which is the shown box's: its page in that view is laid out at its own box. A crop's frame turns the view switch off.
+- Text fitting grows both boxes: the stage measures the shown text (`onFit`) and the editor runs `fitText` on each box, the other at its own width, since the words and font are shared.
+- With both, an eye's title names the view it hides in.
+- A sound element has its place and hiding per view like any element, so its placeholder is the shown view's, and a sound hidden in the shown view has its Test off there (the header's Test and main's still play it on the view that shows it).
 
 ## Library sweep
 

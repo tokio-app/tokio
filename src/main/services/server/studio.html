@@ -49,7 +49,16 @@
       const id = decodeURIComponent(location.pathname.split("/")[2] ?? "");
       // ?preview: MCP's preview draws the view it's given once, with the
       // elements that wait for an event on screen, and connects no socket
-      const preview = new URLSearchParams(location.search).has("preview");
+      const query = new URLSearchParams(location.search);
+      const preview = query.has("preview");
+      // ?view=portrait or ?view=landscape: an overlay with both views draws
+      // the one on that canvas (other, when it isn't the first); without,
+      // or with one view, the first
+      const wanted = query.get("view");
+      const canvas = (view) =>
+        view.width > view.height ? "landscape" : "portrait";
+      const pick = ({ view, other }) =>
+        other && wanted === canvas(other) ? other : view;
       const root = document.getElementById("stage");
       const stage = TokioStage.createStage(root, {
         slots: false,
@@ -63,7 +72,7 @@
         // Every overlay gets the LIVE's events too, this one ignores them.
         socket.onmessage = (event) => {
           const { type, data } = JSON.parse(event.data);
-          if (type === "tokio:studio") stage.update(data.view);
+          if (type === "tokio:studio") stage.update(pick(data));
           else if (type === "tokio:studio:react") stage.react(data);
         };
         socket.onclose = () => setTimeout(connect, 2000);

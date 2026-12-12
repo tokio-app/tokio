@@ -6,6 +6,7 @@ import {
   StudioElementOf,
   StudioElementSchema,
   StudioGroupSchema,
+  StudioItem,
   StudioListSource,
   StudioOverlay,
   StudioOverlaySchema,
@@ -21,21 +22,27 @@ import { NO_MONEY } from "./format";
 import {
   fillStudioText,
   goalValue,
+  inView,
+  layoutOther,
   listInUsd,
   listRow,
   newStudioElement,
   newStudioGroup,
+  OTHER_SIZE,
+  otherView,
   reactsToEvents,
   sampleDeps,
   sampleReact,
   Samples,
   sentPicture,
+  settleViews,
   SAMPLE_NUMBERS,
   studioEventVariables,
   studioItems,
   studioNumbersFor,
   studioView,
   StudioViewDeps,
+  swapItem,
   testable,
   testedItems,
   testPlays,
@@ -228,7 +235,9 @@ describe("studioView", () => {
     id: ID,
     name: "",
     size: "landscape",
+    both_views: false,
     rulers: false,
+    other_guides: { x: [], y: [], locked: false },
     guides: { x: [], y: [], locked: false },
     counters: [],
     items: [StudioGroupSchema.parse({ kind: "group", id: "l", elements })],
@@ -592,6 +601,206 @@ describe("studioView", () => {
       exit: "fade",
       idle: "sway",
     });
+  });
+});
+
+describe("views", () => {
+  const at = (
+    id: string,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    fields: object = {},
+  ) => element(id, { kind: "shape", x, y, width, height, ...fields });
+  const group = (id: string, elements: StudioElement[], fields = {}) =>
+    StudioGroupSchema.parse({ kind: "group", id, elements, ...fields });
+  const overlay = (
+    items: StudioItem[],
+    fields: Partial<StudioOverlay> = {},
+  ): StudioOverlay =>
+    StudioOverlaySchema.parse({ id: ID, both_views: true, items, ...fields });
+  // Its box on the landscape canvas, laid out from portrait
+  const landscape = (e: StudioElement) => {
+    const laid = layoutOther(e, "portrait");
+    return laid.kind === "group" ? null : laid.other;
+  };
+
+  it("pairs each canvas with the other", () => {
+    expect(OTHER_SIZE).toEqual({
+      portrait: "landscape",
+      landscape: "portrait",
+    });
+  });
+
+  it("keeps a unit's gap to the near edge in the outer thirds, its center's share in the middle", () => {
+    expect(landscape(at("a", 40, 100, 200, 100))).toMatchObject({
+      x: 40,
+      y: 100,
+      width: 200,
+      height: 100,
+    });
+    expect(landscape(at("a", 840, 1720, 200, 100))).toMatchObject({
+      x: 1680,
+      y: 880,
+    });
+    expect(landscape(at("a", 440, 910, 200, 100))).toMatchObject({
+      x: 860,
+      y: 490,
+    });
+  });
+
+  it("shrinks a unit bigger than the canvas, keeping its shape", () => {
+    expect(landscape(at("a", 0, 0, 1080, 1920))).toMatchObject({
+      x: 656,
+      y: 0,
+      width: 608,
+      height: 1080,
+    });
+  });
+
+  it("measures a turned unit by what it covers, and copies its turn, flips and hiding", () => {
+    // Turned a quarter, it's 1900 wide and 100 tall: it fits unshrunk
+    expect(
+      landscape(
+        at("a", 490, 10, 100, 1900, {
+          rotation: 90,
+          flip_x: true,
+          hidden: true,
+        }),
+      ),
+    ).toEqual({
+      x: 910,
+      y: -410,
+      width: 100,
+      height: 1900,
+      rotation: 90,
+      flip_x: true,
+      flip_y: false,
+      hidden: true,
+    });
+  });
+
+  it("moves a group's elements without boxes as one, and copies the group's own", () => {
+    const laid = layoutOther(
+      group(
+        "g",
+        [
+          at("a", 400, 800, 100, 100),
+          at("b", 580, 1020, 100, 100),
+          at("c", 0, 0, 10, 10, {
+            other: {
+              ...{ x: 5, y: 5, width: 10, height: 10, rotation: 0 },
+              ...{ flip_x: false, flip_y: false, hidden: false },
+            },
+          }),
+        ],
+        { rotation: 30, flip_y: true, hidden: true },
+      ),
+      "portrait",
+    );
+    if (laid.kind !== "group") throw new Error("not a group");
+    expect(laid.other).toEqual({
+      rotation: 30,
+      flip_x: false,
+      flip_y: true,
+      hidden: true,
+    });
+    expect(laid.elements.map((e) => e.other)).toMatchObject([
+      { x: 820, y: 380 },
+      { x: 1000, y: 600 },
+      { x: 5, y: 5 },
+    ]);
+  });
+
+  it("never lays out a -0", () => {
+    const other = landscape(at("a", -0.4, -0.4, 100, 100));
+    expect(Object.is(other?.x, 0)).toBe(true);
+    expect(Object.is(other?.y, 0)).toBe(true);
+  });
+
+  it("swaps every box, the group's own and the guides, and back", () => {
+    const o = settleViews(
+      overlay(
+        [
+          at("a", 40, 100, 200, 100, { flip_x: true }),
+          group("g", [at("b", 400, 800, 100, 100)], { rotation: 30 }),
+        ],
+        {
+          guides: { x: [540], y: [], locked: false },
+          other_guides: { x: [960], y: [540], locked: true },
+        },
+      ),
+    );
+    const swapped = otherView(o);
+    expect(swapped).toMatchObject({
+      size: "landscape",
+      guides: { x: [960], y: [540], locked: true },
+      other_guides: { x: [540], y: [] },
+      items: [
+        {
+          x: 40,
+          y: 100,
+          flip_x: true,
+          other: { x: 40, y: 100, flip_x: true },
+        },
+        {
+          rotation: 30,
+          other: { rotation: 30 },
+          elements: [{ x: 750, y: 428, other: { x: 400, y: 800 } }],
+        },
+      ],
+    });
+    expect(otherView(swapped)).toEqual(o);
+    // Schema-shaped both ways, so main's echo deep-equals the save
+    expect(StudioOverlaySchema.parse(swapped)).toEqual(swapped);
+    expect(swapItem(swapItem(o.items[1], "portrait"), "landscape")).toEqual(
+      o.items[1],
+    );
+  });
+
+  it("lays out the missing boxes with both views, drops them with one, and settles once", () => {
+    const o = overlay([at("a", 40, 100, 200, 100), group("g", [])]);
+    const settled = settleViews(o);
+    expect(settled.items[0]).toMatchObject({ other: { x: 40 } });
+    expect(settled.items[1]).toMatchObject({ other: { rotation: 0 } });
+    expect(settleViews(settled)).toEqual(settled);
+
+    const one = settleViews({ ...settled, both_views: false });
+    expect(one.items.map((item) => item.other)).toEqual([null, null]);
+    expect(settleViews(one)).toEqual(one);
+  });
+
+  it("shows each view on its canvas, each hiding its own", () => {
+    const deps: StudioViewDeps = {
+      gifts: [],
+      served: () => false,
+      mediaURL: () => "",
+      soundURL: () => "",
+      embedPath: () => "",
+      camera: () => null,
+      label: () => "",
+      ...sampleDeps(new Samples(), "en", {}),
+    };
+    const other = (hidden: boolean) => ({
+      ...{ x: 40, y: 100, width: 200, height: 100, rotation: 0 },
+      ...{ flip_x: false, flip_y: false, hidden },
+    });
+    // Hidden in landscape only, and in portrait only
+    const split = overlay([
+      at("a", 40, 100, 200, 100, { other: other(true) }),
+      at("b", 40, 100, 200, 100, { hidden: true, other: other(false) }),
+    ]);
+
+    const portrait = studioView(inView(split, "portrait"), deps);
+    const landscapeView = studioView(inView(split, "landscape"), deps);
+    expect(portrait).toMatchObject({ width: 1080, height: 1920 });
+    expect(portrait.layers.map((l) => l.id)).toEqual(["a"]);
+    expect(landscapeView).toMatchObject({ width: 1920, height: 1080 });
+    expect(landscapeView.layers.map((l) => l.id)).toEqual(["b"]);
+    // One view: its only canvas, whichever is asked
+    const one = { ...split, both_views: false };
+    expect(inView(one, "landscape")).toBe(one);
   });
 });
 

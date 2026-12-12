@@ -52,7 +52,6 @@ import {
   cropOf,
   CropSide,
   extent,
-  fitText,
   guideAt,
   holdsTurned,
   MetLine,
@@ -104,6 +103,9 @@ type Props = {
   stageRef: RefObject<Stage | null>;
   // A text whose words its settings just changed, grown to them once drawn
   fitting: RefObject<string | null>;
+  // That text's words as drawn: its longest word's width and its height at
+  // a width, for its boxes to grow to
+  onFit: (id: string, words: Pick<Words, "width" | "heightAt">) => void;
   // The selected text's words, measured each time they change, null for
   // none
   onWords: (words: Words | null) => void;
@@ -148,7 +150,8 @@ type Props = {
   onCrop: (id: string, kept: (Box & { crop: StudioCrop }) | null) => void;
   // An embed's preview, portaled into its slot
   embed: (element: EmbedView) => ReactNode;
-  // The bar under the canvas, beside its zoom: its size
+  // The bar under the canvas, beside its zoom: its size, or the switch
+  // between its views
   children?: ReactNode;
 };
 
@@ -349,6 +352,7 @@ export function StudioStage({
   view,
   stageRef,
   fitting,
+  onFit,
   onWords,
   selected,
   locked,
@@ -719,7 +723,9 @@ export function StudioStage({
   };
 
   // As a corner drag stops at them: a bigger size, another font or more
-  // words would spill out of the box, which only a drag set right before
+  // words would spill out of the box, which only a drag set right before.
+  // The editor grows each view's box (fitText), the other view's measured
+  // here at its width.
   useLayoutEffect(() => {
     const id = fitting.current;
     if (!id) return;
@@ -727,10 +733,10 @@ export function StudioStage({
     const text = elements.find(({ element }) => element.id === id)?.element;
     const scale = stageRef.current?.fit().scale;
     if (text?.kind !== "text" || !scale) return;
-    const fitted = fitText(text, text.align, textWidth(id, scale), (width) =>
-      textHeight(id, width, scale),
-    );
-    if (fitted) onBox(id, fitted);
+    onFit(id, {
+      width: textWidth(id, scale),
+      heightAt: (width) => textHeight(id, width, scale),
+    });
   });
 
   // For its fields, which keep to them as a corner drag does

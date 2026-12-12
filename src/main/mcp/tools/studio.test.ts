@@ -11,16 +11,18 @@ const OVERLAY: StudioOverlay = {
   id: ID,
   name: "Main",
   size: "portrait",
+  both_views: false,
   rulers: false,
+  other_guides: { x: [], y: [], locked: false },
   guides: { x: [], y: [], locked: false },
   counters: [],
   items: [],
 };
 
-const setup = () =>
+const setup = (overlay = OVERLAY) =>
   createHandler({
     storeManagerService: {
-      getStudio: () => [OVERLAY],
+      getStudio: () => [overlay],
       getProfileData: async () => null,
     },
     overlayService: {
@@ -78,6 +80,35 @@ describe("studio MCP tools", () => {
         }),
       },
     ]);
+  });
+
+  it("draws the view asked for, refusing one a one-view overlay hasn't", async () => {
+    const shown: string[] = [];
+    onPage((page) => {
+      page.executeJavaScript.mockImplementation(async (code: string) => {
+        shown.push(code);
+        return 0;
+      });
+      page.capturePage.mockResolvedValue(
+        fakeImage({ width: 960, height: 540 }),
+      );
+    });
+    const { call } = await mcpClient(setup({ ...OVERLAY, both_views: true }));
+
+    const res = await call("preview_studio_overlay", {
+      id: ID,
+      view: "landscape",
+    });
+
+    expect(res.value).toMatchObject({ width: 960, height: 540 });
+    expect(shown[0]).toContain('"width":1920,"height":1080');
+    const one = await mcpClient(setup());
+    expect(
+      await one.call("preview_studio_overlay", { id: ID, view: "landscape" }),
+    ).toMatchObject({
+      isError: true,
+      text: "This overlay has one canvas, portrait; set both_views first.",
+    });
   });
 
   it("is read-only but reaches the web", async () => {

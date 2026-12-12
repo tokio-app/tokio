@@ -17,7 +17,11 @@ import { rich, useT } from "@/ui/i18n";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { FiLink, FiPlus, FiTrash2 } from "react-icons/fi";
-import { LuCopyPlus } from "react-icons/lu";
+import {
+  LuCopyPlus,
+  LuRectangleHorizontal,
+  LuRectangleVertical,
+} from "react-icons/lu";
 import { copyName, newOverlayName, sizeText } from "./helper";
 import styles from "./studio.module.css";
 
@@ -109,19 +113,38 @@ export function Studio() {
               >
                 {name}
               </Link>
-              <span className={styles.size}>{sizeText(overlay.size)}</span>
+              <span className={styles.size}>
+                {overlay.both_views
+                  ? t("studio.views.both")
+                  : sizeText(overlay.size)}
+              </span>
               <span className={styles.element_count}>
                 {t("studio.elements", {
                   count: studioElements(overlay).length,
                 })}
               </span>
               <span className={styles.actions}>
-                <CopyButton
-                  value={getStudioOverlayURL(overlay.id)}
-                  title={t("studio.copyUrl")}
-                  // Apart from Duplicate's copy icon
-                  icon={<FiLink size={18} />}
-                />
+                {overlay.both_views ? (
+                  <>
+                    <CopyButton
+                      value={getStudioOverlayURL(overlay.id, "portrait")}
+                      title={t("studio.copyUrlPortrait")}
+                      icon={<LuRectangleVertical size={18} />}
+                    />
+                    <CopyButton
+                      value={getStudioOverlayURL(overlay.id, "landscape")}
+                      title={t("studio.copyUrlLandscape")}
+                      icon={<LuRectangleHorizontal size={18} />}
+                    />
+                  </>
+                ) : (
+                  <CopyButton
+                    value={getStudioOverlayURL(overlay.id)}
+                    title={t("studio.copyUrl")}
+                    // Apart from Duplicate's copy icon
+                    icon={<FiLink size={18} />}
+                  />
+                )}
                 <Btn
                   variant="icon"
                   title={t("studio.duplicate")}

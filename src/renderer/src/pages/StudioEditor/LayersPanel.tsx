@@ -1,3 +1,4 @@
+import { MessageKey } from "@/common/i18n";
 import {
   STUDIO_KINDS,
   STUDIO_MAX_ELEMENTS,
@@ -6,6 +7,7 @@ import {
   StudioElementKind,
   StudioGroup,
   StudioItem,
+  StudioSize,
 } from "@/common/schemas";
 import { CustomGift, TOKIO_EVENTS } from "@/common/types";
 import { triggersFor } from "@/common/util";
@@ -36,6 +38,12 @@ import { LuGripVertical } from "react-icons/lu";
 import { findElement, KIND_NAMES } from "./helper";
 import { LayerThumb } from "./LayerThumb";
 import styles from "./studioeditor.module.css";
+
+// An eye's name with both views
+const HIDE_IN: Record<StudioSize, MessageKey> = {
+  portrait: "studio.editor.hideInPortrait",
+  landscape: "studio.editor.hideInLandscape",
+};
 
 export type GroupFlags = Partial<Pick<StudioGroup, "locked" | "hidden">>;
 export type ElementFlags = Partial<Pick<StudioElement, "locked" | "hidden">>;
@@ -71,6 +79,9 @@ type Props = {
   onMoveElement: (id: string, groupId: string | null, at: number) => void;
   // One step toward the front (1) or the back (-1), in or out of groups
   onStepElement: (id: string, by: 1 | -1) => void;
+  // The canvas shown of an overlay with both views, whose eyes hide in it
+  // only; null with one view
+  view: StudioSize | null;
 };
 
 // The row the dragged one is over: an item's (a group's, or an element's
@@ -131,6 +142,7 @@ export function LayersPanel({
   onMoveItem,
   onMoveElement,
   onStepElement,
+  view,
 }: Props) {
   const t = useT();
   const menu = useMenu();
@@ -169,9 +181,11 @@ export function LayersPanel({
   const reorder = t("studio.editor.move");
   const fold = t("studio.editor.fold");
   const lock = t("studio.editor.lock");
-  const hide = t("studio.editor.hide");
+  // With both views, an eye hides in the one shown
+  const hideIn = view && t(HIDE_IN[view]);
+  const hide = hideIn ?? t("studio.editor.hide");
   const lockElement = t("studio.editor.lockElement");
-  const hideElement = t("studio.editor.hideElement");
+  const hideElement = hideIn ?? t("studio.editor.hideElement");
 
   // A lock and an eye, Paper when on and muted when off
   const toggles = (

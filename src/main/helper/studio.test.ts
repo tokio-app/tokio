@@ -47,7 +47,9 @@ const overlay = (
   id,
   name: "",
   size: "portrait",
+  both_views: false,
   rulers: false,
+  other_guides: { x: [], y: [], locked: false },
   guides: { x: [], y: [], locked: false },
   counters: [],
   items: [StudioGroupSchema.parse({ kind: "group", id: "L1", elements })],
@@ -177,6 +179,29 @@ describe("sendStudioOverlays", () => {
       "/games/minecraft/2/",
     ]);
     expect(elements?.[0]).toMatchObject({ kind: "media", video: true });
+  });
+
+  it("sends an overlay with both views its other view too, null with one", async () => {
+    const shape = element("s", { kind: "shape", width: 100, height: 100 });
+    const { handler, sendToClient } = setup([
+      { ...overlay(ID, [shape]), both_views: true },
+      overlay(OTHER, [shape]),
+    ]);
+
+    await sendStudioOverlays(handler);
+
+    const [both, one] = sendToClient.mock.calls.map(
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      ([, data]) => (data as { data: StudioMessage }).data,
+    );
+    expect(both.view).toMatchObject({ width: 1080, height: 1920 });
+    // Laid out by the rule: the top left third keeps its gaps
+    expect(both.other).toMatchObject({
+      width: 1920,
+      height: 1080,
+      layers: [{ id: "L1", elements: [{ id: "s", x: 0, y: 0, width: 100 }] }],
+    });
+    expect(one).toMatchObject({ view: { width: 1080 }, other: null });
   });
 
   it("streams a camera element from the server, under this run's key", async () => {

@@ -819,7 +819,7 @@ const sized = (media: HTMLImageElement | HTMLVideoElement) => {
 
 // An embed has no size of its own: all of it is the box it would have
 // uncropped, laid out at that size and never scaled
-const embedSize = (
+export const embedSize = (
   box: { width: number; height: number },
   crop: Crop | null,
 ) => {
