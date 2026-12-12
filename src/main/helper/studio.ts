@@ -27,6 +27,8 @@ import {
   studioSocketId,
   sentPicture,
   studioView,
+  StudioViewDeps,
+  otherView,
   TIMER_PATH,
   usesNumbers,
 } from "@/common/util";
@@ -132,9 +134,10 @@ function viewOf(
   served: Set<string>,
   numbers: StudioNumbers,
   tops: Tops,
-): StudioView {
+): StudioMessage {
   const { studioService: studio } = services;
-  return studioView(overlay, {
+  // By the overlay's and the elements' ids, which both views share
+  const deps: StudioViewDeps = {
     gifts,
     served: (id) => served.has(id),
     mediaURL: alertMediaPath,
@@ -170,7 +173,11 @@ function viewOf(
       ).map((entry) => listRow(entry, language(), listInUsd(list))),
     // The page doesn't show it; the editor names embeds itself
     label: () => "",
-  });
+  };
+  return {
+    view: studioView(overlay, deps),
+    other: overlay.both_views ? studioView(otherView(overlay), deps) : null,
+  };
 }
 
 /** Tells a studio overlay's page what to draw, null once it's removed. */
@@ -246,8 +253,11 @@ export async function sendStudioOverlays(
     const numbers = liveNumbers(services);
     const tops = topsOf(services.historyService);
     for (const overlay of overlays) {
-      const view = viewOf(overlay, services, gifts, served, numbers, tops);
-      sendStudioMessage(services, overlay.id, { view, other: null });
+      sendStudioMessage(
+        services,
+        overlay.id,
+        viewOf(overlay, services, gifts, served, numbers, tops),
+      );
     }
   } catch (error) {
     Logger.error(
