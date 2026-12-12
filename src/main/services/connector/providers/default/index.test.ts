@@ -1031,6 +1031,31 @@ describe("TikTokLiveConnector", () => {
       expect(onJoin).toHaveBeenCalledWith({ user: mappedUser });
     });
 
+    it("logs each message type's first 20 messages of a connection at debug", () => {
+      const debug = vi.spyOn(Logger, "debug");
+      const raw = (method: string, isHistory = false) =>
+        connection().emit("raw", {
+          method,
+          payload: new Uint8Array(),
+          msgId: "1",
+          isHistory,
+          createTime: "0",
+        });
+
+      for (let i = 0; i < 25; i++) raw("WebcastLikeMessage");
+      raw("WebcastNewThingMessage", true);
+
+      const logged = debug.mock.calls
+        .map(([message]) => message)
+        .filter((message) => message.startsWith("<Connector> Message"));
+      expect(logged).toHaveLength(21);
+      expect(logged[0]).toBe("<Connector> Message WebcastLikeMessage #1");
+      expect(logged[19]).toBe("<Connector> Message WebcastLikeMessage #20");
+      expect(logged[20]).toBe(
+        "<Connector> Message WebcastNewThingMessage #1 (history)",
+      );
+    });
+
     it("logs each banner's text keys and handle at debug", () => {
       const debug = vi.spyOn(Logger, "debug");
 
