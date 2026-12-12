@@ -8,6 +8,7 @@ import {
   StudioGroupSchema,
   StudioListSource,
   StudioOverlay,
+  StudioOverlaySchema,
 } from "../schemas/studio";
 import {
   AlertTrigger,
@@ -31,9 +32,12 @@ import {
   sentPicture,
   SAMPLE_NUMBERS,
   studioEventVariables,
+  studioItems,
   studioNumbersFor,
   studioView,
   StudioViewDeps,
+  testable,
+  testedItems,
   usesNumbers,
 } from "./studio";
 import { formatStat } from "./format";
@@ -819,5 +823,70 @@ describe("listRow", () => {
     expect(listInUsd({ source: "gifters", platform: "youtube" })).toBe(true);
     expect(listInUsd({ source: "gifters", platform: "twitch" })).toBe(false);
     expect(listInUsd({ source: "chat", platform: "youtube" })).toBe(false);
+  });
+});
+
+describe("testedItems and testable", () => {
+  const overlay = (groupWhen: "event" | "animate" | "always" = "event") =>
+    StudioOverlaySchema.parse({
+      id: ID,
+      name: "Main",
+      items: [
+        {
+          kind: "group",
+          id: "g",
+          when: groupWhen,
+          elements: [
+            element("a", { kind: "shape", when: "event" }),
+            element("b", { kind: "shape", when: "loop" }),
+          ],
+        },
+        element("c", { kind: "shape", when: "event" }),
+      ],
+    });
+  const ids = (items: { id: string }[]) => items.map((i) => i.id);
+  const groupOf = (o: StudioOverlay) => StudioGroupSchema.parse(o.items[0]);
+
+  it("lists the whole overlay, each group before its elements", () => {
+    expect(ids(studioItems(overlay()))).toEqual(["g", "a", "b", "c"]);
+    expect(ids(testedItems(overlay()))).toEqual(["g", "a", "b", "c"]);
+  });
+
+  it("lists an element alone, or a group with its elements", () => {
+    expect(ids(testedItems(overlay(), "c"))).toEqual(["c"]);
+    expect(ids(testedItems(overlay("always"), "g"))).toEqual(["g", "a", "b"]);
+  });
+
+  it("adds the group of an element when it waits for an event, which hides it", () => {
+    expect(ids(testedItems(overlay("event"), "a"))).toEqual(["g", "a"]);
+    expect(ids(testedItems(overlay("animate"), "a"))).toEqual(["a"]);
+    expect(ids(testedItems(overlay("always"), "a"))).toEqual(["a"]);
+  });
+
+  it("lists nothing for an id the overlay doesn't hold", () => {
+    expect(testedItems(overlay(), "nope")).toEqual([]);
+  });
+
+  it("is on for what reacts and shows, and a group with such an element", () => {
+    const g = groupOf(overlay("always"));
+
+    expect(testable(g.elements[0], g)).toBe(true);
+    expect(testable(g)).toBe(true);
+    // A loop and an always element wait for no event
+    expect(testable(g.elements[1], g)).toBe(false);
+    expect(testable({ ...g.elements[0], when: "always" }, g)).toBe(false);
+  });
+
+  it("is off for a hidden element, one in a hidden group, and a group with nothing to play", () => {
+    const g = groupOf(overlay("event"));
+    const [a, b] = g.elements;
+
+    expect(testable({ ...a, hidden: true }, g)).toBe(false);
+    expect(testable(a, { ...g, hidden: true })).toBe(false);
+    expect(testable({ ...g, hidden: true })).toBe(false);
+    expect(testable({ ...g, when: "always", elements: [b] })).toBe(false);
+    expect(
+      testable({ ...g, when: "always", elements: [{ ...a, hidden: true }] }),
+    ).toBe(false);
   });
 });

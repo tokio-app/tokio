@@ -467,8 +467,9 @@ export interface AppEventsMap {
   // The editor's autosave
   [APP_EVENTS.SAVE_STUDIO_OVERLAY]: { overlay: StudioOverlay };
   [APP_EVENTS.REMOVE_STUDIO_OVERLAY]: { id: string };
-  // Plays every element that reacts once, with sample values, on stream
-  [APP_EVENTS.TEST_STUDIO_OVERLAY]: { id: string };
+  // Plays every element that reacts once, with sample values, on stream; with
+  // item, only that group (with its elements) or element
+  [APP_EVENTS.TEST_STUDIO_OVERLAY]: { id: string; item?: string };
   // Answered by CAMERAS
   [APP_EVENTS.GET_CAMERAS]: void;
   // One encoded chunk of a capture main asked for, by the capture's id

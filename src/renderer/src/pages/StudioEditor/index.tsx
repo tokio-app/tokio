@@ -40,6 +40,8 @@ import {
   studioCameraPath,
   studioElements,
   studioView,
+  testable,
+  testedItems,
   TIMER_PATH,
 } from "@/common/util";
 import {
@@ -210,8 +212,8 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   const asked = useRef(new Set<string>());
   const applied = useRef(new Map<string, number>());
   const stage = useRef<Stage | null>(null);
-  // What the last Test still has to play after each item's delay
-  const delayed = useRef(new Set<ReturnType<typeof setTimeout>>());
+  // What each item's last Test still has to play after its delay, by id
+  const delayed = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   // A text whose words its settings just changed: the canvas grows its box
   // to them once it has drawn them
   const fitting = useRef<string | null>(null);
@@ -689,50 +691,51 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   const setBox = (id: string, box: Box) =>
     changeElement(id, (e) => ({ ...e, ...box }));
 
-  // Plays every element and group that reacts, elements with fresh
-  // samples, each after its delay as on stream, here and on stream
-  // What Test plays: the elements and the shown groups that react
-  const testable =
+  // What the header's Test plays: the elements and the shown groups that react
+  const anyReacts =
     elements.some(reactsToEvents) ||
     overlay.items.some(
       (item) => item.kind === "group" && !item.hidden && reactsToEvents(item),
     );
-  const test = () => {
+  // Plays every element and group that reacts, or one item (see testedItems),
+  // each after its delay as on stream, here and on stream
+  const test = (id?: string) => {
     flushSettings();
-    const fresh = new Samples(platforms);
-    setSamples(fresh);
-    for (const timer of delayed.current) clearTimeout(timer);
-    delayed.current.clear();
-    const later = (delay: number, react: StudioReact) => {
+    // The header's Test makes new samples; one item's keeps the canvas's
+    const used = id === undefined ? new Samples(platforms) : samples;
+    if (id === undefined) setSamples(used);
+    const later = (itemId: string, delay: number, react: StudioReact) => {
+      clearTimeout(delayed.current.get(itemId));
+      delayed.current.delete(itemId);
       if (delay === 0) {
         stage.current?.react(react);
         return;
       }
       const timer = setTimeout(() => {
-        delayed.current.delete(timer);
+        delayed.current.delete(itemId);
         stage.current?.react(react);
       }, delay * 1000);
-      delayed.current.add(timer);
+      delayed.current.set(itemId, timer);
     };
-    for (const reacts of elements) {
-      if (reactsToEvents(reacts)) {
-        later(
-          reacts.delay,
-          sampleReact(reacts, fresh, language, sampleCounts(overlay)),
-        );
-      }
+    for (const item of testedItems(overlay, id)) {
+      if (!reactsToEvents(item)) continue;
+      later(
+        item.id,
+        item.delay,
+        item.kind === "group"
+          ? { element: item.id }
+          : sampleReact(item, used, language, sampleCounts(overlay)),
+      );
     }
-    for (const reacts of overlay.items) {
-      if (reacts.kind === "group" && !reacts.hidden && reactsToEvents(reacts)) {
-        later(reacts.delay, { element: reacts.id });
-      }
-    }
-    window.api.emit(APP_EVENTS.TEST_STUDIO_OVERLAY, { id: overlay.id });
+    window.api.emit(APP_EVENTS.TEST_STUDIO_OVERLAY, {
+      id: overlay.id,
+      item: id,
+    });
   };
   useEffect(() => {
     const timers = delayed.current;
     return () => {
-      for (const timer of timers) clearTimeout(timer);
+      for (const timer of timers.values()) clearTimeout(timer);
     };
   }, []);
 
@@ -802,8 +805,8 @@ function Editor({ saved }: { saved: StudioOverlay }) {
               title={t("studio.editor.test")}
               aria-label={t("studio.editor.test")}
               // With nothing reacting, it would show nothing
-              disabled={!testable}
-              onClick={test}
+              disabled={!anyReacts}
+              onClick={() => test()}
             >
               <PiShootingStarThin size={20} />
             </Btn>
@@ -931,6 +934,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
                 onChange={(changed) => changeGroup(changed.id, () => changed)}
                 onFrame={(from, to) => reframeGroup(group.id, from, to)}
                 onFlip={(key) => flipGroup(group.id, key)}
+                onTest={testable(group) ? () => test(group.id) : null}
                 gifts={giftChoices}
                 emotes={emoteChoices}
                 counters={overlay.counters}
@@ -976,6 +980,11 @@ function Editor({ saved }: { saved: StudioOverlay }) {
                 onPickMedia={() => setMediaFor(element.id)}
                 onCrop={(crop) => cropElement(element.id, crop)}
                 onCropCanvas={() => setCropping(element.id)}
+                onTest={
+                  testable(element, holderOf(element.id))
+                    ? () => test(element.id)
+                    : null
+                }
                 onSeek={(seconds) => stage.current?.hold(element.id, seconds)}
                 onPlay={() => stage.current?.replay(element.id)}
               />

@@ -689,6 +689,69 @@ describe("overlays MCP tools", () => {
       expect(held).toEqual([]);
     });
 
+    describe("testing one item", () => {
+      const seeded = () => {
+        const s = setup();
+        s.held[0] = StudioOverlaySchema.parse({
+          id: ID,
+          name: "Overlay 1",
+          items: [
+            {
+              kind: "group",
+              id: "g",
+              when: "event",
+              elements: [{ ...text, id: "a", when: "event" }],
+            },
+            { ...text, id: "loop", when: "loop" },
+            { ...text, id: "gone", when: "event", hidden: true },
+          ],
+        });
+        return s;
+      };
+      const testOne = async (item: string) => {
+        const s = seeded();
+        const { call } = await mcpClient(s.h.handler);
+        const res = await call("test", {
+          kind: "studio_overlay",
+          id: ID,
+          args: { item },
+        });
+        return { ...s, res };
+      };
+
+      it("plays an element or a group with the item's id", async () => {
+        const { res, studioTest } = await testOne("a");
+
+        expect(res.isError).toBe(false);
+        expect(studioTest).toHaveBeenCalledOnce();
+        expect(studioTest.mock.calls[0][3]).toBe("a");
+        expect((await testOne("g")).studioTest.mock.calls[0][3]).toBe("g");
+      });
+
+      it("refuses an unknown item, a loop and a hidden one", async () => {
+        for (const item of ["nope", "loop", "gone"]) {
+          const { res, studioTest } = await testOne(item);
+
+          expect(res.isError).toBe(true);
+          expect(studioTest).not.toHaveBeenCalled();
+        }
+      });
+
+      it("refuses an argument it doesn't know", async () => {
+        const { h, studioTest } = seeded();
+        const { call } = await mcpClient(h.handler);
+
+        const res = await call("test", {
+          kind: "studio_overlay",
+          id: ID,
+          args: { items: "a" },
+        });
+
+        expect(res.isError).toBe(true);
+        expect(studioTest).not.toHaveBeenCalled();
+      });
+    });
+
     describe("edit_studio_overlay", () => {
       const Edited = z.object({
         added: z.array(z.string()),

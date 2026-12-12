@@ -939,6 +939,97 @@ describe("StudioEditor", () => {
     expect(mover(loops.id)!.className).not.toMatch(/studio-(enter|play)-/);
   });
 
+  describe("testing one item", () => {
+    const panelTest = () => page().getByRole("button", { name: "Test" });
+    const entered = (id: string) =>
+      /studio-enter-/.test(drawn(id).querySelector(".studio-body")!.className);
+
+    it("plays only the selected element and asks main to play only it", async () => {
+      const one = text({ text: "One", when: "event" });
+      const two = text({ text: "Two", when: "event" });
+      const { user } = await open(scene(one, two));
+      await user.click(row(/^One/));
+
+      await user.click(panelTest());
+
+      expect(entered(one.id)).toBe(true);
+      expect(entered(two.id)).toBe(false);
+      expect(sent(APP_EVENTS.TEST_STUDIO_OVERLAY)).toEqual([
+        { id: ID, item: one.id },
+      ]);
+    });
+
+    it("is off for an element that waits for no event, or is hidden", async () => {
+      const { user } = await open(
+        scene(
+          text({ text: "Always" }),
+          text({ text: "Loop", when: "loop" }),
+          text({ text: "Gone", when: "event", hidden: true }),
+          text({ text: "Event", when: "event" }),
+        ),
+      );
+
+      for (const [name, enabled] of [
+        [/^Always/, false],
+        [/^Loop/, false],
+        [/^Gone/, false],
+        [/^Event/, true],
+      ] as const) {
+        await user.click(row(name));
+        expect(panelTest()).toHaveProperty("disabled", !enabled);
+      }
+    });
+
+    it("plays a group and its elements that react, not another group's", async () => {
+      const inside = text({ text: "Inside", when: "event" });
+      const quiet = text({ text: "Quiet" });
+      const other = text({ text: "Other", when: "event" });
+      const { user } = await open(
+        holding(
+          group("Group 1", [inside, quiet], { when: "animate" }),
+          group("Group 2", [other]),
+        ),
+      );
+      await user.click(row(/^Group 1/));
+
+      await user.click(panelTest());
+
+      expect(entered(inside.id)).toBe(true);
+      expect(entered(other.id)).toBe(false);
+      expect(
+        canvas()
+          .querySelector<HTMLElement>(".studio-group")!
+          .className.match(/studio-play-/),
+      ).not.toBeNull();
+      expect(sent(APP_EVENTS.TEST_STUDIO_OVERLAY)).toEqual([
+        { id: ID, item: expect.any(String) },
+      ]);
+    });
+
+    it("leaves the waits of the other items alone", async () => {
+      const slow = text({ text: "Slow", when: "event", delay: 2 });
+      const fast = text({ text: "Fast", when: "event" });
+      const { user } = await open(scene(slow, fast));
+      await user.click(row(/^Fast/));
+
+      vi.useFakeTimers();
+      try {
+        fireEvent.click(
+          page().getByRole("button", {
+            name: "Test the elements and groups that react to events",
+          }),
+        );
+        fireEvent.click(panelTest());
+        expect(entered(slow.id)).toBe(false);
+
+        act(() => vi.advanceTimersByTime(2000));
+        expect(entered(slow.id)).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   it("clears a deleted file from its media elements", async () => {
     const media = elementOf("media", { file: "party.png", name: "Party" });
     const { user } = await open(scene(media));
