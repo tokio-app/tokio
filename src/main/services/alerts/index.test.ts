@@ -991,6 +991,35 @@ describe("AlertsService", () => {
         expect(logError).toHaveBeenCalledOnce();
       });
 
+      it("speaks a live message, Overlay Studio's, unlogged and from the cache", async () => {
+        const logError = vi.spyOn(Logger, "error");
+        const live = { live: true };
+
+        const said = await service.speak(
+          tts("Hi {username}"),
+          { user },
+          defaultProfile.tts,
+          live,
+        );
+        await service.speak(tts("Hi {username}"), { user }, defaultProfile.tts);
+        expect(Buffer.from(said.data!).toString()).toBe(`Hi ${user.username}`);
+        expect(generateBuffer).toHaveBeenCalledExactlyOnceWith(
+          `Hi ${user.username}`,
+          voice,
+          live,
+        );
+
+        generateBuffer.mockResolvedValue({ success: false, error: "paused" });
+        const failed = await service.speak(
+          tts("Bye"),
+          { user },
+          defaultProfile.tts,
+          live,
+        );
+        expect(failed).toEqual({ success: false, error: "paused" });
+        expect(logError).not.toHaveBeenCalled();
+      });
+
       it("makes the same message once", async () => {
         const alerts = withTts([speaking("Thanks for the {gift}")]);
 

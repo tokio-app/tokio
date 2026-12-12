@@ -17,6 +17,11 @@ export class CustomWebSocketServer extends WebSocketServer {
     if (clients.size === 0) this._mappedClients.delete(id);
   }
 
+  // Whether any client is connected with the id
+  hasClient(id: string): boolean {
+    return this._mappedClients.has(id);
+  }
+
   broadcast(data: unknown) {
     if (this._mappedClients.size === 0) return;
     const payload = JSON.stringify(data);

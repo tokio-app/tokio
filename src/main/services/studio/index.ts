@@ -35,7 +35,7 @@ import { language } from "@/helper/i18n";
 import { GiftStreaks } from "@/helper/streaks";
 import { eventUser, matchesTrigger, streakOf } from "@/helper/triggers";
 import Logger from "@/logger";
-import { Service } from "../shared";
+import { Service, ServiceResult } from "../shared";
 
 // What an element that reacted shows until its next event: the event's values
 // and its viewer, and the type of the trigger it matched
@@ -59,6 +59,21 @@ type Waiting = {
   play: Play;
   numbers: () => StudioNumbers;
 };
+
+// A sound element's message
+type Message = NonNullable<StudioElementOf<"sound">["tts"]>;
+
+// Makes a message's audio with the event's values (null for none, as a
+// goal's before any event); skipped when it says nothing (the TTS block list,
+// banned words)
+export type StudioSpeaker = (
+  tts: Message,
+  values: TokioEventMap[AppEvents] | null,
+) => Promise<ServiceResult<Uint8Array> & { skipped?: boolean }>;
+
+// A message being made, and the newest one waiting for it
+type Saying = { next: { tts: Message; values: Values } | undefined };
+type Values = TokioEventMap[AppEvents] | null;
 
 // The overlay's own map in one of the service's, made when missing
 function mapOf<T>(maps: Map<string, Map<string, T>>, overlay: string) {
@@ -139,10 +154,39 @@ export class StudioService extends Service {
   // lists, newest first, one set for every overlay
   private _lists = noLists();
   private _onReact?: (overlay: string, react: StudioReact) => void;
+  // Each sound element's message being made
+  private _saying = new Map<string, Map<string, Saying>>();
+  private _speak?: StudioSpeaker;
+  private _connected: (overlay: string) => boolean = () => false;
+  private _onSpeechError?: (
+    overlay: string,
+    element: string,
+    error?: string,
+  ) => void;
 
   // One listener, init.ts, which sends it to the overlay's page
   public onReact(listener: (overlay: string, react: StudioReact) => void) {
     this._onReact = listener;
+  }
+
+  /**
+   * What speaks sound elements' messages, and whether a page of an overlay
+   * is connected: with none, nothing is made, so a paid engine isn't billed
+   * for a stream nobody shows.
+   */
+  public setSpeaker(
+    speak: StudioSpeaker,
+    connected: (overlay: string) => boolean,
+  ) {
+    this._speak = speak;
+    this._connected = connected;
+  }
+
+  // One listener, init.ts, which warns: a message that couldn't be made
+  public onSpeechError(
+    listener: (overlay: string, element: string, error?: string) => void,
+  ) {
+    this._onSpeechError = listener;
   }
 
   /**
@@ -192,7 +236,7 @@ export class StudioService extends Service {
         this._schedule(overlay.id, item, now, true, (read) => {
           this._tests.get(overlay.id)?.delete(item.id);
           mapOf(this._kept, overlay.id).set(item.id, kept);
-          this._onReact?.(overlay.id, this._react(overlay, item, kept, read));
+          this._play(overlay, item, kept, read);
         });
       }
     }
@@ -224,12 +268,9 @@ export class StudioService extends Service {
           if (reached.has(key)) continue;
           reached.set(key, true);
           this._schedule(overlay.id, item, numbers, false, (read) =>
-            this._onReact?.(
-              overlay.id,
-              item.kind === "group"
-                ? { element: item.id }
-                : this._react(overlay, item, this.kept(overlay.id, item), read),
-            ),
+            item.kind === "group"
+              ? this._onReact?.(overlay.id, { element: item.id })
+              : this._play(overlay, item, this.kept(overlay.id, item), read),
           );
         }
       }
@@ -276,28 +317,7 @@ export class StudioService extends Service {
     // picture and text
     const samples = new Samples(platforms);
     for (const item of testedItems(overlay, only)) {
-      if (!reactsToEvents(item)) continue;
-      const { trigger } = item;
-      if (item.kind === "group" || trigger.type === GOAL_TRIGGER) {
-        const react = { element: item.id };
-        this._schedule(overlay.id, item, numbers, false, () =>
-          this._onReact?.(overlay.id, react),
-        );
-        continue;
-      }
-      const values = samples.of(trigger);
-      const sample: StudioKept = {
-        trigger: trigger.type,
-        values,
-        ...viewerOf(values),
-      };
-      this._schedule(overlay.id, item, numbers, true, (read) => {
-        mapOf(this._tests, overlay.id).set(item.id, {
-          kept: sample,
-          until: performance.now() + (item.seconds + 1) * 1000,
-        });
-        this._onReact?.(overlay.id, this._react(overlay, item, sample, read));
-      });
+      if (reactsToEvents(item)) this._testItem(overlay, item, samples, numbers);
     }
   }
 
@@ -338,6 +358,7 @@ export class StudioService extends Service {
       clearTimeout(timer);
     }
     this._waiting.delete(overlay);
+    this._saying.delete(overlay);
   }
 
   /**
@@ -355,6 +376,7 @@ export class StudioService extends Service {
       for (const { timer } of waiting.values()) clearTimeout(timer);
     }
     this._waiting.clear();
+    this._saying.clear();
   }
 
   // Plays a react after the item's delay, at once without one. One already
@@ -480,6 +502,116 @@ export class StudioService extends Service {
     const sum = (counts.get(id) ?? 0) + likes;
     counts.set(id, sum % likes_every);
     return sum >= likes_every;
+  }
+
+  /**
+   * Plays one item as Test does, after its delay: an element that reacts to
+   * an event with a sample of its first trigger's, kept for its seconds and
+   * a second for its exit; a group, a goal's element, or one that doesn't
+   * react (a sound that plays always) with no values, a message with its
+   * last event's.
+   */
+  private _testItem(
+    overlay: StudioOverlay,
+    item: StudioItem,
+    samples: Samples,
+    numbers: () => StudioNumbers,
+  ) {
+    const { trigger } = item;
+    if (
+      item.kind === "group" ||
+      trigger.type === GOAL_TRIGGER ||
+      !reactsToEvents(item)
+    ) {
+      this._schedule(overlay.id, item, numbers, false, () =>
+        item.kind === "sound" && item.tts
+          ? this._say(
+              overlay.id,
+              item.id,
+              item.tts,
+              this.kept(overlay.id, item)?.values ?? null,
+            )
+          : this._onReact?.(overlay.id, { element: item.id }),
+      );
+      return;
+    }
+    const values = samples.of(trigger);
+    const sample: StudioKept = {
+      trigger: trigger.type,
+      values,
+      ...viewerOf(values),
+    };
+    this._schedule(overlay.id, item, numbers, true, (read) => {
+      mapOf(this._tests, overlay.id).set(item.id, {
+        kept: sample,
+        until: performance.now() + (item.seconds + 1) * 1000,
+      });
+      this._play(overlay, item, sample, read);
+    });
+  }
+
+  // Sends an element's react, or makes a sound element's message, which
+  // reacts once it's made
+  private _play(
+    overlay: StudioOverlay,
+    element: StudioElement,
+    kept: StudioKept | null,
+    numbers: () => StudioNumbers,
+  ) {
+    if (element.kind === "sound" && element.tts) {
+      this._say(overlay.id, element.id, element.tts, kept?.values ?? null);
+      return;
+    }
+    this._onReact?.(overlay.id, this._react(overlay, element, kept, numbers));
+  }
+
+  /**
+   * Makes a sound element's message with the event's values and sends it in
+   * a react, only while a page of the overlay is connected. One is made at a
+   * time per element: one that comes meanwhile waits, the newest in place of
+   * the last (the page plays them one after another). clear() and forget()
+   * drop one being made.
+   */
+  private _say(overlay: string, id: string, tts: Message, values: Values) {
+    const speak = this._speak;
+    if (!speak || !this._connected(overlay)) return;
+    const saying = mapOf(this._saying, overlay);
+    const busy = saying.get(id);
+    if (busy) {
+      busy.next = { tts, values };
+      return;
+    }
+    const slot: Saying = { next: { tts, values } };
+    saying.set(id, slot);
+    const current = () => this._saying.get(overlay)?.get(id) === slot;
+    const run = async () => {
+      for (let job = slot.next; job && current(); job = slot.next) {
+        slot.next = undefined;
+        const res: Awaited<ReturnType<StudioSpeaker>> = await speak(
+          job.tts,
+          job.values,
+        ).catch((error: unknown) => ({
+          success: false,
+          error: formatError(error),
+        }));
+        if (!current()) return;
+        if (res.success && res.data) {
+          const speech = Buffer.from(res.data).toString("base64");
+          this._onReact?.(overlay, { element: id, speech });
+        } else if (!res.skipped) {
+          this._onSpeechError?.(overlay, id, res.error);
+        }
+      }
+      if (current()) this._saying.get(overlay)?.delete(id);
+    };
+    run().catch((error: unknown) => {
+      if (current()) this._saying.get(overlay)?.delete(id);
+      Logger.error(
+        `<Studio> Unable to speak ${id} -- ${formatError(error)}`,
+        this._logFile,
+        error,
+      );
+    });
   }
 
   private _react(

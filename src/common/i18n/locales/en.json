@@ -1734,6 +1734,7 @@
   "main.games.joinRoblox": "Join {game} on Roblox first.",
   "main.init.robloxNotConnected": "You're not in {game} on Roblox, so the {label} action didn't run.",
   "main.init.robloxStepFailed": "A step of the {label} action failed in {game}: {message}",
+  "main.init.studioSpeechFailed": "Unable to speak a message in \"{name}\". Try another voice.",
   "minecraft.weather.clear": "Clear",
   "minecraft.weather.rain": "Rain",
   "minecraft.weather.thunder": "Thunder",

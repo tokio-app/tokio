@@ -98,7 +98,8 @@ export class ServerService extends Service {
     this._port = port;
 
     // Each alert's overlay, the same page: it reads the alert's id from its
-    // path. Their media is mounted at /alerts/media/, a path one level deeper.
+    // path. Their media is mounted at /alerts/media/, and the sounds Overlay
+    // Studio plays at /alerts/sounds/, a path one level deeper.
     this._app.get(`/${ALERTS_PATH}/:id`, (_req, res) => {
       res.type("html").send(ALERT_PAGE);
     });
@@ -389,6 +390,11 @@ export class ServerService extends Service {
   /** Calls the listener with each overlay's id as it connects. */
   public onConnect(listener: (id: string) => void) {
     this._connectListeners.push(listener);
+  }
+
+  // Whether an overlay is connected with the id
+  public hasClient(id: string): boolean {
+    return this._wss?.hasClient(id) ?? false;
   }
 
   // Whether an overlay connected with the id got the payload.

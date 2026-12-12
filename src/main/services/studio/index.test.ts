@@ -1220,3 +1220,181 @@ describe("StudioService's lists", () => {
     expect(empty()).toBe(true);
   });
 });
+
+describe("StudioService's sounds", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const voice = { engine: "edge", name: "Aria", lang: "en-US" };
+  const message = element("m", {
+    kind: "sound",
+    tts: { voice, message: "Thanks {username}", speed: 1, pitch: 1 },
+    trigger: { type: TOKIO_EVENTS.FOLLOW, gifts: [] },
+  });
+  const boom = element("b", {
+    kind: "sound",
+    sound: { name: "Boom", file: "boom.mp3" },
+    trigger: { type: TOKIO_EVENTS.FOLLOW, gifts: [] },
+  });
+
+  // A speaker whose messages end when the test says, each with its name's
+  // bytes
+  const speaking = (connected = true) => {
+    const s = setup();
+    const ends: ((res: object) => void)[] = [];
+    const speak = vi.fn(
+      () => new Promise<object>((resolve) => ends.push(resolve)),
+    );
+    const failed = vi.fn();
+    s.studio.setSpeaker(speak as never, () => connected);
+    s.studio.onSpeechError(failed);
+    const said = (text: string) =>
+      ends.shift()!({ success: true, data: new TextEncoder().encode(text) });
+    return { ...s, speak, ends, said, failed };
+  };
+  const follow = (
+    { studio, numbers }: ReturnType<typeof setup>,
+    name: string,
+    overlay = overlayOf(message, boom),
+  ) =>
+    studio.handle(
+      TOKIO_EVENTS.FOLLOW,
+      { user: user(name) },
+      [overlay],
+      numbers,
+    );
+  const base64 = (text: string) => Buffer.from(text).toString("base64");
+
+  it("plays a library sound at once, and sends a message once it's made", async () => {
+    const s = speaking();
+    follow(s, "Ana");
+
+    expect(s.onReact.mock.calls).toEqual([["o1", { element: "b" }]]);
+    expect(s.speak).toHaveBeenCalledWith(
+      message.kind === "sound" && message.tts,
+      { user: user("Ana") },
+    );
+    s.said("Ana");
+    await vi.runAllTimersAsync();
+
+    expect(s.onReact.mock.calls[1]).toEqual([
+      "o1",
+      { element: "m", speech: base64("Ana") },
+    ]);
+  });
+
+  it("makes a message after its delay", async () => {
+    const s = speaking();
+    const later = { ...message, delay: 2 };
+    follow(s, "Ana", overlayOf(later));
+
+    vi.advanceTimersByTime(1999);
+    expect(s.speak).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(s.speak).toHaveBeenCalledOnce();
+  });
+
+  it("makes nothing while no page of the overlay is connected", () => {
+    const s = speaking(false);
+    follow(s, "Ana");
+
+    expect(s.speak).not.toHaveBeenCalled();
+  });
+
+  it("makes one message at a time, the newest waiting", async () => {
+    const s = speaking();
+    const only = overlayOf(message);
+    follow(s, "Ana", only);
+    follow(s, "Bea", only);
+    follow(s, "Cai", only);
+    expect(s.speak).toHaveBeenCalledOnce();
+
+    s.said("Ana");
+    await vi.runAllTimersAsync();
+    expect(s.speak).toHaveBeenCalledTimes(2);
+    expect(s.speak.mock.lastCall).toEqual([
+      expect.anything(),
+      { user: user("Cai") },
+    ]);
+    s.said("Cai");
+    await vi.runAllTimersAsync();
+
+    expect(s.onReact.mock.calls.map(([, r]) => r.speech)).toEqual([
+      base64("Ana"),
+      base64("Cai"),
+    ]);
+    // Done: the next starts at once
+    follow(s, "Dee", only);
+    expect(s.speak).toHaveBeenCalledTimes(3);
+  });
+
+  it("drops a message made after the LIVE ended or the overlay went", async () => {
+    const s = speaking();
+    follow(s, "Ana", overlayOf(message));
+    s.studio.clear();
+    s.said("Ana");
+    await vi.runAllTimersAsync();
+
+    follow(s, "Bea", overlayOf(message));
+    s.studio.forget("o1");
+    s.said("Bea");
+    await vi.runAllTimersAsync();
+
+    expect(s.onReact).not.toHaveBeenCalled();
+    expect(s.speak).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends nothing for a skipped message, and tells a failed one", async () => {
+    const s = speaking();
+    const only = overlayOf(message);
+    follow(s, "Ana", only);
+    s.ends.shift()!({ success: false, skipped: true });
+    await vi.runAllTimersAsync();
+    follow(s, "Bea", only);
+    s.ends.shift()!({ success: false, error: "No credits" });
+    await vi.runAllTimersAsync();
+    follow(s, "Cai", only);
+    s.ends.shift()!(Promise.reject(new Error("Offline")));
+    await vi.runAllTimersAsync();
+
+    expect(s.onReact).not.toHaveBeenCalled();
+    expect(s.failed.mock.calls).toEqual([
+      ["o1", "m", "No credits"],
+      ["o1", "m", "Offline"],
+    ]);
+  });
+
+  it("speaks a goal's message with no event before the first", async () => {
+    const s = speaking();
+    const goal = element("m", {
+      kind: "sound",
+      tts: { voice, message: "Goal!", speed: 1, pitch: 1 },
+      trigger: { type: GOAL_TRIGGER, number: "likes", goal: 1000 },
+    });
+    s.studio.goals([overlayOf(goal)], () => NUMBERS);
+
+    expect(s.speak).toHaveBeenCalledWith(expect.anything(), null);
+  });
+
+  it("speaks a message on Test with its sample, and plays a sound", async () => {
+    const s = speaking();
+    s.studio.test(overlayOf(message, boom), () => NUMBERS, ["tiktok"]);
+
+    expect(s.onReact.mock.calls).toEqual([["o1", { element: "b" }]]);
+    expect(s.speak).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ user: expect.anything() }),
+    );
+    s.said("Sample");
+    await vi.runAllTimersAsync();
+    expect(s.onReact.mock.lastCall).toEqual([
+      "o1",
+      { element: "m", speech: base64("Sample") },
+    ]);
+  });
+});
