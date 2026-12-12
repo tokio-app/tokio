@@ -877,6 +877,34 @@ describe("overlays MCP tools", () => {
         expect(held[0].items[1]).toMatchObject({ text: "hi", x: 5, y: 0 });
       });
 
+      it("crops and rounds an embed, and refuses a crop whose sides meet", async () => {
+        const { h, held } = seeded();
+
+        const res = await edit(h, [
+          { op: "add", item: { kind: "overlay", id: "e" } },
+          {
+            op: "change",
+            id: "e",
+            set: { crop: { left: 0.2 }, rounding: 20 },
+          },
+        ]);
+
+        expect(res.isError).toBe(false);
+        expect(held[0].items.find((i) => i.id === "e")).toMatchObject({
+          crop: { left: 0.2, top: 0, right: 0, bottom: 0 },
+          rounding: 20,
+        });
+
+        const bad = await edit(h, [
+          {
+            op: "add",
+            item: { kind: "overlay", id: "f", crop: { left: 0.6, right: 0.5 } },
+          },
+        ]);
+        expect(bad.isError).toBe(true);
+        expect(held[0].items.some((i) => i.id === "f")).toBe(false);
+      });
+
       it("removes a group with its elements", async () => {
         const { h, held } = seeded();
 
