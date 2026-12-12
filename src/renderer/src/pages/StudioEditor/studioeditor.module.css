@@ -753,6 +753,23 @@
   gap: var(--space-1);
 }
 
+/* The switch between an overlay's two views, as small as the bar's other
+   controls */
+.canvas_bar .view_switch [role="tab"] {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-sm);
+}
+
+/* A view tab's name: read out and shown as its title, not drawn */
+.hidden_name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Wide enough for 400 %, so the buttons stay put */
 .zoom_level {
   min-width: 6ch;
@@ -1011,6 +1028,29 @@
 .note {
   color: var(--font-secondary);
   font-size: var(--font-sm);
+}
+
+/* Under the Canvas field: how Both lays out the other view, or what each
+   view keeps */
+.view_rule {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  color: var(--font-secondary);
+  font-size: var(--font-sm);
+}
+
+.view_rule p,
+.view_rule ul {
+  margin: 0;
+}
+
+.view_rule ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-left: var(--space-5);
 }
 
 /* A checkbox with an action at the row's end, at a field's height so the

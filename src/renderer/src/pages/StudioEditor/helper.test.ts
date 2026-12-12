@@ -27,6 +27,7 @@ import {
   pictureFrames,
   pictureSource,
   recrop,
+  recropOther,
   WHOLE,
   elementName,
   guideAt,
@@ -1136,6 +1137,30 @@ describe("the history and the view", () => {
     expect(pasted.elements[0].id).not.toBe(shape.id);
   });
 
+  it("moves a copy in both views", () => {
+    const other = {
+      x: 500,
+      y: 300,
+      width: 100,
+      height: 100,
+      rotation: 0,
+      flip_x: false,
+      flip_y: false,
+      hidden: true,
+    };
+    const shape = StudioElementSchema.parse({
+      ...newStudioElement("shape", "portrait"),
+      x: 100,
+      y: 50,
+      other,
+    });
+    expect(copyItem(shape, 20)).toMatchObject({
+      x: 120,
+      y: 70,
+      other: { ...other, x: 520, y: 320 },
+    });
+  });
+
   it("steps the zoom through its stops, from wherever it is", () => {
     expect(zoomStep(0.32, 1)).toBe(0.5);
     expect(zoomStep(0.32, -1)).toBe(0.25);
@@ -1436,6 +1461,25 @@ describe("cropping", () => {
       height: 150,
       crop: WHOLE,
     });
+  });
+
+  it("trims the other view's box to a new crop as well, none in one view", () => {
+    const own = { width: 400, height: 200 };
+    const box = pictured();
+    const other = {
+      x: box.x + 1000,
+      y: box.y + 500,
+      width: box.width,
+      height: box.height,
+      rotation: box.rotation,
+      flip_x: false,
+      flip_y: false,
+      hidden: true,
+    };
+    expect(
+      recropOther({ ...box, other }, own, { ...WHOLE, left: 0.5 }),
+    ).toEqual({ ...other, x: 1150, y: 525, width: 150, height: 150 });
+    expect(recropOther({ ...box, other: null }, own, WHOLE)).toBeNull();
   });
 
   it("drags a crop's sides within the picture, and the picture under it", () => {

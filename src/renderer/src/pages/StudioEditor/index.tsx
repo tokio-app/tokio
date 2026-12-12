@@ -1,3 +1,4 @@
+import { MessageKey } from "@/common/i18n";
 import {
   Alert,
   AlertSound,
@@ -12,6 +13,7 @@ import {
   StudioGroup,
   StudioItem,
   StudioOverlay,
+  StudioSize,
   StudioSource,
 } from "@/common/schemas";
 import { Stage } from "@/common/studio/stage";
@@ -33,15 +35,19 @@ import {
   getPicturePreviewURL,
   getSoundPreviewURL,
   getStudioOverlayURL,
+  inView,
   mediaKind,
   newStudioElement,
   newStudioGroup,
+  OTHER_SIZE,
+  otherView,
   reactsToEvents,
   sampleCounts,
   samplePlatform,
   sampleDeps,
   sampleReact,
   Samples,
+  settleViews,
   studioCameraPath,
   studioElements,
   studioView,
@@ -61,6 +67,7 @@ import {
   SelectOption,
   SoundPicker,
   Spinner,
+  Tabs,
 } from "@/components";
 import {
   flushSettings,
@@ -79,9 +86,22 @@ import toolsStyles from "@/pages/Tools/tools.module.css";
 import { PlatformsContext } from "@/context/platforms";
 import { rich, useLanguage, useT } from "@/ui/i18n";
 import { Link, useParams } from "@tanstack/react-router";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import {
+  SetStateAction,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { IconType } from "react-icons";
 import { FiLink } from "react-icons/fi";
-import { LuRedo2, LuUndo2 } from "react-icons/lu";
+import {
+  LuRectangleHorizontal,
+  LuRectangleVertical,
+  LuRedo2,
+  LuUndo2,
+} from "react-icons/lu";
 import { PiShootingStarThin } from "react-icons/pi";
 import { ElementSettings } from "./ElementSettings";
 import { Embed } from "./Embed";
@@ -105,6 +125,8 @@ import {
   Point,
   pictureSource,
   recrop,
+  recropOther,
+  fitText,
   sourceValue,
   stepElement,
   whenText,
@@ -149,6 +171,25 @@ const WORDS = [
   "letter_spacing",
   "line_height",
 ] as const;
+
+// The canvas bar's switch between an overlay's two views
+const VIEW_TABS: { value: StudioSize; label: MessageKey; Icon: IconType }[] = [
+  {
+    value: "portrait",
+    label: "studio.settings.portrait",
+    Icon: LuRectangleVertical,
+  },
+  {
+    value: "landscape",
+    label: "studio.settings.landscape",
+    Icon: LuRectangleHorizontal,
+  },
+];
+// The header's copy with both views, of the view shown
+const COPY_VIEW_URL: Record<StudioSize, MessageKey> = {
+  portrait: "studio.copyUrlPortrait",
+  landscape: "studio.copyUrlLandscape",
+};
 
 // Fields typed in, which keep their own Ctrl+Z. Number fields take the
 // editor's, like checkboxes, radios and sliders.
@@ -205,16 +246,34 @@ export function StudioEditor() {
 function Editor({ saved }: { saved: StudioOverlay }) {
   const t = useT();
   const language = useLanguage();
-  const [overlay, setSaved] = useAutosave(saved, (changed) =>
+  // As saved: its first view's boxes, and the other's in each item's other
+  const [stored, setSaved] = useAutosave(saved, (changed) =>
     window.api.emit(APP_EVENTS.SAVE_STUDIO_OVERLAY, { overlay: changed }),
   );
   // The selected groups' and elements' ids, in the order they were picked
   const [selected, setSelected] = useState<string[]>([]);
   // The one selected, null for none or several
   const single = selected.length === 1 ? selected[0] : null;
-  // Every change below goes in the history, but folding a group
-  const history = useHistory(overlay, setSaved, selected.join(" "));
-  const setOverlay = history.change;
+  // Every change below goes in the history, but folding a group. It keeps
+  // the overlay as saved, so Undo and Redo work across views.
+  const history = useHistory(stored, setSaved, selected.join(" "));
+  // The canvas shown of an overlay with both views: not saved, not a step
+  const [shown, setShown] = useState<StudioSize>(saved.size);
+  const showing = stored.both_views ? shown : stored.size;
+  // The overlay as the view shown has it, which everything below reads and
+  // changes: a plain overlay on that canvas
+  const overlay = useMemo(() => inView(stored, showing), [stored, showing]);
+  // A change to it, an updater or a whole value, saved swapped back. Swapped
+  // by the saved size: the change's own is already the view's, so inView
+  // would give it back unswapped. Laid out where the other view has no box
+  // yet (a new element), or none kept with one view (a paste).
+  const setOverlay = (update: SetStateAction<StudioOverlay>) =>
+    history.change((o) => {
+      const swap = o.both_views && showing !== o.size;
+      const seen = swap ? otherView(o) : o;
+      const next = typeof update === "function" ? update(seen) : update;
+      return settleViews(swap ? otherView(next) : next);
+    });
   const [installed, setInstalled] = useState<OverlayApp[]>([]);
   const [profile, setProfile] =
     useState<Pick<Profile, "alerts" | "games" | "tts">>();
@@ -320,14 +379,18 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     );
 
   // A crop typed in: a picture keeps its place and size, its box trimmed to
-  // what it keeps, once the stage has read its own size. A viewer's picture
-  // fills its circle, so only its crop changes.
+  // what it keeps, once the stage has read its own size, in both views. A
+  // viewer's picture fills its circle, so only its crop changes.
   const cropElement = (id: string, crop: StudioCrop) =>
     changeElement(id, (element) => {
       if (!("crop" in element)) return element;
       const own = element.kind === "viewer" ? null : stage.current?.picture(id);
       return own
-        ? { ...element, ...recrop(element, own, crop) }
+        ? {
+            ...element,
+            ...recrop(element, own, crop),
+            other: recropOther(element, own, crop),
+          }
         : { ...element, crop };
     });
 
@@ -569,6 +632,45 @@ function Editor({ saved }: { saved: StudioOverlay }) {
       ),
     }));
 
+  // The Canvas field, one step on the overlay as saved. Both lays out the
+  // other view by Tokio's rule (settleViews) and shows it; one canvas from
+  // both keeps that view's layout only, which Undo brings back.
+  const onCanvas = (canvas: StudioSize | "both") => {
+    history.change((o) => {
+      if (canvas === "both") {
+        return o.both_views ? o : settleViews({ ...o, both_views: true });
+      }
+      if (!o.both_views) return { ...o, size: canvas };
+      const kept = canvas === o.size ? o : otherView(o);
+      return settleViews({ ...kept, both_views: false });
+    });
+    if (canvas !== "both") setShown(canvas);
+    else if (!stored.both_views) setShown(OTHER_SIZE[stored.size]);
+  };
+
+  // The view shown, with both: not while a crop's frame is on the canvas
+  const viewSwitch = stored.both_views ? (
+    <Tabs<StudioSize>
+      variant="pill"
+      className={styles.view_switch}
+      label={t("studio.editor.view")}
+      disabled={cropping !== null}
+      value={showing}
+      onChange={setShown}
+      // Icons alone, named by their hidden label and title: at the window's
+      // smallest width the bar has no room for words, and Canvas lists the
+      // sizes
+      tabs={VIEW_TABS.map(({ value, label, Icon }) => ({
+        value,
+        icon: <Icon size={16} aria-hidden />,
+        label: <span className={styles.hidden_name}>{t(label)}</span>,
+        title: t(label),
+      }))}
+    />
+  ) : (
+    <span className={styles.canvas_size}>{sizeText(overlay.size)}</span>
+  );
+
   // Picks these groups and elements, [] for none. An element whose group is
   // picked too goes with it, and one in a folded group unfolds it.
   const select = (ids: string[]) => {
@@ -644,7 +746,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
           : [],
     );
     if (taken.length === 0) return;
-    clipboard.copy(taken, cut);
+    clipboard.copy(taken, cut, overlay.size);
     if (cut) remove(selected);
   };
 
@@ -662,7 +764,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
         elements.length + count <= STUDIO_MAX_ELEMENTS &&
         groups.length + items.filter(isGroup).length <= STUDIO_MAX_GROUPS
       );
-    });
+    }, overlay.size);
     if (!pasted) return;
     const into = target
       ? pasted.flatMap((item) => (item.kind === "group" ? [] : [item]))
@@ -768,6 +870,23 @@ function Editor({ saved }: { saved: StudioOverlay }) {
 
   const setBox = (id: string, box: Box) =>
     changeElement(id, (e) => ({ ...e, ...box }));
+
+  // A text grown to its words as drawn, in both views: the other view's box
+  // measured at its own width, so its words don't spill out there
+  const fitBoth = (id: string, words: Pick<Words, "width" | "heightAt">) => {
+    const text = elements.find((e) => e.id === id);
+    if (text?.kind !== "text") return;
+    const fit = (box: Turned) =>
+      fitText(box, text.align, words.width, words.heightAt);
+    const shownBox = fit(text);
+    const otherBox = text.other && fit({ ...text, ...text.other });
+    if (!shownBox && !otherBox) return;
+    changeElement(id, (e) => ({
+      ...e,
+      ...shownBox,
+      other: e.other && otherBox ? { ...e.other, ...otherBox } : e.other,
+    }));
+  };
 
   // What the header's Test plays: the elements and the shown groups that react
   const anyReacts =
@@ -922,9 +1041,15 @@ function Editor({ saved }: { saved: StudioOverlay }) {
             >
               <PiShootingStarThin size={20} />
             </Btn>
+            {/* With both views, the one shown */}
             <CopyButton
-              value={getStudioOverlayURL(overlay.id)}
-              title={t("studio.copyUrl")}
+              value={getStudioOverlayURL(
+                overlay.id,
+                stored.both_views ? showing : undefined,
+              )}
+              title={t(
+                stored.both_views ? COPY_VIEW_URL[showing] : "studio.copyUrl",
+              )}
               icon={<FiLink size={18} />}
             />
           </>
@@ -963,6 +1088,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
             onStepElement={(id, by) =>
               setItems((items) => stepElement(items, id, by))
             }
+            view={stored.both_views ? showing : null}
           />
 
           <div className={styles.canvas_column}>
@@ -977,6 +1103,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
               view={view}
               stageRef={stage}
               fitting={fitting}
+              onFit={fitBoth}
               onWords={setWords}
               selected={selected}
               locked={locked}
@@ -1002,14 +1129,21 @@ function Editor({ saved }: { saved: StudioOverlay }) {
                 select([id]);
                 setCropping(id);
               }}
-              // Kept, one step of the history
+              // Kept, one step of the history: the other view's box is
+              // recropped too, since the crop is shared
               onCrop={(id, kept) => {
                 setCropping(null);
-                if (kept) {
-                  changeElement(id, (e) =>
-                    "crop" in e ? { ...e, ...kept } : e,
-                  );
-                }
+                if (!kept) return;
+                const own = stage.current?.picture(id);
+                changeElement(id, (e) =>
+                  "crop" in e
+                    ? {
+                        ...e,
+                        ...kept,
+                        other: own ? recropOther(e, own, kept.crop) : e.other,
+                      }
+                    : e,
+                );
               }}
               embed={(embed) => (
                 <Embed
@@ -1020,9 +1154,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
                 />
               )}
             >
-              <span className={styles.canvas_size}>
-                {sizeText(overlay.size)}
-              </span>
+              {viewSwitch}
             </StudioStage>
           </div>
 
@@ -1107,6 +1239,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
               <OverlaySettings
                 overlay={overlay}
                 onChange={setOverlay}
+                onCanvas={onCanvas}
                 gifts={giftChoices}
                 emotes={emoteChoices}
               />

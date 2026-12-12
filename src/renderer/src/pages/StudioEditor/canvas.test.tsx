@@ -42,6 +42,9 @@ import {
   sized,
   handle,
   press,
+  both,
+  otherBox,
+  viewTab,
 } from "@test/studio";
 
 describe("StudioEditor", () => {
@@ -550,6 +553,47 @@ describe("StudioEditor", () => {
       key("v");
       await waitFor(() => expect(lastSave()?.id).toBe(other.id));
       expect(lastSave()!.items).toMatchObject([{ x: 120, y: 120 }]);
+    });
+
+    it("pastes an element with both views with its box for the canvas it lands on", async () => {
+      const shape = elementOf("shape", {
+        x: 100,
+        y: 100,
+        label: "Badge",
+        other: otherBox({ x: 500, y: 300 }),
+      });
+      const main = both(holding(shape));
+      const other = studioOverlay("Other", { size: "landscape" });
+      const { user, router } = await open(main);
+      await user.click(row(/^Badge/));
+      key("c");
+
+      // Copied in portrait, pasted in landscape: both boxes a step further
+      await user.click(viewTab("Landscape"));
+      key("v");
+      await waitFor(() => expect(lastSave()?.items).toHaveLength(2));
+      expect(lastSave()!.items[1]).toMatchObject({
+        x: 120,
+        y: 120,
+        other: { x: 520, y: 320 },
+      });
+
+      // A landscape overlay with one view takes the landscape box alone
+      await studio(lastSave()!, other);
+      await act(() =>
+        router.navigate({
+          to: "/tools/studio/$id",
+          params: { id: other.id },
+        }),
+      );
+      expect(
+        await page().findByRole("heading", { name: "Other" }),
+      ).toBeVisible();
+      key("v");
+      await waitFor(() => expect(lastSave()?.id).toBe(other.id));
+      expect(lastSave()!.items).toMatchObject([
+        { x: 540, y: 340, other: null },
+      ]);
     });
 
     describe("a deleted file", () => {
@@ -1247,6 +1291,58 @@ describe("StudioEditor", () => {
       await waitFor(() =>
         expect(lastSave()?.items[0]).toMatchObject({ crop: WHOLE, width: 400 }),
       );
+    });
+
+    describe("with both views", () => {
+      // Its landscape box, as big as its portrait one
+      const twoViews = () =>
+        pic({ other: otherBox({ x: 600, y: 300, width: 400, height: 200 }) });
+
+      it("crops both boxes from its fields, each kept where it shows", async () => {
+        const shown = twoViews();
+        const { user } = await open(both(holding(shown)));
+        await user.click(row(/^Pic/));
+        loaded(shown.id, 800, 400);
+
+        await user.clear(side("Left"));
+        await user.type(side("Left"), "25");
+        await waitFor(() =>
+          expect(lastSave()?.items[0]).toMatchObject({
+            crop: { ...WHOLE, left: 0.25 },
+            x: 200,
+            width: 300,
+            other: { x: 700, y: 300, width: 300, height: 200 },
+          }),
+        );
+      });
+
+      it("crops both boxes on the canvas, and switches no view while it crops", async () => {
+        const shown = twoViews();
+        await open(both(holding(shown)));
+        sized();
+        loaded(shown.id, 800, 400);
+
+        fireEvent.doubleClick(stage(), { clientX: 150, clientY: 100 });
+        expect(viewTab("Landscape")).toBeDisabled();
+        fireEvent.pointerDown(cropHandle("e"), {
+          button: 0,
+          clientX: 250,
+          clientY: 100,
+        });
+        fireEvent.pointerMove(stage(), { clientX: 200, clientY: 100 });
+        fireEvent.pointerUp(stage());
+        fireEvent.keyDown(stage(), { key: "Enter" });
+
+        await waitFor(() =>
+          expect(lastSave()?.items[0]).toMatchObject({
+            crop: { ...WHOLE, right: 0.25 },
+            x: 100,
+            width: 300,
+            other: { x: 600, y: 300, width: 300, height: 200 },
+          }),
+        );
+        expect(viewTab("Landscape")).toBeEnabled();
+      });
     });
 
     it("crops a camera on the canvas too", async () => {

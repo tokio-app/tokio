@@ -6,10 +6,11 @@ import {
   StudioElementSchema,
   StudioGroup,
   StudioItem,
+  StudioOtherBox,
   StudioOverlay,
 } from "@/common/schemas";
 import { APP_EVENTS, APP_EVENTS_RESPONSE } from "@/common/types";
-import { newStudioElement, newStudioGroup } from "@/common/util";
+import { newStudioElement, newStudioGroup, settleViews } from "@/common/util";
 import { studioOverlay } from "@test/fixtures";
 import { send, sent } from "@test/ipc";
 import { renderApp } from "@test/render";
@@ -40,6 +41,24 @@ export const holding = (...items: StudioItem[]) =>
 // The overlay with one group holding the elements
 export const scene = (...elements: StudioElement[]) =>
   studioOverlay("Main", { id: ID, items: [group("Group 1", elements)] });
+// The overlay with both views, the other laid out where an item has none
+export const both = (overlay: StudioOverlay) =>
+  settleViews({ ...overlay, both_views: true });
+// A box on an overlay's other canvas
+export const otherBox = (patch: Partial<StudioOtherBox> = {}) => ({
+  x: 0,
+  y: 0,
+  width: 100,
+  height: 100,
+  rotation: 0,
+  flip_x: false,
+  flip_y: false,
+  hidden: false,
+  ...patch,
+});
+// The canvas bar's switch to one of an overlay's views
+export const viewTab = (name: "Portrait" | "Landscape") =>
+  page().getByRole("tab", { name: new RegExp(`^${name}`) });
 
 export const studio = (...data: StudioOverlay[]) =>
   send(APP_EVENTS_RESPONSE.STUDIO, { success: true, data });

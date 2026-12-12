@@ -46,6 +46,9 @@ import {
   sized,
   handle,
   press,
+  both,
+  otherBox,
+  viewTab,
 } from "@test/studio";
 
 describe("StudioEditor", () => {
@@ -1593,5 +1596,220 @@ describe("StudioEditor", () => {
     const event = within(page().getByText("From the event:").closest("p")!);
     expect(event.getByTitle("Insert {username}")).toBeVisible();
     expect(event.queryByTitle("Insert {comment}")).toBeNull();
+  });
+
+  describe("both views", () => {
+    // A shape in portrait, its landscape box elsewhere
+    const shape = () =>
+      elementOf("shape", {
+        x: 100,
+        y: 200,
+        width: 300,
+        height: 100,
+        other: otherBox({ x: 500, y: 300, width: 300, height: 100 }),
+      });
+    const width = () =>
+      canvas().querySelector<HTMLElement>(".studio-canvas")!.style.width;
+
+    it("lays out the other view by the rule when Both is picked, and shows it", async () => {
+      const { user } = await open(
+        scene(elementOf("shape", { x: 100, y: 200, width: 300, height: 100 })),
+      );
+      expect(page().getByText(/^Both adds a 1920 × 1080 view/)).toBeVisible();
+
+      await user.click(page().getByRole("radio", { name: /^Both/ }));
+
+      // In the left and top thirds: the same gaps to the left and top edges
+      await waitFor(() => expect(lastSave()?.both_views).toBe(true));
+      expect(savedElement()?.other).toEqual(
+        otherBox({ x: 100, y: 200, width: 300, height: 100 }),
+      );
+      expect(savedGroup(0)?.other).toEqual({
+        rotation: 0,
+        flip_x: false,
+        flip_y: false,
+        hidden: false,
+      });
+      expect(viewTab("Landscape")).toHaveAttribute("aria-selected", "true");
+      expect(width()).toBe("1920px");
+      expect(page().getByText(/^Position, size, rotation/)).toBeVisible();
+
+      await user.click(field("Landscape URL").getByRole("button"));
+      expect(await navigator.clipboard.readText()).toBe(
+        `http://tokio-app.local:37891/studio/${ID}/?view=landscape`,
+      );
+      await user.click(field("Portrait URL").getByRole("button"));
+      expect(await navigator.clipboard.readText()).toBe(
+        `http://tokio-app.local:37891/studio/${ID}/?view=portrait`,
+      );
+    });
+
+    it("changes only the shown view's box, and undoes without switching views", async () => {
+      const { user } = await open(both(scene(shape())));
+      expect(viewTab("Portrait")).toHaveAttribute("aria-selected", "true");
+
+      await user.click(viewTab("Landscape"));
+      expect(width()).toBe("1920px");
+      await user.click(row(/^Rectangle/));
+      const x = field("X").getByRole("spinbutton");
+      expect(x).toHaveValue(500);
+      await user.clear(x);
+      await user.type(x, "600");
+      await waitFor(() => expect(savedElement()?.other?.x).toBe(600));
+      expect(savedElement()?.x).toBe(100);
+
+      await user.click(viewTab("Portrait"));
+      expect(field("X").getByRole("spinbutton")).toHaveValue(100);
+      await studio(lastSave()!);
+      await user.click(undo());
+      await waitFor(() => expect(savedElement()?.other?.x).toBe(500));
+      expect(viewTab("Portrait")).toHaveAttribute("aria-selected", "true");
+    });
+
+    it("keeps the picked view's layout when one canvas is picked, and Undo brings both back", async () => {
+      const { user } = await open(both(scene(shape())));
+      await user.click(viewTab("Landscape"));
+
+      await user.click(page().getByRole("radio", { name: /^Landscape/ }));
+      await waitFor(() => expect(lastSave()?.both_views).toBe(false));
+      expect(lastSave()?.size).toBe("landscape");
+      expect(savedElement()).toMatchObject({ x: 500, y: 300, other: null });
+      expect(savedGroup(0)?.other).toBeNull();
+      expect(page().queryByRole("tab")).toBeNull();
+      expect(
+        page().getByText("1920 × 1080", { selector: "[class*=canvas_size]" }),
+      ).toBeVisible();
+
+      await studio(lastSave()!);
+      await user.click(undo());
+      await waitFor(() => expect(lastSave()?.both_views).toBe(true));
+      expect(lastSave()?.size).toBe("portrait");
+      expect(savedElement()).toMatchObject({ x: 100, other: { x: 500 } });
+    });
+
+    it("copies the shown view's URL from the header", async () => {
+      const { user } = await open(both(scene(shape())));
+
+      await user.click(page().getAllByTitle("Copy the portrait URL")[0]);
+      expect(await navigator.clipboard.readText()).toBe(
+        `http://tokio-app.local:37891/studio/${ID}/?view=portrait`,
+      );
+      await user.click(viewTab("Landscape"));
+      await user.click(page().getAllByTitle("Copy the landscape URL")[0]);
+      expect(await navigator.clipboard.readText()).toBe(
+        `http://tokio-app.local:37891/studio/${ID}/?view=landscape`,
+      );
+    });
+
+    it("hides an element in the shown view only", async () => {
+      const element = shape();
+      const { user } = await open(both(scene(element)));
+      await user.click(viewTab("Landscape"));
+
+      await user.click(
+        rowOf(/^Rectangle/).getByRole("button", { name: "Hide in landscape" }),
+      );
+      await waitFor(() => expect(savedElement()?.other?.hidden).toBe(true));
+      expect(savedElement()?.hidden).toBe(false);
+      expect(drawn(element.id)).toBeNull();
+
+      await user.click(viewTab("Portrait"));
+      expect(drawn(element.id)).not.toBeNull();
+      expect(
+        rowOf(/^Rectangle/).getByRole("button", { name: "Hide in portrait" }),
+      ).toHaveAttribute("aria-pressed", "false");
+    });
+
+    it("keeps each view's guides", async () => {
+      const { user } = await open(
+        both({
+          ...scene(shape()),
+          rulers: true,
+          guides: { x: [200], y: [], locked: false },
+          other_guides: { x: [1000], y: [], locked: false },
+        }),
+      );
+      const vertical = () =>
+        within(page().getByRole("group", { name: "Guides" })).getByRole(
+          "spinbutton",
+          { name: "Vertical guide 1" },
+        );
+      expect(vertical()).toHaveValue(200);
+
+      await user.click(viewTab("Landscape"));
+      expect(vertical()).toHaveValue(1000);
+      await user.clear(vertical());
+      await user.type(vertical(), "1100");
+      await waitFor(() => expect(lastSave()?.other_guides.x).toEqual([1100]));
+      expect(lastSave()?.guides.x).toEqual([200]);
+    });
+
+    it("adds an element in the middle of the shown view, and lays out the other", async () => {
+      const { user } = await open(both(scene(shape())));
+      await user.click(viewTab("Landscape"));
+
+      await user.click(addMenu());
+      await user.click(addItems().getByRole("button", { name: "Shape" }));
+      // On its own, in front
+      await waitFor(() => expect(lastSave()?.items).toHaveLength(2));
+      const added = lastSave()!.items[1];
+      if (added.kind !== "shape") throw new Error(`added a ${added.kind}`);
+      expect(added.other!.x + added.other!.width / 2).toBe(960);
+      expect(added.other!.y + added.other!.height / 2).toBe(540);
+      // The middle third keeps its center's share: 50% stays 50%
+      expect(added.x + added.width / 2).toBe(540);
+    });
+
+    it("nudges only the shown view's box with StrictMode's double updates", async () => {
+      const { user } = await open(both(scene(shape())), {
+        reactStrictMode: true,
+      });
+      await user.click(viewTab("Landscape"));
+      await user.click(row(/^Rectangle/));
+      canvas().focus();
+      await user.keyboard("{ArrowRight}");
+
+      await waitFor(() => expect(savedElement()?.other?.x).toBe(501));
+      expect(savedElement()?.x).toBe(100);
+    });
+
+    it("grows a text's box in both views when its size changes", async () => {
+      const words = text({
+        text: "Hello",
+        align: "center",
+        x: 100,
+        y: 200,
+        width: 300,
+        height: 100,
+        other: otherBox({ x: 0, y: 0, width: 500, height: 100 }),
+      });
+      const { user } = await open(both(scene(words)));
+      await user.click(row(/^Hello/));
+      sized();
+      // At half size on screen: its longest word 200 px, its lines 120 px
+      // tall at any width
+      const shown = drawn(words.id).querySelector<HTMLElement>(".studio-text")!;
+      vi.spyOn(shown, "getBoundingClientRect").mockReturnValue(
+        new DOMRect(0, 0, 200, 60),
+      );
+      vi.spyOn(Range.prototype, "getBoundingClientRect").mockReturnValue(
+        new DOMRect(0, 0, 200, 120),
+      );
+
+      const size = field("Size").getByRole("spinbutton");
+      await user.clear(size);
+      await user.type(size, "200");
+      await waitFor(() =>
+        expect(savedElement()).toMatchObject({
+          size: 200,
+          x: 50,
+          y: 130,
+          width: 400,
+          height: 240,
+          // Already wider than its longest word
+          other: { x: 0, y: -70, width: 500, height: 240 },
+        }),
+      );
+    });
   });
 });

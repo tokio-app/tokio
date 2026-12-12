@@ -12,6 +12,7 @@ import {
   StudioGroup,
   StudioGuides,
   StudioItem,
+  StudioOtherBox,
   StudioOverlay,
   StudioSource,
   StudioTrigger,
@@ -947,7 +948,8 @@ export function withView(
 
 /**
  * A copy of a group or an element to paste, with new ids (they're unique
- * across both), moved `by` px right and down: a group's elements with it.
+ * across both), moved `by` px right and down: a group's elements with it,
+ * in both views.
  */
 export function copyItem(item: StudioItem, by: number): StudioItem {
   const moved = (element: StudioElement): StudioElement => ({
@@ -955,6 +957,11 @@ export function copyItem(item: StudioItem, by: number): StudioItem {
     id: crypto.randomUUID(),
     x: element.x + by,
     y: element.y + by,
+    other: element.other && {
+      ...element.other,
+      x: element.other.x + by,
+      y: element.other.y + by,
+    },
   });
   return item.kind === "group"
     ? { ...item, id: crypto.randomUUID(), elements: item.elements.map(moved) }
@@ -1338,6 +1345,25 @@ export function recrop(
 ): Box & { crop: StudioCrop } {
   const { picture } = pictureFrames(element, own);
   return { ...roundBox(boxOn(element, frameOf(picture, crop, element))), crop };
+}
+
+/**
+ * An element's other box (both_views) for a new crop, recropped as recrop
+ * does the shown one: the crop is shared, so without it the other view would
+ * keep the old shape and show the picture letterboxed. Null in one view.
+ */
+export function recropOther(
+  element: Pictured & { other: StudioOtherBox | null },
+  own: Size,
+  crop: StudioCrop,
+): StudioOtherBox | null {
+  if (!element.other) return null;
+  const { x, y, width, height } = recrop(
+    { ...element, ...element.other },
+    own,
+    crop,
+  );
+  return { ...element.other, x, y, width, height };
 }
 
 // The crop frame's handles: its corners and its sides' middles

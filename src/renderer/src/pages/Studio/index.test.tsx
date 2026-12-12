@@ -81,6 +81,22 @@ describe("Studio", () => {
     );
   });
 
+  it("copies each view's URL of an overlay with both", async () => {
+    const { user } = await renderApp("/tools/studio");
+    await studio({ ...MAIN, both_views: true });
+
+    expect(row("Main scene").getByText("Portrait and landscape")).toBeVisible();
+    expect(row("Main scene").queryByTitle("Copy overlay URL")).toBeNull();
+    await user.click(row("Main scene").getByTitle("Copy the portrait URL"));
+    expect(await navigator.clipboard.readText()).toBe(
+      `http://tokio-app.local:37891/studio/${MAIN.id}/?view=portrait`,
+    );
+    await user.click(row("Main scene").getByTitle("Copy the landscape URL"));
+    expect(await navigator.clipboard.readText()).toBe(
+      `http://tokio-app.local:37891/studio/${MAIN.id}/?view=landscape`,
+    );
+  });
+
   it("names a new overlay with the first free number, and opens it once main holds it", async () => {
     const { user, router } = await renderApp("/tools/studio");
     await studio(studioOverlay("Overlay 1"), MAIN);
