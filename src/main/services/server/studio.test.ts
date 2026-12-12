@@ -385,6 +385,82 @@ describe("studio overlay page", () => {
       await vi.waitFor(() => expect(el("t")).toBeNull());
     });
 
+    describe("views", () => {
+      // A second browser source of the overlay, at the query
+      const pages: JSDOM[] = [];
+      const open = async (query: string) => {
+        const page = url(`/studio/${encodeURIComponent(ID)}/${query}`);
+        const opened = new JSDOM(await (await fetch(page)).text(), {
+          url: page,
+          runScripts: "dangerously",
+        });
+        pages.push(opened);
+        return (id: string) =>
+          opened.window.document.querySelector(`[data-element="${id}"]`);
+      };
+      const sendBoth = (v: StudioView, other: StudioView | null) =>
+        server.sendToClient(SOCKET, {
+          type: "tokio:studio",
+          data: { view: v, other },
+        });
+      const landscape = (...elements: StudioElementView[]): StudioView => ({
+        width: 1920,
+        height: 1080,
+        layers: [{ id: "L1", z: 0, opacity: 1, group: null, elements }],
+      });
+
+      afterEach(() => {
+        for (const page of pages.splice(0)) page.window.close();
+      });
+
+      it("draws the view its ?view= names, the first without one", async () => {
+        const wide = await open("?view=landscape");
+        const tall = await open("?view=portrait");
+        const first = view(element("p", TEXT));
+        const other = landscape(element("l", TEXT));
+
+        // Again until each page's socket has connected
+        await vi.waitFor(() => {
+          sendBoth(first, other);
+          expect(wide("l")).not.toBeNull();
+          expect(tall("p")).not.toBeNull();
+          expect(el("p")).not.toBeNull();
+        });
+        expect(wide("p")).toBeNull();
+        expect(tall("l")).toBeNull();
+        expect(el("l")).toBeNull();
+      });
+
+      it("draws a one-view overlay's view, whatever ?view= names", async () => {
+        const wide = await open("?view=landscape");
+
+        await vi.waitFor(() => {
+          sendBoth(view(element("p", TEXT)), null);
+          expect(wide("p")).not.toBeNull();
+        });
+      });
+
+      it("ignores a react for an element its view hides", async () => {
+        const wide = await open("?view=landscape");
+        await vi.waitFor(() => {
+          sendBoth(
+            view(element("t", TEXT, { when: "event" })),
+            landscape(element("s", TEXT)),
+          );
+          expect(wide("s")).not.toBeNull();
+          expect(el("t")).not.toBeNull();
+        });
+
+        react({ element: "t", text: "Thanks Ana" });
+
+        await vi.waitFor(() =>
+          expect(body("t").textContent).toBe("Thanks Ana"),
+        );
+        expect(wide("t")).toBeNull();
+        expect(wide("s")!.textContent).toBe("Hi");
+      });
+    });
+
     it("ignores the live events every client gets", async () => {
       send(view(element("t", TEXT)));
       await vi.waitFor(() => expect(el("t")).not.toBeNull());
