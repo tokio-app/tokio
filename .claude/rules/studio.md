@@ -34,6 +34,13 @@ paths:
 - A media element has its video's cut (spreads the alerts' `CUT`), `loop` (on by default) and `volume`; an image ignores them. Another file (`setMedia`) starts uncut and keeps its volume and loop, as alerts do.
 - A sound element (`kind: "sound"`) plays in the overlay, each browser source on its own (the user's call: the streamer mutes one in OBS). It holds an alert's fields, so the alerts' pickers serve it: `sound` (`AlertClipSchema`, a library basename, cut) or `tts` (`AlertTtsSchema`, its message up to `STUDIO_TEXT_MAX_LENGTH`), which wins when both are set; `loop` (off by default) and `volume`. New ones start On an event. Its view has the sound's `src` (`soundURL`: `alertSoundPath` in main, served at `/alerts/sounds/`), or `speech` (speed, pitch) for a message, whose audio comes in a react.
 - An overlay also saves the editor's `rulers` and `guides`. The stream never gets either.
+- **Two views** (the user's call): with `both_views`, an overlay has a portrait and a landscape view, each its own browser source (`?view=`). Each element has its own place, size, turn, flips and hiding per view, a group its own turn, flips and hiding; everything else is shared. Flips follow the view too, or a group's flip in one view would mirror its elements in the other.
+  - `size` and the top-level box fields stay the first view, the one the plain URL shows. The second is each item's `other` (null in a one-view overlay) and the overlay's `other_guides`; `rulers` is shared. Not a third `size`: an older Tokio's stored schema would drop the whole overlay. An older Tokio strips the new fields and shows the first view, and its next save of that overlay drops the second.
+  - `otherView` (`src/common/util/studio.ts`) swaps every box, the groups' own and the guides, and is its own inverse: each consumer works on "the overlay as that view shows it" (`inView`) and saves by swapping back. The swap names every key, so main's echo still deep-equals.
+  - `settleViews` lays out the missing `other` boxes with both views and nulls them all with one, so a leftover or pasted box never stands for the wrong canvas. Every save path settles (the editor's and MCP's).
+  - The missing boxes are laid out by `layoutOther`'s rule, per unit (an element on its own, or a group's elements without one, together): its size kept, shrunk to fit the other canvas keeping its shape; each axis placed by the third the unit's center is in (first: same gap to the left or top edge, last: to the right or bottom, middle: the same share); whole px, never `-0`.
+  - `swapItem` swaps one item, for a clipboard that keeps the orientation its boxes are in.
+  - It imports `extent` and `unionBox` from `src/common/studio/stage.ts`, which has no DOM at module level, so `common/util` stays safe for main.
 - The caps (`STUDIO_MAX_ELEMENTS`, `STUDIO_MAX_GROUPS` and the rest) stay tight: each autosave rewrites and flushes the whole `tokio.json`.
 - A media element saves a library basename; the only URL an element saves is an emote's `image`, kept to `https:`.
 - The list page picks the id (`crypto.randomUUID()`) and opens a new overlay only once the `STUDIO` list holds it, so a failed add opens nothing.
@@ -81,8 +88,9 @@ paths:
 ## Messages
 
 - The page connects with the socket id `studio:<id>` (`studioSocketId`, `STUDIO_SOCKET_PREFIX`); `onConnect` sends it its view.
-- Two messages, private to the page like `tokio:timer` (not in `TokioPayload`): `tokio:studio` (`{ view: StudioView | null }`) and `tokio:studio:react` (`{ element, text?, picture?, name?, speech? }`). `speech` reaches every page of the overlay; a long SAPI message is about 1 MB of base64.
-- A removed overlay, or an id main doesn't hold, gets `{ view: null }`, which clears the page.
+- Two messages, private to the page like `tokio:timer` (not in `TokioPayload`): `tokio:studio` (`{ view: StudioView | null, other: StudioView | null }`) and `tokio:studio:react` (`{ element, text?, picture?, name?, speech? }`). `speech` reaches every page of the overlay, both views' too; a long SAPI message is about 1 MB of base64.
+- `other` is a two-view overlay's second view, built with the same deps from `otherView`, else null. Both views' pages share the socket id and get both: `onConnect`, the sends and the reacts need nothing per view, at the cost of a doubled payload for two-view overlays only. A react for an element its view hides finds no node and does nothing.
+- A removed overlay, or an id main doesn't hold, gets `{ view: null, other: null }`, which clears the page.
 
 ## Embeds
 

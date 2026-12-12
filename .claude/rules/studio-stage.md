@@ -55,5 +55,7 @@ Motion runs on movers, an element's `.studio-body` or a group's `.studio-group`,
 
 ## The page
 
+- `?view=portrait` or `?view=landscape` draws `other` when it's on that canvas (by its width and height), else `view`: the plain URL, an unknown value and a one-view overlay get the first view, and a page from before views, still open in OBS, reads `view` as before.
+
 - `?preview` (MCP's preview, `helper/studioPreview.ts`) connects no socket: the page draws with `editing: true`, its root takes `studio-preview` (which holds every mover's animation, so a loop isn't caught mid-swing), and `window.TokioPreview(view)` resolves, with how many failed or took past 5 s, once its fonts, pictures, videos and embeds (each plus 0.5 s for its socket to draw it) have loaded and two frames were painted. Main builds that view with `studioSampleView`: Test's samples on the profile's platforms, no camera.
 - An embedded imported overlay is same-origin with the Studio page and can read it, the camera key included, so imported overlays are trusted code. Not sandboxed: that breaks overlays built with Vite (the user's call).
