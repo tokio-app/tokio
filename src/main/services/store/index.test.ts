@@ -2846,7 +2846,7 @@ describe("StoreManagerService", () => {
         ],
       });
 
-      expect(await store.removeFromStudio("c0ffee.png")).toBe(true);
+      expect(await store.removeFromStudio("media", "c0ffee.png")).toBe(true);
 
       expect((await init()).getStudio()[0].items).toMatchObject([
         {
@@ -2860,11 +2860,57 @@ describe("StoreManagerService", () => {
       ]);
     });
 
+    it("takes a deleted sound off every sound element, keeping its message", async () => {
+      const store = await init();
+      const sound = (elementId: string, file: string, message = "") =>
+        StudioElementSchema.parse({
+          id: elementId,
+          kind: "sound",
+          x: 0,
+          y: 0,
+          width: 100,
+          height: 100,
+          sound: { name: "Boom", file },
+          tts: message
+            ? {
+                voice: { engine: "edge", name: "Aria", lang: "en-US" },
+                message,
+                speed: 1,
+                pitch: 1,
+              }
+            : null,
+        });
+      await store.addStudioOverlay(id, "One");
+      await store.saveStudioOverlay({
+        id,
+        name: "One",
+        items: [
+          group("L1", sound("a", "boom.mp3"), sound("b", "tada.mp3")),
+          sound("c", "boom.mp3", "Hi"),
+          // A media file of the same name stays
+          media("d", "boom.mp3"),
+        ],
+      });
+
+      expect(await store.removeFromStudio("sound", "boom.mp3")).toBe(true);
+
+      expect((await init()).getStudio()[0].items).toMatchObject([
+        {
+          elements: [
+            { id: "a", sound: null },
+            { id: "b", sound: { file: "tada.mp3" } },
+          ],
+        },
+        { id: "c", sound: null, tts: { message: "Hi" } },
+        { id: "d", file: "boom.mp3" },
+      ]);
+    });
+
     it("saves nothing when no element has the file", async () => {
       const store = await init();
       const save = vi.spyOn(json, "saveFile");
 
-      expect(await store.removeFromStudio("c0ffee.png")).toBe(true);
+      expect(await store.removeFromStudio("media", "c0ffee.png")).toBe(true);
       expect(save).not.toHaveBeenCalled();
     });
 

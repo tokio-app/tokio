@@ -433,14 +433,7 @@ const MEDIA: Library = {
   add: (store, files) => store.addMediaFiles(files),
   remove: (store, file) => store.removeMedia(file),
   importFile: ({ alertsService }, path) => alertsService.importMedia(path),
-  deleteFile: async (services, file) => {
-    // Studio elements that show it stay, empty. Like the alerts, they keep
-    // the file when the store can't be saved.
-    const cleared = await services.storeManagerService.removeFromStudio(file);
-    await sendStudioOverlays(services);
-    if (!cleared) throw saveFailure();
-    return services.alertsService.deleteMedia(file);
-  },
+  deleteFile: ({ alertsService }, file) => alertsService.deleteMedia(file),
   dialog: {
     title: "main.dialog.uploadMedia",
     filter: "main.dialog.imagesAndVideos",
@@ -514,9 +507,10 @@ function pushUpload(
 }
 
 // A file taken out of its library leaves every alert that had it, in every
-// profile, and the Alerts page drops it too. Then it's deleted, unless a
-// profile couldn't be saved: its alerts still need the file. The service logs
-// a failed delete. The library shows its failures itself.
+// profile, and every Overlay Studio element (which stays, empty), and the
+// pages drop it too. Then it's deleted, unless a profile or the store
+// couldn't be saved: its alerts and elements still need the file. The
+// service logs a failed delete. The library shows its failures itself.
 function pushRemove(
   event: APP_EVENTS.REMOVE_SOUND | APP_EVENTS.REMOVE_MEDIA,
   library: Library,
@@ -528,8 +522,10 @@ function pushRemove(
       const { storeManagerService: store, notifier } = services;
       if (!(await library.remove(store, file))) throw saveFailure();
       const cleared = await store.removeFromAlerts(field, file);
+      const swept = await store.removeFromStudio(field, file);
+      await sendStudioOverlays(services);
       e.reply(APP_EVENTS_RESPONSE.ALERT_FILE_REMOVED, { field, file });
-      if (!cleared) throw saveFailure();
+      if (!cleared || !swept) throw saveFailure();
       const { success } = await library.deleteFile(services, file);
 
       library.reply(e, store);
