@@ -230,6 +230,7 @@ describe("studio overlay page", () => {
           element("w", { kind: "viewer", ...PICTURE, src: "", name: "ana" }),
           element("o", {
             kind: "overlay",
+            ...PICTURE,
             source: { type: "timer" },
             src: "/timer/",
             label: "",
@@ -337,6 +338,7 @@ describe("studio overlay page", () => {
           "o",
           {
             kind: "overlay",
+            ...PICTURE,
             source: { type: "installed", id: "gift-jar" },
             src: "/gift-jar/",
             label: "",

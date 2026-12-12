@@ -145,7 +145,7 @@ export type StudioElementView = StudioElementViewBase &
         pictures: boolean;
         gap: number;
       }
-    | {
+    | ({
         kind: "overlay";
         source: StudioSource | null;
         // Where the stream frames it, null when it can't load (an installed
@@ -153,7 +153,7 @@ export type StudioElementView = StudioElementViewBase &
         src: string | null;
         // A name for it, for the editor
         label: string;
-      }
+      } & StudioPictureView)
   );
 
 // A group's elements, or an element on its own, as the stage draws them,

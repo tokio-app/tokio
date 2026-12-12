@@ -417,6 +417,22 @@ describe("studioView", () => {
     expect(embedPath).toHaveBeenCalledTimes(2);
   });
 
+  it("gives an embed its crop when it's cut, and none when whole", () => {
+    const crop = { left: 0.25, top: 0, right: 0, bottom: 0.1 };
+    const {
+      layers: [{ elements }],
+    } = studioView(
+      overlay([
+        element("whole", { kind: "overlay" }),
+        element("cut", { kind: "overlay", crop, rounding: 20 }),
+      ]),
+      deps(),
+    );
+
+    expect(elements[0]).toMatchObject({ crop: null, rounding: 0 });
+    expect(elements[1]).toMatchObject({ crop, rounding: 20 });
+  });
+
   it("leaves hidden elements out, the others keeping their place", () => {
     const {
       layers: [{ elements }],

@@ -315,6 +315,8 @@ describe("on stream", () => {
       ...BASE,
       id: "jar",
       kind: "overlay",
+      crop: null,
+      rounding: 0,
       source: { type: "installed", id: "gift-jar" },
       src: "/gift-jar/",
       label: "Gift Jar",
@@ -337,6 +339,8 @@ describe("on stream", () => {
         ...BASE,
         id: "a",
         kind: "overlay",
+        crop: null,
+        rounding: 0,
         source: null,
         src: null,
         label: "",
@@ -981,6 +985,89 @@ describe("cropped and rounded pictures", () => {
     );
     expect(img.classList).not.toContain("studio-cut");
     expect(img.hasAttribute("style")).toBe(false);
+  });
+
+  // A 300 x 200 embed, whole unless the fields cut it
+  const embed = (
+    fields: Partial<Extract<StudioElementView, { kind: "overlay" }>> = {},
+  ): StudioElementView => ({
+    ...BASE,
+    id: "jar",
+    kind: "overlay",
+    ...PICTURE,
+    source: { type: "installed", id: "gift-jar" },
+    src: "/gift-jar/",
+    label: "Gift Jar",
+    ...fields,
+  });
+
+  it("lays an embed's iframe out at the box it would have uncropped, clipped in place", () => {
+    draw(
+      view(
+        embed({
+          crop: { left: 0.25, top: 0, right: 0, bottom: 0 },
+          rounding: 10,
+        }),
+      ),
+    );
+    const frame = root.querySelector("iframe")!;
+
+    // Never scaled: 300 / 0.75 wide, the cut part left of the box
+    expect(frame.classList).toContain("studio-cut");
+    expect(placed(frame)).toEqual({
+      left: "-100px",
+      top: "0px",
+      width: "400px",
+      height: "200px",
+      clipPath: "inset(0px 0px 0px 100px round 20px)",
+      visibility: "",
+    });
+
+    // A new crop moves the same iframe, which would reload otherwise
+    draw(view(embed({ crop: { left: 0, top: 0.5, right: 0, bottom: 0 } })));
+    expect(root.querySelector("iframe")).toBe(frame);
+    expect(frame.getAttribute("src")).toBe("/gift-jar/");
+    expect(placed(frame)).toMatchObject({
+      left: "0px",
+      top: "-200px",
+      width: "300px",
+      height: "400px",
+    });
+
+    draw(view(embed()));
+    expect(root.querySelector("iframe")).toBe(frame);
+    expect(frame.classList).not.toContain("studio-cut");
+    expect(frame.hasAttribute("style")).toBe(false);
+  });
+
+  it("lays an editor's slot out the same, and answers an embed's whole before any picture inside it", () => {
+    stage = createStage(root, { slots: true, editing: true });
+    draw(
+      view(
+        embed({
+          crop: { left: 0.25, top: 0, right: 0, bottom: 0 },
+          rounding: 10,
+        }),
+      ),
+    );
+    const slot = stage.slot("jar")!;
+    // A games preview's picture, which would be read as the embed's own
+    const img = document.createElement("img");
+    ownSize(img, 10, 10);
+    slot.append(img);
+
+    expect(slot.classList).toContain("studio-cut");
+    expect(placed(slot)).toMatchObject({
+      left: "-100px",
+      width: "400px",
+      height: "200px",
+      clipPath: "inset(0px 0px 0px 100px round 20px)",
+    });
+    expect(stage.picture("jar")).toEqual({ width: 400, height: 200 });
+
+    draw(view(embed()));
+    expect(stage.slot("jar")).toBe(slot);
+    expect(stage.picture("jar")).toEqual({ width: 300, height: 200 });
   });
 
   it("rounds a whole picture's corners, and lays out a video once it knows its size", () => {
@@ -1787,6 +1874,8 @@ describe("in the editor", () => {
       ...BASE,
       id: "timer",
       kind: "overlay",
+      crop: null,
+      rounding: 0,
       source: { type: "timer" },
       src,
       label: "Timer",

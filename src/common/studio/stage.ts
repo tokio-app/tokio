@@ -728,17 +728,32 @@ const sized = (media: HTMLImageElement | HTMLVideoElement) => {
   return null;
 };
 
+// An embed has no size of its own: all of it is the box it would have
+// uncropped, laid out at that size and never scaled
+const embedSize = (
+  box: { width: number; height: number },
+  crop: Crop | null,
+) => {
+  const { left, top, right, bottom } = crop ?? NO_CROP;
+  return {
+    width: box.width / (1 - left - right),
+    height: box.height / (1 - top - bottom),
+  };
+};
+
 /**
- * A cropped or rounded media, gift or emote picture: the part it keeps fits
- * its box as contain fits a whole one, all of it placed around that part and
- * clipped to it, its corners rounded by a share of what shows. A plain one
- * keeps the stylesheet's contain.
+ * A cropped or rounded media, gift or emote picture, or embed: the part it
+ * keeps fits its box as contain fits a whole one, all of it placed around
+ * that part and clipped to it, its corners rounded by a share of what shows.
+ * A plain one keeps the stylesheet's contain. An embed passes its own size
+ * (embedSize), since there's none to read.
  */
 const layoutPicture = (
-  media: HTMLImageElement | HTMLVideoElement,
+  media: HTMLElement,
   box: { width: number; height: number },
   crop: Crop | null,
   rounding: number,
+  size?: { width: number; height: number },
 ) => {
   const cut = crop !== null || rounding > 0;
   media.classList.toggle("studio-cut", cut);
@@ -746,7 +761,11 @@ const layoutPicture = (
     media.removeAttribute("style");
     return;
   }
-  const own = sized(media);
+  const own =
+    size ??
+    (media instanceof HTMLImageElement || media instanceof HTMLVideoElement
+      ? sized(media)
+      : null);
   if (!own) return;
   const { left, top, right, bottom } = crop ?? NO_CROP;
   const kept = {
@@ -1166,9 +1185,11 @@ export function createStage(
       case "list":
         fillList(body, element);
         break;
-      case "overlay":
+      case "overlay": {
+        // Placed and clipped in place: moving an iframe reloads it
+        let node: HTMLElement | null = null;
         if (slots) {
-          only(body, HTMLDivElement, () => div("studio-slot"));
+          node = only(body, HTMLDivElement, () => div("studio-slot"));
         } else if (!element.src) {
           body.firstElementChild?.remove();
         } else {
@@ -1176,8 +1197,20 @@ export function createStage(
           if (frame.getAttribute("src") !== element.src) {
             frame.src = element.src;
           }
+          node = frame;
+        }
+        if (node) {
+          const { crop, rounding } = element;
+          layoutPicture(
+            node,
+            element,
+            crop,
+            rounding,
+            embedSize(element, crop),
+          );
         }
         break;
+      }
     }
   };
 
@@ -1479,9 +1512,14 @@ export function createStage(
         ?.body.querySelector<HTMLElement>(":scope > .studio-slot") ?? null,
     fit,
     picture: (elementId) => {
-      const media = entries
-        .get(elementId)
-        ?.body.querySelector<HTMLImageElement | HTMLVideoElement>("img, video");
+      const entry = entries.get(elementId);
+      // Not an img or video inside its slot (a games preview's pictures)
+      if (entry?.element.kind === "overlay") {
+        return embedSize(entry.element, entry.element.crop);
+      }
+      const media = entry?.body.querySelector<
+        HTMLImageElement | HTMLVideoElement
+      >("img, video");
       const own = media ? ownSize(media) : null;
       return own?.width && own.height ? own : null;
     },
