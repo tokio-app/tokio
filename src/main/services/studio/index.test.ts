@@ -14,7 +14,7 @@ import {
 } from "@/common/types";
 import Logger from "@/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { StudioService, studioText } from "./index";
+import { StudioService, type StudioSpeaker, studioText } from "./index";
 
 const NUMBERS: StudioNumbers = {
   likes: 1200,
@@ -1246,12 +1246,14 @@ describe("StudioService's sounds", () => {
   // bytes
   const speaking = (connected = true) => {
     const s = setup();
-    const ends: ((res: object) => void)[] = [];
+    type Said = Awaited<ReturnType<StudioSpeaker>>;
+    const ends: ((res: Said | Promise<Said>) => void)[] = [];
     const speak = vi.fn(
-      () => new Promise<object>((resolve) => ends.push(resolve)),
+      (..._args: Parameters<StudioSpeaker>) =>
+        new Promise<Said>((resolve) => ends.push(resolve)),
     );
     const failed = vi.fn();
-    s.studio.setSpeaker(speak as never, () => connected);
+    s.studio.setSpeaker(speak, () => connected);
     s.studio.onSpeechError(failed);
     const said = (text: string) =>
       ends.shift()!({ success: true, data: new TextEncoder().encode(text) });

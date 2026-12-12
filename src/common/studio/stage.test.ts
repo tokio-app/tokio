@@ -2383,14 +2383,28 @@ class FakeContext {
   }
 }
 
+// playGrains with the fake, over a sound of that length
+const grains = (
+  context: FakeContext,
+  duration: number,
+  filters: { speed: number; pitch: number; volume: number },
+  ended: () => void,
+) => {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fake has what playGrains reaches
+  const audio = context as unknown as BaseAudioContext;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only its length is read
+  const buffer = { duration } as AudioBuffer;
+  return playGrains(audio, buffer, filters, ended);
+};
+
 describe("playGrains", () => {
   it("plays a grain every 0.1 s of the sound, at its speed apart, read at its pitch", () => {
     const context = new FakeContext();
     const ended = vi.fn();
 
-    const stop = playGrains(
-      context as unknown as BaseAudioContext,
-      { duration: 0.25 } as AudioBuffer,
+    const stop = grains(
+      context,
+      0.25,
       { speed: 2, pitch: 1.5, volume: 50 },
       ended,
     );
@@ -2429,9 +2443,9 @@ describe("playGrains", () => {
   it("stops every grain, and ends at once with none", () => {
     const context = new FakeContext();
     const ended = vi.fn();
-    const stop = playGrains(
-      context as unknown as BaseAudioContext,
-      { duration: 0.15 } as AudioBuffer,
+    const stop = grains(
+      context,
+      0.15,
       { speed: 1, pitch: 1, volume: 100 },
       ended,
     );
@@ -2442,12 +2456,7 @@ describe("playGrains", () => {
     );
     expect(ended).not.toHaveBeenCalled();
 
-    playGrains(
-      context as unknown as BaseAudioContext,
-      { duration: 0 } as AudioBuffer,
-      { speed: 1, pitch: 1, volume: 100 },
-      ended,
-    );
+    grains(context, 0, { speed: 1, pitch: 1, volume: 100 }, ended);
     expect(ended).toHaveBeenCalledOnce();
   });
 });
