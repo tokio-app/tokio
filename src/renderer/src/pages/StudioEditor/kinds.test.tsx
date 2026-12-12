@@ -500,7 +500,7 @@ describe("StudioEditor", () => {
       await library();
       await user.click(screen.getByRole("tab", { name: "Text-to-speech" }));
       await user.type(
-        screen.getByPlaceholderText("Type what the alert says..."),
+        screen.getByPlaceholderText("Type what to say..."),
         "Thanks",
       );
       await user.click(

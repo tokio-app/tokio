@@ -82,8 +82,7 @@ const selectedTab = () =>
 
 const title = () => screen.getByRole("heading").textContent;
 
-const message = () =>
-  screen.getByPlaceholderText("Type what the alert says...");
+const message = () => screen.getByPlaceholderText("Type what to say...");
 
 // The library row of a sound, by its name
 const row = (name: string) =>
@@ -148,9 +147,7 @@ describe("SoundPicker", () => {
 
     expect(title()).toBe("Speak a message");
     expect(
-      screen.getByText(
-        "The alert says this with text-to-speech instead of playing a sound.",
-      ),
+      screen.getByText("Text-to-speech says this instead of a sound."),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Browse file..." }),
