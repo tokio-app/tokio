@@ -487,6 +487,12 @@ export class TikTokLiveConnector extends ConnectorProvider {
     });
 
     connection.on(WebcastEvent.MEMBER, (tdata) => {
+      // Detailed logs only, never the viewer: what kind of entrance it was,
+      // since a Super Fan's may come as one now (see the banners below)
+      Logger.debug(
+        `<Connector> Member ${tdata.actionId}: ${tdata.common?.displayText?.key || "no key"}`,
+        this._logFile,
+      );
       this.emit(TOKIO_EVENTS.MEMBER_JOIN, { user: getUserData(tdata.user) });
     });
 

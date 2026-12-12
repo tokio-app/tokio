@@ -1054,6 +1054,28 @@ describe("TikTokLiveConnector", () => {
       );
     });
 
+    it("logs each member message's action and text key at debug, never its viewer", () => {
+      const debug = vi.spyOn(Logger, "debug");
+
+      connection().emit("member", {
+        user: rawUser,
+        actionId: 1,
+        common: { displayText: { key: "live_room_enter_toast" } },
+      });
+      connection().emit("member", { user: rawUser, actionId: 3 });
+
+      const logged = debug.mock.calls
+        .map(([message]) => message)
+        .filter((message) => message.startsWith("<Connector> Member"));
+      expect(logged).toEqual([
+        "<Connector> Member 1: live_room_enter_toast",
+        "<Connector> Member 3: no key",
+      ]);
+      expect(logged.join(" ")).not.toMatch(
+        new RegExp(`${rawUser.nickname}|${rawUser.displayId}`, "i"),
+      );
+    });
+
     it("fills in missing user data", () => {
       const onFollow = capture(TOKIO_EVENTS.FOLLOW);
 
