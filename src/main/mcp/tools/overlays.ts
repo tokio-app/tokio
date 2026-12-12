@@ -21,8 +21,11 @@ import {
   findStudioItem,
   getOverlayURL,
   getStudioOverlayURL,
+  inView,
   newStudioElement,
   newStudioGroup,
+  otherView,
+  settleViews,
   STUDIO_NUMBERS,
   testable,
 } from "@/common/util";
@@ -195,6 +198,34 @@ const TRIGGER_VARIABLES = ALERT_TRIGGERS.map((trigger) => {
 
 const StudioChanges = StudioOverlaySchema.omit({ id: true });
 
+// Each view's URL, for an overlay with both: the plain url shows size's
+const viewURLs = (overlay: StudioOverlay) =>
+  overlay.both_views
+    ? {
+        urls: {
+          portrait: getStudioOverlayURL(overlay.id, "portrait"),
+          landscape: getStudioOverlayURL(overlay.id, "landscape"),
+        },
+      }
+    : {};
+
+// The view to edit or preview, which a one-view overlay has only on size
+export const StudioViewInput = z
+  .enum(["portrait", "landscape"])
+  .optional()
+  .describe(
+    "Which canvas of an overlay with both_views: x, y, width, height, rotation, flips and hidden are that view's. size's if left out.",
+  );
+
+/** Why a one-view overlay doesn't have the view, else null. */
+export const missingView = (
+  overlay: StudioOverlay,
+  view: StudioOverlay["size"] | undefined,
+) =>
+  view === undefined || view === overlay.size || overlay.both_views
+    ? null
+    : `This overlay has one canvas, ${overlay.size}; set both_views first.`;
+
 // Trimmed: the handler logs a blank name as an error
 const TestOverlayChanges = z
   .object({ name: z.string().trim().min(1) })
@@ -302,6 +333,7 @@ export const kinds: Kinds = {
     notes: [
       "Overlay Studio's overlays, shared by every profile. Each is one browser source at its url, a canvas of 1080x1920 px (portrait) or 1920x1080 (landscape); x, y, width and height are px of it from the top left.",
       "items go back to front (the first is the back): groups (kind group, with elements back to front) and elements on their own. Groups don't hold groups. Every id in the overlay, groups' and elements' both, must be unique: pick short new ones. save_item replaces items whole, so send the full list.",
+      "both_views: a portrait and a landscape view in one overlay, a browser source each: urls.portrait and urls.landscape (url?view=...); the plain url shows size's view. An element's x, y, width, height, rotation, flip_x, flip_y and hidden are size's view, and its other holds them on the other canvas; a group's other holds its rotation, flips and hidden there. Everything else is shared. A missing other is laid out by Tokio's rule: the same size (shrunk to fit), and by the third its center is in, the same gap to the near edge, or the same share of the width or height in the middle third; a group's elements move as one. Turning both_views off keeps size's view. With one view, other is null.",
       "Element kinds: text, media (file: a basename from list media), sound (plays in the overlay at volume 0 to 100: sound { file from list sounds, start and end seconds, end null for its end }, again from its start with loop; or tts { voice, message, speed, pitch } spoken on its own event trigger (never a goal), its variables filled, which wins over sound; a voice sent replaces the whole voice; when only always, which plays it while shown, in a group when the group shows, or event, on its trigger), camera, gift (gift id or null for the one sent), emote, shape, viewer (the viewer who set it off), bar (a goal bar: fills as number, a LIVE number but uptime or a counter's name, comes to goal), list (rows of its source: gifters, this LIVE's top gifters on its platform, tiktok by default, twitch, youtube or kick, ranked in that platform's currency (coins, Bits, US dollars or Kicks) and only those who sent some; giftsubs, who gifted the most subs on its platform, twitch, youtube or kick; or its newest followers, gifts or chat), overlay (source: an installed overlay's id, an alert's id, the timer or the games overlay).",
       "Pictures (media, camera, gift, emote, viewer) and overlay embeds take crop (fractions cut from each side, left+right and top+bottom under 1) and rounding (% of the shorter side, 50 is round). Here crop keeps the box, which shows the kept part: a picture scales to fit it, and an embed's page is laid out at box / (1 - left - right) by box / (1 - top - bottom) and clipped. To keep a page as it was, shrink the box by the part cut.",
       "Every element can have a shadow (shadow_x and shadow_y 0 make a glow) and a blur. Texts take an outline, letter_spacing and line_height (% of size), italic and caps; texts and shapes a gradient from color into gradient_color at gradient_angle (CSS degrees: 90 runs left to right).",
@@ -309,9 +341,9 @@ export const kinds: Kinds = {
       `It also reacts to each of also_triggers (up to 4 more), and waits delay seconds (0 to 10) before it plays. A trigger of type ${GOAL_TRIGGER} reacts once per LIVE when number (a LIVE number but uptime, or a counter's name) reaches goal. counters (up to 10) count a trigger during the LIVE, a gift by its gifts and a Like by its likes, and texts show each as {name}: a name of word characters, not empty, taken or a LIVE number's.`,
       `Texts can say ${STUDIO_NUMBERS.map((n) => `{${n}}`).join(" ")} (the LIVE's numbers; each currency is its platform's, never added up: {coins} TikTok's coins, {kicks} Kick's Kicks, {bits} Twitch's Bits, {superchats} YouTube's Super Chats in US dollars, a dash until the exchange rates load; {giftsubs} counts the subs gifted on Twitch, YouTube and Kick) and, while they react, their trigger's variables: ${TRIGGER_VARIABLES}. Trigger values and fields are the alert kind's (describe alert), min_coins's units included, but reactions take no roles, and counters neither roles nor min_coins: the editor has no field for them.`,
       "test plays every reacting element and group once on stream, with samples; args.item (an element's or group's id) plays only it, a group with its elements that react, a sound whatever its when.",
-      "To change single items, use edit_studio_overlay instead of resending items.",
-      "preview_studio_overlay returns a picture of the overlay.",
-      "To duplicate one: get it, then save_item without id, sending its fields minus id and url.",
+      "To change single items, use edit_studio_overlay instead of resending items; its view edits the other canvas's boxes. save_item has no view: its items carry both views' boxes.",
+      "preview_studio_overlay returns a picture of the overlay, of either view with view.",
+      "To duplicate one: get it, then save_item without id, sending its fields minus id, url and urls.",
     ].join("\n"),
     list: ({ storeManagerService }, { query, limit }) => {
       const found = storeManagerService
@@ -323,15 +355,21 @@ export const kinds: Kinds = {
           id: o.id,
           name: o.name,
           size: o.size,
+          both_views: o.both_views,
           items: o.items.length,
           url: getStudioOverlayURL(o.id),
+          ...viewURLs(o),
         })),
       });
     },
     get: (handler, id) => {
       const overlay = findStudio(handler, id);
       if (!overlay) return fail(`No studio overlay ${id}.`);
-      return ok({ ...overlay, url: getStudioOverlayURL(id) });
+      return ok({
+        ...overlay,
+        url: getStudioOverlayURL(id),
+        ...viewURLs(overlay),
+      });
     },
     save: async (handler, id, changes) => {
       const unknown = refuseKeys([
@@ -363,7 +401,8 @@ export const kinds: Kinds = {
       // Checked before the add, so a bad overlay doesn't leave an empty one
       const parsed = StudioOverlaySchema.safeParse(merged);
       if (!parsed.success) return invalid(parsed.error);
-      const overlay = parsed.data;
+      // A second view gets its missing boxes, one view none
+      const overlay = settleViews(parsed.data);
       // Only the ones sent: the editor's may be mid-typing
       const problem =
         changes.counters === undefined
@@ -390,6 +429,7 @@ export const kinds: Kinds = {
           id: overlay.id,
           name: overlay.name,
           url: getStudioOverlayURL(overlay.id),
+          ...viewURLs(overlay),
         })
       );
     },
@@ -561,6 +601,7 @@ type EditOp = z.output<typeof EditOp>;
 const EditInput = z
   .object({
     id: z.string().describe("The studio overlay's id"),
+    view: StudioViewInput,
     ops: z
       .array(EditOp)
       .min(1)
@@ -874,14 +915,20 @@ export const tools: ToolDef<any>[] = [
     name: "edit_studio_overlay",
     title: "Edit a studio overlay's items",
     description:
-      "Adds, changes, removes or moves single elements and groups of a studio overlay, without resending its items. Ops apply in order; if one fails, nothing is saved. Returns the ids added and every item back to front.",
+      "Adds, changes, removes or moves single elements and groups of a studio overlay, without resending its items. Ops apply in order; if one fails, nothing is saved. With view, boxes (x, y, width, height, rotation, flips, hidden) are that canvas's and an added item is centered there; the other view lays it out by Tokio's rule. Returns the ids added and every item back to front.",
     input: EditInput,
     annotations: WRITE,
-    run: async (handler, { id, ops }) => {
+    run: async (handler, { id, view, ops }) => {
       // Before the read: an editor save landing in this wait would be saved over
       const platforms = (await activeProfile(handler))?.platforms ?? ["tiktok"];
-      const stored = findStudio(handler, id);
-      if (!stored) return fail(`No studio overlay ${id}.`);
+      const found = findStudio(handler, id);
+      if (!found) return fail(`No studio overlay ${id}.`);
+      const missing = missingView(found, view);
+      if (missing) return fail(`${missing} Nothing was saved.`);
+      // The view edited, as a plain overlay on its canvas
+      const settled = settleViews(found);
+      const swapped = view !== undefined && view !== settled.size;
+      const stored = inView(settled, view ?? settled.size);
       const items = structuredClone(stored.items);
       const sounds = handler.storeManagerService.getSounds();
       const added: string[] = [];
@@ -896,7 +943,10 @@ export const tools: ToolDef<any>[] = [
           return fail(`ops.${i} (${what}): ${e.message} Nothing was saved.`);
         }
       }
-      const parsed = StudioOverlaySchema.safeParse({ ...stored, items });
+      const edited = { ...stored, items };
+      const parsed = StudioOverlaySchema.safeParse(
+        settleViews(swapped ? otherView(edited) : edited),
+      );
       if (!parsed.success) return invalid(parsed.error);
       const { error } = await invokeOk(
         handler,

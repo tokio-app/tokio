@@ -681,6 +681,7 @@ describe("overlays MCP tools", () => {
             id: ID,
             name: "Overlay 1",
             size: "portrait",
+            both_views: false,
             items: 0,
             url: `http://tokio-app.local:37891/studio/${ID}/`,
           },
@@ -773,6 +774,60 @@ describe("overlays MCP tools", () => {
       });
     });
 
+    it("lays out a second view on save, with a URL for each, and drops it again", async () => {
+      const { h, held } = setup();
+      const { call } = await mcpClient(h.handler);
+      const urls = {
+        portrait: `http://tokio-app.local:37891/studio/${ID}/?view=portrait`,
+        landscape: `http://tokio-app.local:37891/studio/${ID}/?view=landscape`,
+      };
+
+      const res = await call("save_item", {
+        kind: "studio_overlay",
+        id: ID,
+        changes: { both_views: true, items: [{ ...text, x: 640, y: 1720 }] },
+      });
+
+      expect(res.value).toMatchObject({ urls });
+      // The right and bottom thirds keep their gaps to the edges
+      expect(held[0].items[0].other).toEqual({
+        ...{ x: 1480, y: 880, width: 400, height: 100, rotation: 0 },
+        ...{ flip_x: false, flip_y: false, hidden: false },
+      });
+      expect((await call("list", { kind: "studio_overlay" })).value).toEqual({
+        total: 1,
+        overlays: [expect.objectContaining({ both_views: true, urls })],
+      });
+      expect(
+        (await call("get", { kind: "studio_overlay", id: ID })).value,
+      ).toMatchObject({ both_views: true, urls });
+
+      await call("save_item", {
+        kind: "studio_overlay",
+        id: ID,
+        changes: { both_views: false },
+      });
+      expect(held[0].items[0].other).toBeNull();
+    });
+
+    it("refuses a key a second view's box doesn't have", async () => {
+      const { h, store } = setup();
+      const { call } = await mcpClient(h.handler);
+
+      const res = await call("save_item", {
+        kind: "studio_overlay",
+        id: ID,
+        changes: {
+          both_views: true,
+          items: [{ ...text, other: { x: 1, turn: 90 } }],
+        },
+      });
+
+      expect(res).toMatchObject({ isError: true });
+      expect(res.text).toContain("items.0.other.turn");
+      expect(store.saveStudioOverlay).not.toHaveBeenCalled();
+    });
+
     describe("edit_studio_overlay", () => {
       const Edited = z.object({
         added: z.array(z.string()),
@@ -808,6 +863,53 @@ describe("overlays MCP tools", () => {
           id: ID,
           ops,
         });
+
+      it("edits the view asked for, centering what it adds there", async () => {
+        const { h, held, store } = seeded();
+        held[0] = { ...held[0], both_views: true };
+        const { call } = await mcpClient(h.handler);
+
+        const res = await call("edit_studio_overlay", {
+          id: ID,
+          view: "landscape",
+          ops: [
+            { op: "change", id: "t1", set: { x: 900, hidden: true } },
+            { op: "add", item: { kind: "shape", id: "s" } },
+          ],
+        });
+
+        expect(res.isError).toBe(false);
+        expect(store.saveStudioOverlay).toHaveBeenCalledOnce();
+        const [, t1, s] = held[0].items;
+        expect(t1).toMatchObject({
+          x: 0,
+          hidden: false,
+          other: { x: 900, hidden: true },
+        });
+        // Centered on landscape, laid out on portrait by the rule
+        expect(s).toMatchObject({
+          x: 220,
+          y: 800,
+          other: { x: 640, y: 380, width: 640, height: 320 },
+        });
+      });
+
+      it("refuses a view a one-view overlay hasn't, saving nothing", async () => {
+        const { h, store } = seeded();
+        const { call } = await mcpClient(h.handler);
+
+        const res = await call("edit_studio_overlay", {
+          id: ID,
+          view: "landscape",
+          ops: [{ op: "change", id: "t1", set: { x: 900 } }],
+        });
+
+        expect(res).toMatchObject({
+          isError: true,
+          text: "This overlay has one canvas, portrait; set both_views first. Nothing was saved.",
+        });
+        expect(store.saveStudioOverlay).not.toHaveBeenCalled();
+      });
 
       it("starts new elements on the profile's platforms", async () => {
         const { h, held, store } = seeded();
