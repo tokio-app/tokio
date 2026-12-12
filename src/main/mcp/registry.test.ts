@@ -398,8 +398,7 @@ describe("MCP registry", () => {
         queue: [{ title: "Song", playing: true, played: false }],
       },
       minecraft: { state: "off" },
-      // Never the places' lists
-      roblox: { state: "connected", paired: "Ana", game: "runner" },
+      // No roblox: Tokio's Roblox games are hidden for now
       timer: { status: "idle", remainingMs: 1000 },
       overlayServer: { enabled: true, port: 37891 },
       update: { state: "idle" },
