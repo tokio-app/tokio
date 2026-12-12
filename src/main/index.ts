@@ -259,12 +259,13 @@ app.whenReady().then(async () => {
   });
 
   // The media library, for the alerts' thumbnails, the sound library, for
-  // the sounds' lengths, and the Minecraft pictures. Videos come in the parts
-  // their players ask for, so the alert editor's preview can seek.
+  // the sounds' lengths, and the Minecraft pictures. Videos and sounds come
+  // in the parts their players ask for, so the alert editor's preview and
+  // Overlay Studio's cuts can seek.
   protocol.handle(MEDIA_SCHEME, (request) => {
     const file = mediaFile(request.url, services.pathManagerService.folders);
     if (!file) return new Response(null, { status: 404 });
-    if (mediaKind(file) === "video") {
+    if (mediaKind(file) !== "image") {
       return videoResponse(file, request.headers.get("range"));
     }
     return net.fetch(pathToFileURL(file).href, { headers: request.headers });
