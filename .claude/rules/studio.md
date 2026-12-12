@@ -32,6 +32,7 @@ paths:
   - Every list is empty while not LIVE, as top gifters are.
 - Its rows have one fixed layout, no templates (the user's call): the picture or initial, the name, a chat's message after it, and on the right the value (`listRow`), a gifter's amount in their platform's currency (YouTube's in US dollars through `listInUsd`, Bits as a count) or a gift's picture and count (×12), compact in the app's language. The editor's sample rows follow the same rule. Chat's newest is at the bottom, the others' newest or biggest on top (`elementView` turns chat's over).
 - A media element has its video's cut (spreads the alerts' `CUT`), `loop` (on by default) and `volume`; an image ignores them. Another file (`setMedia`) starts uncut and keeps its volume and loop, as alerts do.
+- A sound element (`kind: "sound"`) plays in the overlay, each browser source on its own (the user's call: the streamer mutes one in OBS). It holds an alert's fields, so the alerts' pickers serve it: `sound` (`AlertClipSchema`, a library basename, cut) or `tts` (`AlertTtsSchema`, its message up to `STUDIO_TEXT_MAX_LENGTH`), which wins when both are set; `loop` (off by default) and `volume`. New ones start On an event. Its view has the sound's `src` (`soundURL`: `alertSoundPath` in main, served at `/alerts/sounds/`), or `speech` (speed, pitch) for a message, whose audio comes in a react.
 - An overlay also saves the editor's `rulers` and `guides`. The stream never gets either.
 - The caps (`STUDIO_MAX_ELEMENTS`, `STUDIO_MAX_GROUPS` and the rest) stay tight: each autosave rewrites and flushes the whole `tokio.json`.
 - A media element saves a library basename; the only URL an element saves is an emote's `image`, kept to `https:`.
@@ -47,6 +48,10 @@ paths:
 - A viewer's picture offers only the triggers a viewer sends (not Envelope, Super Fan Box or Music change) and the event Whens (the user's call).
 - A gift or emote element shows one picked (an emote from the saved ones) or, with none (`gift: null`, `emote: null`, a new one's default), what its event sent; that choice offers only the Gift or Emote trigger and the event Whens, and sets both (the user's call). `sentPicture` reads the gift's `image`, or the emote its trigger names (else the first), for the react and, kept, for the view (`sent` in `StudioViewDeps`). Emote samples (`generateEmoteChatSample`) always hold an emote, in their platform's ids.
 - It keeps each element's last event values and viewer until Tokio quits, so a reloaded page shows them, with the type of the trigger that matched. `kept(overlay, element)` returns them only while that type is still one of the element's triggers. What it keeps (values, Test samples, like counts) goes by overlay id, then element id: a duplicate holds its source's element ids. Before the first event, the trigger's variables read `""`.
+- A sound element's message is made in main when it plays, after the Delay (so a match during the wait still changes it), as a live alert's (`AlertsService.speak`'s `live`), and goes base64 in the react's `speech`; a library sound's react is the plain `{ element }`. A message plays only on the element's own event trigger (the user's call): never on a goal or its group's entrance, which have no values to fill. Its When is only always or event, a message's event alone (the editor's choice; MCP refuses the rest). Pause, Stop TTS and the Alerts switch don't touch it (the user's call).
+  - Only while a page of the overlay is connected (`setSpeaker`'s `connected`, `ServerService.hasClient`), or a paid engine would bill every trigger with OBS closed (the user's call).
+  - One is made at a time per overlay and element (`_saying`): a match meanwhile waits, the newest replacing it. `clear()` and `forget()` drop one being made.
+  - A viewer on the TTS block list, or banned words, make none (skipped, no react). A failure warns `main.init.studioSpeechFailed` per element once in `REPEAT_NOTICE_MS`, logged only when the notice goes out.
 - Hidden elements, and those of a hidden group, still react and keep their values: their page ignores reacts for elements it doesn't draw, and they have the latest event when they show again.
 - **Delay** (`delay`, 0 to 10 s) waits in main, not on the stage: views come with every numbers push, so if main kept the event at once, a wait on the stage would show an animate text's new words before it moves. A match schedules the react per overlay and item (`_schedule`); 0 plays in the same tick. When it plays it keeps the event, sends the react and reads the numbers then.
   - A match during the wait changes the event it will show but never restarts the wait (the user's call: a busy chat would hold it back for good). A react with no event (a group's, a goal's) doesn't replace one waiting.
@@ -56,7 +61,7 @@ paths:
 - Test plays every reacting element and group once, elements with their first trigger's sample (a goal's has none), on the editor's stage (fresh `Samples`) and on stream too (`TEST_STUDIO_OVERLAY`, `StudioService.test`), like the Overlays page's and the games overlay's (the user's call).
   - With an `item` (`testedItems`) it plays one group with its elements, or one element: with its group too when that group waits for an event, since on stream the group keeps it hidden until its own react. The reply stays `STUDIO`, with no item id: nothing reads it. MCP's `test` takes `args.item` and refuses one that plays nothing (`testable`).
   - `Samples` takes the active profile's platforms (the handler reads them) and keeps one sample per trigger type and platform (`samplePlatform`), so the elements one event sets off show the same viewer. A gifters list samples its own platform's gifters; the other lists take turns among the profile's platforms that send their event. The editor makes new ones when the profile's platforms change.
-  - On stream it waits each item's delay like an event, so `onReact` sends its reacts, not the handler.
+  - On stream it waits each item's delay like an event, so `onReact` sends its reacts, not the handler. A sound element's message is made as on an event (`_testItem`, one item's body, which a one-element Test reuses).
   - Each element keeps its sample (`_tests`) for its seconds and a second for its exit, or until a real event reacts it (the user's call): views come on every numbers push, which would show the real last event at once. Then a reload shows the real last event.
 
 ## Live numbers
@@ -70,12 +75,12 @@ paths:
 - `{uptime}` ticks from main: once a second while the LIVE session has started, only the overlays whose texts show it get their view again (`showsUptime`). Not a clock on the page: OBS on another PC has its own.
 - The editor shows `SAMPLE_NUMBERS`, never the LIVE's (`liveNumbers`).
 - Lists get every numbers push too (`showsNumbers`): chat, gifts and follows send one, and so does `history.onChange`, for a new top gifter.
-- Views are also re-sent on `SAVE_STUDIO_OVERLAY` (even when the write failed), on `onLanguage`, after a gift refresh and after `recordGift` saves a gift TikTok's list misses, after `REMOVE_MEDIA`, and after `REMOVE_OVERLAY` and `INSTALL_OVERLAY`, since an embed's resolution changes.
+- Views are also re-sent on `SAVE_STUDIO_OVERLAY` (even when the write failed), on `onLanguage`, after a gift refresh and after `recordGift` saves a gift TikTok's list misses, after `REMOVE_SOUND` and `REMOVE_MEDIA`, and after `REMOVE_OVERLAY` and `INSTALL_OVERLAY`, since an embed's resolution changes.
 
 ## Messages
 
 - The page connects with the socket id `studio:<id>` (`studioSocketId`, `STUDIO_SOCKET_PREFIX`); `onConnect` sends it its view.
-- Two messages, private to the page like `tokio:timer` (not in `TokioPayload`): `tokio:studio` (`{ view: StudioView | null }`) and `tokio:studio:react` (`{ element, text?, picture?, name? }`).
+- Two messages, private to the page like `tokio:timer` (not in `TokioPayload`): `tokio:studio` (`{ view: StudioView | null }`) and `tokio:studio:react` (`{ element, text?, picture?, name?, speech? }`). `speech` reaches every page of the overlay; a long SAPI message is about 1 MB of base64.
 - A removed overlay, or an id main doesn't hold, gets `{ view: null }`, which clears the page.
 
 ## Embeds
@@ -85,6 +90,6 @@ paths:
 - `StudioSource` has one union member per `type`, so a chain of `if`s on `type` narrows to the last.
 - An overlay embedded twice, in one studio overlay or two, shares its settings and saved state, as two browser sources of it do.
 
-## Media sweep
+## Library sweep
 
-- `REMOVE_MEDIA` (`pages/alerts.ts`) clears the file from every studio media element, grouped or not (`removeFromStudio`: the element stays, empty), before deleting it, re-sends the views, and keeps the file with `saveFailure()` when the store can't be written. The editor's half is in `.claude/rules/studio-editor.md`.
+- `REMOVE_SOUND` and `REMOVE_MEDIA` (`pushRemove`, `pages/alerts.ts`) clear the file from every studio element that plays it, grouped or not (`removeFromStudio(field, file)`: a media element's file, a sound element's `sound`, its message kept; the element stays), after the alerts and before deleting it, re-send the views, and keep the file with `saveFailure()` when the store can't be written. The editor's half is in `.claude/rules/studio-editor.md`.
