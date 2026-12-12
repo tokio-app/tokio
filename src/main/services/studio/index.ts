@@ -28,6 +28,7 @@ import {
   studioEventVariables,
   studioItems,
   testedItems,
+  testPlays,
   triggersOf,
 } from "@/common/util";
 import { isBlank } from "@/helper/chat";
@@ -305,7 +306,7 @@ export class StudioService extends Service {
    * its exit (EXIT_MS, in the stage) from when it plays, unless a real event
    * comes first, then shows its real last event again. Samples come from
    * the profile's platforms. With `only`, an item's id, just that item (see
-   * testedItems).
+   * testedItems), a sound whatever its When (testPlays).
    */
   public test(
     overlay: StudioOverlay,
@@ -318,7 +319,8 @@ export class StudioService extends Service {
     // picture and text
     const samples = new Samples(platforms);
     for (const item of testedItems(overlay, only)) {
-      if (reactsToEvents(item)) this._testItem(overlay, item, samples, numbers);
+      if (testPlays(item, only))
+        this._testItem(overlay, item, samples, numbers);
     }
   }
 

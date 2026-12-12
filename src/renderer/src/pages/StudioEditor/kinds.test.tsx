@@ -598,6 +598,33 @@ describe("StudioEditor", () => {
         vi.useRealTimers();
       }
     });
+
+    it("tests one sound on its own whatever its When, a message through main", async () => {
+      const says = beep({ label: "Hello", tts: tts("Hi {username}") });
+      const always = beep({ label: "Music", when: "always", sound: boom });
+      const { user } = await open(holding(says, always, beep()));
+      const panelTest = () => page().getByRole("button", { name: "Test" });
+
+      // Nothing to play yet
+      await user.click(row(/^Beep/));
+      expect(panelTest()).toBeDisabled();
+
+      await user.click(row(/^Music/));
+      reacts.length = 0;
+      await user.click(panelTest());
+      expect(reacts).toEqual([{ element: always.id }]);
+      expect(sent(APP_EVENTS.TEST_STUDIO_OVERLAY).at(-1)).toMatchObject({
+        item: always.id,
+      });
+
+      await user.click(row(/^Hello/));
+      await user.click(panelTest());
+      expect(sent(APP_EVENTS.TEST_ALERT).at(-1)).toMatchObject({
+        id: `studio-test:${says.id}`,
+        tts: tts("Hi {username}"),
+      });
+      expect(reacts).toHaveLength(1);
+    });
   });
 
   describe("shapes", () => {

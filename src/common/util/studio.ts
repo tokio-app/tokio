@@ -167,14 +167,26 @@ export function testedItems(overlay: StudioOverlay, id?: string): StudioItem[] {
 /**
  * Whether the Test of one group or element would show something: it isn't
  * hidden, nor is its group, and it reacts to events, or a group has a shown
- * element that does.
+ * element that does. A sound plays its own Test whatever its When, once it
+ * has a sound or a message (which only an event fills).
  */
 export const testable = (item: StudioItem, group?: StudioGroup | null) =>
   !item.hidden &&
   !group?.hidden &&
-  (reactsToEvents(item) ||
-    (item.kind === "group" &&
-      item.elements.some((e) => !e.hidden && reactsToEvents(e))));
+  (item.kind === "sound"
+    ? item.tts
+      ? reactsToEvents(item)
+      : !!item.sound
+    : reactsToEvents(item) ||
+      (item.kind === "group" &&
+        item.elements.some((e) => !e.hidden && reactsToEvents(e))));
+
+/**
+ * Whether a Test plays the item: what reacts to events, and the sound whose
+ * own Test it is (only), which plays whatever its When.
+ */
+export const testPlays = (item: StudioItem, only?: string) =>
+  reactsToEvents(item) || (item.kind === "sound" && item.id === only);
 
 // The variables a text element gets from its triggers, all of theirs, none
 // while it doesn't react. A goal sends none. The live numbers

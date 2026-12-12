@@ -38,6 +38,7 @@ import {
   StudioViewDeps,
   testable,
   testedItems,
+  testPlays,
   usesNumbers,
 } from "./studio";
 import { formatStat } from "./format";
@@ -953,5 +954,40 @@ describe("testedItems and testable", () => {
     expect(
       testable({ ...g, when: "always", elements: [{ ...a, hidden: true }] }),
     ).toBe(false);
+  });
+
+  it("is on for a shown sound with something to play, whatever its When", () => {
+    const sound = { file: "boom.mp3", name: "Boom" };
+    const tts = {
+      voice: { engine: "edge", name: "Aria", lang: "en-US" },
+      message: "Hi",
+      speed: 1,
+      pitch: 1,
+    };
+    const boom = element("s", { kind: "sound", sound, when: "always" });
+
+    expect(testable(boom)).toBe(true);
+    expect(testable({ ...boom, when: "event" })).toBe(true);
+    expect(testable(element("m", { kind: "sound", tts, when: "event" }))).toBe(
+      true,
+    );
+    // Nothing to play, hidden, or a message with no event to fill it
+    expect(testable(element("n", { kind: "sound", when: "event" }))).toBe(
+      false,
+    );
+    expect(testable({ ...boom, hidden: true })).toBe(false);
+    expect(testable(element("m", { kind: "sound", tts, when: "always" }))).toBe(
+      false,
+    );
+  });
+
+  it("plays what reacts, and a sound on its own Test whatever its When", () => {
+    const boom = element("s", { kind: "sound", when: "always" });
+    const shape = element("c", { kind: "shape", when: "always" });
+
+    expect(testPlays(boom)).toBe(false);
+    expect(testPlays(boom, "s")).toBe(true);
+    expect(testPlays(shape, "c")).toBe(false);
+    expect(testPlays({ ...shape, when: "event" })).toBe(true);
   });
 });

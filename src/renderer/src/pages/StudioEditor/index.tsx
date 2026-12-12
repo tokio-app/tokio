@@ -47,6 +47,7 @@ import {
   studioView,
   testable,
   testedItems,
+  testPlays,
   TIMER_PATH,
 } from "@/common/util";
 import {
@@ -824,15 +825,16 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     later(item.id, item.delay, () => stage.current?.react(react));
   };
 
-  // Plays every element and group that reacts, or one item (see testedItems),
-  // each after its delay as on stream, here and on stream
+  // Plays every element and group that reacts, or one item (testedItems; a
+  // sound whatever its When, testPlays), each after its delay as on stream,
+  // here and on stream
   const test = (id?: string) => {
     flushSettings();
     // The header's Test makes new samples; one item's keeps the canvas's
     const used = id === undefined ? new Samples(platforms) : samples;
     if (id === undefined) setSamples(used);
     for (const item of testedItems(overlay, id)) {
-      if (reactsToEvents(item)) playTest(item, used);
+      if (testPlays(item, id)) playTest(item, used);
     }
     window.api.emit(APP_EVENTS.TEST_STUDIO_OVERLAY, {
       id: overlay.id,

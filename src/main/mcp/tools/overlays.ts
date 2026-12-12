@@ -308,7 +308,7 @@ export const kinds: Kinds = {
       "when: always (on screen), event (hidden until its trigger, then shows for seconds with its entrance and exit), animate (on screen, plays its animation on each trigger) or loop (on screen, plays idle forever). A group reacts as one, its elements keep their own when. On Like it reacts every likes_every likes from all viewers.",
       `It also reacts to each of also_triggers (up to 4 more), and waits delay seconds (0 to 10) before it plays. A trigger of type ${GOAL_TRIGGER} reacts once per LIVE when number (a LIVE number but uptime, or a counter's name) reaches goal. counters (up to 10) count a trigger during the LIVE, a gift by its gifts and a Like by its likes, and texts show each as {name}: a name of word characters, not empty, taken or a LIVE number's.`,
       `Texts can say ${STUDIO_NUMBERS.map((n) => `{${n}}`).join(" ")} (the LIVE's numbers; each currency is its platform's, never added up: {coins} TikTok's coins, {kicks} Kick's Kicks, {bits} Twitch's Bits, {superchats} YouTube's Super Chats in US dollars, a dash until the exchange rates load; {giftsubs} counts the subs gifted on Twitch, YouTube and Kick) and, while they react, their trigger's variables: ${TRIGGER_VARIABLES}. Trigger values and fields are the alert kind's (describe alert), min_coins's units included, but reactions take no roles, and counters neither roles nor min_coins: the editor has no field for them.`,
-      "test plays every reacting element and group once on stream, with samples; args.item (an element's or group's id) plays only it, a group with its elements that react.",
+      "test plays every reacting element and group once on stream, with samples; args.item (an element's or group's id) plays only it, a group with its elements that react, a sound whatever its when.",
       "To change single items, use edit_studio_overlay instead of resending items.",
       "preview_studio_overlay returns a picture of the overlay.",
       "To duplicate one: get it, then save_item without id, sending its fields minus id and url.",
@@ -423,7 +423,7 @@ export const kinds: Kinds = {
         }
         if (!testable(found.item, found.group)) {
           return fail(
-            `${item} plays nothing: it doesn't react to events, or it's hidden.`,
+            `${item} plays nothing: it doesn't react to events, it's hidden, or it's a sound with nothing to play.`,
           );
         }
       }

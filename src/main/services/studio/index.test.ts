@@ -1402,4 +1402,28 @@ describe("StudioService's sounds", () => {
       { element: "m", speech: base64("Sample") },
     ]);
   });
+
+  it("plays an Always sound on its own Test, not on the whole overlay's", () => {
+    const s = speaking();
+    const always = overlayOf({ ...boom, when: "always" });
+
+    s.studio.test(always, () => NUMBERS, ["tiktok"]);
+    expect(s.onReact).not.toHaveBeenCalled();
+
+    s.studio.test(always, () => NUMBERS, ["tiktok"], "b");
+    expect(s.onReact.mock.calls).toEqual([["o1", { element: "b" }]]);
+  });
+
+  it("speaks only the message on its own Test, with its sample", async () => {
+    const s = speaking();
+    s.studio.test(overlayOf(message, boom), () => NUMBERS, ["tiktok"], "m");
+
+    expect(s.speak).toHaveBeenCalledOnce();
+    expect(s.onReact).not.toHaveBeenCalled();
+    s.said("Sample");
+    await vi.runAllTimersAsync();
+    expect(s.onReact.mock.calls).toEqual([
+      ["o1", { element: "m", speech: base64("Sample") }],
+    ]);
+  });
 });

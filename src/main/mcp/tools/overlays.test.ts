@@ -709,6 +709,14 @@ describe("overlays MCP tools", () => {
             },
             { ...text, id: "loop", when: "loop" },
             { ...text, id: "gone", when: "event", hidden: true },
+            {
+              ...text,
+              kind: "sound",
+              id: "boom",
+              when: "always",
+              sound: { file: "boom.mp3", name: "Boom" },
+            },
+            { ...text, kind: "sound", id: "mute", when: "event" },
           ],
         });
         return s;
@@ -740,6 +748,14 @@ describe("overlays MCP tools", () => {
           expect(res.isError).toBe(true);
           expect(studioTest).not.toHaveBeenCalled();
         }
+      });
+
+      it("plays a sound whatever its when, once it has something to play", async () => {
+        const { res, studioTest } = await testOne("boom");
+
+        expect(res.isError).toBe(false);
+        expect(studioTest.mock.calls[0][3]).toBe("boom");
+        expect((await testOne("mute")).res.isError).toBe(true);
       });
 
       it("refuses an argument it doesn't know", async () => {
