@@ -1,5 +1,7 @@
 import { listOf, MessageKey, Params } from "@/common/i18n";
 import {
+  AlertSound,
+  AlertTts,
   GOAL_TRIGGER,
   StudioAlign,
   StudioCounter,
@@ -14,9 +16,11 @@ import {
   StudioSource,
   StudioTrigger,
   StudioTriggerSchema,
+  Trigger,
+  TriggerSchema,
 } from "@/common/schemas";
 import { extent, type StageFit, unionBox } from "@/common/studio/stage";
-import { CustomGift, Platform, StudioView } from "@/common/types";
+import { CustomGift, Platform, StudioView, TOKIO_EVENTS } from "@/common/types";
 import {
   ALERT_MESSAGE_VARIABLES,
   Currency,
@@ -26,6 +30,7 @@ import {
   triggersOf,
 } from "@/common/util";
 import { EmoteOption, eventName } from "@/components";
+import { soundClip } from "@/pages/Alerts/helper";
 
 export const KIND_NAMES: Record<StudioElementKind, MessageKey> = {
   text: "studio.kinds.text",
@@ -117,8 +122,9 @@ export const listSourceName = ({
     : `studio.list.sources.${source}`;
 
 /**
- * What the layers list calls an element with no label: what it shows (its
- * text, file, gift, emote, embed, shape or list's source), else its kind.
+ * What the layers list calls an element with no label: what it shows or
+ * plays (its text, file, gift, emote, embed, shape, list's source, message
+ * or sound), else its kind.
  */
 export function elementName(
   element: StudioElement,
@@ -142,6 +148,8 @@ export function elementName(
         return context.t(`studio.shapes.${element.shape}`);
       case "list":
         return context.t(listSourceName(element));
+      case "sound":
+        return element.tts?.message.trim() || element.sound?.name;
       default:
         return "";
     }
@@ -167,14 +175,19 @@ export function retype(
 
 /**
  * An element's or a group's When, as the layers list says it, its triggers
- * joined as the language joins alternatives.
+ * joined as the language joins alternatives. A sound plays.
  */
 export function whenText(
-  item: Pick<StudioElement, "when" | "trigger" | "also_triggers">,
+  item: Pick<StudioElement, "when" | "trigger" | "also_triggers"> & {
+    kind?: string;
+  },
   t: (key: MessageKey, params?: Params) => string,
   language: string,
 ) {
-  if (item.when === "always") return t("studio.rows.always");
+  const sound = item.kind === "sound";
+  if (item.when === "always") {
+    return t(sound ? "studio.rows.soundAlways" : "studio.rows.always");
+  }
   if (item.when === "loop") return t("studio.rows.loop");
   const names = triggersOf(item).map((trigger) =>
     trigger.type === GOAL_TRIGGER
@@ -183,7 +196,11 @@ export function whenText(
   );
   const trigger = listOf(language, [...new Set(names)], { type: "or" });
   return t(
-    item.when === "event" ? "studio.rows.event" : "studio.rows.animate",
+    item.when !== "event"
+      ? "studio.rows.animate"
+      : sound
+        ? "studio.rows.soundEvent"
+        : "studio.rows.event",
     { trigger },
   );
 }
@@ -251,19 +268,64 @@ export const mapElements = (
   );
 
 /**
- * The items with a deleted media file taken off every element that shows
- * it, which stays, empty. The same items when none shows it.
+ * The items with a deleted library file taken off every element that shows
+ * or plays it, which stays, empty (a sound keeps its message). The same
+ * items when none has it.
  */
-export function withoutMedia(items: StudioItem[], file: string): StudioItem[] {
-  const shows = (e: StudioElement): e is StudioElementOf<"media"> =>
-    e.kind === "media" && e.file === file;
+export function withoutFile(
+  items: StudioItem[],
+  field: "sound" | "media",
+  file: string,
+): StudioItem[] {
+  const has = (e: StudioElement) =>
+    field === "media"
+      ? e.kind === "media" && e.file === file
+      : e.kind === "sound" && e.sound?.file === file;
   const any = items.some((item) =>
-    item.kind === "group" ? item.elements.some(shows) : shows(item),
+    item.kind === "group" ? item.elements.some(has) : has(item),
   );
   if (!any) return items;
   return mapElements(items, (e) =>
-    shows(e) ? { ...e, file: "", name: "" } : e,
+    !has(e)
+      ? e
+      : e.kind === "media"
+        ? { ...e, file: "", name: "" }
+        : { ...e, sound: null },
   );
+}
+
+/**
+ * A message's triggers: the element's rows but goals, which bring no event
+ * to fill its variables, else a Follow.
+ */
+export function messageTriggers(
+  element: Pick<StudioElement, "trigger" | "also_triggers">,
+): Trigger[] {
+  const events = triggersOf(element).filter(
+    (row): row is Trigger => row.type !== GOAL_TRIGGER,
+  );
+  return events.length > 0
+    ? events
+    : [TriggerSchema.parse({ type: TOKIO_EVENTS.FOLLOW, gifts: [] })];
+}
+
+/**
+ * A sound element playing a library sound or speaking a message, which
+ * drops the other, as in alerts. Its own file again keeps its cut. A
+ * message plays on its own event, which fills its variables.
+ */
+export function withSound(
+  element: StudioElementOf<"sound">,
+  { sound, tts }: { sound: AlertSound | null; tts: AlertTts | null },
+): StudioElementOf<"sound"> {
+  const next = {
+    ...element,
+    sound: sound && soundClip(sound, element.sound),
+    tts,
+  };
+  if (!tts) return next;
+  const [trigger, ...also] = messageTriggers(element);
+  return { ...next, when: "event", trigger, also_triggers: also };
 }
 
 /**

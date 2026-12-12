@@ -40,6 +40,7 @@ Builds on `.claude/rules/studio.md` (the data) and `.claude/rules/studio-stage.m
 - The stage and `.stage_sizer` cut what passes their edges (`overflow: clip`), so a selection or an element off the canvas can't stretch the page or the scroll. The sizer keeps the canvas 40 px inside its edges, so an edge element's handles stay in view.
 - `.stage .stage_root` takes two classes on purpose: the stream stylesheet's `.studio-stage` on the same element sets `position: relative`, which left the root as tall as its absolute canvas (0) and the canvas scaled to 0, whatever order the stylesheets load in.
 - Hairlines inside the scaled canvas divide by `--canvas-scale` to stay one screen px.
+- A sound element draws nothing on stream; the editor's stylesheet draws its body as a dashed box with a speaker (`.studio-sound`, a `mask` from a `data:` SVG, so it takes a token), so it can be picked and moved. MCP's preview doesn't load that stylesheet.
 - The editor's body mounts only once the `STUDIO` list holds its id.
 
 ## Text fitting
@@ -56,7 +57,8 @@ Builds on `.claude/rules/studio.md` (the data) and `.claude/rules/studio-stage.m
 - **When** (`ReactionFields`) comes right after **Name**: it decides which variables a text offers.
 - **Test** is off while no element or shown group reacts to an event, when it would show nothing. A group offers every When and trigger, a goal too; an element's kind rules (a viewer, a gift or emote showing what's sent) stay in `ElementSettings` and hold for every trigger row.
   - Each element's and group's settings have their own Test on the title's row, on while it and its group are shown and it reacts, or a group has a shown element that does (`testable`). One that waits for no event (always, loop) keeps the button, off, so the row doesn't shift when When changes. It keeps the canvas's samples (the header's makes new ones, which change every text and list), so nothing else moves. No Test in the Elements list's rows: they're crowded, and each button adds an Arrow stop.
-- Both event Whens have a **Delay** (`STUDIO_MAX_DELAY`), kept to hundredths: a scrub's 0.1 steps add up to 0.30000000000000004. Test plays each item after its own, as main plays it on stream, with timeouts kept per item, cleared by the next Test of that item (the header's restarts every wait; one item's leaves the others') and on unmount.
+- Both event Whens have a **Delay** (`STUDIO_MAX_DELAY`), kept to hundredths: a scrub's 0.1 steps add up to 0.30000000000000004. Test plays each item after its own (`playTest`, one item's body), as main plays it on stream, with timeouts kept per item, cleared by the next Test of that item (the header's restarts every wait; one item's leaves the others') and on unmount.
+  - A sound's message is spoken by main: Test sends `TEST_ALERT` with the id `studio-test:<element>` and its own request number, filled with a sample of its first event, and reacts with its `speech` (base64) once both its delay and the reply are in. A reply for an older Test never plays; a failure is `TEST_ALERT`'s own notice. The stage's `silent` decides whether the editor hears it.
 - **Triggers** are the rows Alerts has (`TriggerRows`, `.claude/rules/triggers.md`). A row's new type goes through `retype`, never a spread: Zod strips what another type left, so main's echo differs and the autosave never settles. `likes_every` is one for every Like row, shown with the first.
 - A viewer's picture offers no goal in any row. A gift or emote showing what's sent keeps one trigger: `onSent` clears `also_triggers`.
 - **Goal reached** (`GOAL_TRIGGER`, Studio only) counts a LIVE number but `uptime`, or a named counter, up to a whole number of at least 1. A goal bar's number takes the same choices (`goalNumbers`), so one on a removed counter shows no number in either.
@@ -71,8 +73,10 @@ Builds on `.claude/rules/studio.md` (the data) and `.claude/rules/studio-stage.m
   - While a cut handle moves, the canvas holds the video on that frame (`Stage.hold`), and `HOLD_MS` after the last move plays its cut again. The stage lets go on its own, so a selection that changes mid-drag can't leave it frozen.
   - Without **Loop**, **Play again** plays the cut once more (`Stage.replay`) (the user's call: the canvas's video stops at its end).
   - The length stays in the component's state: an effect writing the overlay would make an undo step and drop Redo.
+- **A sound's settings** (`SoundFields`): an alert's sound or message, picked in the alerts' `SoundPicker` (by `id`, `sound`, `tts` and `triggers`), its browses and downloads numbered with `asked` and `applied` as media's. A pick goes through `withSound`: `soundClip`'s cut rule, one drops the other, and a message plays On an event, never on a goal (`messageTriggers`): it says the event's values. A sound offers Always and On an event, worded for a sound, with no Entrance, Exit, effects or box fields; Seconds shows only for a looped library sound.
+  - Play previews it in the window (`useAlertTest`, as the alerts' Sound tab), whatever **Canvas sound** says.
 - **A camera's settings** (`CameraFields`): a saved camera shows by its id, else by its name, else as "(not connected)"; picking one saves this build's id. The canvas shows the window's own capture (`previewCamera`, `.claude/rules/studio-camera.md`), with the overlay server off too.
-- **Canvas sound** (`Stage.sound`) is off each time the editor opens (the user's call), and isn't saved or an undo step.
+- **Canvas sound** (`Stage.sound`) is off each time the editor opens (the user's call), and isn't saved or an undo step. Videos and sound elements with a sound or a message turn it on.
 
 ## Embed previews
 
@@ -108,7 +112,7 @@ Builds on `.claude/rules/studio.md` (the data) and `.claude/rules/studio-stage.m
 - Alt (Option), held during a drag, turns sticking off for moves, corners and guides (the user's call). On Linux desktops that move a window with Alt and a drag, Alt has to go down after the press.
 - Arrows, fields, Align and turning never stick (the user's call), so a box can still sit a few px off a line.
 
-## Media sweep
+## Library sweep
 
-- On `ALERT_FILE_REMOVED` for media the editor clears that file from its elements (`withoutMedia`), so its next save can't bring it back, and from every step of its history (`sweep`), so an undo can't either. Main's half is in `.claude/rules/studio.md`.
-- `Layout` clears it from the clipboard (`forgetMedia`), since that outlives the editor. Not a module-level `window.api.on`: tests get a fresh `window.api` each, so a listener added once would hear only the first test's.
+- On `ALERT_FILE_REMOVED` the editor clears that file from its media or sound elements (`withoutFile`; a sound keeps its message), so its next save can't bring it back, and from every step of its history (`sweep`), so an undo can't either. Main's half is in `.claude/rules/studio.md`.
+- `Layout` clears it from the clipboard (`forgetFile`), since that outlives the editor. Not a module-level `window.api.on`: tests get a fresh `window.api` each, so a listener added once would hear only the first test's.

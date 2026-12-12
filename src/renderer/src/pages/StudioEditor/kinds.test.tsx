@@ -1,11 +1,23 @@
-// Overlay Studio's editor: cameras, videos, shapes, lists and goal bars
+// Overlay Studio's editor: cameras, videos, sounds, shapes, lists and goal
+// bars
 import {
   StudioElement,
   StudioElementOf,
   TriggerSchema,
 } from "@/common/schemas";
-import { APP_EVENTS, APP_EVENTS_RESPONSE, TOKIO_EVENTS } from "@/common/types";
-import { profileReply, settingsReply, studioOverlay } from "@test/fixtures";
+import {
+  APP_EVENTS,
+  APP_EVENTS_RESPONSE,
+  StudioReact,
+  TOKIO_EVENTS,
+} from "@/common/types";
+import {
+  alertSound,
+  profileReply,
+  settingsReply,
+  studioOverlay,
+  voice,
+} from "@test/fixtures";
 import { send, sent } from "@test/ipc";
 import { inList } from "@test/queries";
 import {
@@ -34,6 +46,25 @@ import {
   field,
   undo,
 } from "@test/studio";
+
+// Every react the stages play, which still play them
+const reacts = vi.hoisted(() => [] as StudioReact[]);
+vi.mock("@/common/studio/stage", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/common/studio/stage")>();
+  return {
+    ...real,
+    createStage: (...args: Parameters<typeof real.createStage>) => {
+      const stage = real.createStage(...args);
+      return {
+        ...stage,
+        react: (r: StudioReact) => {
+          reacts.push(r);
+          stage.react(r);
+        },
+      };
+    },
+  };
+});
 
 describe("StudioEditor", () => {
   beforeEach(() => {
@@ -348,6 +379,224 @@ describe("StudioEditor", () => {
       await open(holding(text(), clip({ file: "pic.png", name: "pic.png" })));
 
       expect(sound()).toBeDisabled();
+    });
+  });
+
+  describe("sounds", () => {
+    const boom = { ...alertSound("Boom"), start: 0, end: null };
+    const tts = (message: string) => ({
+      voice: voice("Aria"),
+      message,
+      speed: 1.5,
+      pitch: 0.8,
+    });
+    const beep = (patch: Partial<StudioElementOf<"sound">> = {}) =>
+      elementOf("sound", { label: "Beep", ...patch });
+    const library = () =>
+      send(APP_EVENTS_RESPONSE.GET_SOUNDS, {
+        success: true,
+        data: [alertSound("Boom"), alertSound("Bell")],
+      });
+    const dialog = () => within(screen.getByRole("dialog"));
+    const testButton = () =>
+      page().getByRole("button", {
+        name: "Test the elements and groups that react to events",
+      });
+
+    it("plays on an event, with no entrance, exit, effects or box", async () => {
+      const shown = beep();
+      const { user } = await open(holding(shown));
+      await user.click(row(/^Beep/));
+
+      expect(
+        page().getByRole("radio", { name: "Plays on an event" }),
+      ).toBeChecked();
+      expect(page().getByRole("radio", { name: "Always plays" })).toBeVisible();
+      expect(field("When").getAllByRole("radio")).toHaveLength(2);
+      expect(page().queryByRole("group", { name: "Entrance" })).toBeNull();
+      expect(page().queryByRole("group", { name: "Shadow" })).toBeNull();
+      expect(page().queryByRole("group", { name: "Flip" })).toBeNull();
+      expect(
+        field("Seconds playing").getByText("Until the sound ends"),
+      ).toBeVisible();
+      expect(
+        page().getByRole("button", { name: "Pick a sound" }),
+      ).toBeVisible();
+      // The canvas draws its placeholder, which moves like any element
+      expect(drawn(shown.id)).toHaveClass("studio-sound");
+      expect(rowOf(/^Beep/).getByText("Plays on Follow")).toBeVisible();
+    });
+
+    it("picks a library sound as an alert does, then loops it for its seconds at its volume", async () => {
+      const shown = beep({ sound: { ...boom, start: 1, end: 2 } });
+      const { user } = await open(holding(shown));
+      await user.click(row(/^Beep/));
+
+      // Its own file again keeps its cut
+      await user.click(page().getByRole("button", { name: "Boom" }));
+      await library();
+      await user.click(dialog().getByRole("button", { name: "Boom" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(lastSave()).toBeUndefined();
+
+      // Another plays whole
+      await user.click(page().getByRole("button", { name: "Boom" }));
+      await library();
+      await user.click(dialog().getByRole("button", { name: "Bell" }));
+      await waitFor(() =>
+        expect(lastSave()?.items[0]).toMatchObject({
+          sound: { name: "Bell", file: "bell.mp3", start: 0, end: null },
+        }),
+      );
+      await studio(lastSave()!);
+
+      await user.click(page().getByRole("checkbox", { name: "Loop" }));
+      await waitFor(() =>
+        expect(lastSave()?.items[0]).toMatchObject({ loop: true }),
+      );
+      expect(field("Seconds playing").getByRole("spinbutton")).toBeVisible();
+      await studio(lastSave()!);
+      fireEvent.change(page().getByRole("slider", { name: "Volume (100%)" }), {
+        target: { value: "40" },
+      });
+      await waitFor(() =>
+        expect(lastSave()?.items[0]).toMatchObject({ volume: 40 }),
+      );
+    });
+
+    it("takes a downloaded or browsed sound only while it waits for one", async () => {
+      const shown = beep();
+      const { user } = await open(holding(shown));
+      await user.click(row(/^Beep/));
+      await user.click(page().getByRole("button", { name: "Pick a sound" }));
+      await library();
+      await user.click(screen.getByRole("button", { name: "Browse file..." }));
+      const [{ request }] = sent(APP_EVENTS.IMPORT_SOUND);
+
+      await send(APP_EVENTS_RESPONSE.SET_ALERT_SOUND, {
+        success: true,
+        id: "other",
+        request,
+        sound: alertSound("Bell"),
+      });
+      await send(APP_EVENTS_RESPONSE.SET_ALERT_SOUND, {
+        success: true,
+        id: shown.id,
+        request,
+        sound: alertSound("Horn"),
+      });
+
+      expect((await saved()).items[0]).toMatchObject({
+        sound: { name: "Horn", file: "horn.mp3", start: 0, end: null },
+      });
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("speaks a message only on its own event, never a goal", async () => {
+      const shown = beep({ when: "always", sound: boom });
+      const { user } = await open(holding(shown));
+      await user.click(row(/^Beep/));
+      await user.click(page().getByRole("button", { name: "Boom" }));
+      await library();
+      await user.click(screen.getByRole("tab", { name: "Text-to-speech" }));
+      await user.type(
+        screen.getByPlaceholderText("Type what the alert says..."),
+        "Thanks",
+      );
+      await user.click(
+        screen.getByRole("button", { name: "Use text-to-speech" }),
+      );
+
+      expect((await saved()).items[0]).toMatchObject({
+        when: "event",
+        sound: null,
+        tts: { message: "Thanks" },
+      });
+      expect(page().getByRole("button", { name: "“Thanks”" })).toBeVisible();
+      expect(page().queryByRole("radio", { name: "Always plays" })).toBeNull();
+      expect(page().queryByRole("checkbox", { name: "Loop" })).toBeNull();
+      const trigger = page().getByRole("group", { name: "Trigger" });
+      await user.click(within(trigger).getByText("Follow"));
+      expect(inList(trigger, "Gift")).not.toBeNull();
+      expect(inList(trigger, "Goal reached")).toBeNull();
+    });
+
+    it("previews its sound's cut or its message here, whatever the canvas's sound", async () => {
+      const cut = beep({ sound: { ...boom, start: 1, end: 2 }, volume: 40 });
+      const says = beep({ label: "Hello", tts: tts("Hi {username}") });
+      const { user } = await open(holding(cut, says));
+      const play = () => page().getByRole("button", { name: "Play" });
+
+      await user.click(row(/^Beep/));
+      await user.click(play());
+      expect(sent(APP_EVENTS.TEST_ALERT).at(-1)).toMatchObject({
+        id: cut.id,
+        file: "boom.mp3",
+        start: 1,
+        end: 2,
+        volume: 40,
+      });
+
+      await user.click(row(/^Hello/));
+      await user.click(play());
+      expect(sent(APP_EVENTS.TEST_ALERT).at(-1)).toMatchObject({
+        id: says.id,
+        tts: tts("Hi {username}"),
+        trigger: TOKIO_EVENTS.FOLLOW,
+        platform: "tiktok",
+        volume: 100,
+      });
+    });
+
+    it("has Canvas sound with a sound to play", async () => {
+      const sound = () => page().getByRole("button", { name: "Canvas sound" });
+      await open(holding(beep()));
+      expect(sound()).toBeDisabled();
+
+      await studio(holding(beep({ sound: boom })));
+      expect(sound()).toBeEnabled();
+    });
+
+    it("tests a sound, and a message once main spoke it and its delay passed", async () => {
+      const says = beep({ label: "Hi", delay: 1, tts: tts("Hi {username}") });
+      const plays = beep({ sound: boom });
+      const always = beep({ label: "Music", when: "always", sound: boom });
+      await open(holding(says, plays, always));
+      reacts.length = 0;
+
+      vi.useFakeTimers();
+      try {
+        fireEvent.click(testButton());
+        expect(reacts).toEqual([{ element: plays.id }]);
+        const [asked] = sent(APP_EVENTS.TEST_ALERT);
+        expect(asked).toMatchObject({
+          id: `studio-test:${says.id}`,
+          tts: tts("Hi {username}"),
+          trigger: TOKIO_EVENTS.FOLLOW,
+          platform: "tiktok",
+        });
+
+        // A reply for the field's preview, then the message's
+        const spoken = {
+          success: true,
+          request: asked.request,
+          data: new Uint8Array([104, 105]),
+          volume: 100,
+        };
+        await send(APP_EVENTS_RESPONSE.TEST_ALERT, { ...spoken, id: says.id });
+        await send(APP_EVENTS_RESPONSE.TEST_ALERT, { ...spoken, id: asked.id });
+        expect(reacts).toHaveLength(1);
+        await act(async () => vi.advanceTimersByTime(1000));
+        expect(reacts.at(-1)).toEqual({ element: says.id, speech: "aGk=" });
+
+        // Another Test: the last one's reply plays nothing
+        fireEvent.click(testButton());
+        await send(APP_EVENTS_RESPONSE.TEST_ALERT, { ...spoken, id: asked.id });
+        await act(async () => vi.advanceTimersByTime(1000));
+        expect(reacts.filter((r) => r.speech)).toHaveLength(1);
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

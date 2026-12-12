@@ -125,6 +125,7 @@ describe("StudioEditor", () => {
     const kinds = [
       "Text",
       "Image or video",
+      "Sound",
       "Camera",
       "Gift",
       "Emote",
@@ -150,13 +151,14 @@ describe("StudioEditor", () => {
 
     const overlay = await waitFor(() => {
       const last = lastSave();
-      expect(last?.items).toHaveLength(10);
+      expect(last?.items).toHaveLength(11);
       return last!;
     });
     // No group made for them
     expect(overlay.items.map((item) => item.kind)).toEqual([
       "text",
       "media",
+      "sound",
       "camera",
       "gift",
       "emote",
@@ -181,8 +183,9 @@ describe("StudioEditor", () => {
     expect(names).toEqual(
       [...kinds].reverse().map((kind) => shown[kind] ?? kind),
     );
-    // A viewer's picture waits for an event
-    expect(overlay.items[6]).toMatchObject({ when: "event" });
+    // A viewer's picture waits for an event, and a sound plays on one
+    expect(overlay.items[7]).toMatchObject({ when: "event" });
+    expect(overlay.items[2]).toMatchObject({ when: "event" });
   });
 
   it("adds a new group after the first free number, in front, and selects it", async () => {
