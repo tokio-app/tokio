@@ -26,6 +26,8 @@ import {
   Samples,
   sentPicture,
   studioEventVariables,
+  studioItems,
+  testedItems,
   triggersOf,
 } from "@/common/util";
 import { isBlank } from "@/helper/chat";
@@ -84,13 +86,6 @@ export function studioText(
     language: language(),
   });
 }
-
-// Every group and element of the overlay, a group just before its elements,
-// so the stage gets its reacts in the order the overlay holds them
-const itemsOf = (overlay: StudioOverlay): StudioItem[] =>
-  overlay.items.flatMap((item) =>
-    item.kind === "group" ? [item, ...item.elements] : [item],
-  );
 
 // The viewer an event came from, as a viewer element shows them
 const viewerOf = (payload: TokioEventMap[AppEvents]) => {
@@ -172,7 +167,7 @@ export class StudioService extends Service {
     const now = () => (later ? numbers() : (read ??= numbers()));
 
     for (const overlay of overlays) {
-      for (const item of itemsOf(overlay)) {
+      for (const item of studioItems(overlay)) {
         if (!reactsToEvents(item)) continue;
         // Goals never match an event
         const trigger = triggersOf(item).find(
@@ -217,7 +212,7 @@ export class StudioService extends Service {
     const now = numbers();
     for (const overlay of overlays) {
       const counts = this.counts(overlay);
-      for (const item of itemsOf(overlay)) {
+      for (const item of studioItems(overlay)) {
         if (!reactsToEvents(item)) continue;
         for (const trigger of triggersOf(item)) {
           if (trigger.type !== GOAL_TRIGGER) continue;
@@ -267,18 +262,20 @@ export class StudioService extends Service {
    * none). Each element keeps its sample for its seconds and a second for
    * its exit (EXIT_MS, in the stage) from when it plays, unless a real event
    * comes first, then shows its real last event again. Samples come from
-   * the profile's platforms.
+   * the profile's platforms. With `only`, an item's id, just that item (see
+   * testedItems).
    */
   public test(
     overlay: StudioOverlay,
     numbers: () => StudioNumbers,
     platforms: readonly Platform[],
+    only?: string,
   ) {
     // One sample per trigger and platform, so the elements one event sets
     // off show the same viewer, as a real event does: a follow alert's
     // picture and text
     const samples = new Samples(platforms);
-    for (const item of itemsOf(overlay)) {
+    for (const item of testedItems(overlay, only)) {
       if (!reactsToEvents(item)) continue;
       const { trigger } = item;
       if (item.kind === "group" || trigger.type === GOAL_TRIGGER) {

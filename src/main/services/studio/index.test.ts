@@ -455,6 +455,56 @@ describe("StudioService", () => {
     expect(onReact).toHaveBeenCalledOnce();
   });
 
+  describe("testing one item", () => {
+    // Group g (its When given) with a and b, then c on its own
+    const overlay = (when: "event" | "animate" | "always") => ({
+      ...overlayOf(),
+      items: [
+        groupOf("g", {
+          when,
+          elements: [element("a", {}), element("b", {})],
+        }),
+        element("c", {}),
+      ],
+    });
+    const reacted = (onReact: ReturnType<typeof vi.fn>) =>
+      onReact.mock.calls.map(([, react]) => react.element);
+
+    it("plays only the element, keeping its sample", () => {
+      const { studio, onReact } = setup();
+
+      studio.test(overlay("always"), () => NUMBERS, ["tiktok"], "b");
+
+      expect(reacted(onReact)).toEqual(["b"]);
+      expect(studio.kept("o1", element("b", {}))).not.toBeNull();
+      expect(studio.kept("o1", element("a", {}))).toBeNull();
+    });
+
+    it("plays a group and its elements, not the others", () => {
+      const { studio, onReact } = setup();
+
+      studio.test(overlay("animate"), () => NUMBERS, ["tiktok"], "g");
+
+      expect(reacted(onReact)).toEqual(["g", "a", "b"]);
+    });
+
+    it("plays an element's group too when it waits for an event", () => {
+      const { studio, onReact } = setup();
+
+      studio.test(overlay("event"), () => NUMBERS, ["tiktok"], "a");
+
+      expect(reacted(onReact)).toEqual(["g", "a"]);
+    });
+
+    it("plays nothing for an item the overlay doesn't hold", () => {
+      const { studio, onReact } = setup();
+
+      studio.test(overlay("event"), () => NUMBERS, ["tiktok"], "nope");
+
+      expect(onReact).not.toHaveBeenCalled();
+    });
+  });
+
   it("keeps a Test's sample for its seconds and exit, until a real event", () => {
     const { studio, onReact, numbers } = setup();
     const now = vi.spyOn(performance, "now").mockReturnValue(1000);

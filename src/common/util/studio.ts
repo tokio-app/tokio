@@ -8,6 +8,7 @@ import {
   StudioElementSchema,
   StudioGroup,
   StudioGroupSchema,
+  StudioItem,
   StudioListSource,
   StudioOverlay,
   StudioPictureKind,
@@ -126,6 +127,54 @@ export const usesNumbers = (text: string) =>
 // screen or moves all the time has none
 export const reactsToEvents = (item: Pick<StudioElement, "when">) =>
   item.when === "event" || item.when === "animate";
+
+// Every group and element of the overlay, a group just before its elements,
+// so the stage gets its reacts in the order the overlay holds them
+export const studioItems = (overlay: StudioOverlay): StudioItem[] =>
+  overlay.items.flatMap((item) =>
+    item.kind === "group" ? [item, ...item.elements] : [item],
+  );
+
+/** A group or element by its id, with its group when it is in one. */
+export function findStudioItem(
+  overlay: Pick<StudioOverlay, "items">,
+  id: string,
+): { item: StudioItem; group?: StudioGroup } | null {
+  for (const item of overlay.items) {
+    if (item.id === id) return { item };
+    if (item.kind !== "group") continue;
+    const element = item.elements.find((e) => e.id === id);
+    if (element) return { item: element, group: item };
+  }
+  return null;
+}
+
+/**
+ * What a Test plays before the reacting filter: every item, or with an id
+ * that group with its elements, an element alone, or with its group when
+ * that waits for an event (on stream the group hides it until it reacts).
+ * None for an id the overlay doesn't hold.
+ */
+export function testedItems(overlay: StudioOverlay, id?: string): StudioItem[] {
+  if (id === undefined) return studioItems(overlay);
+  const found = findStudioItem(overlay, id);
+  if (!found) return [];
+  const { item, group } = found;
+  if (item.kind === "group") return [item, ...item.elements];
+  return group?.when === "event" ? [group, item] : [item];
+}
+
+/**
+ * Whether the Test of one group or element would show something: it isn't
+ * hidden, nor is its group, and it reacts to events, or a group has a shown
+ * element that does.
+ */
+export const testable = (item: StudioItem, group?: StudioGroup | null) =>
+  !item.hidden &&
+  !group?.hidden &&
+  (reactsToEvents(item) ||
+    (item.kind === "group" &&
+      item.elements.some((e) => !e.hidden && reactsToEvents(e))));
 
 // The variables a text element gets from its triggers, all of theirs, none
 // while it doesn't react. A goal sends none. The live numbers
