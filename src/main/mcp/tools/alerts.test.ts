@@ -77,6 +77,8 @@ function setup(items: Alert[] = [alert()]) {
       return true;
     }),
     removeFromAlerts: vi.fn(async () => true),
+    removeFromStudio: vi.fn(async () => true),
+    getStudio: () => [],
   };
   const alertsService = {
     readSound: vi.fn(
