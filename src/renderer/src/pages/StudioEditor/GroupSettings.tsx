@@ -4,9 +4,10 @@ import {
   StudioGroup,
 } from "@/common/schemas";
 import { CustomGift } from "@/common/types";
-import { EmoteOption, Field, Input } from "@/components";
+import { Btn, EmoteOption, Field, Input } from "@/components";
 import { useOptions, useT } from "@/ui/i18n";
 import { useRef } from "react";
+import { PiShootingStarThin } from "react-icons/pi";
 import { BoxFields } from "./BoxFields";
 import { AlignTo, Turned } from "./helper";
 import { ReactionFields, STUDIO_TRIGGERS, WHENS } from "./ReactionFields";
@@ -23,6 +24,8 @@ type Props = {
   // Moves, scales or turns its elements from one frame into another
   onFrame: (from: Turned, to: Turned) => void;
   onFlip: (key: "flip_x" | "flip_y") => void;
+  // Plays only this group and its elements, null while that shows nothing
+  onTest: (() => void) | null;
   onAlign: (to: AlignTo) => void;
   gifts: CustomGift[];
   emotes: EmoteOption[];
@@ -49,6 +52,7 @@ export function GroupSettings({
   onChange,
   onFrame,
   onFlip,
+  onTest,
   onAlign,
   gifts,
   emotes,
@@ -70,61 +74,77 @@ export function GroupSettings({
     rotation: frame.rotation,
   };
   return (
-    <div className={styles.settings}>
-      <h3 className={styles.panel_title}>{t("studio.group.title")}</h3>
-      <Field label={t("common.name")}>
-        <Input
-          maxLength={STUDIO_NAME_MAX_LENGTH}
-          placeholder={t("studio.editor.untitledGroup")}
-          value={group.name}
-          onChange={(e) => onChange({ ...group, name: e.target.value })}
+    <>
+      {/* Its Test on the title's row, as Multi has its actions */}
+      <div className={styles.panel_header}>
+        <h3 className={styles.panel_title}>{t("studio.group.title")}</h3>
+        <div className={styles.panel_actions}>
+          <Btn
+            variant="icon"
+            title={t("common.test")}
+            aria-label={t("common.test")}
+            disabled={!onTest}
+            onClick={onTest ?? undefined}
+          >
+            <PiShootingStarThin size={18} />
+          </Btn>
+        </div>
+      </div>
+      <div className={styles.settings}>
+        <Field label={t("common.name")}>
+          <Input
+            maxLength={STUDIO_NAME_MAX_LENGTH}
+            placeholder={t("studio.editor.untitledGroup")}
+            value={group.name}
+            onChange={(e) => onChange({ ...group, name: e.target.value })}
+          />
+        </Field>
+        <ReactionFields
+          value={group}
+          whens={whens}
+          triggers={triggers}
+          untilEnd={false}
+          gifts={gifts}
+          emotes={emotes}
+          counters={counters}
+          onChange={onChange}
         />
-      </Field>
-      <ReactionFields
-        value={group}
-        whens={whens}
-        triggers={triggers}
-        untilEnd={false}
-        gifts={gifts}
-        emotes={emotes}
-        counters={counters}
-        onChange={onChange}
-      />
-      <p className={styles.note}>
-        {t(
-          group.hidden
-            ? "studio.group.hidden"
-            : group.locked
-              ? "studio.group.locked"
-              : "studio.group.move",
+        <p className={styles.note}>
+          {t(
+            group.hidden
+              ? "studio.group.hidden"
+              : group.locked
+                ? "studio.group.locked"
+                : "studio.group.move",
+          )}
+        </p>
+        {frame && shown && (
+          <BoxFields
+            box={shown}
+            flips={group}
+            opacity={group.opacity}
+            linked={linked}
+            onLinked={onLinked}
+            // The field that changed; the others keep the frame as it is
+            onBox={(box) => {
+              const to = {
+                x: frame.x + box.x - shown.x,
+                y: frame.y + box.y - shown.y,
+                width: box.width === shown.width ? frame.width : box.width,
+                height: box.height === shown.height ? frame.height : box.height,
+                rotation: box.rotation,
+              };
+              const last = run.current;
+              const from = last && near(last.asked, frame) ? last.from : frame;
+              run.current = { from, asked: to };
+              onFrame(from, to);
+            }}
+            onFlip={onFlip}
+            onAlign={onAlign}
+            onOpacity={(opacity) => onChange({ ...group, opacity })}
+          />
         )}
-      </p>
-      {frame && shown && (
-        <BoxFields
-          box={shown}
-          flips={group}
-          opacity={group.opacity}
-          linked={linked}
-          onLinked={onLinked}
-          // The field that changed; the others keep the frame as it is
-          onBox={(box) => {
-            const to = {
-              x: frame.x + box.x - shown.x,
-              y: frame.y + box.y - shown.y,
-              width: box.width === shown.width ? frame.width : box.width,
-              height: box.height === shown.height ? frame.height : box.height,
-              rotation: box.rotation,
-            };
-            const last = run.current;
-            const from = last && near(last.asked, frame) ? last.from : frame;
-            run.current = { from, asked: to };
-            onFrame(from, to);
-          }}
-          onFlip={onFlip}
-          onAlign={onAlign}
-          onOpacity={(opacity) => onChange({ ...group, opacity })}
-        />
-      )}
-    </div>
+      </div>
+    </>
   );
 }

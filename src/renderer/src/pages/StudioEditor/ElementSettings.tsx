@@ -38,6 +38,7 @@ import { usePlatforms } from "@/context/platforms";
 import { useVariables } from "@/hooks";
 import { useOptions, useT } from "@/ui/i18n";
 import { ReactNode, useRef } from "react";
+import { PiShootingStarThin } from "react-icons/pi";
 import { BarFields } from "./BarFields";
 import { BoxFields } from "./BoxFields";
 import { CameraFields } from "./CameraFields";
@@ -108,6 +109,9 @@ type Props = {
   // A picture's crop typed in, and cropping it on the canvas
   onCrop: (crop: StudioCrop) => void;
   onCropCanvas: () => void;
+  // Plays only this element (and its group, if that waits for an event), null
+  // while that shows nothing
+  onTest: (() => void) | null;
   // A video's frame a cut's handle moved to, held still on the canvas
   onSeek: (seconds: number) => void;
   // Plays a video's cut again on the canvas
@@ -133,6 +137,7 @@ export function ElementSettings({
   onPickMedia,
   onCrop,
   onCropCanvas,
+  onTest,
   onSeek,
   onPlay,
 }: Props) {
@@ -518,57 +523,73 @@ export function ElementSettings({
   }
 
   return (
-    <div className={styles.settings}>
-      <h3 className={styles.panel_title}>{t(KIND_NAMES[element.kind])}</h3>
-      <Field label={t("common.name")}>
-        <Input
-          maxLength={STUDIO_NAME_MAX_LENGTH}
-          placeholder={autoName}
-          value={element.label}
-          onChange={(e) => onChange({ ...element, label: e.target.value })}
+    <>
+      {/* Its Test on the title's row, as Multi has its actions */}
+      <div className={styles.panel_header}>
+        <h3 className={styles.panel_title}>{t(KIND_NAMES[element.kind])}</h3>
+        <div className={styles.panel_actions}>
+          <Btn
+            variant="icon"
+            title={t("common.test")}
+            aria-label={t("common.test")}
+            disabled={!onTest}
+            onClick={onTest ?? undefined}
+          >
+            <PiShootingStarThin size={18} />
+          </Btn>
+        </div>
+      </div>
+      <div className={styles.settings}>
+        <Field label={t("common.name")}>
+          <Input
+            maxLength={STUDIO_NAME_MAX_LENGTH}
+            placeholder={autoName}
+            value={element.label}
+            onChange={(e) => onChange({ ...element, label: e.target.value })}
+          />
+        </Field>
+        {/* Right under the name: it decides what the text's variables are */}
+        <ReactionFields
+          value={element}
+          whens={whens}
+          triggers={triggers}
+          untilEnd={untilEnd}
+          gifts={gifts}
+          emotes={emotes}
+          counters={counters}
+          onChange={onChange}
         />
-      </Field>
-      {/* Right under the name: it decides what the text's variables are */}
-      <ReactionFields
-        value={element}
-        whens={whens}
-        triggers={triggers}
-        untilEnd={untilEnd}
-        gifts={gifts}
-        emotes={emotes}
-        counters={counters}
-        onChange={onChange}
-      />
-      {own}
-      {"crop" in element && (
-        <PictureFields
-          crop={element.crop}
-          rounding={element.rounding}
-          onCropCanvas={element.kind === "viewer" ? null : onCropCanvas}
-          onCrop={onCrop}
-          onRounding={(rounding) => onChange({ ...element, rounding })}
-        />
-      )}
-      <EffectsFields element={element} onChange={onChange} />
+        {own}
+        {"crop" in element && (
+          <PictureFields
+            crop={element.crop}
+            rounding={element.rounding}
+            onCropCanvas={element.kind === "viewer" ? null : onCropCanvas}
+            onCrop={onCrop}
+            onRounding={(rounding) => onChange({ ...element, rounding })}
+          />
+        )}
+        <EffectsFields element={element} onChange={onChange} />
 
-      <BoxFields
-        box={element}
-        flips={element}
-        opacity={element.opacity}
-        linked={linked}
-        onLinked={onLinked}
-        words={words}
-        onBox={(box) => onChange({ ...element, ...box })}
-        onFlip={(key) => {
-          const next = { ...element };
-          next[key] = !element[key];
-          onChange(next);
-        }}
-        onAlign={(to) =>
-          onChange({ ...element, ...alignTo(element, canvas, to) })
-        }
-        onOpacity={(opacity) => onChange({ ...element, opacity })}
-      />
-    </div>
+        <BoxFields
+          box={element}
+          flips={element}
+          opacity={element.opacity}
+          linked={linked}
+          onLinked={onLinked}
+          words={words}
+          onBox={(box) => onChange({ ...element, ...box })}
+          onFlip={(key) => {
+            const next = { ...element };
+            next[key] = !element[key];
+            onChange(next);
+          }}
+          onAlign={(to) =>
+            onChange({ ...element, ...alignTo(element, canvas, to) })
+          }
+          onOpacity={(opacity) => onChange({ ...element, opacity })}
+        />
+      </div>
+    </>
   );
 }

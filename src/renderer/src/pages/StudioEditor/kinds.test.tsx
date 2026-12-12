@@ -210,7 +210,8 @@ describe("StudioEditor", () => {
     const reader = () =>
       page()
         .getByRole("heading", { name: "Image or video" })
-        .parentElement!.querySelector("video");
+        // The title's row, then the settings
+        .parentElement!.nextElementSibling!.querySelector("video");
     const measure = (seconds: number) => {
       const video = reader()!;
       Object.defineProperty(video, "duration", {
