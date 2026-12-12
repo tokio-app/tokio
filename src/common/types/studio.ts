@@ -101,6 +101,18 @@ export type StudioElementView = StudioElementViewBase &
         loop: boolean;
         volume: number;
       } & StudioPictureView)
+    // src is a library sound's, null for a message or no sound; its part,
+    // loop and volume as a media element's video's. speech is a message's
+    // speed and pitch, null for a library sound: its audio comes in a react.
+    | {
+        kind: "sound";
+        src: string | null;
+        start: number;
+        end: number | null;
+        loop: boolean;
+        volume: number;
+        speech: { speed: number; pitch: number } | null;
+      }
     // src is the camera's stream, null when there's none to load (the
     // editor's, with the overlay server off)
     | ({ kind: "camera"; src: string | null } & StudioPictureView)
@@ -206,13 +218,15 @@ export type StudioMessage = { view: StudioView | null };
 
 // tokio:studio:react: an element's or a group's trigger fired. The text (a
 // text's) and the picture and name (a viewer's) replace what it shows; a
-// group's has none.
+// group's has none. speech is a sound element's spoken message, its audio
+// file's bytes in base64.
 export type StudioReact = {
   // An element's id or a group's: ids are unique across both
   element: string;
   text?: string;
   picture?: string;
   name?: string;
+  speech?: string;
 };
 
 // A camera main wants the window to capture, while pages show it: its id

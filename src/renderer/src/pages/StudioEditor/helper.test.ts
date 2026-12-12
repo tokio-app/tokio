@@ -2,6 +2,7 @@ import { translate } from "@/common/i18n";
 import {
   GOAL_TRIGGER,
   StudioElement,
+  StudioElementOf,
   StudioElementSchema,
   StudioGroup,
   StudioItem,
@@ -62,6 +63,9 @@ import {
   rulerTicks,
   whenText,
   withView,
+  withoutFile,
+  withSound,
+  messageTriggers,
   zoomStep,
 } from "./helper";
 
@@ -83,6 +87,13 @@ const element = <K extends StudioElement["kind"]>(
     ...newStudioElement(kind, "portrait"),
     ...patch,
   });
+
+const tts = (message: string) => ({
+  voice: { engine: "edge", name: "Aria", lang: "en-US" },
+  message,
+  speed: 1,
+  pitch: 1,
+});
 
 describe("elementName", () => {
   it("names an element by what it shows", () => {
@@ -119,6 +130,106 @@ describe("elementName", () => {
     );
     expect(elementName(element("viewer"), context)).toBe("Viewer's picture");
     expect(elementName(element("overlay"), context)).toBe("Overlay");
+    expect(elementName(element("sound"), context)).toBe("Sound");
+  });
+
+  it("names a sound by its message, else its sound", () => {
+    const sound = { name: "Boom", file: "boom.mp3", start: 0, end: null };
+    expect(elementName(element("sound", { sound }), context)).toBe("Boom");
+    expect(
+      elementName(
+        element("sound", { sound, tts: tts(" Hi {username}") }),
+        context,
+      ),
+    ).toBe("Hi {username}");
+  });
+});
+
+describe("sound elements", () => {
+  const boom = { name: "Boom", file: "boom.mp3" };
+  const sounding = (patch: Partial<StudioElementOf<"sound">> = {}) => {
+    const made = element("sound", patch);
+    if (made.kind !== "sound") throw new Error("Not a sound");
+    return made;
+  };
+
+  it("keeps a sound's cut for its own file, plays another whole, and drops the message", () => {
+    const cut = sounding({
+      sound: { ...boom, start: 1, end: 2 },
+      when: "always",
+    });
+    expect(
+      withSound(cut, { sound: { ...boom, name: "Big boom" }, tts: null }),
+    ).toMatchObject({
+      sound: { name: "Big boom", file: "boom.mp3", start: 1, end: 2 },
+      when: "always",
+    });
+    expect(
+      withSound(cut, {
+        sound: { name: "Bell", file: "bell.mp3" },
+        tts: null,
+      }).sound,
+    ).toEqual({ name: "Bell", file: "bell.mp3", start: 0, end: null });
+    expect(
+      withSound(sounding({ tts: tts("Hi") }), {
+        sound: boom,
+        tts: null,
+      }).tts,
+    ).toBeNull();
+  });
+
+  it("plays a message on its own event, never on a goal", () => {
+    const goal = StudioTriggerSchema.parse({ type: GOAL_TRIGGER });
+    const gift = TriggerSchema.parse({ type: TOKIO_EVENTS.GIFT, gifts: [] });
+    const said = withSound(
+      sounding({
+        when: "always",
+        sound: { ...boom, start: 0, end: null },
+        trigger: goal,
+        also_triggers: [gift, goal],
+      }),
+      { sound: null, tts: tts("Thanks") },
+    );
+    expect(said).toMatchObject({
+      when: "event",
+      sound: null,
+      tts: tts("Thanks"),
+      trigger: gift,
+      also_triggers: [],
+    });
+
+    // With only goals, a Follow
+    expect(
+      messageTriggers({ trigger: goal, also_triggers: [] }).map((r) => r.type),
+    ).toEqual([TOKIO_EVENTS.FOLLOW]);
+  });
+
+  it("takes a deleted sound off the elements that play it, keeping a message", () => {
+    const sound = { ...boom, start: 0, end: null };
+    const plays = element("sound", { sound });
+    const says = element("sound", { sound, tts: tts("Hi") });
+    const other = element("sound", {
+      sound: { ...sound, file: "bell.mp3" },
+    });
+    const media = element("media", { file: "boom.mp3", name: "Boom" });
+    const items: StudioItem[] = [
+      plays,
+      { ...newStudioGroup("G"), elements: [says, other, media] },
+    ];
+
+    const swept = withoutFile(items, "sound", "boom.mp3");
+    expect(swept[0]).toMatchObject({ sound: null });
+    expect(swept[1]).toMatchObject({
+      elements: [
+        { sound: null, tts: tts("Hi") },
+        { sound: { file: "bell.mp3" } },
+        { file: "boom.mp3" },
+      ],
+    });
+    expect(withoutFile(items, "sound", "gone.mp3")).toBe(items);
+    expect(withoutFile(items, "media", "boom.mp3")[1]).toMatchObject({
+      elements: [{ sound }, {}, { file: "", name: "" }],
+    });
   });
 });
 
@@ -874,6 +985,7 @@ describe("the canvas's geometry", () => {
     gifts: [],
     served: () => true,
     mediaURL: (file: string) => file,
+    soundURL: (file: string) => file,
     embedPath: () => "",
     camera: () => null,
     text: () => "",

@@ -1,6 +1,6 @@
 import { TimerSettingsSchema } from "@/common/schemas";
 import { TOKIO_EVENTS, TokioEventMap } from "@/common/types";
-import { TIMER_PATH } from "@/common/util";
+import { alertSoundPath, TIMER_PATH } from "@/common/util";
 import { settle } from "@/helper/quit";
 import Logger from "@/logger";
 import { JSDOM } from "jsdom";
@@ -463,6 +463,10 @@ describe("ServerService", () => {
       await mkdir(media);
       await writeFile(join(media, "a.webm"), "0123456789");
       server.mount("alerts/media", media);
+      const sounds = join(dir, "sounds");
+      await mkdir(sounds);
+      await writeFile(join(sounds, "boom.mp3"), "abcdefghij");
+      server.mount("alerts/sounds", sounds);
       await server.start();
     });
 
@@ -490,6 +494,15 @@ describe("ServerService", () => {
 
       expect(res.status).toBe(206);
       expect(await res.text()).toBe("234");
+    });
+
+    it("serves the sounds Overlay Studio plays in parts, so cuts can seek", async () => {
+      const res = await fetch(url(alertSoundPath("boom.mp3")), {
+        headers: { Range: "bytes=2-4" },
+      });
+
+      expect(res.status).toBe(206);
+      expect(await res.text()).toBe("cde");
     });
 
     // Alert abc's page
@@ -985,6 +998,16 @@ describe("ServerService", () => {
 
       expect(await message).toEqual({ hello: "a" });
       expect(onB).not.toHaveBeenCalled();
+    });
+
+    it("tells whether an overlay is connected with the id", async () => {
+      expect(server.hasClient("a")).toBe(false);
+      const a = await connect("a");
+      expect(server.hasClient("a")).toBe(true);
+      expect(server.hasClient("b")).toBe(false);
+
+      a.close();
+      await vi.waitFor(() => expect(server.hasClient("a")).toBe(false));
     });
 
     it("sends to every overlay, whatever its id", async () => {

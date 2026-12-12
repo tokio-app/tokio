@@ -1,5 +1,6 @@
 import {
   CatalogOverlay,
+  GOAL_TRIGGER,
   mergeOverlayConfig,
   OverlayConfig,
   StudioOverlay,
@@ -376,6 +377,10 @@ describe("overlays MCP tools", () => {
       ];
       const store = {
         getStudio: () => held,
+        getSounds: () => [
+          { name: "Boom", file: "boom.mp3" },
+          { name: "Tada", file: "tada.mp3" },
+        ],
         getLiveStats: () => ({ likes: 0, viewers: 0, views: 0 }),
         getProfileData: async (): Promise<{ platforms: Platform[] } | null> =>
           null,
@@ -704,6 +709,14 @@ describe("overlays MCP tools", () => {
             },
             { ...text, id: "loop", when: "loop" },
             { ...text, id: "gone", when: "event", hidden: true },
+            {
+              ...text,
+              kind: "sound",
+              id: "boom",
+              when: "always",
+              sound: { file: "boom.mp3", name: "Boom" },
+            },
+            { ...text, kind: "sound", id: "mute", when: "event" },
           ],
         });
         return s;
@@ -735,6 +748,14 @@ describe("overlays MCP tools", () => {
           expect(res.isError).toBe(true);
           expect(studioTest).not.toHaveBeenCalled();
         }
+      });
+
+      it("plays a sound whatever its when, once it has something to play", async () => {
+        const { res, studioTest } = await testOne("boom");
+
+        expect(res.isError).toBe(false);
+        expect(studioTest.mock.calls[0][3]).toBe("boom");
+        expect((await testOne("mute")).res.isError).toBe(true);
       });
 
       it("refuses an argument it doesn't know", async () => {
@@ -971,6 +992,147 @@ describe("overlays MCP tools", () => {
         expect(store.saveStudioOverlay).not.toHaveBeenCalled();
         expect(idsOf(held[0])).toEqual(["g", "a", "b", "t1"]);
       });
+
+      describe("sound elements", () => {
+        const voice = { engine: "edge", name: "Aria", lang: "en-US" };
+        const soundOf = (held: StudioOverlay[]) =>
+          held[0].items.find((i) => i.id === "s");
+
+        it("adds one from the sound library, named from it, on an event", async () => {
+          const { h, held } = seeded();
+
+          const res = await edit(h, [
+            {
+              op: "add",
+              item: { kind: "sound", id: "s", sound: { file: "boom.mp3" } },
+            },
+          ]);
+
+          expect(res.isError).toBe(false);
+          expect(soundOf(held)).toMatchObject({
+            kind: "sound",
+            when: "event",
+            sound: { name: "Boom", file: "boom.mp3", start: 0, end: null },
+          });
+        });
+
+        it("refuses a sound that isn't in the library", async () => {
+          const { h, store } = seeded();
+
+          const res = await edit(h, [
+            {
+              op: "add",
+              item: { kind: "sound", sound: { file: "nope.mp3" } },
+            },
+          ]);
+
+          expect(res.isError).toBe(true);
+          expect(res.text).toContain("isn't in the sound library");
+          expect(store.saveStudioOverlay).not.toHaveBeenCalled();
+        });
+
+        it("refuses a sound that moves, and a message off its event or on a goal", async () => {
+          const tts = { voice, message: "Hi", speed: 1, pitch: 1 };
+          const goal = { type: GOAL_TRIGGER, number: "likes", goal: 10 };
+          for (const item of [
+            { kind: "sound", when: "animate" },
+            { kind: "sound", when: "loop" },
+            { kind: "sound", when: "always", tts },
+            { kind: "sound", tts, trigger: goal },
+            { kind: "sound", tts, also_triggers: [goal] },
+          ]) {
+            const { h, store } = seeded();
+
+            const res = await edit(h, [{ op: "add", item }]);
+
+            expect(res.isError).toBe(true);
+            expect(store.saveStudioOverlay).not.toHaveBeenCalled();
+          }
+          // Nor can a change make one
+          const { h } = seeded();
+          await edit(h, [{ op: "add", item: { kind: "sound", id: "s" } }]);
+          const res = await edit(h, [
+            { op: "change", id: "s", set: { trigger: goal, tts } },
+          ]);
+          expect(res.text).toContain(`not ${GOAL_TRIGGER}`);
+        });
+
+        it("starts another file uncut, and keeps the cut for the same one", async () => {
+          const { h, held } = seeded();
+          await edit(h, [
+            {
+              op: "add",
+              item: {
+                kind: "sound",
+                id: "s",
+                sound: { file: "boom.mp3", start: 1, end: 2 },
+              },
+            },
+          ]);
+
+          await edit(h, [
+            { op: "change", id: "s", set: { sound: { end: 3 } } },
+          ]);
+          expect(soundOf(held)).toMatchObject({
+            sound: { file: "boom.mp3", start: 1, end: 3 },
+          });
+
+          await edit(h, [
+            { op: "change", id: "s", set: { sound: { file: "tada.mp3" } } },
+          ]);
+          expect(soundOf(held)).toMatchObject({
+            sound: { name: "Tada", file: "tada.mp3", start: 0, end: null },
+          });
+        });
+
+        it("replaces a message's voice whole", async () => {
+          const { h, held } = seeded();
+          const tts = {
+            voice: { ...voice, engine: "elevenlabs", id: "v1" },
+            message: "Hi {username}",
+            speed: 1,
+            pitch: 1,
+          };
+          await edit(h, [{ op: "add", item: { kind: "sound", id: "s", tts } }]);
+
+          await edit(h, [{ op: "change", id: "s", set: { tts: { voice } } }]);
+
+          expect(soundOf(held)).toMatchObject({
+            tts: { voice: { ...voice, id: "" }, message: "Hi {username}" },
+          });
+        });
+      });
+    });
+
+    it("names a saved sound element's sound from the library, and refuses one it lacks", async () => {
+      const { h, held } = setup();
+      const { call } = await mcpClient(h.handler);
+      const sound = (file: string) => ({
+        kind: "sound",
+        id: "s",
+        x: 0,
+        y: 0,
+        width: 160,
+        height: 160,
+        sound: { file },
+      });
+
+      const saved = await call("save_item", {
+        kind: "studio_overlay",
+        id: ID,
+        changes: { items: [sound("tada.mp3")] },
+      });
+      const refused = await call("save_item", {
+        kind: "studio_overlay",
+        id: ID,
+        changes: { items: [sound("nope.mp3")] },
+      });
+
+      expect(saved.isError).toBe(false);
+      expect(held[0].items[0]).toMatchObject({
+        sound: { name: "Tada", file: "tada.mp3", start: 0, end: null },
+      });
+      expect(refused.isError).toBe(true);
     });
 
     it("duplicates with get and save_item", async () => {

@@ -516,20 +516,32 @@ export class StoreManagerService extends Service {
   }
 
   /**
-   * Takes a deleted media file off every studio element that shows it, in a
-   * group or on its own; the elements stay, empty. Saves nothing when none
-   * has it.
+   * Takes a deleted library file off every studio element that plays it, in
+   * a group or on its own: a media element's file, or a sound element's
+   * sound, which keeps its message. The elements stay, empty. Saves nothing
+   * when none has it.
    */
-  public async removeFromStudio(file: string): Promise<boolean> {
+  public async removeFromStudio(
+    field: "sound" | "media",
+    file: string,
+  ): Promise<boolean> {
     this._ensureInitialized();
     const { settings } = this._storeData!;
-    const has = (element: StudioElement) =>
-      element.kind === "media" && element.file === file;
+    const clear = (element: StudioElement): StudioElement => {
+      if (field === "media" && element.kind === "media") {
+        return element.file === file
+          ? { ...element, file: "", name: "" }
+          : element;
+      }
+      if (field === "sound" && element.kind === "sound") {
+        return element.sound?.file === file
+          ? { ...element, sound: null }
+          : element;
+      }
+      return element;
+    };
+    const has = (element: StudioElement) => clear(element) !== element;
     if (!settings.studio.some((o) => studioElements(o).some(has))) return true;
-    const clear = (element: StudioElement): StudioElement =>
-      element.kind === "media" && element.file === file
-        ? { ...element, file: "", name: "" }
-        : element;
     settings.studio = settings.studio.map((o) => ({
       ...o,
       items: o.items.map((item) =>

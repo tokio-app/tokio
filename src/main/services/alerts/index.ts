@@ -332,16 +332,18 @@ export class AlertsService extends Service {
   /**
    * Speaks a TTS alert's message, filled with the live event's values. The
    * TTS settings' banned words and replacements apply: skipped is set when
-   * there's nothing to say.
+   * there's nothing to say. `live` (Overlay Studio's messages) speaks as a
+   * live alert does: not logged here, and failed at once by a paused engine.
    */
   public async speak(
     tts: AlertTts,
     payload: TokioEventMap[AppEvents],
     settings: Profile["tts"],
+    { live = false }: { live?: boolean } = {},
   ): Promise<ServiceResult<Uint8Array> & { skipped?: boolean }> {
     const text = this._message(tts, payload, settings);
     if (text === null) return { success: false, skipped: true };
-    return this._generate(tts, text);
+    return this._generate(tts, text, !live);
   }
 
   /**

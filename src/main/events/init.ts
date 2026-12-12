@@ -28,6 +28,7 @@ import {
   compareVersions,
   formatError,
   STUDIO_SOCKET_PREFIX,
+  studioSocketId,
   GAMES_PATH,
   MINECRAFT_PICTURES_PATH,
   MINECRAFT_PORT,
@@ -51,6 +52,8 @@ import {
   usesTikTok,
 } from "@/helper/gifts";
 import { language, onLanguage, setLanguage, t } from "@/helper/i18n";
+import { isBlocked } from "@/helper/permissions";
+import { eventUser } from "@/helper/triggers";
 import {
   liveNumbers,
   sendStudioOverlay,
@@ -1057,8 +1060,43 @@ const registerStudio = (handler: AppHandlerVariables) => {
     liveService: live,
     historyService: history,
     ratesService: rates,
+    alertsService: alerts,
+    pathManagerService: paths,
     notifier,
   } = handler;
+
+  // Sound elements' messages, spoken as a live alert's: a viewer on the TTS
+  // block list, or banned words, make none. Only while a page of the
+  // overlay is connected, so a paid engine isn't billed for nothing.
+  studio.setSpeaker(
+    async (tts, values) => {
+      const profile = await store.getProfileData();
+      if (!profile || isBlocked(profile.tts.permissions, eventUser(values))) {
+        return { success: false, skipped: true };
+      }
+      return alerts.speak(tts, values, profile.tts, { live: true });
+    },
+    (id) => server.hasClient(studioSocketId(id)),
+  );
+  // Logged only when the notice goes out, as a spoken alert's failure is
+  studio.onSpeechError((id, element, error) => {
+    const overlay = store.getStudio().find((o) => o.id === id);
+    if (
+      notifier.warn(
+        "overlays",
+        FEEDBACK_CODES.STUDIO_FAILED,
+        t("main.init.studioSpeechFailed", {
+          name: overlay?.name || t("studio.untitled"),
+        }),
+        { key: `studio:speech:${id}:${element}`, windowMs: REPEAT_NOTICE_MS },
+      )
+    ) {
+      Logger.error(
+        `<Studio> Unable to speak sound ${element} of overlay ${id} -- ${error}`,
+        paths.files.logs.overlays,
+      );
+    }
+  });
 
   // Busy lives change them many times a second; the views are made when the
   // push goes, so they're never old ones. The goals reached react first.
@@ -1421,6 +1459,8 @@ const startApp = async (handler: AppHandlerVariables) => {
       alertsService.setServer(serverService);
       // Not an overlay: the alerts' images and videos, for their overlay pages
       serverService.mount(`${ALERTS_PATH}/media`, folders.mediaFolder);
+      // Overlay Studio's sound elements play them
+      serverService.mount(`${ALERTS_PATH}/sounds`, folders.soundsFolder);
       gamesService.setPicturesFolder(folders.minecraftFolder);
       // The games overlay's pictures
       serverService.mount(MINECRAFT_PICTURES_PATH, folders.minecraftFolder);

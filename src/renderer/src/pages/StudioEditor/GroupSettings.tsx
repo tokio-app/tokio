@@ -103,7 +103,6 @@ export function GroupSettings({
           value={group}
           whens={whens}
           triggers={triggers}
-          untilEnd={false}
           gifts={gifts}
           emotes={emotes}
           counters={counters}

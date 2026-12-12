@@ -1,6 +1,11 @@
 import { Alert, AlertSound, MEDIA_DURATION, MediaFile } from "@/common/schemas";
 import { APP_EVENTS_RESPONSE } from "@/common/types";
-import { createAlert, defaultProfile, newRowTrigger } from "@/common/util";
+import {
+  createAlert,
+  defaultProfile,
+  newRowTrigger,
+  triggersOf,
+} from "@/common/util";
 import { Btn, MediaPicker, Page, SoundPicker } from "@/components";
 import {
   useAlertTest,
@@ -229,7 +234,10 @@ export function Alerts() {
       {/* Over the editor */}
       {pickerAlert && (
         <SoundPicker
-          alert={pickerAlert}
+          id={pickerAlert.id}
+          sound={pickerAlert.sound}
+          tts={pickerAlert.tts}
+          triggers={triggersOf(pickerAlert)}
           ttsDefaults={ttsDefaults}
           testing={test.testing}
           lengths={test.lengths}

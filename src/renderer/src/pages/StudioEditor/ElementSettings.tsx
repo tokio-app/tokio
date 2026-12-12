@@ -9,6 +9,7 @@ import {
   StudioCrop,
   StudioElement,
   StudioTrigger,
+  StudioWhen,
   GOAL_TRIGGER,
   Trigger,
 } from "@/common/schemas";
@@ -32,10 +33,12 @@ import {
   RadioGroup,
   Select,
   SelectOption,
+  TestState,
   VariableList,
 } from "@/components";
 import { usePlatforms } from "@/context/platforms";
 import { useVariables } from "@/hooks";
+import { AlertTestRequest } from "@/hooks/useAlertTest";
 import { useOptions, useT } from "@/ui/i18n";
 import { ReactNode, useRef } from "react";
 import { PiShootingStarThin } from "react-icons/pi";
@@ -57,6 +60,7 @@ import { ListFields } from "./ListFields";
 import { PictureFields } from "./PictureFields";
 import { ReactionFields, STUDIO_TRIGGERS, WHENS } from "./ReactionFields";
 import { ShapeFields } from "./ShapeFields";
+import { SoundFields } from "./SoundFields";
 import styles from "./studioeditor.module.css";
 import { VideoFields } from "./VideoFields";
 
@@ -78,6 +82,12 @@ const NO_VIEWER: StudioTrigger["type"][] = [
   TOKIO_EVENTS.ENVELOPE,
   TOKIO_EVENTS.SUPER_FAN_BOX,
   TOKIO_EVENTS.MUSIC_CHANGE,
+];
+
+// What a sound element offers, worded for a sound
+const SOUND_WHENS: { value: StudioWhen; label: MessageKey }[] = [
+  { value: "always", label: "studio.when.soundAlways" },
+  { value: "event", label: "studio.when.soundEvent" },
 ];
 
 const ALIGNS: { value: StudioAlign; label: MessageKey }[] = [
@@ -116,6 +126,11 @@ type Props = {
   onSeek: (seconds: number) => void;
   // Plays a video's cut again on the canvas
   onPlay: () => void;
+  // Opens the sound picker for a sound element
+  onPickSound: () => void;
+  // A sound's preview loading or playing, and what plays or stops one
+  previewing: TestState;
+  onPreview: (req: AlertTestRequest) => void;
 };
 
 /**
@@ -140,11 +155,15 @@ export function ElementSettings({
   onTest,
   onSeek,
   onPlay,
+  onPickSound,
+  previewing,
+  onPreview,
 }: Props) {
   const t = useT();
   const textRef = useRef<HTMLInputElement>(null);
   const aligns = useOptions(ALIGNS);
   const allWhens = useOptions(WHENS);
+  const soundWhens = useOptions(SOUND_WHENS);
   const allTriggers = useOptions(STUDIO_TRIGGERS);
   const giftPictures = useOptions(GIFT_PICTURES);
   const emotePictures = useOptions(EMOTE_PICTURES);
@@ -155,18 +174,25 @@ export function ElementSettings({
       : element.kind === "emote" && element.emote === null
         ? EMOTE_TRIGGER
         : null;
+  // A message says what an event brings, which a goal doesn't
+  const message = element.kind === "sound" && !!element.tts;
   // A viewer's picture needs the viewer an event brings
   const triggers =
     element.kind === "viewer"
       ? allTriggers.filter((o) => !NO_VIEWER.includes(o.value))
       : sends
         ? allTriggers.filter((o) => o.value === sends)
-        : allTriggers;
-  // Both need an event: they show what it brings
+        : message
+          ? allTriggers.filter((o) => o.value !== GOAL_TRIGGER)
+          : allTriggers;
+  // Both need an event: they show what it brings. A sound plays while it
+  // shows or on its event, a message only on its event.
   const whens =
     element.kind === "viewer" || sends
       ? allWhens.filter((w) => reactsToEvents({ when: w.value }))
-      : allWhens;
+      : element.kind === "sound"
+        ? soundWhens.filter((w) => w.value === "event" || !message)
+        : allWhens;
   // What the event sends shows: on that event alone, never always or in a
   // loop
   const onSent = <E extends StudioElement>(
@@ -182,8 +208,15 @@ export function ElementSettings({
     element.kind === "media" &&
     !!element.file &&
     mediaKind(element.file) === "video";
-  // On an event, a video without loop stays until it ends, not for seconds
-  const untilEnd = video && element.kind === "media" && !element.loop;
+  // On an event, a video without loop stays until it ends, not for seconds,
+  // and so does a sound but a looped library one
+  const untilEnd: MessageKey | undefined =
+    video && element.kind === "media" && !element.loop
+      ? "studio.fields.untilEnd"
+      : element.kind === "sound" &&
+          !(element.sound && !element.tts && element.loop)
+        ? "studio.fields.untilSoundEnds"
+        : undefined;
 
   const platforms = usePlatforms();
   const eventVariables = useVariables(studioEventVariables(element, platforms));
@@ -350,6 +383,17 @@ export function ElementSettings({
             />
           )}
         </>
+      );
+      break;
+    case "sound":
+      own = (
+        <SoundFields
+          element={element}
+          onChange={onChange}
+          onPick={onPickSound}
+          testing={previewing}
+          onTest={onPreview}
+        />
       );
       break;
     case "camera":
@@ -554,6 +598,8 @@ export function ElementSettings({
           whens={whens}
           triggers={triggers}
           untilEnd={untilEnd}
+          // A sound shows nothing on stream to come in or leave
+          moves={element.kind !== "sound"}
           gifts={gifts}
           emotes={emotes}
           counters={counters}
@@ -569,26 +615,31 @@ export function ElementSettings({
             onRounding={(rounding) => onChange({ ...element, rounding })}
           />
         )}
-        <EffectsFields element={element} onChange={onChange} />
+        {/* A sound's box is only the editor's, which the canvas moves */}
+        {element.kind !== "sound" && (
+          <>
+            <EffectsFields element={element} onChange={onChange} />
 
-        <BoxFields
-          box={element}
-          flips={element}
-          opacity={element.opacity}
-          linked={linked}
-          onLinked={onLinked}
-          words={words}
-          onBox={(box) => onChange({ ...element, ...box })}
-          onFlip={(key) => {
-            const next = { ...element };
-            next[key] = !element[key];
-            onChange(next);
-          }}
-          onAlign={(to) =>
-            onChange({ ...element, ...alignTo(element, canvas, to) })
-          }
-          onOpacity={(opacity) => onChange({ ...element, opacity })}
-        />
+            <BoxFields
+              box={element}
+              flips={element}
+              opacity={element.opacity}
+              linked={linked}
+              onLinked={onLinked}
+              words={words}
+              onBox={(box) => onChange({ ...element, ...box })}
+              onFlip={(key) => {
+                const next = { ...element };
+                next[key] = !element[key];
+                onChange(next);
+              }}
+              onAlign={(to) =>
+                onChange({ ...element, ...alignTo(element, canvas, to) })
+              }
+              onOpacity={(opacity) => onChange({ ...element, opacity })}
+            />
+          </>
+        )}
       </div>
     </>
   );

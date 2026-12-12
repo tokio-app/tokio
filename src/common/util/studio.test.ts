@@ -38,6 +38,7 @@ import {
   StudioViewDeps,
   testable,
   testedItems,
+  testPlays,
   usesNumbers,
 } from "./studio";
 import { formatStat } from "./format";
@@ -210,6 +211,7 @@ describe("studioView", () => {
     ],
     served: (id) => id === "gift-jar",
     mediaURL: (file, id) => `/alerts/media/${file}?${id}`,
+    soundURL: (file, id) => `/alerts/sounds/${file}?${id}`,
     embedPath: (source) => `/${source.type}/`,
     camera: (e) => `/camera/${e.camera?.label ?? "default"}/${e.quality}`,
     text: (l) => l.text.toUpperCase(),
@@ -287,6 +289,42 @@ describe("studioView", () => {
     expect(layers[5]).toMatchObject({ src: null });
     expect(layers[6]).toMatchObject({ src: "https://e/1.webp" });
     expect(layers[7]).toMatchObject({ src: "", name: "Sora", when: "event" });
+  });
+
+  it("plays a sound's cut part from its URL, or a message, which wins, with its speed and pitch", () => {
+    const voice = { engine: "edge", name: "Aria", lang: "en-US" };
+    const sound = { name: "Boom", file: "boom.mp3", start: 1, end: 3 };
+    const {
+      layers: [{ elements }],
+    } = studioView(
+      overlay([
+        element("boom", { kind: "sound", sound, loop: true, volume: 40 }),
+        element("say", {
+          kind: "sound",
+          sound,
+          tts: { voice, message: "Hi {username}", speed: 1.5, pitch: 0.8 },
+        }),
+        element("none", { kind: "sound" }),
+      ]),
+      deps(),
+    );
+
+    expect(elements).toEqual([
+      expect.objectContaining({
+        kind: "sound",
+        src: "/alerts/sounds/boom.mp3?boom",
+        start: 1,
+        end: 3,
+        loop: true,
+        volume: 40,
+        speech: null,
+      }),
+      expect.objectContaining({
+        src: null,
+        speech: { speed: 1.5, pitch: 0.8 },
+      }),
+      expect.objectContaining({ src: null, start: 0, end: null, speech: null }),
+    ]);
   });
 
   it("fills a goal bar as far as its deps say, from 0 to full", () => {
@@ -604,6 +642,18 @@ describe("newStudioElement", () => {
     });
     expect(newStudioElement("shape", "landscape").when).toBe("always");
   });
+
+  it("makes a sound play on an event, a small box with nothing picked", () => {
+    expect(newStudioElement("sound", "portrait")).toMatchObject({
+      kind: "sound",
+      when: "event",
+      trigger: { type: TOKIO_EVENTS.FOLLOW },
+      width: 160,
+      height: 160,
+      sound: null,
+      tts: null,
+    });
+  });
 });
 
 describe("sentPicture", () => {
@@ -904,5 +954,40 @@ describe("testedItems and testable", () => {
     expect(
       testable({ ...g, when: "always", elements: [{ ...a, hidden: true }] }),
     ).toBe(false);
+  });
+
+  it("is on for a shown sound with something to play, whatever its When", () => {
+    const sound = { file: "boom.mp3", name: "Boom" };
+    const tts = {
+      voice: { engine: "edge", name: "Aria", lang: "en-US" },
+      message: "Hi",
+      speed: 1,
+      pitch: 1,
+    };
+    const boom = element("s", { kind: "sound", sound, when: "always" });
+
+    expect(testable(boom)).toBe(true);
+    expect(testable({ ...boom, when: "event" })).toBe(true);
+    expect(testable(element("m", { kind: "sound", tts, when: "event" }))).toBe(
+      true,
+    );
+    // Nothing to play, hidden, or a message with no event to fill it
+    expect(testable(element("n", { kind: "sound", when: "event" }))).toBe(
+      false,
+    );
+    expect(testable({ ...boom, hidden: true })).toBe(false);
+    expect(testable(element("m", { kind: "sound", tts, when: "always" }))).toBe(
+      false,
+    );
+  });
+
+  it("plays what reacts, and a sound on its own Test whatever its When", () => {
+    const boom = element("s", { kind: "sound", when: "always" });
+    const shape = element("c", { kind: "shape", when: "always" });
+
+    expect(testPlays(boom)).toBe(false);
+    expect(testPlays(boom, "s")).toBe(true);
+    expect(testPlays(shape, "c")).toBe(false);
+    expect(testPlays({ ...shape, when: "event" })).toBe(true);
   });
 });

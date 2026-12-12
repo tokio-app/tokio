@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { PLATFORMS, TOKIO_EVENTS } from "../types/connector";
 import {
+  AlertClipSchema,
+  AlertTtsSchema,
   CUT,
   GAMES_OVERLAY_MAX_COLUMNS,
   isRecord,
@@ -20,6 +22,7 @@ export const STUDIO_SIZES = {
 export const STUDIO_KINDS = [
   "text",
   "media",
+  "sound",
   "camera",
   "gift",
   "emote",
@@ -145,11 +148,13 @@ export const STUDIO_MAX_LIST_GAP = 200;
 // elements showing one camera share the larger one's
 export const STUDIO_CAMERA_QUALITIES = ["720p", "1080p"] as const;
 
-// A media library file's basename, "" for none: never a path
-const LibraryFileSchema = z
+// A library file's basename: never a path
+const BasenameSchema = z
   .string()
-  .refine((file) => !/[/\\]/.test(file) && !file.includes(".."))
-  .default("");
+  .refine((file) => !/[/\\]/.test(file) && !file.includes(".."));
+
+// A media library file's basename, "" for none
+const LibraryFileSchema = BasenameSchema.default("");
 
 // A counter's or a LIVE number's name, as a text writes it in braces: word
 // characters only, so a counter is never refused while its name is typed
@@ -428,6 +433,24 @@ export const StudioElementSchema = z.discriminatedUnion("kind", [
     pictures: z.boolean().default(true),
     // Between rows, in px of the canvas
     gap: z.number().min(0).max(STUDIO_MAX_LIST_GAP).default(16),
+  }),
+  // A sound from the sound library, cut as an alert's, or a message spoken
+  // in its voice (with its trigger's variables), which wins when both are
+  // set, as in alerts. It plays in the overlay at its volume; loop plays the
+  // library sound again from its cut's start.
+  z.object({
+    ...ELEMENT,
+    kind: z.literal("sound"),
+    sound: AlertClipSchema.extend({ file: BasenameSchema.min(1) })
+      .nullable()
+      .default(null),
+    tts: AlertTtsSchema.extend({
+      message: z.string().max(STUDIO_TEXT_MAX_LENGTH),
+    })
+      .nullable()
+      .default(null),
+    loop: z.boolean().default(false),
+    volume: z.number().min(0).max(100).default(100),
   }),
   // An installed overlay, an alert's overlay, the countdown timer or the
   // games overlay, framed at its own path

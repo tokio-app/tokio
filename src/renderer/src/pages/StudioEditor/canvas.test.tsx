@@ -604,6 +604,47 @@ describe("StudioEditor", () => {
       });
     });
 
+    it("takes a deleted sound off its element, its history and the clipboard, keeping a message", async () => {
+      const voice = { engine: "edge", name: "Aria", lang: "en-US" };
+      const tts = { voice, message: "Hi", speed: 1, pitch: 1 };
+      const sound = { name: "Boom", file: "boom.mp3", start: 0, end: null };
+      const plays = elementOf("sound", { label: "Beep", sound, x: 100 });
+      const says = elementOf("sound", { label: "Say", sound, tts });
+      const { user } = await open(holding(plays, says));
+      await user.click(row(/^Beep/));
+      key("c");
+      canvas().focus();
+      await user.keyboard("{ArrowRight}");
+      await waitFor(() =>
+        expect(lastSave()?.items[0]).toMatchObject({ x: 101 }),
+      );
+      await studio(lastSave()!);
+
+      await send(APP_EVENTS_RESPONSE.ALERT_FILE_REMOVED, {
+        field: "sound",
+        file: "boom.mp3",
+      });
+      await waitFor(() =>
+        expect(lastSave()?.items).toMatchObject([
+          { sound: null },
+          { sound: null, tts },
+        ]),
+      );
+      await studio(lastSave()!);
+
+      await user.click(undo());
+      await waitFor(() =>
+        expect(lastSave()?.items[0]).toMatchObject({ x: 100, sound: null }),
+      );
+      await studio(lastSave()!);
+      key("v");
+      await waitFor(() => expect(lastSave()?.items).toHaveLength(3));
+      expect(lastSave()?.items[2]).toMatchObject({
+        kind: "sound",
+        sound: null,
+      });
+    });
+
     it("leaves copy, cut and paste to a field", async () => {
       const { user } = await open(holding(elementOf("shape")));
       await user.click(row(/^Rectangle/));

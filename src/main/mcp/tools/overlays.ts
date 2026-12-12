@@ -3,6 +3,7 @@ import {
   GOAL_TRIGGER,
   isRecord,
   localizeOverlayConfig,
+  type MediaFile,
   OverlayConfigSchema,
   type StudioElement,
   StudioElementSchema,
@@ -301,13 +302,13 @@ export const kinds: Kinds = {
     notes: [
       "Overlay Studio's overlays, shared by every profile. Each is one browser source at its url, a canvas of 1080x1920 px (portrait) or 1920x1080 (landscape); x, y, width and height are px of it from the top left.",
       "items go back to front (the first is the back): groups (kind group, with elements back to front) and elements on their own. Groups don't hold groups. Every id in the overlay, groups' and elements' both, must be unique: pick short new ones. save_item replaces items whole, so send the full list.",
-      "Element kinds: text, media (file: a basename from list media), camera, gift (gift id or null for the one sent), emote, shape, viewer (the viewer who set it off), bar (a goal bar: fills as number, a LIVE number but uptime or a counter's name, comes to goal), list (rows of its source: gifters, this LIVE's top gifters on its platform, tiktok by default, twitch, youtube or kick, ranked in that platform's currency (coins, Bits, US dollars or Kicks) and only those who sent some; giftsubs, who gifted the most subs on its platform, twitch, youtube or kick; or its newest followers, gifts or chat), overlay (source: an installed overlay's id, an alert's id, the timer or the games overlay).",
+      "Element kinds: text, media (file: a basename from list media), sound (plays in the overlay at volume 0 to 100: sound { file from list sounds, start and end seconds, end null for its end }, again from its start with loop; or tts { voice, message, speed, pitch } spoken on its own event trigger (never a goal), its variables filled, which wins over sound; a voice sent replaces the whole voice; when only always, which plays it while shown, in a group when the group shows, or event, on its trigger), camera, gift (gift id or null for the one sent), emote, shape, viewer (the viewer who set it off), bar (a goal bar: fills as number, a LIVE number but uptime or a counter's name, comes to goal), list (rows of its source: gifters, this LIVE's top gifters on its platform, tiktok by default, twitch, youtube or kick, ranked in that platform's currency (coins, Bits, US dollars or Kicks) and only those who sent some; giftsubs, who gifted the most subs on its platform, twitch, youtube or kick; or its newest followers, gifts or chat), overlay (source: an installed overlay's id, an alert's id, the timer or the games overlay).",
       "Pictures (media, camera, gift, emote, viewer) and overlay embeds take crop (fractions cut from each side, left+right and top+bottom under 1) and rounding (% of the shorter side, 50 is round). Here crop keeps the box, which shows the kept part: a picture scales to fit it, and an embed's page is laid out at box / (1 - left - right) by box / (1 - top - bottom) and clipped. To keep a page as it was, shrink the box by the part cut.",
       "Every element can have a shadow (shadow_x and shadow_y 0 make a glow) and a blur. Texts take an outline, letter_spacing and line_height (% of size), italic and caps; texts and shapes a gradient from color into gradient_color at gradient_angle (CSS degrees: 90 runs left to right).",
       "when: always (on screen), event (hidden until its trigger, then shows for seconds with its entrance and exit), animate (on screen, plays its animation on each trigger) or loop (on screen, plays idle forever). A group reacts as one, its elements keep their own when. On Like it reacts every likes_every likes from all viewers.",
       `It also reacts to each of also_triggers (up to 4 more), and waits delay seconds (0 to 10) before it plays. A trigger of type ${GOAL_TRIGGER} reacts once per LIVE when number (a LIVE number but uptime, or a counter's name) reaches goal. counters (up to 10) count a trigger during the LIVE, a gift by its gifts and a Like by its likes, and texts show each as {name}: a name of word characters, not empty, taken or a LIVE number's.`,
       `Texts can say ${STUDIO_NUMBERS.map((n) => `{${n}}`).join(" ")} (the LIVE's numbers; each currency is its platform's, never added up: {coins} TikTok's coins, {kicks} Kick's Kicks, {bits} Twitch's Bits, {superchats} YouTube's Super Chats in US dollars, a dash until the exchange rates load; {giftsubs} counts the subs gifted on Twitch, YouTube and Kick) and, while they react, their trigger's variables: ${TRIGGER_VARIABLES}. Trigger values and fields are the alert kind's (describe alert), min_coins's units included, but reactions take no roles, and counters neither roles nor min_coins: the editor has no field for them.`,
-      "test plays every reacting element and group once on stream, with samples; args.item (an element's or group's id) plays only it, a group with its elements that react.",
+      "test plays every reacting element and group once on stream, with samples; args.item (an element's or group's id) plays only it, a group with its elements that react, a sound whatever its when.",
       "To change single items, use edit_studio_overlay instead of resending items.",
       "preview_studio_overlay returns a picture of the overlay.",
       "To duplicate one: get it, then save_item without id, sending its fields minus id and url.",
@@ -343,8 +344,24 @@ export const kinds: Kinds = {
           ? { id: randomUUID(), name: newStudioName(handler) }
           : findStudio(handler, id);
       if (!stored) return fail(`No studio overlay ${id}.`);
+      const merged = deepMerge(stored, changes);
+      try {
+        if (isRecord(merged) && Array.isArray(merged.items)) {
+          const sounds = handler.storeManagerService.getSounds();
+          for (const item of merged.items as unknown[]) {
+            const elements: unknown[] =
+              isRecord(item) && Array.isArray(item.elements)
+                ? item.elements
+                : [item];
+            for (const element of elements) withSound(element, element, sounds);
+          }
+        }
+      } catch (e) {
+        if (!(e instanceof EditError)) throw e;
+        return fail(`${e.message} Nothing was saved.`);
+      }
       // Checked before the add, so a bad overlay doesn't leave an empty one
-      const parsed = StudioOverlaySchema.safeParse(deepMerge(stored, changes));
+      const parsed = StudioOverlaySchema.safeParse(merged);
       if (!parsed.success) return invalid(parsed.error);
       const overlay = parsed.data;
       // Only the ones sent: the editor's may be mid-typing
@@ -406,7 +423,7 @@ export const kinds: Kinds = {
         }
         if (!testable(found.item, found.group)) {
           return fail(
-            `${item} plays nothing: it doesn't react to events, or it's hidden.`,
+            `${item} plays nothing: it doesn't react to events, it's hidden, or it's a sound with nothing to play.`,
           );
         }
       }
@@ -599,16 +616,71 @@ function newElement(
   size: StudioOverlay["size"],
   platforms: readonly Platform[],
   taken: Set<string>,
+  sounds: MediaFile[],
 ): StudioElement {
   const kind = isRecord(raw) ? elementSchema(raw.kind)?.shape.kind.value : "";
   if (!isRecord(raw) || !kind) {
     throw new EditError("An element needs a known kind.");
   }
   const id = takeId(raw, taken);
-  return parseItem(
-    StudioElementSchema,
-    deepMerge(newStudioElement(kind, size, platforms), { ...raw, id }),
-  );
+  const merged = deepMerge(newStudioElement(kind, size, platforms), {
+    ...raw,
+    id,
+  });
+  return parseItem(StudioElementSchema, withSound(merged, raw, sounds));
+}
+
+/**
+ * A sound element as the alerts' tool takes an alert's sound and voice
+ * (mergeAlert): its file must be in the sound library, whose name it takes,
+ * and a voice sent replaces the whole voice, or it would keep the last
+ * engine's id (tts.md). As the editor offers it: only when always or event,
+ * and a message on events alone, never a goal, which has no values to
+ * fill. Other kinds pass as they are. Changes `merged`.
+ */
+function withSound(
+  merged: unknown,
+  sent: unknown,
+  sounds: MediaFile[],
+): unknown {
+  if (!isRecord(merged) || merged.kind !== "sound" || !isRecord(sent)) {
+    return merged;
+  }
+  if (merged.when === "animate" || merged.when === "loop") {
+    throw new EditError("A sound's when is always or event.");
+  }
+  const rows: unknown[] = [
+    merged.trigger,
+    ...(Array.isArray(merged.also_triggers) ? merged.also_triggers : []),
+  ];
+  if (isRecord(merged.tts) && merged.when !== "event") {
+    throw new EditError(
+      "A sound with a message plays on its event: when event.",
+    );
+  }
+  if (
+    isRecord(merged.tts) &&
+    rows.some((row) => isRecord(row) && row.type === GOAL_TRIGGER)
+  ) {
+    throw new EditError(
+      `A sound with a message reacts to events only, not ${GOAL_TRIGGER}: the message needs the event's values.`,
+    );
+  }
+  const voice = isRecord(sent.tts) ? sent.tts.voice : undefined;
+  if (isRecord(voice) && isRecord(merged.tts)) {
+    merged.tts.voice = { id: "", ...voice };
+  }
+  const { sound } = merged;
+  if (isRecord(sound)) {
+    const listed = sounds.find((s) => s.file === sound.file);
+    if (!listed) {
+      throw new EditError(
+        "That sound isn't in the sound library: list sounds, or add it with add_to_library.",
+      );
+    }
+    merged.sound = { start: 0, end: null, ...sound, name: listed.name };
+  }
+  return merged;
 }
 
 // "Group N", the first number no group's name uses, as the editor picks
@@ -668,6 +740,7 @@ function applyEdit(
   path: string,
   size: StudioOverlay["size"],
   platforms: readonly Platform[],
+  sounds: MediaFile[],
 ): string[] {
   const extra = Object.entries(op)
     .filter(
@@ -696,7 +769,9 @@ function applyEdit(
         throw new EditError("A group's elements must be a list.");
       }
       const given: unknown[] = Array.isArray(raw.elements) ? raw.elements : [];
-      const elements = given.map((e) => newElement(e, size, platforms, taken));
+      const elements = given.map((e) =>
+        newElement(e, size, platforms, taken, sounds),
+      );
       added = parseItem(
         StudioGroupSchema,
         deepMerge(newStudioGroup(newGroupName(items)), {
@@ -706,7 +781,7 @@ function applyEdit(
         }),
       );
     } else {
-      added = newElement(raw, size, platforms, taken);
+      added = newElement(raw, size, platforms, taken, sounds);
     }
     place(items, added, op);
     return added.kind === "group"
@@ -735,11 +810,23 @@ function applyEdit(
     if (unknown.length > 0) {
       throw new EditError(`Unknown settings: ${unknown.join(", ")}.`);
     }
-    const merged = deepMerge(item, set);
+    // Another sound file starts uncut, as a pick in the editor does
+    const sent = set.sound;
+    const base =
+      item.kind === "sound" &&
+      isRecord(sent) &&
+      "file" in sent &&
+      sent.file !== item.sound?.file
+        ? { ...item, sound: null }
+        : item;
+    const merged = deepMerge(base, set);
     if (item.kind === "group") {
       items[found.index] = parseItem(StudioGroupSchema, merged);
     } else {
-      list[found.index] = parseItem(StudioElementSchema, merged);
+      list[found.index] = parseItem(
+        StudioElementSchema,
+        withSound(merged, set, sounds),
+      );
     }
     return [];
   }
@@ -796,11 +883,12 @@ export const tools: ToolDef<any>[] = [
       const stored = findStudio(handler, id);
       if (!stored) return fail(`No studio overlay ${id}.`);
       const items = structuredClone(stored.items);
+      const sounds = handler.storeManagerService.getSounds();
       const added: string[] = [];
       for (const [i, op] of ops.entries()) {
         try {
           added.push(
-            ...applyEdit(items, op, `ops.${i}`, stored.size, platforms),
+            ...applyEdit(items, op, `ops.${i}`, stored.size, platforms, sounds),
           );
         } catch (e) {
           if (!(e instanceof EditError)) throw e;

@@ -1,5 +1,7 @@
 import {
   Alert,
+  AlertSound,
+  AlertTts,
   Profile,
   STUDIO_MAX_ELEMENTS,
   STUDIO_MAX_GROUPS,
@@ -22,18 +24,21 @@ import {
 } from "@/common/types";
 import {
   alertName,
+  defaultProfile,
   gameOverlayRows,
   getAlertOverlayURL,
   getMediaPreviewURL,
   getMinecraftOverlayURL,
   getOverlayURL,
   getPicturePreviewURL,
+  getSoundPreviewURL,
   getStudioOverlayURL,
   mediaKind,
   newStudioElement,
   newStudioGroup,
   reactsToEvents,
   sampleCounts,
+  samplePlatform,
   sampleDeps,
   sampleReact,
   Samples,
@@ -42,6 +47,7 @@ import {
   studioView,
   testable,
   testedItems,
+  testPlays,
   TIMER_PATH,
 } from "@/common/util";
 import {
@@ -53,15 +59,18 @@ import {
   Page,
   Section,
   SelectOption,
+  SoundPicker,
   Spinner,
 } from "@/components";
 import {
   flushSettings,
+  useAlertTest,
   useAutosave,
   useIpcListener,
   useIpcRequest,
   useServerEnabled,
 } from "@/hooks";
+import { ttsDefaultsOf } from "@/pages/Alerts/helper";
 import { useTriggerChoices } from "@/pages/Alerts/useTriggerChoices";
 import { capitalize } from "@/helper/format";
 import { useTimerPush } from "@/pages/CountdownTimer/helper";
@@ -88,6 +97,7 @@ import {
   spaceEvenly,
   Turned,
   elementName,
+  messageTriggers,
   mapElements,
   moveElement,
   moveItem,
@@ -99,7 +109,8 @@ import {
   stepElement,
   whenText,
   WHOLE,
-  withoutMedia,
+  withoutFile,
+  withSound,
   Words,
 } from "./helper";
 import * as clipboard from "./clipboard";
@@ -111,9 +122,21 @@ import { StudioStage } from "./StudioStage";
 import styles from "./studioeditor.module.css";
 import { useHistory } from "./useHistory";
 
-// Numbers the media browses, kept while the page is away so a browse made on
-// its return can't get an older one's number, as on the Alerts page
+// Numbers the media and sound browses and downloads, and Test's messages,
+// kept while the page is away so a request made on its return can't get an
+// older one's number, as on the Alerts page
 let requests = 0;
+
+// What Test's spoken messages are named, so the field previews' replies
+// (useAlertTest's) never match
+const TEST_SPEECH = "studio-test:";
+
+// The bytes as base64, as a react's speech carries them
+function base64(data: Uint8Array) {
+  let text = "";
+  for (const byte of data) text += String.fromCharCode(byte);
+  return btoa(text);
+}
 
 // A text's fields that change how much room its words take
 const WORDS = [
@@ -193,7 +216,8 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   const history = useHistory(overlay, setSaved, selected.join(" "));
   const setOverlay = history.change;
   const [installed, setInstalled] = useState<OverlayApp[]>([]);
-  const [profile, setProfile] = useState<Pick<Profile, "alerts" | "games">>();
+  const [profile, setProfile] =
+    useState<Pick<Profile, "alerts" | "games" | "tts">>();
   // The trigger pickers follow the active profile's, though overlays are
   // every profile's
   const [platforms, setPlatforms] = useState<Platform[]>(["tiktok"]);
@@ -202,15 +226,27 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   const [samples, setSamples] = useState(() => new Samples(platforms));
   // The element whose image or video is being picked
   const [mediaFor, setMediaFor] = useState<string | null>(null);
+  // The sound element whose sound or message is being picked
+  const [soundFor, setSoundFor] = useState<string | null>(null);
+  // A sound's preview, in its fields and its picker
+  const soundTest = useAlertTest();
   // Width and height change together, in the fields and on the canvas, for
   // every element and group until the editor closes
   const [linked, setLinked] = useState(false);
   // The picture element being cropped on the canvas
   const [cropping, setCropping] = useState<string | null>(null);
-  // Elements waiting for main to save a browsed file, and the newest request
-  // applied to each, as on the Alerts page
+  // Elements waiting for main to save a browsed or downloaded file, and the
+  // newest request applied to each, as on the Alerts page
   const asked = useRef(new Set<string>());
   const applied = useRef(new Map<string, number>());
+  // Test's messages waiting for main to speak them, by test id: a reply
+  // answers only its own request, so the last Test's never plays
+  const speaking = useRef(
+    new Map<
+      string,
+      { request: number; done: (speech: string | null) => void }
+    >(),
+  );
   const stage = useRef<Stage | null>(null);
   // What each item's last Test still has to play after its delay, by id
   const delayed = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -233,7 +269,11 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   useIpcListener(APP_EVENTS_RESPONSE.GET_PROFILE, (res) => {
     if (!res?.success || !res.profile) return;
     setEmotes(res.profile.emotes);
-    setProfile({ alerts: res.profile.alerts, games: res.profile.games });
+    setProfile({
+      alerts: res.profile.alerts,
+      games: res.profile.games,
+      tts: res.profile.tts,
+    });
     const next = res.profile.platforms;
     if (next.join() !== platforms.join()) {
       setPlatforms(next);
@@ -299,12 +339,48 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     setMediaFor((current) => (current === res.id ? null : current));
   });
 
+  // A sound or a message, picking one drops the other
+  const setSound = (
+    id: string,
+    output: { sound: AlertSound | null; tts: AlertTts | null },
+  ) => {
+    changeElement(id, (element) =>
+      element.kind === "sound" ? withSound(element, output) : element,
+    );
+    // A download for another element can finish while this picker is open
+    setSoundFor((current) => (current === id ? null : current));
+  };
+
+  const pickSound = (
+    id: string,
+    output: { sound: AlertSound | null; tts: AlertTts | null },
+  ) => {
+    asked.current.delete(id);
+    setSound(id, output);
+  };
+
+  // A download or a browsed file still applies after its picker closed
+  useIpcListener(APP_EVENTS_RESPONSE.SET_ALERT_SOUND, (res) => {
+    if (!res?.success || !res.sound || !asked.current.has(res.id)) return;
+    if (res.request <= (applied.current.get(res.id) ?? 0)) return;
+    applied.current.set(res.id, res.request);
+    setSound(res.id, { sound: res.sound, tts: null });
+  });
+
+  useIpcListener(APP_EVENTS_RESPONSE.TEST_ALERT, (res) => {
+    const waiting = res && speaking.current.get(res.id);
+    if (!waiting || waiting.request !== res.request) return;
+    speaking.current.delete(res.id);
+    // A failure has main's own notice
+    waiting.done(res.success && res.data ? base64(res.data) : null);
+  });
+
   // Main took a deleted file off every element, so the next save can't
   // bring it back, nor an undo
   useIpcListener(APP_EVENTS_RESPONSE.ALERT_FILE_REMOVED, (res) => {
-    if (res?.field !== "media") return;
+    if (!res) return;
     history.sweep((o) => {
-      const items = withoutMedia(o.items, res.file);
+      const items = withoutFile(o.items, res.field, res.file);
       return items === o.items ? o : { ...o, items };
     });
   });
@@ -352,6 +428,8 @@ function Editor({ saved }: { saved: StudioOverlay }) {
           mediaKind(file) === "video"
             ? `${getMediaPreviewURL(file)}?player=${encodeURIComponent(elementId)}`
             : getMediaPreviewURL(file),
+        soundURL: (file, elementId) =>
+          `${getSoundPreviewURL(file)}?player=${encodeURIComponent(elementId)}`,
         embedPath: (source) =>
           source.type === "installed"
             ? getOverlayURL(source.id)
@@ -697,35 +775,66 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     overlay.items.some(
       (item) => item.kind === "group" && !item.hidden && reactsToEvents(item),
     );
-  // Plays every element and group that reacts, or one item (see testedItems),
-  // each after its delay as on stream, here and on stream
+
+  // Runs one item's play after its delay, as on stream; its next Test
+  // clears the wait
+  const later = (itemId: string, delay: number, play: () => void) => {
+    clearTimeout(delayed.current.get(itemId));
+    delayed.current.delete(itemId);
+    if (delay === 0) {
+      play();
+      return;
+    }
+    const timer = setTimeout(() => {
+      delayed.current.delete(itemId);
+      play();
+    }, delay * 1000);
+    delayed.current.set(itemId, timer);
+  };
+
+  // Plays one element or group as Test does, after its delay on the stage:
+  // an element with its sample, a message once main has spoken it in its
+  // voice (TEST_ALERT, filled with a sample of its first event)
+  const playTest = (item: StudioItem, used: Samples) => {
+    if (item.kind === "sound" && item.tts) {
+      const id = `${TEST_SPEECH}${item.id}`;
+      const request = ++requests;
+      const [trigger] = messageTriggers(item);
+      const spoken = new Promise<string | null>((done) =>
+        speaking.current.set(id, { request, done }),
+      );
+      window.api.emit(APP_EVENTS.TEST_ALERT, {
+        id,
+        request,
+        tts: item.tts,
+        trigger: trigger.type,
+        platform: samplePlatform(trigger, platforms),
+        volume: item.volume,
+      });
+      later(item.id, item.delay, () => {
+        void spoken.then((speech) => {
+          if (speech) stage.current?.react({ element: item.id, speech });
+        });
+      });
+      return;
+    }
+    const react: StudioReact =
+      item.kind === "group"
+        ? { element: item.id }
+        : sampleReact(item, used, language, sampleCounts(overlay));
+    later(item.id, item.delay, () => stage.current?.react(react));
+  };
+
+  // Plays every element and group that reacts, or one item (testedItems; a
+  // sound whatever its When, testPlays), each after its delay as on stream,
+  // here and on stream
   const test = (id?: string) => {
     flushSettings();
     // The header's Test makes new samples; one item's keeps the canvas's
     const used = id === undefined ? new Samples(platforms) : samples;
     if (id === undefined) setSamples(used);
-    const later = (itemId: string, delay: number, react: StudioReact) => {
-      clearTimeout(delayed.current.get(itemId));
-      delayed.current.delete(itemId);
-      if (delay === 0) {
-        stage.current?.react(react);
-        return;
-      }
-      const timer = setTimeout(() => {
-        delayed.current.delete(itemId);
-        stage.current?.react(react);
-      }, delay * 1000);
-      delayed.current.set(itemId, timer);
-    };
     for (const item of testedItems(overlay, id)) {
-      if (!reactsToEvents(item)) continue;
-      later(
-        item.id,
-        item.delay,
-        item.kind === "group"
-          ? { element: item.id }
-          : sampleReact(item, used, language, sampleCounts(overlay)),
-      );
+      if (testPlays(item, id)) playTest(item, used);
     }
     window.api.emit(APP_EVENTS.TEST_STUDIO_OVERLAY, {
       id: overlay.id,
@@ -771,6 +880,9 @@ function Editor({ saved }: { saved: StudioOverlay }) {
 
   const mediaElement = elements.find(
     (e) => e.id === mediaFor && e.kind === "media",
+  );
+  const soundElement = elements.find(
+    (e) => e.id === soundFor && e.kind === "sound",
   );
 
   return (
@@ -987,6 +1099,9 @@ function Editor({ saved }: { saved: StudioOverlay }) {
                 }
                 onSeek={(seconds) => stage.current?.hold(element.id, seconds)}
                 onPlay={() => stage.current?.replay(element.id)}
+                onPickSound={() => setSoundFor(element.id)}
+                previewing={soundTest.testing}
+                onPreview={soundTest.toggle}
               />
             ) : (
               <OverlaySettings
@@ -1014,6 +1129,29 @@ function Editor({ saved }: { saved: StudioOverlay }) {
             setMediaFor(null);
           }}
           onClose={() => setMediaFor(null)}
+        />
+      )}
+
+      {soundElement?.kind === "sound" && (
+        <SoundPicker
+          id={soundElement.id}
+          sound={soundElement.sound}
+          tts={soundElement.tts}
+          triggers={messageTriggers(soundElement)}
+          ttsDefaults={ttsDefaultsOf(profile?.tts ?? defaultProfile.tts)}
+          testing={soundTest.testing}
+          lengths={soundTest.lengths}
+          onTest={soundTest.toggle}
+          onRequest={() => {
+            asked.current.add(soundElement.id);
+            return ++requests;
+          }}
+          onSelect={(sound) => pickSound(soundElement.id, { sound, tts: null })}
+          onSelectTts={(tts) =>
+            pickSound(soundElement.id, { sound: null, tts })
+          }
+          onClear={() => pickSound(soundElement.id, { sound: null, tts: null })}
+          onClose={() => setSoundFor(null)}
         />
       )}
     </PlatformsContext>

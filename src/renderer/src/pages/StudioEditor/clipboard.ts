@@ -1,5 +1,5 @@
 import { StudioItem } from "@/common/schemas";
-import { copyItem, withoutMedia } from "./helper";
+import { copyItem, withoutFile } from "./helper";
 
 // What Ctrl+C or Ctrl+X took, back to front, kept until Tokio quits so it
 // pastes into another overlay too, and how many steps down and right the
@@ -28,9 +28,9 @@ export function paste(
 }
 
 /**
- * Takes a deleted media file off what was taken, so a paste can't bring it
- * back. Layout calls it, so it does with the editor closed too.
+ * Takes a deleted library file off what was taken, so a paste can't bring
+ * it back. Layout calls it, so it does with the editor closed too.
  */
-export function forgetMedia(file: string) {
-  if (clipboard) clipboard.items = withoutMedia(clipboard.items, file);
+export function forgetFile(field: "sound" | "media", file: string) {
+  if (clipboard) clipboard.items = withoutFile(clipboard.items, field, file);
 }

@@ -683,7 +683,7 @@ describe("Alerts", () => {
 
     const dialog = await pickSound(user, 1);
     expect(dialog.getByText("Speak a message")).toBeInTheDocument();
-    expect(dialog.getByPlaceholderText(/Type what the alert says/)).toHaveValue(
+    expect(dialog.getByPlaceholderText(/Type what to say/)).toHaveValue(
       "Welcome",
     );
 
@@ -716,7 +716,7 @@ describe("Alerts", () => {
     expect(use).toBeDisabled();
 
     await user.type(
-      dialog.getByPlaceholderText(/Type what the alert says/),
+      dialog.getByPlaceholderText(/Type what to say/),
       "Thanks for the follow",
     );
     await user.click(use);

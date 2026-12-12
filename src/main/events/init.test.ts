@@ -301,6 +301,7 @@ function setup() {
     setControlRoutes: vi.fn(),
     toggleServer: vi.fn(async (_enabled: boolean) => true),
     onConnect: vi.fn((_listener: (id: string) => void) => {}),
+    hasClient: vi.fn((_id: string) => true),
     sendToClient: vi.fn(
       (_id: string, _payload: { type: string; data?: unknown }) => true,
     ),
@@ -368,6 +369,14 @@ function setup() {
     handle: vi.fn(async (..._args: Parameters<AlertsService["handle"]>) => {}),
     skip: vi.fn((..._args: Parameters<AlertsService["skip"]>) => {}),
     clear: vi.fn(),
+    speak: vi.fn(
+      async (
+        ..._args: Parameters<AlertsService["speak"]>
+      ): ReturnType<AlertsService["speak"]> => ({
+        success: true,
+        data: new Uint8Array([1, 2]),
+      }),
+    ),
   };
   const updaterService = {
     setLogFile: vi.fn(),
@@ -1449,6 +1458,97 @@ describe("init events", () => {
         { element: "e" },
         { element: "m" },
       ]);
+    });
+
+    describe("sound elements", () => {
+      const voice = { engine: "edge", name: "Aria", lang: "en-US" };
+      const tts = { voice, message: "Hi {username}", speed: 1, pitch: 1 };
+      const message = element("m", {
+        kind: "sound",
+        when: "event",
+        tts,
+        trigger: { type: TOKIO_EVENTS.FOLLOW, gifts: [] },
+      });
+
+      it("serves the sound library for them", async () => {
+        const s = await live();
+
+        expect(s.serverService.mount).toHaveBeenCalledWith(
+          "alerts/sounds",
+          expect.stringContaining("sounds"),
+        );
+      });
+
+      it("speaks a message as a live alert and sends it to the page", async () => {
+        const s = await live();
+        withOverlay(s, [message]);
+
+        s.conn.emit(TOKIO_EVENTS.FOLLOW, { user });
+
+        await vi.waitFor(() =>
+          expect(studioSent(s, "tokio:studio:react")).toEqual([
+            { element: "m", speech: "AQI=" },
+          ]),
+        );
+        expect(s.serverService.hasClient).toHaveBeenCalledWith(SOCKET);
+        expect(s.alertsService.speak).toHaveBeenCalledWith(
+          tts,
+          { user },
+          profile.tts,
+          { live: true },
+        );
+      });
+
+      it("makes none for a viewer on the TTS block list", async () => {
+        const s = await live();
+        withOverlay(s, [message]);
+        const blocking = structuredClone(profile);
+        blocking.tts.permissions.list = {
+          ...blocking.tts.permissions.list,
+          enabled: true,
+          black: ["viewer"],
+        };
+        s.storeManagerService.getProfileData.mockResolvedValue(blocking);
+
+        s.conn.emit(TOKIO_EVENTS.FOLLOW, { user });
+        await vi.waitFor(() =>
+          expect(s.storeManagerService.getProfileData).toHaveBeenCalled(),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(s.alertsService.speak).not.toHaveBeenCalled();
+        expect(studioSent(s, "tokio:studio:react")).toEqual([]);
+        expect(noticesFor(s, FEEDBACK_CODES.STUDIO_FAILED)).toEqual([]);
+      });
+
+      it("warns once about a message that fails, logging it then", async () => {
+        const s = await live();
+        withOverlay(s, [message]);
+        const logError = vi.spyOn(Logger, "error");
+        s.alertsService.speak.mockResolvedValue({
+          success: false,
+          error: "offline",
+        });
+
+        s.conn.emit(TOKIO_EVENTS.FOLLOW, { user });
+        await vi.waitFor(() =>
+          expect(noticesFor(s, FEEDBACK_CODES.STUDIO_FAILED)).toHaveLength(1),
+        );
+        s.conn.emit(TOKIO_EVENTS.FOLLOW, { user });
+        await vi.waitFor(() =>
+          expect(s.alertsService.speak).toHaveBeenCalledTimes(2),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(noticesFor(s, FEEDBACK_CODES.STUDIO_FAILED)).toMatchObject([
+          {
+            message: 'Unable to speak a message in "Main". Try another voice.',
+          },
+        ]);
+        expect(
+          logError.mock.calls.filter(([line]) => line.startsWith("<Studio>")),
+        ).toHaveLength(1);
+      });
     });
 
     it("reports a layer that fails to react", async () => {

@@ -42,13 +42,15 @@ export type Stage = {
   fit(): StageFit;
   // An element's picture's own size, null until it's read or for none
   picture(elementId: string): { width: number; height: number } | null;
-  // The editor's: its videos play their sound, which it mutes until then
+  // The editor's: its videos, sounds and messages play their sound, which
+  // it mutes until then
   sound(on: boolean): void;
-  // The editor's: holds an element's video still at those seconds while a
-  // cut's handle moves, and a moment after the last, plays its part again
+  // The editor's: holds an element's video or sound still at those seconds
+  // while a cut's handle moves, and a moment after the last, plays its part
+  // again (a sound's once)
   hold(elementId: string, seconds: number): void;
   // The editor's: plays an element's video's part again from its start, as
-  // one without loop stops at its end
+  // one without loop stops at its end, or a sound's part once
   replay(elementId: string): void;
   // Removes everything it drew and frees its players
   destroy(): void;
@@ -103,7 +105,16 @@ type Entry = {
   letGo: ReturnType<typeof setTimeout> | undefined;
   // A camera's player, for the stream it plays
   camera: { src: string; stop: () => void } | undefined;
+  // The editor's: a sound plays only once asked, by a react or its group's
+  // entrance ("loop": as its element says) or by replay or hold ("once"),
+  // until its part ends or it leaves. Views come on every autosave.
+  asked: "loop" | "once" | undefined;
+  // A sound element's message playing, or being decoded, and the newest
+  // that came meanwhile, which plays after it
+  speech: Speech | undefined;
 };
+
+type Speech = { stop: (() => void) | undefined; next: string | undefined };
 
 // How long a held video stays still after a cut's handle last moved
 const HOLD_MS = 600;
@@ -201,32 +212,107 @@ export const unionBox = (boxes: Box[]): Box | null => {
 
 // A group's box: the smallest box around its elements' extents, as they
 // show, which is the editor's groupFrame unturned. Empty, at the canvas's
-// corner, without any.
+// corner, without any. Sounds show nothing on stream, so they're left out:
+// one placed far off would move the center its zoom or spin turns around.
 const groupBox = (elements: StudioElementView[]): Box =>
-  unionBox(elements.map(extent)) ?? { x: 0, y: 0, width: 0, height: 0 };
+  unionBox(elements.filter((e) => e.kind !== "sound").map(extent)) ?? {
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+  };
 
 /**
- * The seconds of a media element's video that play: cutPart's rule
+ * The seconds of a media element's video, or a sound's, that play: cutPart's rule
  * (src/common/util/alerts.ts), copied since this file imports only types. A
  * part that doesn't fit plays the whole video, and a length not read yet, or
  * unknown, is endless.
  */
 const partOf = (element: StudioElementView, duration: number) => {
   const length = Number.isFinite(duration) ? duration : Infinity;
-  const cut = element.kind === "media" ? element : { start: 0, end: null };
+  const cut =
+    element.kind === "media" || element.kind === "sound"
+      ? element
+      : { start: 0, end: null };
   const start = Math.min(Math.max(0, cut.start), length);
   const stop = Math.min(cut.end ?? length, length);
   return stop > start ? { start, stop } : { start: 0, stop: length };
 };
 
-// A video that plays its part once, and stops there
+// A video or sound that plays its part once, and stops there
 const once = (element: StudioElementView) =>
-  element.kind === "media" && !element.loop;
+  (element.kind === "media" || element.kind === "sound") && !element.loop;
 
-// A media element's video. A camera's plays its stream (playCamera), with
-// no part, loop or sound.
+// A media element's video, or a sound element's audio. A camera's plays its
+// stream (playCamera), with no part, loop or sound.
 const clipOf = (entry: Entry) =>
-  entry.element.kind === "media" ? entry.body.querySelector("video") : null;
+  entry.element.kind === "media" || entry.element.kind === "sound"
+    ? entry.body.querySelector<HTMLMediaElement>("video, audio")
+    : null;
+
+// Tone's GrainPlayer's settings, which the window's alerts speak with
+const GRAIN = 0.1;
+const OVERLAP = 0.05;
+
+/**
+ * Plays a decoded message at its speed and pitch apart, as the window's
+ * alerts do with Tone's GrainPlayer (copied, as this file imports only
+ * types; <audio> can't shift pitch on its own): a grain every GRAIN of the
+ * message, each GRAIN / speed apart, read at pitch as its rate, fading in
+ * and out over OVERLAP into the next. Calls ended once the last ends, and
+ * returns what stops it.
+ */
+export function playGrains(
+  context: BaseAudioContext,
+  buffer: AudioBuffer,
+  { speed, pitch, volume }: { speed: number; pitch: number; volume: number },
+  ended: () => void,
+): () => void {
+  const output = context.createGain();
+  output.gain.value = volume / 100;
+  output.connect(context.destination);
+  const start = context.currentTime;
+  const step = GRAIN / speed;
+  const sources: AudioBufferSourceNode[] = [];
+  for (let i = 0; i * GRAIN < buffer.duration; i++) {
+    const at = start + i * step;
+    const fade = context.createGain();
+    // The first starts at full volume, as Tone's does
+    fade.gain.setValueAtTime(i ? 0 : 1, at);
+    fade.gain.linearRampToValueAtTime(1, at + OVERLAP);
+    fade.gain.setValueAtTime(1, at + step);
+    fade.gain.linearRampToValueAtTime(0, at + step + OVERLAP);
+    fade.connect(output);
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = pitch;
+    source.connect(fade);
+    source.start(at, i * GRAIN);
+    source.stop(at + step + OVERLAP);
+    sources.push(source);
+  }
+  let stopped = false;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    output.disconnect();
+    for (const source of sources) {
+      source.onended = null;
+      source.stop();
+    }
+  };
+  const last = sources[sources.length - 1];
+  if (!last) {
+    stop();
+    ended();
+  } else {
+    last.onended = () => {
+      stop();
+      ended();
+    };
+  }
+  return stop;
+}
 
 // The shapes a body's own paint can't draw, as SVG
 export type Figure = Exclude<StudioShape, "rectangle" | "ellipse">;
@@ -401,7 +487,7 @@ const fillBar = (el: HTMLElement, body: HTMLElement, bar: BarView) => {
 };
 
 // Chromium keeps a detached player that still has a source alive
-const release = (video: HTMLVideoElement) => {
+const release = (video: HTMLMediaElement) => {
   video.pause();
   video.removeAttribute("src");
   video.load();
@@ -426,7 +512,7 @@ const setPicture = (img: HTMLImageElement, src: string | null) => {
   }
 };
 
-const setVideo = (video: HTMLVideoElement, src: string | null) => {
+const setVideo = (video: HTMLMediaElement, src: string | null) => {
   if (!src) {
     if (video.hasAttribute("src")) release(video);
   } else if (video.getAttribute("src") !== src) {
@@ -559,7 +645,7 @@ function playCamera(video: HTMLVideoElement, src: string): () => void {
   };
 }
 
-// The stage mutes, loops and plays it (makeVideo, fill, playback)
+// The stage mutes, loops and plays it (makeClip, fill, playback)
 const newVideo = () => {
   const video = document.createElement("video");
   video.className = "studio-fill";
@@ -567,6 +653,9 @@ const newVideo = () => {
   video.setAttribute("playsinline", "");
   return video;
 };
+
+// A sound element's: without controls it shows nothing
+const newAudio = () => document.createElement("audio");
 
 const newPicture = () => picture("studio-fill");
 
@@ -606,7 +695,7 @@ function only<T extends Element>(
 ): T {
   const child = body.firstElementChild;
   if (child instanceof type) return child;
-  if (child instanceof HTMLVideoElement) release(child);
+  if (child instanceof HTMLMediaElement) release(child);
   child?.remove();
   return body.appendChild(make());
 }
@@ -903,9 +992,16 @@ export function createStage(
   // A browser tab refuses sound before a click (OBS doesn't): its videos
   // play muted until then
   let quiet = false;
+  // What plays messages, made with the first
+  let context: AudioContext | undefined;
+
+  // Whether its part plays again at its end: in the editor, a sound asked
+  // once (replay, hold) plays it once
+  const loops = (entry: Entry) =>
+    !once(entry.element) && !(editing && entry.asked === "once");
 
   // Refused sound, it plays muted, and so do the videos after it
-  const play = (video: HTMLVideoElement) => {
+  const play = (video: HTMLMediaElement) => {
     const playing = video.play() as Promise<void> | undefined;
     playing?.catch((error: unknown) => {
       if (
@@ -940,6 +1036,16 @@ export function createStage(
         mover.node.classList.add("studio-hidden");
         halt(mover);
       }
+      // A sound that plays once finishes after its group leaves (the
+      // user's call); a loop stops with it
+      if (entry.element.kind === "sound" && once(entry.element)) {
+        if (!video.paused) return;
+      }
+      video.pause();
+      return;
+    }
+    // The editor's sounds play only when asked: views come on every save
+    if (editing && entry.element.kind === "sound" && !entry.asked) {
       video.pause();
       return;
     }
@@ -963,7 +1069,7 @@ export function createStage(
   // A part that stops before the video's own end is timed by the video's
   // clock, as the alert overlay times its cut: the clock can lag behind a
   // timer, so it waits again for the rest. The video's own end is `ended`'s.
-  const watch = (entry: Entry, video: HTMLVideoElement) => {
+  const watch = (entry: Entry, video: HTMLMediaElement) => {
     clearTimeout(entry.cue);
     entry.cue = undefined;
     const rate = video.playbackRate;
@@ -976,20 +1082,24 @@ export function createStage(
 
   // Its part played: it plays again from its start with loop, else it
   // stops there, and an element that showed on an event leaves
-  const atEnd = (entry: Entry, video: HTMLVideoElement) => {
-    if (!once(entry.element)) {
+  const atEnd = (entry: Entry, video: HTMLMediaElement) => {
+    if (loops(entry)) {
       video.currentTime = partOf(entry.element, video.duration).start;
       playback(entry);
       watch(entry, video);
       return;
     }
     entry.done = true;
+    entry.asked = undefined;
     video.pause();
     if (entry.mover.shown) leave(entry.mover);
   };
 
-  const makeVideo = (entry: Entry) => {
-    const video = newVideo();
+  const makeClip = <T extends HTMLMediaElement>(
+    entry: Entry,
+    make: () => T,
+  ) => {
+    const video = make();
     video.muted = silent || quiet;
     // Made again (an image, then Undo), it starts its part over
     entry.done = false;
@@ -1012,6 +1122,29 @@ export function createStage(
       if (video.ended) atEnd(entry, video);
     });
     return video;
+  };
+
+  // A video's or a sound's source, volume, loop and part: a changed source,
+  // part or loop starts it over
+  const setClip = (
+    entry: Entry,
+    clip: HTMLMediaElement,
+    element: Extract<StudioElementView, { kind: "media" | "sound" }>,
+  ) => {
+    setVideo(clip, element.src);
+    clip.volume = element.volume / 100;
+    // The browser's own loop goes back to 0: an uncut start's, as seamless
+    // as before
+    clip.loop = loops(entry) && element.start === 0;
+    const cut = `${element.src} ${element.start} ${element.end} ${element.loop}`;
+    if (entry.cut !== cut) {
+      // Before it loads, Chromium keeps it as where it starts. Held, it
+      // stays on the frame a cut's handle moved to.
+      entry.cut = cut;
+      entry.done = false;
+      clip.currentTime = entry.still ?? partOf(element, clip.duration).start;
+      watch(entry, clip);
+    }
   };
 
   // Puts the element's content in its body, made on first use
@@ -1075,28 +1208,21 @@ export function createStage(
       case "media": {
         let media: HTMLImageElement | HTMLVideoElement;
         if (element.video) {
-          const video = only(body, HTMLVideoElement, () => makeVideo(entry));
-          setVideo(video, element.src);
-          video.volume = element.volume / 100;
-          // The browser's own loop goes back to 0: an uncut start's, as
-          // seamless as before
-          video.loop = element.loop && element.start === 0;
-          const cut = `${element.src} ${element.start} ${element.end} ${element.loop}`;
-          if (entry.cut !== cut) {
-            // Before it loads, Chromium keeps it as where it starts. Held,
-            // it stays on the frame a cut's handle moved to.
-            entry.cut = cut;
-            entry.done = false;
-            video.currentTime =
-              entry.still ?? partOf(element, video.duration).start;
-            watch(entry, video);
-          }
-          media = video;
+          media = only(body, HTMLVideoElement, () => makeClip(entry, newVideo));
+          setClip(entry, media, element);
         } else {
           media = only(body, HTMLImageElement, makePicture);
           setPicture(media, element.src);
         }
         layoutPicture(media, element, element.crop, element.rounding);
+        break;
+      }
+      case "sound": {
+        // A message has no src: its audio comes in a react (say)
+        const audio = only(body, HTMLAudioElement, () =>
+          makeClip(entry, newAudio),
+        );
+        setClip(entry, audio, element);
         break;
       }
       case "camera": {
@@ -1240,7 +1366,11 @@ export function createStage(
     mover.timer = setTimeout(() => {
       if (!editing) mover.node.classList.add("studio-hidden");
       halt(mover);
-      for (const entry of under(mover)) playback(entry);
+      for (const entry of under(mover)) {
+        // A sound that plays once finishes, as on stream
+        if (loops(entry)) entry.asked = undefined;
+        playback(entry);
+      }
     }, EXIT_MS);
   };
 
@@ -1271,7 +1401,14 @@ export function createStage(
       }
       leave(mover);
     }, motion.seconds * 1000);
-    for (const entry of under(mover)) playback(entry, true);
+    for (const entry of under(mover)) {
+      // In the editor, the sounds that show with it play: its own, which its
+      // react asked, and a group's that don't wait for their own event
+      if (entry.element.kind === "sound" && entry.element.when !== "event") {
+        entry.asked ??= "loop";
+      }
+      playback(entry, true);
+    }
   };
 
   // What a react plays: an entrance or an animation. A loop has no trigger.
@@ -1330,7 +1467,11 @@ export function createStage(
     clearTimeout(entry.mover.timer);
     clearTimeout(entry.cue);
     clearTimeout(entry.letGo);
-    entry.body.querySelectorAll("video").forEach(release);
+    entry.body
+      .querySelectorAll<HTMLMediaElement>("video, audio")
+      .forEach(release);
+    entry.speech?.stop?.();
+    entry.speech = undefined;
     // Its stream keeps the camera on
     entry.camera?.stop();
     entry.el.remove();
@@ -1360,6 +1501,8 @@ export function createStage(
       still: undefined,
       letGo: undefined,
       camera: undefined,
+      asked: undefined,
+      speech: undefined,
     };
     entry.mover.entry = entry;
     entries.set(element.id, entry);
@@ -1484,14 +1627,63 @@ export function createStage(
       // The gift or emote the event sent
       entry.element = { ...element, src: r.picture || null };
     }
+    const sound = element.kind === "sound";
+    if (sound && r.speech === undefined) entry.asked = "loop";
     fill(entry);
     move(entry.mover);
+    if (sound) {
+      // Any When plays it from its start, or says its message
+      if (r.speech === undefined) playback(entry, true);
+      else say(entry, r.speech);
+      return;
+    }
     // A moving element's video that plays once plays its part again
     if (element.when === "animate" && once(element)) playback(entry, true);
   };
 
+  /**
+   * Plays a sound element's message (its audio's bytes in base64) through
+   * the grain player, at its speed, pitch and volume. One plays at a time:
+   * one that comes meanwhile waits, the newest in place of the last. The
+   * editor's silent canvas drops it, and so does a tab before a click,
+   * whose audio would wait and play late on the click.
+   */
+  const say = (entry: Entry, data: string) => {
+    if (entry.element.kind !== "sound" || silent) return;
+    if (entry.speech) {
+      entry.speech.next = data;
+      return;
+    }
+    if (typeof AudioContext !== "function") return;
+    const audio = (context ??= new AudioContext());
+    if (audio.state === "suspended") return;
+    const speech: Speech = { stop: undefined, next: undefined };
+    entry.speech = speech;
+    const done = () => {
+      if (entry.speech !== speech) return;
+      entry.speech = undefined;
+      if (speech.next !== undefined) say(entry, speech.next);
+    };
+    // Fresh bytes: decoding takes them
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    audio.decodeAudioData(bytes.buffer).then((buffer) => {
+      const { element } = entry;
+      if (entry.speech !== speech || element.kind !== "sound") return;
+      speech.stop = playGrains(
+        audio,
+        buffer,
+        {
+          ...(element.speech ?? { speed: 1, pitch: 1 }),
+          volume: element.volume,
+        },
+        done,
+      );
+    }, done);
+  };
+
   // Let in by a click, a browser tab plays the sound it refused
   const hear = () => {
+    void context?.resume();
     if (!quiet) return;
     quiet = false;
     for (const entry of Array.from(entries.values())) {
@@ -1502,6 +1694,16 @@ export function createStage(
     }
   };
   if (!editing) window.addEventListener("click", hear);
+
+  // Plays its part again from its start: a sound's once
+  const replay = (entry: Entry) => {
+    if (entry.element.kind === "sound") {
+      entry.asked = "once";
+      // Without the browser's own loop
+      fill(entry);
+    }
+    playback(entry, true);
+  };
 
   return {
     update,
@@ -1528,6 +1730,10 @@ export function createStage(
       for (const entry of Array.from(entries.values())) {
         const video = clipOf(entry);
         if (video) video.muted = silent || quiet;
+        if (silent) {
+          entry.speech?.stop?.();
+          entry.speech = undefined;
+        }
       }
     },
     hold: (elementId, seconds) => {
@@ -1541,14 +1747,15 @@ export function createStage(
       video.currentTime = seconds;
       entry.letGo = setTimeout(() => {
         entry.still = undefined;
-        playback(entry, true);
+        replay(entry);
       }, HOLD_MS);
     },
     replay: (elementId) => {
       const entry = entries.get(elementId);
-      if (entry) playback(entry, true);
+      if (entry) replay(entry);
     },
     destroy: () => {
+      void context?.close();
       if (observer) observer.disconnect();
       else window.removeEventListener("resize", refit);
       window.removeEventListener("click", hear);

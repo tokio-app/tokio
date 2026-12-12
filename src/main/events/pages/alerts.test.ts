@@ -944,7 +944,9 @@ describe("alerts events", () => {
         removeFromAlerts: vi.fn(
           async (_field: "sound" | "media", _file: string) => cleared,
         ),
-        removeFromStudio: vi.fn(async (_file: string) => true),
+        removeFromStudio: vi.fn(
+          async (_field: "sound" | "media", _file: string) => true,
+        ),
         getStudio: () => [],
         getSounds: () => [ding],
         getMedia: () => [],
@@ -1039,7 +1041,20 @@ describe("alerts events", () => {
     });
   });
 
-  describe("REMOVE_MEDIA in Overlay Studio", () => {
+  describe.each([
+    {
+      event: APP_EVENTS.REMOVE_SOUND,
+      field: "sound",
+      file: ding.file,
+      list: APP_EVENTS_RESPONSE.GET_SOUNDS,
+    },
+    {
+      event: APP_EVENTS.REMOVE_MEDIA,
+      field: "media",
+      file: party.file,
+      list: APP_EVENTS_RESPONSE.GET_MEDIA,
+    },
+  ] as const)("$event in Overlay Studio", (c) => {
     const studio = {
       id: "6f1d2c1e-4b5a-4c3d-9e8f-0a1b2c3d4e5f",
       name: "Main",
@@ -1052,17 +1067,21 @@ describe("alerts events", () => {
       const deleteMedia = vi.fn(async (_file: string) => ({ success: true }));
       const sendToClient = vi.fn((_id: string, _data: unknown) => true);
       const storeManagerService = {
+        removeSound: vi.fn(async (_file: string) => true),
         removeMedia: vi.fn(async (_file: string) => true),
         removeFromAlerts: vi.fn(
           async (_field: "sound" | "media", _file: string) => true,
         ),
-        removeFromStudio: vi.fn(async (_file: string) => cleared),
+        removeFromStudio: vi.fn(
+          async (_field: "sound" | "media", _file: string) => cleared,
+        ),
         getStudio: () => [studio],
         getLiveStats: () => ({ likes: 0, viewers: 0, views: 0 }),
+        getSounds: () => [],
         getMedia: () => [],
       };
       const h = createHandler({
-        alertsService: { deleteMedia },
+        alertsService: { deleteSound: deleteMedia, deleteMedia },
         storeManagerService,
         overlayService: {
           getGifts: async () => [],
@@ -1084,27 +1103,27 @@ describe("alerts events", () => {
     it("takes the file off studio elements and sends their views, then deletes it", async () => {
       const { h, deleteMedia, sendToClient, storeManagerService } = setup();
 
-      await h.invoke(alerts, APP_EVENTS.REMOVE_MEDIA, { file: party.file });
+      await h.invoke(alerts, c.event, { file: c.file });
 
       expect(
         storeManagerService.removeFromStudio,
-      ).toHaveBeenCalledExactlyOnceWith(party.file);
+      ).toHaveBeenCalledExactlyOnceWith(c.field, c.file);
       expect(sendToClient).toHaveBeenCalledWith(`studio:${studio.id}`, {
         type: "tokio:studio",
         data: { view: { width: 1080, height: 1920, layers: [] } },
       });
-      expect(deleteMedia).toHaveBeenCalledExactlyOnceWith(party.file);
+      expect(deleteMedia).toHaveBeenCalledExactlyOnceWith(c.file);
     });
 
     it("keeps the file when the studio overlays couldn't be saved", async () => {
       const { h, deleteMedia, sendToClient } = setup(false);
 
-      await h.invoke(alerts, APP_EVENTS.REMOVE_MEDIA, { file: party.file });
+      await h.invoke(alerts, c.event, { file: c.file });
 
       expect(deleteMedia).not.toHaveBeenCalled();
       // Main holds the change, so the pages show it
       expect(sendToClient).toHaveBeenCalledOnce();
-      expect(h.replies(APP_EVENTS_RESPONSE.GET_MEDIA)).toEqual([
+      expect(h.replies(c.list)).toEqual([
         {
           success: false,
           data: [],

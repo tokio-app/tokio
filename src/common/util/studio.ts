@@ -167,14 +167,26 @@ export function testedItems(overlay: StudioOverlay, id?: string): StudioItem[] {
 /**
  * Whether the Test of one group or element would show something: it isn't
  * hidden, nor is its group, and it reacts to events, or a group has a shown
- * element that does.
+ * element that does. A sound plays its own Test whatever its When, once it
+ * has a sound or a message (which only an event fills).
  */
 export const testable = (item: StudioItem, group?: StudioGroup | null) =>
   !item.hidden &&
   !group?.hidden &&
-  (reactsToEvents(item) ||
-    (item.kind === "group" &&
-      item.elements.some((e) => !e.hidden && reactsToEvents(e))));
+  (item.kind === "sound"
+    ? item.tts
+      ? reactsToEvents(item)
+      : !!item.sound
+    : reactsToEvents(item) ||
+      (item.kind === "group" &&
+        item.elements.some((e) => !e.hidden && reactsToEvents(e))));
+
+/**
+ * Whether a Test plays the item: what reacts to events, and the sound whose
+ * own Test it is (only), which plays whatever its When.
+ */
+export const testPlays = (item: StudioItem, only?: string) =>
+  reactsToEvents(item) || (item.kind === "sound" && item.id === only);
 
 // The variables a text element gets from its triggers, all of theirs, none
 // while it doesn't react. A goal sends none. The live numbers
@@ -283,6 +295,8 @@ export type StudioViewDeps = {
   // Where a media library file loads from; the editor gives each element
   // its own player URL
   mediaURL: (file: string, elementId: string) => string;
+  // Where a sound library file loads from, as mediaURL
+  soundURL: (file: string, elementId: string) => string;
   // Where an embed loads from
   embedPath: (source: StudioSource) => string;
   // Where a camera element's stream loads from, null for nowhere
@@ -476,6 +490,20 @@ function elementView(
         gap,
       };
     }
+    case "sound": {
+      // A message wins over a library sound, as in alerts
+      const { sound, tts } = element;
+      return {
+        ...base,
+        kind: element.kind,
+        src: !tts && sound ? deps.soundURL(sound.file, element.id) : null,
+        start: sound?.start ?? 0,
+        end: sound?.end ?? null,
+        loop: element.loop,
+        volume: element.volume,
+        speech: tts ? { speed: tts.speed, pitch: tts.pitch } : null,
+      };
+    }
     // overlay
     default: {
       const { source } = element;
@@ -541,6 +569,8 @@ const NEW_BOXES: Record<StudioElementKind, { width: number; height: number }> =
   {
     text: { width: 720, height: 160 },
     media: { width: 480, height: 480 },
+    // Only the editor draws it: a speaker
+    sound: { width: 160, height: 160 },
     // A webcam's 16:9
     camera: { width: 640, height: 360 },
     gift: { width: 240, height: 240 },
@@ -555,8 +585,8 @@ const NEW_BOXES: Record<StudioElementKind, { width: number; height: number }> =
 
 /**
  * A new element of the kind, centered on the canvas, with the defaults. A
- * viewer's picture shows on an event, since it needs one, and a gift or an
- * emote shows the one a viewer sends.
+ * viewer's picture shows on an event, since it needs one, a gift or an
+ * emote shows the one a viewer sends, and a sound plays on an event.
  */
 export function newStudioElement(
   kind: StudioElementKind,
@@ -577,7 +607,7 @@ export function newStudioElement(
     ...(kind === "list" && {
       platform: platforms[0] ?? "tiktok",
     }),
-    ...(kind === "viewer" && { when: "event" }),
+    ...((kind === "viewer" || kind === "sound") && { when: "event" }),
     ...(kind === "gift" && {
       when: "event",
       trigger: { type: TOKIO_EVENTS.GIFT, gifts: [] },

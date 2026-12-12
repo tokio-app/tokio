@@ -444,8 +444,11 @@ export function StudioStage({
   const elements = view.layers.flatMap((layer) =>
     layer.elements.map((element) => ({ element, layer: layer.id })),
   );
-  const videos = elements.some(
-    ({ element }) => element.kind === "media" && element.video,
+  // What plays sound on the canvas: videos, and sounds with something to play
+  const audible = elements.some(
+    ({ element }) =>
+      (element.kind === "media" && element.video) ||
+      (element.kind === "sound" && (!!element.src || !!element.speech)),
   );
 
   // While cropping, its element drawn whole and unrounded, where all of its
@@ -1593,7 +1596,7 @@ export function StudioStage({
             aria-label={t("studio.editor.sound")}
             aria-pressed={sound}
             active={sound}
-            disabled={!videos}
+            disabled={!audible}
             onClick={() => setSound(!sound)}
           >
             {sound ? <LuVolume2 size={16} /> : <LuVolumeX size={16} />}

@@ -84,9 +84,10 @@ export function mediaFile(
 }
 
 /**
- * A video's bytes, or the part its player asks for (`Range: bytes=…`), so the
- * player can seek: Chromium only seeks in media served in parts, and net.fetch
- * of a `file:` URL answers a Range with the whole file.
+ * A video's or a sound's bytes, or the part its player asks for (`Range:
+ * bytes=…`), so the player can seek (a cut's start): Chromium only seeks in
+ * media served in parts, and net.fetch of a `file:` URL answers a Range with
+ * the whole file.
  */
 export async function videoResponse(
   file: string,
@@ -100,9 +101,12 @@ export async function videoResponse(
     return new Response(null, { status: 404 });
   }
   const { size } = video;
+  const ext = extname(file).slice(1).toLowerCase();
   const headers = {
     "Accept-Ranges": "bytes",
-    "Content-Type": `video/${extname(file).slice(1).toLowerCase()}`,
+    "Content-Type": AUDIO_EXTENSIONS.includes(ext)
+      ? `audio/${ext === "mp3" ? "mpeg" : ext}`
+      : `video/${ext}`,
   };
 
   const [, from = "", to = ""] = /^bytes=(\d*)-(\d*)$/.exec(range ?? "") ?? [];

@@ -67,8 +67,8 @@ The trigger rows, their matching, minimums and roles are in `.claude/rules/trigg
 
 ## Removing sounds and media
 
-- `REMOVE_SOUND` and `REMOVE_MEDIA` take the file out of its library, then off every alert in every profile (`StoreManagerService.removeFromAlerts`, `.claude/rules/store.md`), then delete it. A failed write keeps the file, for its alerts, and fails with `saveFailure()`. Overlay Studio's side is in `.claude/rules/studio.md`.
-- Main sends `ALERT_FILE_REMOVED`, and the Alerts page (and Studio's editor, for media) clears the file from what it shows, so its next save doesn't bring it back.
+- `REMOVE_SOUND` and `REMOVE_MEDIA` take the file out of its library, then off every alert in every profile (`StoreManagerService.removeFromAlerts`, `.claude/rules/store.md`) and every Overlay Studio element (`.claude/rules/studio.md`), then delete it. A failed write keeps the file, for its alerts and elements, and fails with `saveFailure()`.
+- Main sends `ALERT_FILE_REMOVED`, and the Alerts page and Studio's editor clear the file from what they show, so their next save doesn't bring it back.
 - A sound whose file can't be deleted still leaves the library, with a warning (`SOUND_REMOVE_FAILED`).
 - **Clear** in the pickers takes the sound, message or media off the alert and keeps the file.
 
@@ -93,7 +93,7 @@ The trigger rows, their matching, minimums and roles are in `.claude/rules/trigg
 - Alert queues are shared, so speed and pitch travel per sound on `ALERT_AUDIO.filters`, overriding the queue's.
 - `{translation}` (Chat and Emote) is the chat's translation, or what the viewer typed without one (`messageValues`); when it's offered: `.claude/rules/translation.md`.
 - `{count}` in a gift alert's message is the streak's total, not TikTok's `comboCount`. It isn't offered on every gift; a message that has it gets the count so far. One event that adds several gifts makes the message once and sends one `ALERT_AUDIO` with `repeat`.
-- `_generate(..., false)` doesn't log a live alert's failed message; previews (`speak`) log their own, which `speakTest` counts on.
+- `_generate(..., false)` doesn't log a live alert's failed message; previews (`speak`) log their own, which `speakTest` counts on. `speak`'s `live` (Overlay Studio's messages) speaks as a live alert: unlogged, cached, failed at once by a paused engine.
 - A TTS test (`TEST_ALERT`'s `tts` branch) fills the message with a sample from the `platform` it carries: the row's own, else the profile's first that sends its event (`samplePlatform`), which every caller resolves (the row's Play, the editor's Sound tab, the sound picker's TTS tab, MCP's alert test). Without one it's TikTok's (Music change).
 - `AlertsService.clear` runs wherever `ALERT_CLEAR` is sent: it drops the waiting messages, sounds and media, hides the media shown, and forgets the gift streaks, since their ends may be missed. Pause keeps them (`clear({ streaks: false })`, `.claude/rules/controls.md`).
 
@@ -103,7 +103,7 @@ The trigger rows, their matching, minimums and roles are in `.claude/rules/trigg
 - No SVG: opened from the overlay server, its scripts would run there.
 - Media is never cached or sent over IPC.
 - Each alert's overlay (`getAlertOverlayURL(id)`) is one page (`services/server/alert.html`) at every id, which reads the id from its path. Nothing is stored for it, so deleting, cloning or importing alerts needs no cleanup, and cloned profiles share their alerts' overlays.
-- The media folder is mounted at `/alerts/media/` (`express.static`, so videos get byte ranges).
+- The media folder is mounted at `/alerts/media/` (`express.static`, so videos get byte ranges), and the sounds folder at `/alerts/sounds/` (`alertSoundPath`) for Overlay Studio's sound elements, which pages get from main, never as a browser-source link.
 - The window's queue times the media, so it shows with the alert's sound and waits its turn: the item's place lasts `max(sound length / speed, duration)` (`minDuration`), and a media-only alert holds a silent place (`AudioQueue.wait`). `queueAlert` then emits `SHOW_ALERT_MEDIA` with the delay, and main keeps the timers, so `clear` can drop the media still waiting.
 - A removed video is paused and loses its `src`, since Chromium keeps a detached video with a source alive. A video is muted if the browser refuses sound, but one removed before its play started isn't replayed muted.
 - Migration: `withSavedMedia` gives media saved without a volume the alert's, and cuts a video saved before cuts at its old `duration` unless its old `match_video` was on.
@@ -118,4 +118,4 @@ The trigger rows, their matching, minimums and roles are in `.claude/rules/trigg
 ## tokio-media:
 
 - The windows load library files from `tokio-media:///<file>` (`getMediaPreviewURL`) and `tokio-media:///sounds/<file>` (`getSoundPreviewURL`). Main registers `MEDIA_SCHEME` with `stream` and serves only images and videos right in the media folder, and audio right in the sounds folder (`mediaFile`, `src/main/helper/preview.ts`). The CSP allows it in `img-src` and `media-src`.
-- Videos come in the parts their players ask for (`videoResponse`, 206 with `Content-Range`): Chromium seeks only in media served in parts, and net.fetch of a `file:` URL answers a Range with the whole file, so cuts couldn't seek nor a thumbnail's `#t=0.1` show its frame. Images and sounds go through net.fetch.
+- Videos and sounds come in the parts their players ask for (`videoResponse`, 206 with `Content-Range`, an `audio/` type for sounds): Chromium seeks only in media served in parts, and net.fetch of a `file:` URL answers a Range with the whole file, so cuts (an alert's video, an Overlay Studio sound's) couldn't seek nor a thumbnail's `#t=0.1` show its frame. Images go through net.fetch.

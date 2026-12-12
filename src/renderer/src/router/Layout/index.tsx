@@ -11,7 +11,7 @@ import {
   useNotifications,
   useUpdateStatus,
 } from "@/hooks";
-import { forgetMedia } from "@/pages/StudioEditor/clipboard";
+import { forgetFile } from "@/pages/StudioEditor/clipboard";
 import { useT } from "@/ui/i18n";
 import { TitleBar } from "@/ui/TitleBar";
 import { Link, Outlet } from "@tanstack/react-router";
@@ -77,7 +77,7 @@ export function Layout() {
   // A deleted file leaves Overlay Studio's clipboard, which outlives its
   // editor, so a paste can't bring it back
   useIpcListener(APP_EVENTS_RESPONSE.ALERT_FILE_REMOVED, (res) => {
-    if (res?.field === "media") forgetMedia(res.file);
+    if (res) forgetFile(res.field, res.file);
   });
 
   useIpcListener(APP_EVENTS_RESPONSE.CONNECTED, (res) => {

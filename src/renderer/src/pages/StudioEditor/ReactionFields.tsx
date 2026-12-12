@@ -92,8 +92,11 @@ type Props<R extends Reaction> = {
   // The Whens and triggers it may pick, already translated
   whens: { value: StudioWhen; label: string }[];
   triggers: { value: StudioTrigger["type"]; label: string }[];
-  // A video without loop stays until it ends, not for seconds
-  untilEnd: boolean;
+  // What it stays for instead of seconds, as a key: a video without loop
+  // until it ends. Undefined for its seconds.
+  untilEnd?: MessageKey;
+  // Whether it has an entrance and an exit: a sound element shows nothing
+  moves?: boolean;
   gifts: CustomGift[];
   emotes: EmoteOption[];
   // The overlay's, which a goal can watch
@@ -117,6 +120,7 @@ export function ReactionFields<R extends Reaction>({
   whens,
   triggers,
   untilEnd,
+  moves = true,
   gifts,
   emotes,
   counters,
@@ -280,29 +284,37 @@ export function ReactionFields<R extends Reaction>({
       {when === "event" && (
         <>
           {triggerFields}
-          <div className={styles.pair}>
-            <Field label={t("studio.fields.entrance")}>
-              <Select
-                aria-label={t("studio.fields.entrance")}
-                options={entrances}
-                value={value.entrance}
-                onChange={(entrance) => onChange({ ...value, entrance })}
-              />
-            </Field>
-            <Field label={t("studio.fields.exit")}>
-              <Select
-                aria-label={t("studio.fields.exit")}
-                options={exits}
-                value={value.exit}
-                onChange={(exit) => onChange({ ...value, exit })}
-              />
-            </Field>
-          </div>
+          {moves && (
+            <div className={styles.pair}>
+              <Field label={t("studio.fields.entrance")}>
+                <Select
+                  aria-label={t("studio.fields.entrance")}
+                  options={entrances}
+                  value={value.entrance}
+                  onChange={(entrance) => onChange({ ...value, entrance })}
+                />
+              </Field>
+              <Field label={t("studio.fields.exit")}>
+                <Select
+                  aria-label={t("studio.fields.exit")}
+                  options={exits}
+                  value={value.exit}
+                  onChange={(exit) => onChange({ ...value, exit })}
+                />
+              </Field>
+            </div>
+          )}
           {/* Under the entrance, as wide, so the column lines up */}
           <div className={styles.pair}>
-            <Field label={t("studio.fields.seconds")}>
+            <Field
+              label={t(
+                moves
+                  ? "studio.fields.seconds"
+                  : "studio.fields.secondsPlaying",
+              )}
+            >
               {untilEnd ? (
-                <p className={styles.until}>{t("studio.fields.untilEnd")}</p>
+                <p className={styles.until}>{t(untilEnd)}</p>
               ) : (
                 <NumberInput
                   scrub

@@ -166,6 +166,17 @@ describe("videoResponse", () => {
     expect(await part("bytes=10-")).toEqual([416, "bytes */10", ""]);
   });
 
+  it("serves a sound in parts as audio, so an Overlay Studio cut can seek", async () => {
+    const sound = join(dir, "boom.mp3");
+    await writeFile(sound, "abcdef");
+
+    const res = await videoResponse(sound, "bytes=1-2");
+
+    expect(res.status).toBe(206);
+    expect(res.headers.get("content-type")).toBe("audio/mpeg");
+    expect(await res.text()).toBe("bc");
+  });
+
   it("can't serve a video that's gone", async () => {
     expect((await videoResponse(join(dir, "gone.mp4"), null)).status).toBe(404);
   });

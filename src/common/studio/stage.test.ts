@@ -14,7 +14,14 @@ import type {
   StudioLayerView,
   StudioView,
 } from "../types/studio";
-import { createStage, EXIT_MS, Figure, shapePath, Stage } from "./stage";
+import {
+  createStage,
+  EXIT_MS,
+  Figure,
+  playGrains,
+  shapePath,
+  Stage,
+} from "./stage";
 
 type TextView = Extract<StudioElementView, { kind: "text" }>;
 type ShapeView = Extract<StudioElementView, { kind: "shape" }>;
@@ -1599,14 +1606,14 @@ const clip = (id: string, fields: Partial<MediaView> = {}): MediaView => ({
 const videoOf = (id: string) => el(id).querySelector("video")!;
 
 // Its length read, then playing, as the browser tells it
-const loaded = (video: HTMLVideoElement, duration: number) => {
+const loaded = (video: HTMLMediaElement, duration: number) => {
   playbackOf(video).duration = duration;
   video.dispatchEvent(new Event("loadedmetadata"));
   video.dispatchEvent(new Event("playing"));
 };
 
 // At its own end: paused there, then `ended`
-const ends = (video: HTMLVideoElement) => {
+const ends = (video: HTMLMediaElement) => {
   const state = playbackOf(video);
   Object.assign(state, {
     currentTime: state.duration,
@@ -2294,5 +2301,424 @@ describe("shapePath", () => {
     const round = shapePath("bubble", 300, 200, { ...COUNTS, radius: 500 });
     expect(round.startsWith("M75 0")).toBe(true);
     expect(round).toContain("L75 200");
+  });
+});
+
+type SoundView = Extract<StudioElementView, { kind: "sound" }>;
+
+// A sound element playing its whole sound once at full volume, its src by
+// its id
+const sound = (id: string, fields: Partial<SoundView> = {}): SoundView => ({
+  ...BASE,
+  id,
+  kind: "sound",
+  src: `/s/${id}.mp3`,
+  start: 0,
+  end: null,
+  loop: false,
+  volume: 100,
+  speech: null,
+  ...fields,
+});
+
+const audioOf = (id: string) => el(id).querySelector("audio")!;
+
+// A message's speed and pitch, and its audio in a react
+const SPEECH = { speed: 1, pitch: 1 };
+const said = (text: string) => btoa(text);
+
+// What the grain player and the stage reach of WebAudio
+class FakeNode {
+  connect = vi.fn((node: unknown) => node);
+  disconnect = vi.fn();
+}
+class FakeGain extends FakeNode {
+  gain = {
+    value: 1,
+    setValueAtTime: vi.fn(),
+    linearRampToValueAtTime: vi.fn(),
+  };
+}
+class FakeSource extends FakeNode {
+  buffer: unknown = null;
+  playbackRate = { value: 1 };
+  start = vi.fn();
+  stop = vi.fn();
+  onended: (() => void) | null = null;
+}
+class FakeContext {
+  static made: FakeContext[] = [];
+  static state: AudioContextState = "running";
+  state = FakeContext.state;
+  currentTime = 10;
+  destination = {};
+  gains: FakeGain[] = [];
+  sources: FakeSource[] = [];
+  // What each decode got, as text
+  decoded: string[] = [];
+  constructor() {
+    FakeContext.made.push(this);
+  }
+  createGain() {
+    const gain = new FakeGain();
+    this.gains.push(gain);
+    return gain;
+  }
+  createBufferSource() {
+    const source = new FakeSource();
+    this.sources.push(source);
+    return source;
+  }
+  decodeAudioData = vi.fn(async (data: ArrayBuffer) => {
+    this.decoded.push(new TextDecoder().decode(data));
+    return { duration: 0.25 };
+  });
+  resume = vi.fn(async () => {
+    this.state = "running";
+  });
+  close = vi.fn(async () => {});
+  // Its last grain ends
+  end() {
+    this.sources.at(-1)?.onended?.();
+  }
+}
+
+// playGrains with the fake, over a sound of that length
+const grains = (
+  context: FakeContext,
+  duration: number,
+  filters: { speed: number; pitch: number; volume: number },
+  ended: () => void,
+) => {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fake has what playGrains reaches
+  const audio = context as unknown as BaseAudioContext;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only its length is read
+  const buffer = { duration } as AudioBuffer;
+  return playGrains(audio, buffer, filters, ended);
+};
+
+describe("playGrains", () => {
+  it("plays a grain every 0.1 s of the sound, at its speed apart, read at its pitch", () => {
+    const context = new FakeContext();
+    const ended = vi.fn();
+
+    const stop = grains(
+      context,
+      0.25,
+      { speed: 2, pitch: 1.5, volume: 50 },
+      ended,
+    );
+
+    const [output, ...fades] = context.gains;
+    expect(output.gain.value).toBe(0.5);
+    expect(output.connect).toHaveBeenCalledWith(context.destination);
+    // 0, 0.1 and 0.2 of the sound, 0.05 s apart at twice its speed
+    expect(context.sources.map((s) => s.start.mock.calls[0])).toEqual([
+      [10, 0],
+      [10.05, 0.1],
+      [10.1, 0.2],
+    ]);
+    expect(context.sources.map((s) => s.playbackRate.value)).toEqual([
+      1.5, 1.5, 1.5,
+    ]);
+    // Each lasts its step and fades out over the next one's fade in
+    expect(context.sources[1].stop.mock.calls[0][0]).toBeCloseTo(10.15);
+    expect(fades[0].gain.setValueAtTime).toHaveBeenNthCalledWith(1, 1, 10);
+    expect(fades[1].gain.setValueAtTime).toHaveBeenNthCalledWith(1, 0, 10.05);
+    expect(fades[1].gain.linearRampToValueAtTime.mock.calls).toEqual([
+      [1, expect.closeTo(10.1)],
+      [0, expect.closeTo(10.15)],
+    ]);
+
+    expect(ended).not.toHaveBeenCalled();
+    context.end();
+    expect(ended).toHaveBeenCalledOnce();
+    expect(output.disconnect).toHaveBeenCalled();
+
+    // Stopping again does nothing
+    stop();
+    expect(output.disconnect).toHaveBeenCalledOnce();
+  });
+
+  it("stops every grain, and ends at once with none", () => {
+    const context = new FakeContext();
+    const ended = vi.fn();
+    const stop = grains(
+      context,
+      0.15,
+      { speed: 1, pitch: 1, volume: 100 },
+      ended,
+    );
+
+    stop();
+    expect(context.sources.every((s) => s.stop.mock.calls.length === 2)).toBe(
+      true,
+    );
+    expect(ended).not.toHaveBeenCalled();
+
+    grains(context, 0, { speed: 1, pitch: 1, volume: 100 }, ended);
+    expect(ended).toHaveBeenCalledOnce();
+  });
+});
+
+describe("sounds", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    fakePlayers();
+    FakeContext.made = [];
+    FakeContext.state = "running";
+    vi.stubGlobal("AudioContext", FakeContext);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // The stage's one context
+  const context = () => FakeContext.made[0];
+
+  describe("on stream", () => {
+    beforeEach(() => {
+      stage = createStage(root);
+    });
+
+    it("plays its part in an <audio> at its volume, as a video plays", () => {
+      draw(view(sound("s", { start: 2, end: 5, volume: 40, loop: true })));
+      const audio = audioOf("s");
+
+      expect(audio.getAttribute("src")).toBe("/s/s.mp3");
+      expect(audio.volume).toBe(0.4);
+      expect(audio.currentTime).toBe(2);
+      // Cut: the stage loops it, not the browser
+      expect(audio.loop).toBe(false);
+      loaded(audio, 10);
+      expect(audio.paused).toBe(false);
+      playbackOf(audio).currentTime = 5;
+      vi.advanceTimersByTime(3000);
+      expect(audio.currentTime).toBe(2);
+
+      draw(view(sound("s", { loop: true })));
+      expect(audio.loop).toBe(true);
+    });
+
+    it("plays from its start again on a react, whatever its When", () => {
+      draw(view(sound("s")));
+      const audio = audioOf("s");
+      loaded(audio, 3);
+      ends(audio);
+      expect(audio.paused).toBe(true);
+
+      stage.react({ element: "s" });
+
+      expect(audio.currentTime).toBe(0);
+      expect(audio.paused).toBe(false);
+    });
+
+    it("finishes a sound that plays once after its group leaves, and stops a loop", () => {
+      const shows = (loop: boolean) =>
+        layered(
+          grouped({ when: "event", seconds: 1 }, sound("s", { loop }), {
+            ...sound("l", { loop: true }),
+          }),
+        );
+      draw(shows(false));
+      const once = audioOf("s");
+      const loop = audioOf("l");
+      loaded(once, 20);
+      loaded(loop, 20);
+      expect(once.paused).toBe(true);
+
+      stage.react({ element: "g" });
+      expect(once.paused).toBe(false);
+      expect(loop.paused).toBe(false);
+
+      vi.advanceTimersByTime(1000 + EXIT_MS);
+      expect(wrapper().classList).toContain("studio-hidden");
+      expect(once.paused).toBe(false);
+      expect(loop.paused).toBe(true);
+      // Views leave it playing
+      draw(shows(false));
+      expect(once.paused).toBe(false);
+
+      ends(once);
+      draw(shows(false));
+      expect(once.paused).toBe(true);
+    });
+
+    it("leaves sounds out of its group's box", () => {
+      draw(
+        layered(
+          grouped(
+            {},
+            text("a", { x: 100, y: 200, width: 100, height: 50 }),
+            sound("s", { x: 900, y: 1500, width: 160, height: 160 }),
+          ),
+        ),
+      );
+
+      const { style } = wrapper();
+      expect([style.left, style.top, style.width, style.height]).toEqual([
+        "100px",
+        "200px",
+        "100px",
+        "50px",
+      ]);
+      expect([el("s").style.left, el("s").style.top]).toEqual([
+        "800px",
+        "1300px",
+      ]);
+    });
+
+    it("says a message through the grain player, at its speed, pitch and volume", async () => {
+      draw(
+        view(
+          sound("m", {
+            src: null,
+            volume: 50,
+            speech: { speed: 1, pitch: 0.8 },
+          }),
+        ),
+      );
+      expect(audioOf("m").hasAttribute("src")).toBe(false);
+
+      stage.react({ element: "m", speech: said("hi") });
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(context().decoded).toEqual(["hi"]);
+      expect(context().gains[0].gain.value).toBe(0.5);
+      expect(context().sources.map((s) => s.playbackRate.value)).toEqual([
+        0.8, 0.8, 0.8,
+      ]);
+    });
+
+    it("says one message at a time, the newest of those that came meanwhile next", async () => {
+      draw(view(sound("m", { src: null, speech: SPEECH })));
+
+      stage.react({ element: "m", speech: said("one") });
+      await vi.advanceTimersByTimeAsync(0);
+      stage.react({ element: "m", speech: said("two") });
+      stage.react({ element: "m", speech: said("three") });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(context().decoded).toEqual(["one"]);
+
+      context().end();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(context().decoded).toEqual(["one", "three"]);
+
+      context().end();
+      await vi.advanceTimersByTimeAsync(0);
+      stage.react({ element: "m", speech: said("four") });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(context().decoded).toEqual(["one", "three", "four"]);
+    });
+
+    it("drops a message a tab can't play yet, and plays again after a click", async () => {
+      FakeContext.state = "suspended";
+      draw(view(sound("m", { src: null, speech: SPEECH })));
+
+      stage.react({ element: "m", speech: said("early") });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(context().decoded).toEqual([]);
+
+      window.dispatchEvent(new MouseEvent("click"));
+      await vi.advanceTimersByTimeAsync(0);
+      stage.react({ element: "m", speech: said("later") });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(context().decoded).toEqual(["later"]);
+    });
+
+    it("stops a message when its element goes, and closes its context with the stage", async () => {
+      draw(view(sound("m", { src: null, speech: SPEECH })));
+      stage.react({ element: "m", speech: said("bye") });
+      await vi.advanceTimersByTimeAsync(0);
+      const [output] = context().gains;
+
+      draw(view());
+      expect(output.disconnect).toHaveBeenCalled();
+
+      stage.destroy();
+      expect(context().close).toHaveBeenCalled();
+      stage = createStage(root);
+    });
+  });
+
+  describe("in the editor", () => {
+    beforeEach(() => {
+      stage = createStage(root, { slots: true, editing: true });
+    });
+
+    it("plays nothing until asked, then its part as its element says", () => {
+      draw(view(sound("s", { loop: true, start: 1, end: 3 })));
+      const audio = audioOf("s");
+      loaded(audio, 10);
+      expect(audio.paused).toBe(true);
+      // Nor on the next save
+      draw(view(sound("s", { loop: true, start: 1, end: 3 })));
+      expect(audio.paused).toBe(true);
+
+      // Test's react: a loop plays on
+      stage.react({ element: "s" });
+      expect(audio.paused).toBe(false);
+      audio.dispatchEvent(new Event("playing"));
+      playbackOf(audio).currentTime = 3;
+      vi.advanceTimersByTime(2000);
+      expect(audio.currentTime).toBe(1);
+      expect(audio.paused).toBe(false);
+    });
+
+    it("plays a loop's part once when replayed", () => {
+      draw(view(sound("s", { loop: true })));
+      const audio = audioOf("s");
+      loaded(audio, 10);
+
+      stage.replay("s");
+      expect(audio.loop).toBe(false);
+      expect(audio.paused).toBe(false);
+      ends(audio);
+      expect(audio.paused).toBe(true);
+
+      // Asked no more, and looping again
+      draw(view(sound("s", { loop: true })));
+      expect(audio.paused).toBe(true);
+      expect(audio.loop).toBe(true);
+    });
+
+    it("plays a group's sound when the group comes in, until it leaves", () => {
+      const shows = layered(
+        grouped(
+          { when: "event", seconds: 1 },
+          sound("s", { loop: true }),
+          sound("e", { when: "event" }),
+        ),
+      );
+      draw(shows);
+      loaded(audioOf("s"), 10);
+      loaded(audioOf("e"), 10);
+
+      stage.react({ element: "g" });
+      expect(audioOf("s").paused).toBe(false);
+      // One that waits for its own event doesn't
+      expect(audioOf("e").paused).toBe(true);
+
+      vi.advanceTimersByTime(1000 + EXIT_MS);
+      expect(audioOf("s").paused).toBe(true);
+    });
+
+    it("drops messages while silent, and stops one when its sound goes off", async () => {
+      draw(view(sound("m", { src: null, speech: SPEECH })));
+      stage.react({ element: "m", speech: said("quiet") });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(FakeContext.made).toEqual([]);
+
+      stage.sound(true);
+      stage.react({ element: "m", speech: said("loud") });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(context().decoded).toEqual(["loud"]);
+      const [output] = context().gains;
+
+      stage.sound(false);
+      expect(output.disconnect).toHaveBeenCalled();
+      expect(audioOf("m").muted).toBe(true);
+    });
   });
 });

@@ -1,7 +1,6 @@
 import { MessageKey } from "@/common/i18n";
-import { Alert, AlertSound, AlertTts } from "@/common/schemas";
+import { Alert, AlertSound, AlertTts, Trigger } from "@/common/schemas";
 import { APP_EVENTS, APP_EVENTS_RESPONSE } from "@/common/types";
-import { triggersOf } from "@/common/util";
 import { AlertTestRequest } from "@/hooks/useAlertTest";
 import { useIpcListener } from "@/hooks/useIpcListener";
 import { useIpcRequest } from "@/hooks/useIpcRequest";
@@ -27,8 +26,14 @@ const TABS: { value: Tab; label: MessageKey }[] = [
 ];
 
 type Props = {
-  // The alert the picked sound is for
-  alert: Alert;
+  // What the picked sound is for (an alert, an Overlay Studio sound), which
+  // main's replies echo
+  id: string;
+  // What it plays now: a sound, or a message, which wins
+  sound: Alert["sound"];
+  tts: AlertTts | null;
+  // Its triggers, the first first, whose variables a message can say
+  triggers: Trigger[];
   // Voice, speed and pitch a new TTS message starts with
   ttsDefaults: Omit<AlertTts, "message">;
   // The sound test loading or playing
@@ -36,20 +41,23 @@ type Props = {
   // Seconds each sound tested lasts, by test id
   lengths: Record<string, number>;
   onTest: (req: AlertTestRequest) => void;
-  // Asks main to save a sound for the alert, which replies SET_ALERT_SOUND
+  // Asks main to save a sound for it, which replies SET_ALERT_SOUND
   // with the request number this returns
   onRequest: () => number;
   // Picks a sound from the library, which is already saved
   onSelect: (sound: AlertSound) => void;
   // Speaks a message instead of a sound
   onSelectTts: (tts: AlertTts) => void;
-  // Takes the sound or message off the alert, the sound stays in the library
+  // Takes the sound or message off, the sound stays in the library
   onClear: () => void;
   onClose: () => void;
 };
 
 export function SoundPicker({
-  alert,
+  id,
+  sound,
+  tts: current,
+  triggers,
   ttsDefaults,
   testing,
   lengths,
@@ -63,17 +71,16 @@ export function SoundPicker({
   const t = useT();
   const tabs = useOptions(TABS);
   const panelId = useId();
-  const { id } = alert;
-  // Chosen once the library loads: the library if it has sounds. An alert
+  // Chosen once the library loads: the library if it has sounds. One
   // that speaks opens on its message.
-  const [tab, setTab] = useState<Tab | null>(alert.tts ? "tts" : null);
+  const [tab, setTab] = useState<Tab | null>(current ? "tts" : null);
   const [library, setLibrary] = useState<AlertSound[]>([]);
   const [saveFailed, setSaveFailed] = useState(false);
   // The newest request sent, the only one whose failure is shown
   const latest = useRef(0);
   const request = () => (latest.current = onRequest());
   const [tts, setTts] = useState<AlertTts>(
-    () => alert.tts ?? { ...ttsDefaults, message: "" },
+    () => current ?? { ...ttsDefaults, message: "" },
   );
   // Sound waiting for the user to confirm it's deleted
   const [removing, setRemoving] = useState<AlertSound | null>(null);
@@ -112,7 +119,7 @@ export function SoundPicker({
         onClose={onClose}
         footer={
           <>
-            <Btn disabled={!alert.sound && !alert.tts} onClick={onClear}>
+            <Btn disabled={!sound && !current} onClick={onClear}>
               {t("common.clear")}
             </Btn>
             <Btn onClick={onClose}>{t("common.cancel")}</Btn>
@@ -146,7 +153,7 @@ export function SoundPicker({
           {tab === "library" && (
             <LibraryTab
               library={library}
-              current={alert.tts ? undefined : alert.sound?.file}
+              current={current ? undefined : sound?.file}
               testing={testing}
               onTest={onTest}
               onSelect={onSelect}
@@ -169,7 +176,7 @@ export function SoundPicker({
           {speaking && (
             <TtsTab
               alertId={id}
-              triggers={triggersOf(alert)}
+              triggers={triggers}
               value={tts}
               onChange={setTts}
               testing={testing}
