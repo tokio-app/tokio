@@ -496,6 +496,17 @@ export class TikTokLiveConnector extends ConnectorProvider {
       });
     });
 
+    // Detailed logs only: each banner's text keys, never its viewer. The
+    // library tells a Super Fan's join by its key, so one TikTok renames
+    // shows here.
+    connection.on(WebcastEvent.BARRAGE, (tdata) => {
+      const keys = [tdata.content?.key, tdata.commonBarrageContent?.key];
+      Logger.debug(
+        `<Connector> Banner ${tdata.msgType}: ${keys.filter(Boolean).join(", ") || "no key"}`,
+        this._logFile,
+      );
+    });
+
     connection.on(WebcastEvent.ROOM_USER, (tdata) => {
       const ranks: RoomUserEvent["ranks"] = tdata.ranks.map((rank) => {
         const { username, handle, profilePictures, userId } = getUserData(

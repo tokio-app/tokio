@@ -1031,6 +1031,29 @@ describe("TikTokLiveConnector", () => {
       expect(onJoin).toHaveBeenCalledWith({ user: mappedUser });
     });
 
+    it("logs each banner's text keys at debug, never its viewer", () => {
+      const debug = vi.spyOn(Logger, "debug");
+
+      connection().emit("barrage", {
+        msgType: 11,
+        user: rawUser,
+        content: { key: "ttlive_superfan_commentnotif_superfanjoined" },
+        commonBarrageContent: { key: "pm_mt_superfan" },
+      });
+      connection().emit("barrage", { msgType: 9, user: rawUser });
+
+      const logged = debug.mock.calls
+        .map(([message]) => message)
+        .filter((message) => message.startsWith("<Connector> Banner"));
+      expect(logged).toEqual([
+        "<Connector> Banner 11: ttlive_superfan_commentnotif_superfanjoined, pm_mt_superfan",
+        "<Connector> Banner 9: no key",
+      ]);
+      expect(logged.join(" ")).not.toMatch(
+        new RegExp(`${rawUser.nickname}|${rawUser.displayId}`, "i"),
+      );
+    });
+
     it("fills in missing user data", () => {
       const onFollow = capture(TOKIO_EVENTS.FOLLOW);
 
