@@ -75,6 +75,7 @@ export class ConnectorService extends ProviderService<ConnectorProvider> {
   private _onPlatform?: (platform: Platform, change: PlatformChange) => void;
   // Converts a Super Chat's amount to US dollars
   private _rates?: Pick<RatesService, "usdOf">;
+  private _isSuperFan?: (userId: string) => boolean;
 
   constructor(fake = FAKE_LIVE) {
     super();
@@ -126,6 +127,11 @@ export class ConnectorService extends ProviderService<ConnectorProvider> {
   /** Sets what converts the Super Chats to dollars, which every listener gets. */
   public setRates(rates: Pick<RatesService, "usdOf">) {
     this._rates = rates;
+  }
+
+  /** Who the active profile's fans know as a TikTok Super Fan, by user id. */
+  public setSuperFans(isSuperFan: (userId: string) => boolean) {
+    this._isSuperFan = isSuperFan;
   }
 
   // Every platform's drops, returns and give-ups
@@ -392,12 +398,38 @@ export class ConnectorService extends ProviderService<ConnectorProvider> {
       TOKIO_EVENTS.ROOM_USER,
     ];
     for (const event of Object.values(TOKIO_EVENTS)) {
-      if (SESSION.includes(event) || event === TOKIO_EVENTS.SUPER_CHAT)
+      if (
+        SESSION.includes(event) ||
+        event === TOKIO_EVENTS.SUPER_CHAT ||
+        event === TOKIO_EVENTS.MEMBER_JOIN
+      )
         continue;
       provider.on(event, (data) => {
         if (forwards()) this._events.send(event, data);
       });
     }
+    // TikTok no longer sends a Super Fan's entrance, so a join from a viewer
+    // the profile's fans know as one is their Super Fan join, alone as
+    // TikTok sent it before (the user's call)
+    provider.on(TOKIO_EVENTS.MEMBER_JOIN, (data) => {
+      if (!forwards()) return;
+      const { user } = data;
+      if (
+        platform === "tiktok" &&
+        user.userId &&
+        this._isSuperFan?.(user.userId)
+      ) {
+        Logger.debug(
+          `<Connector> ${TOKIO_EVENTS.SUPER_FAN_JOIN} from @${user.handle} (a known Super Fan's join)`,
+          this._logFile,
+        );
+        this._events.send(TOKIO_EVENTS.SUPER_FAN_JOIN, {
+          user: { ...user, superfan: true },
+        });
+        return;
+      }
+      this._events.send(TOKIO_EVENTS.MEMBER_JOIN, data);
+    });
     // With its dollars, null when the amount can't be read, or the rates
     // haven't loaded or lack its currency
     provider.on(TOKIO_EVENTS.SUPER_CHAT, (data) => {

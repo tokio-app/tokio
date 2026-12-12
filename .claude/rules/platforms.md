@@ -35,6 +35,7 @@ Tokio connects to TikTok, Twitch, YouTube and Kick (`PLATFORMS`, `src/common/typ
 - A failed connect's `error.kind` (`ConnectErrorKind`, `connector/common`) picks the message `home.ts` shows.
 - A Disconnect while a platform connects cancels it (`canceled`): no socket opens after it, no message, and `CONNECT` replies the state. Kick and YouTube decide it in `_connect`'s catch before `_stop`, since the stop closes the socket or wakes the retry wait, which would read as the network. A stopped connect can still be finishing its requests, so `connect()` reuses one in progress only while its connection is still on (`_conn`): a Connect right after a Disconnect starts over instead of getting its silent `canceled`.
 - Every provider sends chat through `emitChat` (`connector/common`), never `emit(CHAT)`: it runs Chat translation's stage first (`.claude/rules/translation.md`).
+- TikTok no longer sends a Super Fan's entrance: two hours of a busy LIVE, with Super Fans arriving, brought no `superfanjoined` banner, no member message for them and no message type of its own. So `_wire` turns a TikTok `MEMBER_JOIN` from a viewer the active profile's fans know as a Super Fan (`setSuperFans`, `FansService.isSuperFan`, set from their chat and gifts) into their `SUPER_FAN_JOIN` alone, as TikTok sent it before (the user's call). A Super Fan never seen chatting or gifting in that profile joins as anyone.
 - `shortcut:` one platform going down doesn't clear alerts', games' and Studio's gift streaks; the session's end does.
 
 ## Ids
