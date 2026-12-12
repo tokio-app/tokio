@@ -431,7 +431,7 @@ describe("studio overlay page", () => {
       expect(
         server.sendToClient(SOCKET, {
           type: "tokio:studio",
-          data: { view: null },
+          data: { view: null, other: null },
         }),
       ).toBe(false);
     });

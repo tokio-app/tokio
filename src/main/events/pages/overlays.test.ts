@@ -68,7 +68,9 @@ const studio: StudioOverlay = {
   id: "6f1d2c1e-4b5a-4c3d-9e8f-0a1b2c3d4e5f",
   name: "Main",
   size: "portrait",
+  both_views: false,
   rulers: false,
+  other_guides: { x: [], y: [], locked: false },
   guides: { x: [], y: [], locked: false },
   counters: [],
   items: [

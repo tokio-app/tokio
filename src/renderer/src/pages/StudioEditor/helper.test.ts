@@ -964,7 +964,9 @@ describe("the canvas's geometry", () => {
     id: "o",
     name: "",
     size: "portrait" as const,
+    both_views: false,
     rulers: false,
+    other_guides: { x: [], y: [], locked: false },
     guides: { x: [], y: [], locked: false },
     counters: [],
     items: [

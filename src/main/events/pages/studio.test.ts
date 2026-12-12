@@ -27,7 +27,9 @@ const overlay = (patch: Partial<StudioOverlay> = {}): StudioOverlay => ({
   id: ID,
   name: "Overlay 1",
   size: "portrait",
+  both_views: false,
   rulers: false,
+  other_guides: { x: [], y: [], locked: false },
   guides: { x: [], y: [], locked: false },
   counters: [],
   items: [],
@@ -297,6 +299,7 @@ describe("studio events", () => {
       expect(services.serverService.sendToClient).toHaveBeenCalledWith(SOCKET, {
         type: STUDIO_MESSAGE,
         data: {
+          other: null,
           view: {
             width: 1080,
             height: 1920,
@@ -378,7 +381,7 @@ describe("studio events", () => {
       ]);
       expect(services.serverService.sendToClient).toHaveBeenCalledWith(SOCKET, {
         type: STUDIO_MESSAGE,
-        data: { view: null },
+        data: { view: null, other: null },
       });
       expect(services.studioService.forget).toHaveBeenCalledWith(ID);
       expect(h.notices).toMatchObject([

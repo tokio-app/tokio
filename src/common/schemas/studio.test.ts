@@ -51,6 +51,7 @@ describe("StudioElementSchema", () => {
       blur: 0,
       locked: false,
       hidden: false,
+      other: null,
       when: "always",
       trigger: expect.objectContaining({
         type: TOKIO_EVENTS.FOLLOW,
@@ -373,6 +374,7 @@ describe("StudioGroupSchema", () => {
       flip_x: false,
       flip_y: false,
       opacity: 1,
+      other: null,
       // Always on screen, as a group was before it could react
       when: "always",
       trigger: expect.objectContaining({
@@ -429,11 +431,57 @@ describe("StudioOverlaySchema", () => {
       id: ID,
       name: "",
       size: "portrait",
+      both_views: false,
       rulers: false,
       guides: { x: [], y: [], locked: false },
+      other_guides: { x: [], y: [], locked: false },
       counters: [],
       items: [],
     });
+  });
+
+  it("keeps a second view's boxes and guides as they came", () => {
+    const other = {
+      ...{ x: 5, y: 6, width: 7, height: 8, rotation: -30 },
+      ...{ flip_x: true, flip_y: false, hidden: true },
+    };
+    const groupOther = {
+      ...{ rotation: 45, flip_x: false, flip_y: true, hidden: false },
+    };
+    const overlay = StudioOverlaySchema.parse({
+      id: ID,
+      size: "landscape",
+      both_views: true,
+      other_guides: { x: [540], y: [960], locked: true },
+      items: [
+        {
+          ...group("g", [element({ kind: "shape", other })]),
+          other: groupOther,
+        },
+        element({ id: "b", kind: "text", other }),
+      ],
+    });
+
+    expect(StudioOverlaySchema.parse(overlay)).toEqual(overlay);
+    expect(overlay).toMatchObject({
+      both_views: true,
+      other_guides: { x: [540], y: [960], locked: true },
+      items: [{ other: groupOther, elements: [{ other }] }, { other }],
+    });
+    // Every key, in range
+    const { hidden: _, ...partial } = other;
+    expect(
+      StudioOverlaySchema.safeParse({
+        id: ID,
+        items: [element({ kind: "shape", other: partial })],
+      }).success,
+    ).toBe(false);
+    expect(
+      StudioOverlaySchema.safeParse({
+        id: ID,
+        items: [element({ kind: "shape", other: { ...other, width: 0 } })],
+      }).success,
+    ).toBe(false);
   });
 
   it(`keeps at most ${STUDIO_MAX_GUIDES} guides across and as many down`, () => {
@@ -542,8 +590,10 @@ describe("StoredStudioOverlaysSchema", () => {
         id: ID,
         name: "",
         size: "portrait",
+        both_views: false,
         rulers: false,
         guides: { x: [], y: [], locked: false },
+        other_guides: { x: [], y: [], locked: false },
         counters: [],
         items: [
           expect.objectContaining({
@@ -599,6 +649,49 @@ describe("StoredStudioOverlaysSchema", () => {
     expect(stored.guides).toEqual({ x: [], y: [], locked: false });
     expect(stored.rulers).toBe(true);
     expect(stored.items).toHaveLength(1);
+  });
+
+  it("keeps an overlay whose other view's guides it can't read, without them", () => {
+    const [stored] = StoredStudioOverlaysSchema.parse([
+      {
+        id: ID,
+        both_views: true,
+        guides: { x: [540] },
+        other_guides: { x: "960" },
+      },
+    ]);
+
+    expect(stored.other_guides).toEqual({ x: [], y: [], locked: false });
+    expect(stored.guides).toMatchObject({ x: [540] });
+    expect(stored.both_views).toBe(true);
+  });
+
+  it("keeps a group, and its elements, whose other view it can't read, and drops such an element", () => {
+    const [stored] = StoredStudioOverlaysSchema.parse([
+      {
+        id: ID,
+        both_views: true,
+        items: [
+          {
+            kind: "group",
+            id: "g",
+            other: { rotation: 400 },
+            elements: [
+              element({ kind: "shape" }),
+              element({ id: "b", kind: "shape", other: { x: 1 } }),
+            ],
+          },
+        ],
+      },
+    ]);
+
+    expect(stored.items).toEqual([
+      expect.objectContaining({
+        id: "g",
+        other: null,
+        elements: [expect.objectContaining({ id: "a", other: null })],
+      }),
+    ]);
   });
 
   it("makes each layer of an overlay saved before groups a group", () => {

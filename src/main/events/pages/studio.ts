@@ -167,7 +167,7 @@ events.push(
     const saved = await storeManagerService.removeStudioOverlay(id);
     if (saved === null) throw missing();
     replyStudio(e, handler);
-    sendStudioMessage(handler, id, { view: null });
+    sendStudioMessage(handler, id, { view: null, other: null });
     studioService.forget(id);
     if (!saved) throw saveFailure();
     notifier.success(

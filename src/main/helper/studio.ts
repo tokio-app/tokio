@@ -247,7 +247,7 @@ export async function sendStudioOverlays(
     const tops = topsOf(services.historyService);
     for (const overlay of overlays) {
       const view = viewOf(overlay, services, gifts, served, numbers, tops);
-      sendStudioMessage(services, overlay.id, { view });
+      sendStudioMessage(services, overlay.id, { view, other: null });
     }
   } catch (error) {
     Logger.error(
@@ -265,7 +265,7 @@ export async function sendStudioOverlays(
 export async function sendStudioOverlay(services: Services, id: string) {
   try {
     if (!services.storeManagerService.getStudio().some((o) => o.id === id)) {
-      sendStudioMessage(services, id, { view: null });
+      sendStudioMessage(services, id, { view: null, other: null });
       return;
     }
   } catch (error) {
