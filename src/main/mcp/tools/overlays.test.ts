@@ -376,6 +376,10 @@ describe("overlays MCP tools", () => {
       ];
       const store = {
         getStudio: () => held,
+        getSounds: () => [
+          { name: "Boom", file: "boom.mp3" },
+          { name: "Tada", file: "tada.mp3" },
+        ],
         getLiveStats: () => ({ likes: 0, viewers: 0, views: 0 }),
         getProfileData: async (): Promise<{ platforms: Platform[] } | null> =>
           null,
@@ -971,6 +975,121 @@ describe("overlays MCP tools", () => {
         expect(store.saveStudioOverlay).not.toHaveBeenCalled();
         expect(idsOf(held[0])).toEqual(["g", "a", "b", "t1"]);
       });
+
+      describe("sound elements", () => {
+        const voice = { engine: "edge", name: "Aria", lang: "en-US" };
+        const soundOf = (held: StudioOverlay[]) =>
+          held[0].items.find((i) => i.id === "s");
+
+        it("adds one from the sound library, named from it, on an event", async () => {
+          const { h, held } = seeded();
+
+          const res = await edit(h, [
+            {
+              op: "add",
+              item: { kind: "sound", id: "s", sound: { file: "boom.mp3" } },
+            },
+          ]);
+
+          expect(res.isError).toBe(false);
+          expect(soundOf(held)).toMatchObject({
+            kind: "sound",
+            when: "event",
+            sound: { name: "Boom", file: "boom.mp3", start: 0, end: null },
+          });
+        });
+
+        it("refuses a sound that isn't in the library", async () => {
+          const { h, store } = seeded();
+
+          const res = await edit(h, [
+            {
+              op: "add",
+              item: { kind: "sound", sound: { file: "nope.mp3" } },
+            },
+          ]);
+
+          expect(res.isError).toBe(true);
+          expect(res.text).toContain("isn't in the sound library");
+          expect(store.saveStudioOverlay).not.toHaveBeenCalled();
+        });
+
+        it("starts another file uncut, and keeps the cut for the same one", async () => {
+          const { h, held } = seeded();
+          await edit(h, [
+            {
+              op: "add",
+              item: {
+                kind: "sound",
+                id: "s",
+                sound: { file: "boom.mp3", start: 1, end: 2 },
+              },
+            },
+          ]);
+
+          await edit(h, [
+            { op: "change", id: "s", set: { sound: { end: 3 } } },
+          ]);
+          expect(soundOf(held)).toMatchObject({
+            sound: { file: "boom.mp3", start: 1, end: 3 },
+          });
+
+          await edit(h, [
+            { op: "change", id: "s", set: { sound: { file: "tada.mp3" } } },
+          ]);
+          expect(soundOf(held)).toMatchObject({
+            sound: { name: "Tada", file: "tada.mp3", start: 0, end: null },
+          });
+        });
+
+        it("replaces a message's voice whole", async () => {
+          const { h, held } = seeded();
+          const tts = {
+            voice: { ...voice, engine: "elevenlabs", id: "v1" },
+            message: "Hi {username}",
+            speed: 1,
+            pitch: 1,
+          };
+          await edit(h, [{ op: "add", item: { kind: "sound", id: "s", tts } }]);
+
+          await edit(h, [{ op: "change", id: "s", set: { tts: { voice } } }]);
+
+          expect(soundOf(held)).toMatchObject({
+            tts: { voice: { ...voice, id: "" }, message: "Hi {username}" },
+          });
+        });
+      });
+    });
+
+    it("names a saved sound element's sound from the library, and refuses one it lacks", async () => {
+      const { h, held } = setup();
+      const { call } = await mcpClient(h.handler);
+      const sound = (file: string) => ({
+        kind: "sound",
+        id: "s",
+        x: 0,
+        y: 0,
+        width: 160,
+        height: 160,
+        sound: { file },
+      });
+
+      const saved = await call("save_item", {
+        kind: "studio_overlay",
+        id: ID,
+        changes: { items: [sound("tada.mp3")] },
+      });
+      const refused = await call("save_item", {
+        kind: "studio_overlay",
+        id: ID,
+        changes: { items: [sound("nope.mp3")] },
+      });
+
+      expect(saved.isError).toBe(false);
+      expect(held[0].items[0]).toMatchObject({
+        sound: { name: "Tada", file: "tada.mp3", start: 0, end: null },
+      });
+      expect(refused.isError).toBe(true);
     });
 
     it("duplicates with get and save_item", async () => {
