@@ -302,7 +302,7 @@ export const kinds: Kinds = {
     notes: [
       "Overlay Studio's overlays, shared by every profile. Each is one browser source at its url, a canvas of 1080x1920 px (portrait) or 1920x1080 (landscape); x, y, width and height are px of it from the top left.",
       "items go back to front (the first is the back): groups (kind group, with elements back to front) and elements on their own. Groups don't hold groups. Every id in the overlay, groups' and elements' both, must be unique: pick short new ones. save_item replaces items whole, so send the full list.",
-      "Element kinds: text, media (file: a basename from list media), sound (plays in the overlay at volume 0 to 100: sound { file from list sounds, start and end seconds, end null for its end }, again from its start with loop; or tts { voice, message, speed, pitch } spoken on its own trigger, its variables filled, which wins over sound; a voice sent replaces the whole voice; when always plays it while shown, in a group when the group shows, event on its trigger), camera, gift (gift id or null for the one sent), emote, shape, viewer (the viewer who set it off), bar (a goal bar: fills as number, a LIVE number but uptime or a counter's name, comes to goal), list (rows of its source: gifters, this LIVE's top gifters on its platform, tiktok by default, twitch, youtube or kick, ranked in that platform's currency (coins, Bits, US dollars or Kicks) and only those who sent some; giftsubs, who gifted the most subs on its platform, twitch, youtube or kick; or its newest followers, gifts or chat), overlay (source: an installed overlay's id, an alert's id, the timer or the games overlay).",
+      "Element kinds: text, media (file: a basename from list media), sound (plays in the overlay at volume 0 to 100: sound { file from list sounds, start and end seconds, end null for its end }, again from its start with loop; or tts { voice, message, speed, pitch } spoken on its own event trigger (never a goal), its variables filled, which wins over sound; a voice sent replaces the whole voice; when only always, which plays it while shown, in a group when the group shows, or event, on its trigger), camera, gift (gift id or null for the one sent), emote, shape, viewer (the viewer who set it off), bar (a goal bar: fills as number, a LIVE number but uptime or a counter's name, comes to goal), list (rows of its source: gifters, this LIVE's top gifters on its platform, tiktok by default, twitch, youtube or kick, ranked in that platform's currency (coins, Bits, US dollars or Kicks) and only those who sent some; giftsubs, who gifted the most subs on its platform, twitch, youtube or kick; or its newest followers, gifts or chat), overlay (source: an installed overlay's id, an alert's id, the timer or the games overlay).",
       "Pictures (media, camera, gift, emote, viewer) and overlay embeds take crop (fractions cut from each side, left+right and top+bottom under 1) and rounding (% of the shorter side, 50 is round). Here crop keeps the box, which shows the kept part: a picture scales to fit it, and an embed's page is laid out at box / (1 - left - right) by box / (1 - top - bottom) and clipped. To keep a page as it was, shrink the box by the part cut.",
       "Every element can have a shadow (shadow_x and shadow_y 0 make a glow) and a blur. Texts take an outline, letter_spacing and line_height (% of size), italic and caps; texts and shapes a gradient from color into gradient_color at gradient_angle (CSS degrees: 90 runs left to right).",
       "when: always (on screen), event (hidden until its trigger, then shows for seconds with its entrance and exit), animate (on screen, plays its animation on each trigger) or loop (on screen, plays idle forever). A group reacts as one, its elements keep their own when. On Like it reacts every likes_every likes from all viewers.",
@@ -634,7 +634,9 @@ function newElement(
  * A sound element as the alerts' tool takes an alert's sound and voice
  * (mergeAlert): its file must be in the sound library, whose name it takes,
  * and a voice sent replaces the whole voice, or it would keep the last
- * engine's id (tts.md). Other kinds pass as they are. Changes `merged`.
+ * engine's id (tts.md). As the editor offers it: only when always or event,
+ * and a message on events alone, never a goal, which has no values to
+ * fill. Other kinds pass as they are. Changes `merged`.
  */
 function withSound(
   merged: unknown,
@@ -643,6 +645,26 @@ function withSound(
 ): unknown {
   if (!isRecord(merged) || merged.kind !== "sound" || !isRecord(sent)) {
     return merged;
+  }
+  if (merged.when === "animate" || merged.when === "loop") {
+    throw new EditError("A sound's when is always or event.");
+  }
+  const rows: unknown[] = [
+    merged.trigger,
+    ...(Array.isArray(merged.also_triggers) ? merged.also_triggers : []),
+  ];
+  if (isRecord(merged.tts) && merged.when !== "event") {
+    throw new EditError(
+      "A sound with a message plays on its event: when event.",
+    );
+  }
+  if (
+    isRecord(merged.tts) &&
+    rows.some((row) => isRecord(row) && row.type === GOAL_TRIGGER)
+  ) {
+    throw new EditError(
+      `A sound with a message reacts to events only, not ${GOAL_TRIGGER}: the message needs the event's values.`,
+    );
   }
   const voice = isRecord(sent.tts) ? sent.tts.voice : undefined;
   if (isRecord(voice) && isRecord(merged.tts)) {

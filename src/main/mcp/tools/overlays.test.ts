@@ -1,5 +1,6 @@
 import {
   CatalogOverlay,
+  GOAL_TRIGGER,
   mergeOverlayConfig,
   OverlayConfig,
   StudioOverlay,
@@ -1012,6 +1013,32 @@ describe("overlays MCP tools", () => {
           expect(res.isError).toBe(true);
           expect(res.text).toContain("isn't in the sound library");
           expect(store.saveStudioOverlay).not.toHaveBeenCalled();
+        });
+
+        it("refuses a sound that moves, and a message off its event or on a goal", async () => {
+          const tts = { voice, message: "Hi", speed: 1, pitch: 1 };
+          const goal = { type: GOAL_TRIGGER, number: "likes", goal: 10 };
+          for (const item of [
+            { kind: "sound", when: "animate" },
+            { kind: "sound", when: "loop" },
+            { kind: "sound", when: "always", tts },
+            { kind: "sound", tts, trigger: goal },
+            { kind: "sound", tts, also_triggers: [goal] },
+          ]) {
+            const { h, store } = seeded();
+
+            const res = await edit(h, [{ op: "add", item }]);
+
+            expect(res.isError).toBe(true);
+            expect(store.saveStudioOverlay).not.toHaveBeenCalled();
+          }
+          // Nor can a change make one
+          const { h } = seeded();
+          await edit(h, [{ op: "add", item: { kind: "sound", id: "s" } }]);
+          const res = await edit(h, [
+            { op: "change", id: "s", set: { trigger: goal, tts } },
+          ]);
+          expect(res.text).toContain(`not ${GOAL_TRIGGER}`);
         });
 
         it("starts another file uncut, and keeps the cut for the same one", async () => {

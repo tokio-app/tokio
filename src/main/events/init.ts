@@ -1069,9 +1069,7 @@ const registerStudio = (handler: AppHandlerVariables) => {
   // block list, or banned words, make none. Only while a page of the
   // overlay is connected, so a paid engine isn't billed for nothing.
   studio.setSpeaker(
-    async (tts, kept) => {
-      // A goal's before any event: its variables read as written
-      const values = kept ?? undefined;
+    async (tts, values) => {
       const profile = await store.getProfileData();
       if (!profile || isBlocked(profile.tts.permissions, eventUser(values))) {
         return { success: false, skipped: true };

@@ -1369,16 +1369,19 @@ describe("StudioService's sounds", () => {
     ]);
   });
 
-  it("speaks a goal's message with no event before the first", async () => {
+  it("makes no message for a goal, on a LIVE or on Test: it has no event's values", () => {
     const s = speaking();
     const goal = element("m", {
       kind: "sound",
       tts: { voice, message: "Goal!", speed: 1, pitch: 1 },
       trigger: { type: GOAL_TRIGGER, number: "likes", goal: 1000 },
     });
-    s.studio.goals([overlayOf(goal)], () => NUMBERS);
 
-    expect(s.speak).toHaveBeenCalledWith(expect.anything(), null);
+    s.studio.goals([overlayOf(goal)], () => NUMBERS);
+    s.studio.test(overlayOf(goal), () => NUMBERS, ["tiktok"]);
+
+    expect(s.speak).not.toHaveBeenCalled();
+    expect(s.onReact).not.toHaveBeenCalled();
   });
 
   it("speaks a message on Test with its sample, and plays a sound", async () => {

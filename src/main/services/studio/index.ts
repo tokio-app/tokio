@@ -63,17 +63,16 @@ type Waiting = {
 // A sound element's message
 type Message = NonNullable<StudioElementOf<"sound">["tts"]>;
 
-// Makes a message's audio with the event's values (null for none, as a
-// goal's before any event); skipped when it says nothing (the TTS block list,
-// banned words)
+// Makes a message's audio with the event's values; skipped when it says
+// nothing (the TTS block list, banned words)
 export type StudioSpeaker = (
   tts: Message,
-  values: TokioEventMap[AppEvents] | null,
+  values: TokioEventMap[AppEvents],
 ) => Promise<ServiceResult<Uint8Array> & { skipped?: boolean }>;
 
 // A message being made, and the newest one waiting for it
 type Saying = { next: { tts: Message; values: Values } | undefined };
-type Values = TokioEventMap[AppEvents] | null;
+type Values = TokioEventMap[AppEvents];
 
 // The overlay's own map in one of the service's, made when missing
 function mapOf<T>(maps: Map<string, Map<string, T>>, overlay: string) {
@@ -258,6 +257,8 @@ export class StudioService extends Service {
       const counts = this.counts(overlay);
       for (const item of studioItems(overlay)) {
         if (!reactsToEvents(item)) continue;
+        // A message needs an event's values, which a goal has none of
+        if (item.kind === "sound" && item.tts) continue;
         for (const trigger of triggersOf(item)) {
           if (trigger.type !== GOAL_TRIGGER) continue;
           const { number, goal } = trigger;
@@ -508,8 +509,8 @@ export class StudioService extends Service {
    * Plays one item as Test does, after its delay: an element that reacts to
    * an event with a sample of its first trigger's, kept for its seconds and
    * a second for its exit; a group, a goal's element, or one that doesn't
-   * react (a sound that plays always) with no values, a message with its
-   * last event's.
+   * react (a sound that plays always) with no values. A message without an
+   * event to fill it plays nothing.
    */
   private _testItem(
     overlay: StudioOverlay,
@@ -523,15 +524,10 @@ export class StudioService extends Service {
       trigger.type === GOAL_TRIGGER ||
       !reactsToEvents(item)
     ) {
+      if (item.kind === "sound" && item.tts) return;
+      const react = { element: item.id };
       this._schedule(overlay.id, item, numbers, false, () =>
-        item.kind === "sound" && item.tts
-          ? this._say(
-              overlay.id,
-              item.id,
-              item.tts,
-              this.kept(overlay.id, item)?.values ?? null,
-            )
-          : this._onReact?.(overlay.id, { element: item.id }),
+        this._onReact?.(overlay.id, react),
       );
       return;
     }
@@ -559,7 +555,8 @@ export class StudioService extends Service {
     numbers: () => StudioNumbers,
   ) {
     if (element.kind === "sound" && element.tts) {
-      this._say(overlay.id, element.id, element.tts, kept?.values ?? null);
+      // A message needs an event's values: a goal's react has none
+      if (kept) this._say(overlay.id, element.id, element.tts, kept.values);
       return;
     }
     this._onReact?.(overlay.id, this._react(overlay, element, kept, numbers));
