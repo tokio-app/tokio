@@ -59,6 +59,11 @@ const CONNECT_RETRY_MS = 3000;
 const WAIT_MS = 120_000;
 const WAIT_TRY_MS = 10_000;
 
+// Detailed logs name each message type's first this many messages of a
+// connection: the busy types (chat, likes, joins) soon go quiet, and a rare
+// one, such as a type TikTok adds, keeps showing with its time
+const MESSAGES_LOGGED = 20;
+
 export class TikTokLiveConnector extends ConnectorProvider {
   private _connection: TikTokLiveConnection | null = null;
   // The user's Euler Stream API key, which signs the connection
@@ -487,6 +492,13 @@ export class TikTokLiveConnector extends ConnectorProvider {
     });
 
     connection.on(WebcastEvent.MEMBER, (tdata) => {
+      // Detailed logs only: what kind of entrance it was, since a Super
+      // Fan's may come as one now (see the banners below). The join's own
+      // line names the viewer.
+      Logger.debug(
+        `<Connector> Member ${tdata.actionId}: ${tdata.common?.displayText?.key || "no key"}`,
+        this._logFile,
+      );
       this.emit(TOKIO_EVENTS.MEMBER_JOIN, { user: getUserData(tdata.user) });
     });
 
@@ -494,6 +506,32 @@ export class TikTokLiveConnector extends ConnectorProvider {
       this.emit(TOKIO_EVENTS.SUPER_FAN_JOIN, {
         user: getUserData(tdata.user),
       });
+    });
+
+    // Detailed logs only: every message's type, the first MESSAGES_LOGGED of
+    // each in this connection, so one the library doesn't route shows too
+    const seen = new Map<string, number>();
+    connection.on(WebcastEvent.RAW, ({ method, isHistory }) => {
+      const count = (seen.get(method) ?? 0) + 1;
+      seen.set(method, count);
+      if (count > MESSAGES_LOGGED) return;
+      Logger.debug(
+        `<Connector> Message ${method} #${count}${isHistory ? " (history)" : ""}`,
+        this._logFile,
+      );
+    });
+
+    // Detailed logs only: each banner's text keys and handle, as every
+    // event's line names it. The library tells a Super Fan's join by its
+    // key, so one TikTok renames shows here, and its viewer can be matched
+    // to their chat's Super Fan flag.
+    connection.on(WebcastEvent.BARRAGE, (tdata) => {
+      const keys = [tdata.content?.key, tdata.commonBarrageContent?.key];
+      const { handle } = getUserData(tdata.user);
+      Logger.debug(
+        `<Connector> Banner ${tdata.msgType}: ${keys.filter(Boolean).join(", ") || "no key"}${handle ? ` from @${handle}` : ""}`,
+        this._logFile,
+      );
     });
 
     connection.on(WebcastEvent.ROOM_USER, (tdata) => {

@@ -144,6 +144,11 @@ export class FansService extends Service {
     this._emit();
   }
 
+  /** Whether the profile's fans know this viewer as a TikTok Super Fan. */
+  public isSuperFan(userId: string): boolean {
+    return this._fans.get(userId)?.superfan === true;
+  }
+
   /**
    * TikTok's fans, the highest levels first, then the most recently seen:
    * what overlays get, the first SENT_FANS. The other platforms' would fill a

@@ -1031,6 +1031,73 @@ describe("TikTokLiveConnector", () => {
       expect(onJoin).toHaveBeenCalledWith({ user: mappedUser });
     });
 
+    it("logs each message type's first 20 messages of a connection at debug", () => {
+      const debug = vi.spyOn(Logger, "debug");
+      const raw = (method: string, isHistory = false) =>
+        connection().emit("raw", {
+          method,
+          payload: new Uint8Array(),
+          msgId: "1",
+          isHistory,
+          createTime: "0",
+        });
+
+      for (let i = 0; i < 25; i++) raw("WebcastLikeMessage");
+      raw("WebcastNewThingMessage", true);
+
+      const logged = debug.mock.calls
+        .map(([message]) => message)
+        .filter((message) => message.startsWith("<Connector> Message"));
+      expect(logged).toHaveLength(21);
+      expect(logged[0]).toBe("<Connector> Message WebcastLikeMessage #1");
+      expect(logged[19]).toBe("<Connector> Message WebcastLikeMessage #20");
+      expect(logged[20]).toBe(
+        "<Connector> Message WebcastNewThingMessage #1 (history)",
+      );
+    });
+
+    it("logs each banner's text keys and handle at debug", () => {
+      const debug = vi.spyOn(Logger, "debug");
+
+      connection().emit("barrage", {
+        msgType: 11,
+        user: rawUser,
+        content: { key: "ttlive_superfan_commentnotif_superfanjoined" },
+        commonBarrageContent: { key: "pm_mt_superfan" },
+      });
+      connection().emit("barrage", { msgType: 9, user: rawUser });
+
+      const logged = debug.mock.calls
+        .map(([message]) => message)
+        .filter((message) => message.startsWith("<Connector> Banner"));
+      expect(logged).toEqual([
+        "<Connector> Banner 11: ttlive_superfan_commentnotif_superfanjoined, pm_mt_superfan from @viewer",
+        "<Connector> Banner 9: no key from @viewer",
+      ]);
+    });
+
+    it("logs each member message's action and text key at debug, never its viewer", () => {
+      const debug = vi.spyOn(Logger, "debug");
+
+      connection().emit("member", {
+        user: rawUser,
+        actionId: 1,
+        common: { displayText: { key: "live_room_enter_toast" } },
+      });
+      connection().emit("member", { user: rawUser, actionId: 3 });
+
+      const logged = debug.mock.calls
+        .map(([message]) => message)
+        .filter((message) => message.startsWith("<Connector> Member"));
+      expect(logged).toEqual([
+        "<Connector> Member 1: live_room_enter_toast",
+        "<Connector> Member 3: no key",
+      ]);
+      expect(logged.join(" ")).not.toMatch(
+        new RegExp(`${rawUser.nickname}|${rawUser.displayId}`, "i"),
+      );
+    });
+
     it("fills in missing user data", () => {
       const onFollow = capture(TOKIO_EVENTS.FOLLOW);
 

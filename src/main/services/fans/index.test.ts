@@ -106,6 +106,17 @@ describe("FansService", () => {
     expect(fans.list().find((f) => f.userId === "2")?.superfan).toBe(true);
   });
 
+  it("says by id whether a viewer is a known Super Fan", async () => {
+    const fans = await loaded();
+
+    fans.record({ ...viewer("1"), superfan: true }, TOKIO_EVENTS.CHAT);
+    fans.record({ ...viewer("2"), superfan: false }, TOKIO_EVENTS.CHAT);
+
+    expect(fans.isSuperFan("1")).toBe(true);
+    expect(fans.isSuperFan("2")).toBe(false);
+    expect(fans.isSuperFan("3")).toBe(false);
+  });
+
   it("loads a fan saved without a badge picture or Super Fan status", async () => {
     const fan = { userId: "1", username: "Ana", handle: "ana", fanLevel: 3 };
     await writeFile(

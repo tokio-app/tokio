@@ -245,6 +245,9 @@ function setup() {
     username: "streamer",
     setLogFile: vi.fn(),
     setRates: vi.fn((..._args: Parameters<ConnectorService["setRates"]>) => {}),
+    setSuperFans: vi.fn(
+      (..._args: Parameters<ConnectorService["setSuperFans"]>) => {},
+    ),
     setChatStage: vi.fn(
       (..._args: Parameters<ConnectorService["setChatStage"]>) => {},
     ),
@@ -411,6 +414,7 @@ function setup() {
     initialize: vi.fn((..._args: Parameters<FansService["initialize"]>) => {}),
     load: vi.fn(async (_file: string) => true),
     record: vi.fn((_user: UserData) => {}),
+    isSuperFan: vi.fn((_userId: string) => false),
     list: vi.fn((): Fan[] => []),
     save: vi.fn(async () => true),
     onChange: vi.fn((_listener: () => void) => {}),
@@ -2527,6 +2531,15 @@ describe("init events", () => {
     };
     const message = (fans: Fan[]) => ({ type: "tokio:fans", data: { fans } });
     const change = (s: Setup) => s.fansService.onChange.mock.calls[0][0]();
+
+    it("tells the connector who the fans know as a Super Fan", async () => {
+      const s = await live();
+      s.fansService.isSuperFan.mockImplementation((id) => id === "42");
+      const [isSuperFan] = s.connectorService.setSuperFans.mock.calls[0];
+
+      expect(isSuperFan("42")).toBe(true);
+      expect(isSuperFan("7")).toBe(false);
+    });
 
     it.each(FAN_EVENTS)("records the viewer of %s", async (event) => {
       const s = await live();

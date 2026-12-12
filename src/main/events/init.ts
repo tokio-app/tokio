@@ -1277,6 +1277,8 @@ const registerFans = ({
   serverService: server,
   notifier,
 }: AppHandlerVariables) => {
+  // A TikTok join from a viewer known as a Super Fan is their Super Fan join
+  conn.setSuperFans((userId) => fans.isSuperFan(userId));
   for (const type of FAN_EVENTS) {
     // A sub's months; the others say theirs on the user, if at all
     conn.on(type, (d) =>
