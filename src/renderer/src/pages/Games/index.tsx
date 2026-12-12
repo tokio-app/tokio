@@ -27,6 +27,10 @@ import { StatusLine } from "./StatusLine";
 // return can't get an older one's number
 let requests = 0;
 
+// shortcut: Tokio's Roblox games stay hidden until their fixes land (the
+// user's call); drop this filter and the skip in cards.test.tsx to show them
+const SHOWN_GAMES = GAMES.filter((entry) => entry.kind !== "roblox");
+
 // Main's games, its first push and then each change. A failed one keeps
 // the last shown.
 function useGames() {
@@ -49,7 +53,7 @@ export function Games() {
         description={t("games.cards.description")}
       >
         <ul className={styles.cards}>
-          {GAMES.map((entry) => (
+          {SHOWN_GAMES.map((entry) => (
             <GameCard
               key={entry.id}
               game={entry.id}
@@ -126,10 +130,13 @@ function GameCard({
   );
 }
 
-/** /games/$game: a game's own page, or back to the cards for one Tokio lacks */
+/**
+ * /games/$game: a game's own page, or back to the cards for one Tokio lacks
+ * or hides
+ */
 export function Game() {
   const { game } = useParams({ from: "/games/$game" });
-  const entry = GAMES.find((known) => known.id === game);
+  const entry = SHOWN_GAMES.find((known) => known.id === game);
   if (!entry) return <Navigate to="/games" replace />;
   return <GamePage key={entry.id} game={entry.id} />;
 }

@@ -45,6 +45,7 @@ paths:
 - `EXPORT_*`, `IMPORT_OVERLAY`, `REQ_FQDN`, `INSTALL_UPDATE`, `LOAD_APP` and the window events.
 - `SET_SERVER`, which would cut MCP and every overlay, and the remote settings.
 - `SEND_OVERLAY_DATA` and `CLONE_VOICE`.
+- Tokio's Roblox games, for now, as the Games page hides them (the user's call): no `roblox` or `<game>_overlay` section, no `unpair_roblox`, and game actions are Minecraft's only (`MinecraftActionSchema` in `tools/games.ts`).
 - The window's own protocol: `TTS_PLAYED`, `SHOW_ALERT_MEDIA`, `CAMERA_*`, `GET_SOUND_DATA`, `ASK_MICROPHONE`.
 - Any key read.
 

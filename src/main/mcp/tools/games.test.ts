@@ -73,7 +73,6 @@ const setup = () => {
         configure: async () => true,
         status: () => state.status,
         deletePicture: async () => ({ success: true }),
-        unpairRoblox: async () => ({ ok: true, saved: true }),
       },
       overlayService: {
         getGifts: async () => [],
@@ -315,8 +314,9 @@ describe("games MCP tools", () => {
       const { h } = setup();
       const { call } = await mcpClient(h.handler);
 
+      // Not r1, the Runner's: Tokio's Roblox games are hidden for now
       expect((await call("list", { kind: "game_action" })).value).toEqual({
-        total: 2,
+        total: 1,
         actions: [
           {
             id: "a1",
@@ -324,14 +324,6 @@ describe("games MCP tools", () => {
             edition: "bedrock",
             trigger: TOKIO_EVENTS.FOLLOW,
             does: "Zombie",
-            shown: true,
-          },
-          {
-            id: "r1",
-            enabled: true,
-            edition: "runner",
-            trigger: TOKIO_EVENTS.FOLLOW,
-            does: "message",
             shown: true,
           },
         ],
@@ -351,170 +343,58 @@ describe("games MCP tools", () => {
     });
   });
 
+  // shortcut: Tokio's Roblox games are hidden for now (the user's call)
   describe("Roblox", () => {
-    const paired = gamesStatus({
-      roblox: {
-        state: "connected",
-        paired: { name: "Ana" },
-        place: "runner",
-        games: {
-          runner: {
-            models: ["Wall"],
-            tools: ["Boost"],
-            events: [{ id: "wall", label: { en: "Wall", es: "Muro" } }],
-          },
-        },
-      },
-    });
-
-    it("reads the switch, the status and the places, never the token", async () => {
+    it("offers none of Tokio's Roblox games, their looks or the pairing", async () => {
       const { h, state } = setup();
-      state.status = paired;
-      const { call } = await mcpClient(h.handler);
-
-      expect((await call("get_settings", { section: "roblox" })).value).toEqual(
-        {
-          values: { roblox: { enabled: true } },
-          status: { state: "connected", paired: "Ana", game: "runner" },
-          places: {
-            runner: {
-              models: ["Wall"],
-              tools: ["Boost"],
-              // A list that doesn't say takes the text, as the page assumes
-              events: [
-                { id: "wall", label: { en: "Wall", es: "Muro" }, text: true },
-              ],
-            },
-          },
+      state.status = gamesStatus({
+        roblox: {
+          state: "connected",
+          paired: { name: "Ana" },
+          place: "runner",
         },
+      });
+      const { client, call } = await mcpClient(h.handler);
+
+      const { tools } = await client.listTools();
+      expect(JSON.stringify(tools)).not.toMatch(/roblox|runner/i);
+      for (const section of ["roblox", "runner_overlay"]) {
+        expect((await call("get_settings", { section })).isError).toBe(true);
+      }
+      const { value } = await call("describe", { name: "game_action" });
+      expect(JSON.stringify(value)).not.toMatch(/roblox|runner/i);
+      // Minecraft's steps only
+      expect(JSON.stringify(value)).not.toMatch(
+        /"(explosion|effect|reset|message)"/,
       );
+      expect(
+        (await call("set_key", { service: "roblox", key: "t0ken" })).isError,
+      ).toBe(true);
     });
 
-    it("turns Roblox off through SET_GAMES_SETTINGS, sending only Roblox's", async () => {
-      const { h, updateGamesSettings } = setup();
+    it("hides the Runner's actions", async () => {
+      const { h } = setup();
       const { call } = await mcpClient(h.handler);
 
-      const res = await call("update_settings", {
-        section: "roblox",
-        changes: { roblox: { enabled: false } },
-      });
-
-      expect(res.value).toEqual({ status: { state: "off" } });
-      expect(updateGamesSettings).toHaveBeenCalledExactlyOnceWith({
-        roblox: { enabled: false },
-      });
-      expect(h.pushed(APP_EVENTS_RESPONSE.GAMES)).toHaveLength(1);
+      for (const verb of ["get", "remove", "test"]) {
+        expect(
+          await call(verb, { kind: "game_action", id: "r1" }),
+        ).toMatchObject({
+          isError: true,
+          text: "There's no game action r1: list game_action gives the ids.",
+        });
+      }
+      expect(
+        (await call("test", { kind: "games_overlay_row", id: "r1" })).isError,
+      ).toBe(true);
     });
 
     it.each([
-      [{ roblox: { enabled: true, key: "t0ken" } }, "roblox.key"],
-      [{ roblox: { code: "ABC123" } }, "roblox.code"],
-      [{ minecraft: { enabled: true } }, "minecraft"],
-    ])("refuses %j in the roblox section", async (changes, key) => {
-      const { h, updateGamesSettings } = setup();
-      const { call } = await mcpClient(h.handler);
-
-      const res = await call("update_settings", { section: "roblox", changes });
-
-      expect(res).toMatchObject({ isError: true });
-      expect(res.text).toContain(`Unknown settings: ${key}`);
-      expect(updateGamesSettings).not.toHaveBeenCalled();
-    });
-
-    it("saves a Roblox game's look in games.looks, Minecraft's kept", async () => {
-      const { h, state } = setup();
-      const { call } = await mcpClient(h.handler);
-
-      const res = await call("update_settings", {
-        section: "runner_overlay",
-        changes: { columns: 2, text_color: "#112233" },
-      });
-
-      expect(res).toMatchObject({ isError: false, text: "Saved." });
-      expect(state.games.overlay).toEqual(GamesOverlaySchema.parse({}));
-      expect(state.games.looks.runner).toMatchObject({
-        columns: 2,
-        text_color: "#112233",
-      });
-      expect(state.games.actions).toHaveLength(2);
-      expect(
-        (await call("get_settings", { section: "runner_overlay" })).value,
-      ).toMatchObject({
-        values: { columns: 2 },
-        overlayURL: "http://tokio-app.local:37891/games/runner/",
-        columnURLs: [
-          "http://tokio-app.local:37891/games/runner/1/",
-          "http://tokio-app.local:37891/games/runner/2/",
-        ],
-      });
-      // Minecraft's look stays its own
-      expect(
-        (await call("get_settings", { section: "games_overlay" })).value,
-      ).toMatchObject({
-        values: { columns: 1 },
-        overlayURL: "http://tokio-app.local:37891/games/minecraft/",
-        columnURLs: [],
-      });
-    });
-
-    it("creates a Roblox action from its game's defaults", async () => {
-      const { h, state } = setup();
-      const { call } = await mcpClient(h.handler);
-
-      const res = await call("save_item", {
-        kind: "game_action",
-        changes: { edition: "runner" },
-      });
-
-      const created = state.games.actions[2];
-      expect(res.value).toEqual({
-        id: created.id,
-        game: "runner",
-        overlayURL: "http://tokio-app.local:37891/games/runner/",
-      });
-      expect(created).toMatchObject({
-        edition: "runner",
-        steps: [{ type: "message", text: "" }],
-      });
-
-      await call("save_item", {
-        kind: "game_action",
-        id: created.id,
-        changes: {
-          steps: [
-            { type: "give", item: "Boost", amount: 10 },
-            { type: "launch", height: 80 },
-            { type: "event", event: "wall", text: "{nickname}" },
-          ],
-        },
-      });
-      expect(state.games.actions[2].steps).toEqual([
-        {
-          type: "give",
-          item: "Boost",
-          amount: 10,
-          enchanted: false,
-          replace: false,
-        },
-        { type: "launch", height: 80 },
-        { type: "event", event: "wall", text: "{nickname}" },
-      ]);
-    });
-
-    it.each([
-      ["r1", { steps: [{ type: "hazard", hazard: "tnt" }] }, "Minecraft's"],
-      ["r1", { steps: [{ type: "command", command: "/kill" }] }, "Minecraft's"],
-      [
-        "r1",
-        { steps: [{ type: "give", item: "Boost", amount: 11 }] },
-        "at most 10",
-      ],
-      ["r1", { edition: "bedrock" }, "can't move to minecraft"],
-      ["a1", { edition: "runner" }, "can't move to runner"],
-      ["a1", { steps: [{ type: "launch", height: 50 }] }, "Roblox game's"],
-      ["r1", { steps: [{ type: "launch", height: 500 }] }, "Invalid"],
-      ["r1", { steps: [{ type: "effect", effect: "fly" }] }, "Invalid"],
-    ])("refuses on %s %j", async (id, changes, message) => {
+      [undefined, { edition: "runner" }],
+      ["a1", { edition: "runner" }],
+      ["a1", { steps: [{ type: "launch", height: 50 }] }],
+      ["r1", { enabled: false }],
+    ])("refuses a Roblox game's action or step: %s %j", async (id, changes) => {
       const { h, updateProfileData } = setup();
       const { call } = await mcpClient(h.handler);
 
@@ -525,89 +405,8 @@ describe("games MCP tools", () => {
       });
 
       expect(res.isError).toBe(true);
-      expect(res.text).toContain(message);
+      expect(res.text).not.toMatch(/roblox/i);
       expect(updateProfileData).not.toHaveBeenCalled();
-    });
-
-    it("puts a picture from the library on a Roblox action", async () => {
-      const { h, state } = setup();
-      const { call } = await mcpClient(h.handler);
-
-      const res = await call("save_item", {
-        kind: "game_action",
-        id: "r1",
-        changes: { overlay: { image: { name: "New", file: "new.png" } } },
-      });
-
-      expect(res.isError).toBeFalsy();
-      expect(
-        state.games.actions.find((a) => a.id === "r1")?.overlay.image,
-      ).toEqual({ name: "New", file: "new.png" });
-    });
-
-    it("reads a Roblox action with its game's overlay", async () => {
-      const { h } = setup();
-      const { call } = await mcpClient(h.handler);
-
-      expect(
-        (await call("get", { kind: "game_action", id: "r1" })).value,
-      ).toMatchObject({
-        action: { id: "r1", edition: "runner" },
-        game: "runner",
-        overlayURL: "http://tokio-app.local:37891/games/runner/",
-      });
-    });
-
-    it("tests a Roblox action privately", async () => {
-      const { h, test } = setup();
-      const invoke = vi.spyOn(h.handler, "invoke");
-      const { call } = await mcpClient(h.handler);
-
-      expect(
-        (await call("test", { kind: "game_action", id: "r1" })).isError,
-      ).toBe(false);
-      expect(invoke).toHaveBeenCalledWith(
-        APP_EVENTS.TEST_GAME_ACTION,
-        expect.objectContaining({ id: "r1", edition: "runner", request: 0 }),
-      );
-      expect(test).toHaveBeenCalledWith(
-        expect.objectContaining({ edition: "runner" }),
-      );
-      expect(h.pushed(APP_EVENTS_RESPONSE.TEST_GAME_ACTION)).toEqual([]);
-    });
-
-    it("unpairs through UNPAIR_ROBLOX, only when paired", async () => {
-      const { h, state } = setup();
-      const invoke = vi.spyOn(h.handler, "invoke");
-      const { call } = await mcpClient(h.handler);
-
-      expect(await call("unpair_roblox")).toMatchObject({
-        isError: true,
-        text: "Tokio isn't paired with a Roblox player.",
-      });
-      expect(invoke).not.toHaveBeenCalled();
-
-      state.status = paired;
-      const res = await call("unpair_roblox");
-
-      expect(res.isError).toBe(false);
-      expect(invoke).toHaveBeenCalledExactlyOnceWith(
-        APP_EVENTS.UNPAIR_ROBLOX,
-        undefined,
-      );
-    });
-
-    it("never offers pairing, nor the relay's token to set_key", async () => {
-      const { h } = setup();
-      const { client, call } = await mcpClient(h.handler);
-
-      const { tools } = await client.listTools();
-      expect(
-        tools.map((t) => t.name).filter((name) => /pair/i.test(name)),
-      ).toEqual(["unpair_roblox"]);
-      expect(
-        (await call("set_key", { service: "roblox", key: "t0ken" })).isError,
-      ).toBe(true);
     });
   });
 
