@@ -1632,7 +1632,9 @@ describe("StudioEditor", () => {
       });
       expect(viewTab("Landscape")).toHaveAttribute("aria-selected", "true");
       expect(width()).toBe("1920px");
-      expect(page().getByText(/^Position, size, rotation/)).toBeVisible();
+      expect(
+        page().getByText(/^Position, size and hiding are per view/),
+      ).toBeVisible();
 
       await user.click(field("Landscape URL").getByRole("button"));
       expect(await navigator.clipboard.readText()).toBe(

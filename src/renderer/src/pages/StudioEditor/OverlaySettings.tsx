@@ -31,13 +31,6 @@ import styles from "./studioeditor.module.css";
 // The Canvas field's choices: one canvas, or both views
 type Canvas = StudioSize | "both";
 
-// Under the Canvas field with one: how Both lays out the other view
-const RULE_TEXT: MessageKey[] = [
-  "studio.views.rule.size",
-  "studio.views.rule.edges",
-  "studio.views.rule.middle",
-];
-
 const VIEWS: StudioSize[] = ["portrait", "landscape"];
 // Each view's URL field and what its copy says
 const URL_TEXT: Record<StudioSize, { label: MessageKey; copy: MessageKey }> = {
@@ -108,27 +101,14 @@ export function OverlaySettings({
           ]}
           onChange={onCanvas}
         />
-        <div className={styles.view_rule}>
-          {overlay.both_views ? (
-            <>
-              <p>{t("studio.views.shared")}</p>
-              <p>{t("studio.views.keepOne")}</p>
-            </>
-          ) : (
-            <>
-              <p>
-                {t("studio.views.rule.start", {
-                  size: sizeText(OTHER_SIZE[overlay.size]),
-                })}
-              </p>
-              <ul>
-                {RULE_TEXT.map((key) => (
-                  <li key={key}>{t(key)}</li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
+        {/* One line: the layout rule is in the docs */}
+        <p className={styles.view_rule}>
+          {overlay.both_views
+            ? t("studio.views.shared")
+            : t("studio.views.rule.start", {
+                size: sizeText(OTHER_SIZE[overlay.size]),
+              })}
+        </p>
       </Field>
       {overlay.both_views ? (
         VIEWS.map((view) => (
