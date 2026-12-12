@@ -1031,7 +1031,7 @@ describe("TikTokLiveConnector", () => {
       expect(onJoin).toHaveBeenCalledWith({ user: mappedUser });
     });
 
-    it("logs each banner's text keys at debug, never its viewer", () => {
+    it("logs each banner's text keys and handle at debug", () => {
       const debug = vi.spyOn(Logger, "debug");
 
       connection().emit("barrage", {
@@ -1046,12 +1046,9 @@ describe("TikTokLiveConnector", () => {
         .map(([message]) => message)
         .filter((message) => message.startsWith("<Connector> Banner"));
       expect(logged).toEqual([
-        "<Connector> Banner 11: ttlive_superfan_commentnotif_superfanjoined, pm_mt_superfan",
-        "<Connector> Banner 9: no key",
+        "<Connector> Banner 11: ttlive_superfan_commentnotif_superfanjoined, pm_mt_superfan from @viewer",
+        "<Connector> Banner 9: no key from @viewer",
       ]);
-      expect(logged.join(" ")).not.toMatch(
-        new RegExp(`${rawUser.nickname}|${rawUser.displayId}`, "i"),
-      );
     });
 
     it("logs each member message's action and text key at debug, never its viewer", () => {

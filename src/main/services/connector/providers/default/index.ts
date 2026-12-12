@@ -487,8 +487,9 @@ export class TikTokLiveConnector extends ConnectorProvider {
     });
 
     connection.on(WebcastEvent.MEMBER, (tdata) => {
-      // Detailed logs only, never the viewer: what kind of entrance it was,
-      // since a Super Fan's may come as one now (see the banners below)
+      // Detailed logs only: what kind of entrance it was, since a Super
+      // Fan's may come as one now (see the banners below). The join's own
+      // line names the viewer.
       Logger.debug(
         `<Connector> Member ${tdata.actionId}: ${tdata.common?.displayText?.key || "no key"}`,
         this._logFile,
@@ -502,13 +503,15 @@ export class TikTokLiveConnector extends ConnectorProvider {
       });
     });
 
-    // Detailed logs only: each banner's text keys, never its viewer. The
-    // library tells a Super Fan's join by its key, so one TikTok renames
-    // shows here.
+    // Detailed logs only: each banner's text keys and handle, as every
+    // event's line names it. The library tells a Super Fan's join by its
+    // key, so one TikTok renames shows here, and its viewer can be matched
+    // to their chat's Super Fan flag.
     connection.on(WebcastEvent.BARRAGE, (tdata) => {
       const keys = [tdata.content?.key, tdata.commonBarrageContent?.key];
+      const { handle } = getUserData(tdata.user);
       Logger.debug(
-        `<Connector> Banner ${tdata.msgType}: ${keys.filter(Boolean).join(", ") || "no key"}`,
+        `<Connector> Banner ${tdata.msgType}: ${keys.filter(Boolean).join(", ") || "no key"}${handle ? ` from @${handle}` : ""}`,
         this._logFile,
       );
     });
