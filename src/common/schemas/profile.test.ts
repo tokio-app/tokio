@@ -71,6 +71,20 @@ describe("ProfileSchema", () => {
     );
   });
 
+  it("loads a poll saved with gift votes as paid, and a profile without polls with their defaults", () => {
+    const saved: Partial<Profile> = structuredClone(defaultProfile);
+    const poll = { ...defaultProfile.polls.poll, votes: "gift" };
+
+    const { polls } = ProfileSchema.parse({
+      ...saved,
+      polls: { ...defaultProfile.polls, poll },
+    });
+
+    expect(polls.poll.votes).toBe("paid");
+    delete saved.polls;
+    expect(ProfileSchema.parse(saved).polls).toEqual(defaultProfile.polls);
+  });
+
   it("loads a Kick gift row, saved while Kicks were gifts, as a Kicks row", () => {
     const saved = structuredClone(defaultProfile);
     const kickGift = {

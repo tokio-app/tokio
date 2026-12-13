@@ -170,6 +170,13 @@ export const TriggerSchema = z.object({
   platform: z.enum(PLATFORMS).optional().catch(undefined),
 });
 
+// A poll saved with "gift" votes, before sending counted on every platform,
+// reads as "paid": dev builds saved it, and the profile wouldn't load
+const withPaidVotes = (polls: unknown): unknown =>
+  isRecord(polls) && isRecord(polls.poll) && polls.poll.votes === "gift"
+    ? { ...polls, poll: { ...polls.poll, votes: "paid" } }
+    : polls;
+
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -641,7 +648,7 @@ export const ProfileSchema = z.object({
   // before it existed start from the defaults.
   timer: TimerProfileSchema.prefault({}),
   // Tools → Polls and giveaways: the overlay's look and each tab's setup
-  polls: PollsSettingsSchema.prefault({}),
+  polls: z.preprocess(withPaidVotes, PollsSettingsSchema.prefault({})),
   // What LIVE events do in Minecraft, on Games, and their overlay's look.
   // Profiles saved before it existed have no actions.
   games: z
