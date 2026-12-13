@@ -9,6 +9,7 @@ import {
   Trigger,
 } from "@/common/schemas";
 import {
+  AlertMediaShow,
   AlertTrigger,
   AppEvents,
   Platform,
@@ -158,6 +159,7 @@ export class StudioService extends Service {
   private _saying = new Map<string, Map<string, Saying>>();
   private _speak?: StudioSpeaker;
   private _connected: (overlay: string) => boolean = () => false;
+  private _alertMedia?: (alertId: string) => Promise<AlertMediaShow | null>;
   private _onSpeechError?: (
     overlay: string,
     element: string,
@@ -180,6 +182,16 @@ export class StudioService extends Service {
   ) {
     this._speak = speak;
     this._connected = connected;
+  }
+
+  /**
+   * What an embedded alert's Test shows: the active profile's alert's image
+   * or video, as its overlay page shows it, null when it has none.
+   */
+  public setAlertMedia(
+    media: (alertId: string) => Promise<AlertMediaShow | null>,
+  ) {
+    this._alertMedia = media;
   }
 
   // One listener, init.ts, which warns: a message that couldn't be made
@@ -520,6 +532,25 @@ export class StudioService extends Service {
     samples: Samples,
     numbers: () => StudioNumbers,
   ) {
+    // An embedded alert shows its alert's media, whatever its When: only in
+    // this overlay, never on the alert's own page (the user's call)
+    if (item.kind === "overlay" && item.source?.type === "alert") {
+      const alertId = item.source.id;
+      this._schedule(overlay.id, item, numbers, false, () => {
+        this._alertMedia?.(alertId)
+          .then((media) => {
+            if (media) this._onReact?.(overlay.id, { element: item.id, media });
+          })
+          .catch((error: unknown) =>
+            Logger.error(
+              `<Studio> Unable to read alert ${alertId}'s media -- ${formatError(error)}`,
+              this._logFile,
+              error,
+            ),
+          );
+      });
+      return;
+    }
     const { trigger } = item;
     if (
       item.kind === "group" ||

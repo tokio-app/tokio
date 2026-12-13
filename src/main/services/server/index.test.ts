@@ -541,6 +541,84 @@ describe("ServerService", () => {
     };
     const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+    it("shows a Test's media from the Studio page it's embedded in, and from nothing else", async () => {
+      // A Studio page holding alert abc's page, as on stream
+      const parent = new JSDOM('<iframe src="/alerts/abc/"></iframe>', {
+        url: url("/studio/s1/"),
+        runScripts: "dangerously",
+        resources: "usable",
+      });
+      const media = {
+        src: "/alerts/media/a.png",
+        kind: "image",
+        duration: 60,
+        volume: 50,
+        start: 0,
+        end: null,
+      };
+      try {
+        await connected();
+        const frame = parent.window.document.querySelector("iframe")!;
+        const inner = frame.contentWindow!;
+        const shown = () =>
+          [...frame.contentDocument!.querySelectorAll("img, video")].map((el) =>
+            el.getAttribute("src"),
+          );
+        const origin = new URL(url("/")).origin;
+        const post = (source: Window | null, from = origin) =>
+          inner.dispatchEvent(
+            new inner.MessageEvent("message", {
+              data: { type: "tokio:alert:media", data: media },
+              origin: from,
+              source,
+            }),
+          );
+
+        // Another page, another site, or the alert's page itself
+        post(inner);
+        post(parent.window, "http://elsewhere.example");
+        post(null);
+        await wait(50);
+        expect(shown()).toEqual([]);
+
+        post(parent.window);
+        await vi.waitFor(() =>
+          expect(shown()).toEqual(["/alerts/media/a.png"]),
+        );
+      } finally {
+        parent.window.close();
+      }
+    });
+
+    it("ignores a message when it's the alert's own overlay, not embedded", async () => {
+      const dom = await open();
+      const { window } = dom;
+      try {
+        await connected();
+        window.dispatchEvent(
+          new window.MessageEvent("message", {
+            data: {
+              type: "tokio:alert:media",
+              data: {
+                src: "/alerts/media/a.png",
+                kind: "image",
+                duration: 60,
+                volume: 50,
+                start: 0,
+                end: null,
+              },
+            },
+            origin: window.location.origin,
+            source: window,
+          }),
+        );
+        await wait(50);
+        expect(window.document.querySelector("img, video")).toBeNull();
+      } finally {
+        window.close();
+      }
+    });
+
     it("shows the media sent to its alert, one at a time, until cleared", async () => {
       const dom = await open();
       const { document } = dom.window;

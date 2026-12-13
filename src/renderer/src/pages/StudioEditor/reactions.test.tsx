@@ -1,13 +1,13 @@
 // Overlay Studio's editor: what elements show and react to, the profile's
 // platforms, effects and animations, counters, tests and media files
-import { GOAL_TRIGGER, TriggerSchema } from "@/common/schemas";
+import { AlertMedia, GOAL_TRIGGER, TriggerSchema } from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
   Platform,
   TOKIO_EVENTS,
 } from "@/common/types";
-import { createAction, createAlert } from "@/common/util";
+import { createAction, createAlert, getMediaPreviewURL } from "@/common/util";
 import {
   gift,
   overlayApp,
@@ -1210,6 +1210,87 @@ describe("StudioEditor", () => {
 
     expect(screen.queryByText("Alert: Quiet")).not.toBeInTheDocument();
     expect(screen.getAllByText("Countdown").length).toBeGreaterThan(0);
+  });
+
+  describe("an embedded alert's Test", () => {
+    const party = (media: Partial<AlertMedia> | null = {}) => ({
+      ...createAlert(1),
+      id: "party",
+      name: "Party",
+      media: media && {
+        name: "Party",
+        file: "party.png",
+        duration: 5,
+        volume: 100,
+        start: 0,
+        end: null,
+        ...media,
+      },
+    });
+    const opened = async (alert = party()) => {
+      const embed = elementOf("overlay", {
+        source: { type: "alert", id: "party" },
+      });
+      const view = await open(scene(embed));
+      await send(
+        APP_EVENTS_RESPONSE.GET_PROFILE,
+        profileReply((p) => {
+          p.alerts.items = [alert];
+        }),
+      );
+      await view.user.click(row(/^Alert: Party/));
+      return { ...view, embed };
+    };
+    const panelTest = () => page().getByRole("button", { name: "Test" });
+    const shown = (id: string) => drawn(id).querySelector("img, video");
+
+    it("shows its image in its box on its own Test, whatever its When, and asks main to on stream", async () => {
+      const { user, embed } = await opened();
+      expect(
+        page().getByRole("button", {
+          name: "Test the elements and groups that react to events",
+        }),
+      ).toBeEnabled();
+
+      await user.click(panelTest());
+
+      expect(shown(embed.id)?.getAttribute("src")).toBe(
+        getMediaPreviewURL("party.png"),
+      );
+      expect(drawn(embed.id)).not.toHaveTextContent("Alert: Party");
+      expect(sent(APP_EVENTS.TEST_STUDIO_OVERLAY)).toEqual([
+        { id: ID, item: embed.id },
+      ]);
+    });
+
+    it("plays its video's cut muted until Canvas sound is on, and shows its name again when it ends", async () => {
+      const { user, embed } = await opened(
+        party({ file: "clip.mp4", volume: 40, start: 2, end: 4 }),
+      );
+
+      await user.click(panelTest());
+      const video = drawn(embed.id).querySelector("video")!;
+      expect(video.getAttribute("src")).toMatch(/clip\.mp4\?player=.+#t=2$/);
+      expect(video.muted).toBe(true);
+      expect(video.volume).toBe(0.4);
+
+      fireEvent.ended(video);
+      expect(shown(embed.id)).toBeNull();
+      expect(drawn(embed.id)).toHaveTextContent("Alert: Party");
+
+      await user.click(page().getByRole("button", { name: "Canvas sound" }));
+      await user.click(panelTest());
+      expect(drawn(embed.id).querySelector("video")!.muted).toBe(false);
+    });
+
+    it("shows nothing for an alert without media", async () => {
+      const { user, embed } = await opened(party(null));
+
+      await user.click(panelTest());
+
+      expect(shown(embed.id)).toBeNull();
+      expect(drawn(embed.id)).toHaveTextContent("Alert: Party");
+    });
   });
 
   it("says when the overlay server is off", async () => {

@@ -30,6 +30,7 @@ import {
   CACHE_MAX_BYTES,
   CACHE_MAX_FILE_BYTES,
   MEDIA_MAX_BYTES,
+  mediaShow,
 } from "./index";
 
 // A test can make a write or rename fail, or count and hold reads
@@ -126,6 +127,44 @@ const chat = (content: string, ...emoteIDs: string[]): ChatEvent => ({
 
 const htmlResponse = (html: string, status = 200) =>
   new Response(html, { status, headers: { "content-type": "text/html" } });
+
+describe("mediaShow", () => {
+  const clip = { file: "clip.mp4", duration: 5, volume: 80, start: 1, end: 4 };
+
+  it("gives what an alert's page shows for an image or video, clamped", () => {
+    expect(mediaShow(clip)).toEqual({
+      src: "/alerts/media/clip.mp4",
+      kind: "video",
+      duration: 5,
+      volume: 80,
+      start: 1,
+      end: 4,
+    });
+    expect(
+      mediaShow({
+        ...clip,
+        file: "a b.png",
+        volume: 150,
+        start: -2,
+        end: null,
+      }),
+    ).toEqual({
+      src: "/alerts/media/a%20b.png",
+      kind: "image",
+      duration: 5,
+      volume: 100,
+      start: 0,
+      end: null,
+    });
+  });
+
+  it("refuses a file outside the folder, one that isn't media, and a number that isn't one", () => {
+    expect(mediaShow({ ...clip, file: "../clip.mp4" })).toBeNull();
+    expect(mediaShow({ ...clip, file: "notes.txt" })).toBeNull();
+    expect(mediaShow({ ...clip, duration: Number.NaN })).toBeNull();
+    expect(mediaShow({ ...clip, end: Infinity })).toBeNull();
+  });
+});
 
 describe("AlertsService", () => {
   let root: string;

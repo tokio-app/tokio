@@ -1631,6 +1631,18 @@ export function createStage(
     if (sound && r.speech === undefined) entry.asked = "loop";
     fill(entry);
     move(entry.mover);
+    // An embedded alert's media, from a Test: its page shows it (alert.html),
+    // in this overlay only, never on the alert's own. The editor previews it
+    // in its slot itself.
+    if (r.media && element.kind === "overlay" && !slots) {
+      const frame = entry.body.firstElementChild;
+      if (frame instanceof HTMLIFrameElement) {
+        frame.contentWindow?.postMessage(
+          { type: "tokio:alert:media", data: r.media },
+          location.origin,
+        );
+      }
+    }
     if (sound) {
       // Any When plays it from its start, or says its message
       if (r.speech === undefined) playback(entry, true);

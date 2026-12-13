@@ -66,7 +66,7 @@ import { applyStoredShortcuts, warnTaken } from "@/helper/shortcuts";
 import { throttle } from "@/helper/throttle";
 import Logger from "@/logger";
 import { createMcpRoutes } from "@/mcp";
-import type { AlertAudio } from "@/services/alerts";
+import { mediaShow, type AlertAudio } from "@/services/alerts";
 import { FAN_EVENTS } from "@/services/fans";
 import { MAX_BACKLOG } from "@/services/games";
 import { HISTORY_EVENTS } from "@/services/history";
@@ -1078,6 +1078,12 @@ const registerStudio = (handler: AppHandlerVariables) => {
     },
     (id) => server.hasClient(studioSocketId(id)),
   );
+  // An embedded alert's Test shows the active profile's alert's media
+  studio.setAlertMedia(async (alertId) => {
+    const profile = await store.getProfileData();
+    const media = profile?.alerts.items.find((a) => a.id === alertId)?.media;
+    return media ? mediaShow(media) : null;
+  });
   // Logged only when the notice goes out, as a spoken alert's failure is
   studio.onSpeechError((id, element, error) => {
     const overlay = store.getStudio().find((o) => o.id === id);

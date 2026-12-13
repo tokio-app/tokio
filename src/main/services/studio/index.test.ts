@@ -6,6 +6,7 @@ import {
   TriggerSchema,
 } from "@/common/schemas";
 import {
+  AlertMediaShow,
   EMOTE_TRIGGER,
   GiftEvent,
   StudioNumbers,
@@ -1427,5 +1428,71 @@ describe("StudioService's sounds", () => {
     expect(s.onReact.mock.calls).toEqual([
       ["o1", { element: "m", speech: base64("Sample") }],
     ]);
+  });
+});
+
+describe("StudioService's embedded alerts", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const media: AlertMediaShow = {
+    src: "/alerts/media/clip.mp4",
+    kind: "video",
+    duration: 5,
+    volume: 80,
+    start: 1,
+    end: 4,
+  };
+  const embed = (patch: object = {}) =>
+    element("e", {
+      kind: "overlay",
+      source: { type: "alert", id: "gifts" },
+      when: "always",
+      ...patch,
+    });
+  const withMedia = (found: AlertMediaShow | null) => {
+    const s = setup();
+    const lookup = vi.fn(async (_id: string) => found);
+    s.studio.setAlertMedia(lookup);
+    return { ...s, lookup };
+  };
+
+  it("shows an embedded alert's media on Test after its delay, whatever its When", async () => {
+    const s = withMedia(media);
+    s.studio.test(overlayOf(embed({ delay: 2 })), () => NUMBERS, ["tiktok"]);
+
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(s.onReact).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(s.lookup).toHaveBeenCalledWith("gifts");
+    expect(s.onReact.mock.calls).toEqual([["o1", { element: "e", media }]]);
+  });
+
+  it("shows it on the embed's own Test, and nothing when the alert has no media", async () => {
+    const s = withMedia(media);
+    s.studio.test(overlayOf(embed()), () => NUMBERS, ["tiktok"], "e");
+    await vi.runAllTimersAsync();
+    expect(s.onReact.mock.calls).toEqual([["o1", { element: "e", media }]]);
+
+    const none = withMedia(null);
+    none.studio.test(overlayOf(embed()), () => NUMBERS, ["tiktok"], "e");
+    await vi.runAllTimersAsync();
+    expect(none.lookup).toHaveBeenCalledWith("gifts");
+    expect(none.onReact).not.toHaveBeenCalled();
+  });
+
+  it("logs a lookup that fails, and sends nothing", async () => {
+    const error = vi.spyOn(Logger, "error").mockImplementation(() => {});
+    const s = setup();
+    s.studio.setAlertMedia(() => Promise.reject(new Error("held")));
+    s.studio.test(overlayOf(embed()), () => NUMBERS, ["tiktok"]);
+    await vi.runAllTimersAsync();
+
+    expect(s.onReact).not.toHaveBeenCalled();
+    expect(error.mock.calls[0]?.[0]).toContain("alert gifts's media");
   });
 });

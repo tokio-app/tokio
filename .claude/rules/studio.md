@@ -99,6 +99,7 @@ paths:
 - A games embed's `column` (1 to `GAMES_OVERLAY_MAX_COLUMNS`) places one column on its own, `null` all of them.
 - `StudioSource` has one union member per `type`, so a chain of `if`s on `type` narrows to the last.
 - An overlay embedded twice, in one studio overlay or two, shares its settings and saved state, as two browser sources of it do.
+- An embedded alert shows its alert's image or video whenever the alert plays, whether the streamer uses the alert's own overlay or not: main sends an alert's media to every page connected with its id. A Studio Test, the whole overlay's or the embed's own, whatever its When, shows the media in that Studio overlay alone, without the alert's sound, which plays only when the alert itself fires (the user's call: Studio sounds are Sound elements). Main builds it with `mediaShow` (the checks an alert's turn uses) from the active profile's alert (`setAlertMedia`, `init.ts`) and sends it in the react's `media`.
 
 ## Library sweep
 

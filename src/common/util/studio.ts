@@ -167,11 +167,20 @@ export function testedItems(overlay: StudioOverlay, id?: string): StudioItem[] {
   return group?.when === "event" ? [group, item] : [item];
 }
 
+// An embedded alert, whose Test shows the alert's image or video in it,
+// whatever its When (the user's call)
+export const isAlertEmbed = (item: StudioItem) =>
+  item.kind === "overlay" && item.source?.type === "alert";
+
+// What a Test shows of an element on any When: an embedded alert's media
+const showsOnTest = (e: StudioElement) => reactsToEvents(e) || isAlertEmbed(e);
+
 /**
  * Whether the Test of one group or element would show something: it isn't
- * hidden, nor is its group, and it reacts to events, or a group has a shown
- * element that does. A sound plays its own Test whatever its When, once it
- * has a sound or a message (which only an event fills).
+ * hidden, nor is its group, and it reacts to events or is an embedded alert,
+ * or a group has a shown element that does or is. A sound plays its own Test
+ * whatever its When, once it has a sound or a message (which only an event
+ * fills).
  */
 export const testable = (item: StudioItem, group?: StudioGroup | null) =>
   !item.hidden &&
@@ -180,16 +189,19 @@ export const testable = (item: StudioItem, group?: StudioGroup | null) =>
     ? item.tts
       ? reactsToEvents(item)
       : !!item.sound
-    : reactsToEvents(item) ||
-      (item.kind === "group" &&
-        item.elements.some((e) => !e.hidden && reactsToEvents(e))));
+    : item.kind === "group"
+      ? reactsToEvents(item) ||
+        item.elements.some((e) => !e.hidden && showsOnTest(e))
+      : showsOnTest(item));
 
 /**
- * Whether a Test plays the item: what reacts to events, and the sound whose
- * own Test it is (only), which plays whatever its When.
+ * Whether a Test plays the item: what reacts to events, an embedded alert,
+ * and the sound whose own Test it is (only), which plays whatever its When.
  */
 export const testPlays = (item: StudioItem, only?: string) =>
-  reactsToEvents(item) || (item.kind === "sound" && item.id === only);
+  reactsToEvents(item) ||
+  isAlertEmbed(item) ||
+  (item.kind === "sound" && item.id === only);
 
 // The variables a text element gets from its triggers, all of theirs, none
 // while it doesn't react. A goal sends none. The live numbers

@@ -5,6 +5,7 @@ import {
   StudioElement,
   StudioElementOf,
   StudioElementSchema,
+  StudioGroup,
   StudioGroupSchema,
   StudioItem,
   StudioListSource,
@@ -23,6 +24,7 @@ import {
   fillStudioText,
   goalValue,
   inView,
+  isAlertEmbed,
   layoutOther,
   listInUsd,
   listRow,
@@ -1198,5 +1200,38 @@ describe("testedItems and testable", () => {
     expect(testPlays(boom, "s")).toBe(true);
     expect(testPlays(shape, "c")).toBe(false);
     expect(testPlays({ ...shape, when: "event" })).toBe(true);
+  });
+
+  it("tests and plays an embedded alert whatever its When, other embeds as they react", () => {
+    const alert = element("a", {
+      kind: "overlay",
+      source: { type: "alert", id: "gifts" },
+      when: "always",
+    });
+    const timer = element("t", {
+      kind: "overlay",
+      source: { type: "timer" },
+      when: "always",
+    });
+    const group = (elements: StudioElement[]): StudioGroup => ({
+      ...groupOf(overlay("event")),
+      when: "always",
+      elements,
+    });
+
+    expect(isAlertEmbed(alert)).toBe(true);
+    expect(isAlertEmbed(timer)).toBe(false);
+    expect(testable(alert)).toBe(true);
+    expect(testable({ ...alert, when: "loop" })).toBe(true);
+    expect(testable({ ...alert, hidden: true })).toBe(false);
+    expect(testable(timer)).toBe(false);
+    // A group whose only shown element is an embedded alert
+    expect(testable(group([alert]))).toBe(true);
+    expect(testable(group([{ ...alert, hidden: true }]))).toBe(false);
+    // The header's Test, a group's and its own
+    expect(testPlays(alert)).toBe(true);
+    expect(testPlays(alert, "g")).toBe(true);
+    expect(testPlays(alert, "a")).toBe(true);
+    expect(testPlays(timer)).toBe(false);
   });
 });

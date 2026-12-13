@@ -44,6 +44,7 @@ import {
   defaultStoreData,
   formatStat,
   generateEventSample,
+  SAMPLE_NUMBERS,
   timerTriggers,
 } from "@/common/util";
 import config from "@/config";
@@ -1460,6 +1461,51 @@ describe("init events", () => {
         { element: "e" },
         { element: "m" },
       ]);
+    });
+
+    it("shows an embedded alert's media from the active profile's alert on Test", async () => {
+      const s = await live();
+      withOverlay(s, [
+        element("a", {
+          kind: "overlay",
+          source: { type: "alert", id: "gifts" },
+          when: "always",
+        }),
+      ]);
+      const withMedia = structuredClone(profile);
+      withMedia.alerts.items = [
+        alert({
+          id: "gifts",
+          media: {
+            name: "Clip",
+            file: "clip.mp4",
+            start: 0,
+            end: null,
+            duration: 5,
+            volume: 70,
+          },
+        }),
+      ];
+      s.storeManagerService.getProfileData.mockResolvedValue(withMedia);
+      const overlay = s.studio.find((o) => o.id === ID)!;
+
+      s.studioService.test(overlay, () => SAMPLE_NUMBERS, ["tiktok"]);
+
+      await vi.waitFor(() =>
+        expect(studioSent(s, "tokio:studio:react")).toEqual([
+          {
+            element: "a",
+            media: {
+              src: "/alerts/media/clip.mp4",
+              kind: "video",
+              duration: 5,
+              volume: 70,
+              start: 0,
+              end: null,
+            },
+          },
+        ]),
+      );
     });
 
     describe("sound elements", () => {
