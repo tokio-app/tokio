@@ -16,7 +16,8 @@ const POLL_TIKTOK = ["coins", "gifts"] as const;
 // How an option's own gift counts: by its coins, or a set number per gift
 const POLL_GIFT_COUNTS = ["coin", "gift"] as const;
 
-// The most votes one coin, gift, Bit, Kick or Super Chat dollar adds
+// The most either number of a rate takes: 10,000 Bits for a vote, or a
+// Super Chat dollar for 10,000 votes
 export const POLL_MAX_RATE = 10_000;
 
 // A poll's buttons on its tab, and MCP's
@@ -49,21 +50,28 @@ const PollOptionSchema = z.object({
   gift: z.number().int().nullable().default(null),
 });
 
-const rate = (value: number) =>
-  z.number().min(0).max(POLL_MAX_RATE).default(value);
+// Every `every` sent are worth `votes` (the user's call: "100 Bits will be
+// 1 vote"), so a payment adds sent / every × votes, fractions included
+const rate = (every: number, votes: number) =>
+  z
+    .object({
+      every: z.number().positive().max(POLL_MAX_RATE).default(every),
+      votes: z.number().min(0).max(POLL_MAX_RATE).default(votes),
+    })
+    .prefault({});
 
 // What a payment adds while sending counts, set per platform (the user's
-// call), starting at about a cent a vote. Votes may be fractions.
+// call), starting at about a cent a vote
 const PollPaymentsSchema = z.object({
   tiktok: z.enum(POLL_TIKTOK).default("coins"),
   gift_counts: z.enum(POLL_GIFT_COUNTS).default("coin"),
-  // Votes per TikTok coin, per option's gift (when it counts per gift), per
-  // Twitch Bit, per Kick and per Super Chat dollar
-  per_coin: rate(1),
-  per_gift: rate(1),
-  per_bit: rate(1),
-  per_kick: rate(1),
-  per_dollar: rate(100),
+  // TikTok coins, an option's own gifts (when they count per gift), Twitch
+  // Bits, Kick's Kicks and Super Chat dollars
+  coin: rate(1, 1),
+  gift: rate(1, 1),
+  bit: rate(1, 1),
+  kick: rate(1, 1),
+  dollar: rate(1, 100),
 });
 
 // The poll the Poll tab sets up, which Start copies

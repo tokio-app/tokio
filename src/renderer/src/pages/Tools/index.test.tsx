@@ -195,6 +195,7 @@ describe("Tools", () => {
       id: "run-1",
       question: "Which game next?",
       votes: "chat",
+      tiktok: "coins",
       options: [
         { text: "Minecraft", gift: null, count: 1200 },
         { text: "Roblox", gift: null, count: 34 },
