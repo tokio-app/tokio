@@ -73,6 +73,33 @@ describe("polls MCP tools", () => {
     ).toEqual({ poll: null });
   });
 
+  it("counts what viewers sent in each option's votes", async () => {
+    const { h, pollsService } = setup();
+    pollsService.setSettings(
+      PollsSettingsSchema.parse({
+        poll: { votes: "both", options: [{ text: "A" }, { text: "B" }] },
+      }),
+    );
+    pollsService.startPoll();
+    const ana = { username: "ana", handle: "ana", profilePictures: [] };
+    pollsService.chat({
+      user: ana,
+      comment: { content: "1", emotes: [], lang: "en" },
+    });
+    pollsService.cheer({ user: ana, bits: 100, message: "2" });
+    const { call } = await mcpClient(h.handler);
+
+    const res = await call("polls", { action: "end" });
+
+    expect(res.value).toMatchObject({
+      poll: {
+        votes: "both",
+        options: [{ count: 1 }, { count: 100 }],
+        ended: true,
+      },
+    });
+  });
+
   it("gives the handler's message when it can't start", async () => {
     const { h, pollsService } = setup();
     pollsService.setSettings(
@@ -118,7 +145,7 @@ describe("polls MCP tools", () => {
         changes: {
           look: { anchor: "bottom" },
           poll: {
-            votes: "gift",
+            votes: "both",
             options: [
               { text: "A", gift: 5655 },
               { text: "B", gift: 6369 },
@@ -131,7 +158,7 @@ describe("polls MCP tools", () => {
       expect(storeManagerService.updateProfileData).toHaveBeenCalledOnce();
       expect(pollsService.settings()).toMatchObject({
         look: { anchor: "bottom", size: 100 },
-        poll: { question: "Which game?", votes: "gift" },
+        poll: { question: "Which game?", votes: "both" },
       });
       expect(
         (await call("get_settings", { section: "polls" })).value,

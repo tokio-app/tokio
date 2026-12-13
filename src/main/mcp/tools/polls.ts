@@ -25,7 +25,8 @@ export const pollsState = ({ pollsService }: Handler) => {
         number: at + 1,
         text: option.text,
         gift: option.gift,
-        // Viewers who typed its number, or its gift's coins
+        // Viewers who typed its number, unless only sending counts, plus
+        // what viewers sent for it, about a cent a vote
         count: option.count,
       })),
       secondsLeft:
@@ -78,7 +79,7 @@ export const sections: Sections = {
       });
       return error ?? ok({ saved: true });
     },
-    notes: `The active profile's polls and giveaways (Tools → Polls and giveaways). poll is the Poll tab's setup, which the polls tool's start runs: question, 2 to 6 options (each text, and gift: a TikTok gift id from list gifts, or null), votes (chat: viewers on any platform type an option's number, one vote each, their last counts; gift: each coin of an option's TikTok gift sent is a vote, so every option needs its own gift) and seconds it runs on its own (0 until it's ended). Blank options are left out when it starts. look sets its overlay at http://tokio-app.local:37891/${POLLS_PATH}/: anchor (top or bottom, where the cards stack from), size (percent, 50 to 200), font (one installed where the streaming app runs, empty for Archivo) and card_color, text_color and accent_color (#rrggbb or #rrggbbaa).`,
+    notes: `The active profile's polls and giveaways (Tools → Polls and giveaways). poll is the Poll tab's setup, which the polls tool's start runs: question, 2 to 6 options (each text, and gift: a TikTok gift id from list gifts, or null), votes (chat: viewers on any platform type an option's number, one vote each, their last counts; both: that, plus what viewers send adds votes; paid: only what viewers send counts, and typing a number only picks where it goes). What viewers send is about a cent a vote: a TikTok coin, a Twitch Bit or a Kick each 1 vote, a Super Chat dollar 100. Bits, Kicks and Super Chats vote for the first option number in their message, else the option the viewer last typed; a TikTok gift votes for the option whose gift it is, else the one the viewer last typed; with neither it votes for nothing. An option's gift is optional, but two options can't share one and seconds it runs on its own (0 until it's ended). Blank options are left out when it starts. look sets its overlay at http://tokio-app.local:37891/${POLLS_PATH}/: anchor (top or bottom, where the cards stack from), size (percent, 50 to 200), font (one installed where the streaming app runs, empty for Archivo) and card_color, text_color and accent_color (#rrggbb or #rrggbbaa).`,
   }),
 };
 
@@ -97,7 +98,7 @@ export const tools: ToolDef<any>[] = [
     name: "polls",
     title: "Polls and giveaways",
     description:
-      "Runs the active profile's polls. activity is poll, the default. start runs the poll set up in the polls section, replacing one that runs; end ends it now and shows the result on the overlay for 20 seconds; cancel takes it off at once. Returns what runs: the poll's question, its options with their counts, the seconds left (null without a time limit or once ended) and whether it ended, or poll null.",
+      "Runs the active profile's polls. activity is poll, the default. start runs the poll set up in the polls section, replacing one that runs; end ends it now and shows the result on the overlay for 20 seconds; cancel takes it off at once. Returns what runs: the poll's question, its votes (chat, both or paid, see the polls section), its options with their counts (typed votes unless paid, plus what viewers sent at about a cent a vote), the seconds left (null without a time limit or once ended) and whether it ended, or poll null.",
     input: PollsInput,
     annotations: WRITE,
     run: async (handler, { action }) => {

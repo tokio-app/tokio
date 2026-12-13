@@ -2596,6 +2596,7 @@ describe("init events", () => {
       data: pollsView(s.pollsService.state(), s.pollsService.settings(), lang, {
         giftPicture: (id) =>
           [rose, lion].find((g) => g.value === id)?.img ?? "",
+        platforms: profile.platforms,
       }),
     });
     // Past each throttle window, with setImmediate left real for flushPromises
@@ -2627,7 +2628,7 @@ describe("init events", () => {
 
     it("takes votes from chat and gifts", async () => {
       const s = await started({
-        votes: "gift",
+        votes: "both",
         options: [
           { text: "Rose", gift: rose.value },
           { text: "Lion", gift: lion.value },
@@ -2644,7 +2645,33 @@ describe("init events", () => {
 
       expect(chatted).toHaveBeenCalledExactlyOnceWith(chat("1"));
       expect(s.pollsService.state().poll?.options.map((o) => o.count)).toEqual([
-        0, 3,
+        1, 3,
+      ]);
+    });
+
+    it("takes votes from Bits, Kicks and Super Chats", async () => {
+      const s = await started({ votes: "paid" });
+      const twitch = { ...user, platform: "twitch" as const };
+
+      s.conn.emit(TOKIO_EVENTS.CHEER, { user: twitch, bits: 10, message: "" });
+      s.conn.emit(TOKIO_EVENTS.KICKS, {
+        user: { ...user, platform: "kick" },
+        kicks: 20,
+        message: "2",
+      });
+      s.conn.emit(TOKIO_EVENTS.SUPER_CHAT, {
+        user: { ...user, platform: "youtube" },
+        amount: "$1.00",
+        message: "1",
+        sticker: "",
+        usd: 1,
+      });
+      // The Bits go to what the viewer typed
+      s.conn.emit(TOKIO_EVENTS.CHAT, { ...chat("2"), user: twitch });
+      s.conn.emit(TOKIO_EVENTS.CHEER, { user: twitch, bits: 5, message: "" });
+
+      expect(s.pollsService.state().poll?.options.map((o) => o.count)).toEqual([
+        100, 25,
       ]);
     });
 
@@ -2679,7 +2706,7 @@ describe("init events", () => {
 
     it("sends the overlay its cards with the gifts' pictures", async () => {
       const s = await started({
-        votes: "gift",
+        votes: "paid",
         options: [
           { text: "Rose", gift: rose.value },
           { text: "Lion", gift: lion.value },
@@ -2723,16 +2750,19 @@ describe("init events", () => {
       expect(overlayPushes(s)).toEqual([expected(s)]);
     });
 
-    it.each([TOKIO_EVENTS.CHAT, TOKIO_EVENTS.GIFT])(
-      "keeps %s's listeners where Node doesn't warn",
-      async (event) => {
-        const s = await live();
+    it.each([
+      TOKIO_EVENTS.CHAT,
+      TOKIO_EVENTS.GIFT,
+      TOKIO_EVENTS.CHEER,
+      TOKIO_EVENTS.KICKS,
+      TOKIO_EVENTS.SUPER_CHAT,
+    ])("keeps %s's listeners where Node doesn't warn", async (event) => {
+      const s = await live();
 
-        // Plus ServerService's, whose initEvents is a stub here. Node warns
-        // past 10.
-        expect(s.conn.listeners(event) + 1).toBeLessThanOrEqual(10);
-      },
-    );
+      // Plus ServerService's, whose initEvents is a stub here. Node warns
+      // past 10.
+      expect(s.conn.listeners(event) + 1).toBeLessThanOrEqual(10);
+    });
 
     it("keeps running while Home is paused", async () => {
       const s = await started();

@@ -26,7 +26,6 @@ const pollsOptions = {
 
 const START_ERRORS = {
   options: "main.polls.fewOptions",
-  gift: "main.polls.noGift",
   gifts: "main.polls.sameGift",
 } as const satisfies Record<PollStartError, string>;
 

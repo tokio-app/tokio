@@ -1049,8 +1049,8 @@ const registerTimer = ({
   onLanguage(() => server.sendToClient(TIMER_PATH, overlayMessage(0)));
 };
 
-// Polls take votes from chat and gifts whatever features are on, and Home's
-// Pause doesn't stop them. Tools and the polls overlay follow them.
+// Polls take votes from chat, gifts, Bits, Kicks and Super Chats whatever
+// features are on, and Home's Pause doesn't stop them. Tools and the polls overlay follow them.
 const registerPolls = ({
   connectorService: conn,
   pollsService: polls,
@@ -1060,9 +1060,13 @@ const registerPolls = ({
   pathManagerService: paths,
   win,
 }: AppHandlerVariables) => {
-  // One listener each: GIFT and CHAT have 9 with these, Node warns past 10
+  // One listener each: GIFT and CHAT have 9 with these (CHEER and KICKS 7,
+  // SUPER_CHAT 8), Node warns past 10
   conn.on(TOKIO_EVENTS.CHAT, (d) => polls.chat(d));
   conn.on(TOKIO_EVENTS.GIFT, (d) => polls.gift(d));
+  conn.on(TOKIO_EVENTS.CHEER, (d) => polls.cheer(d));
+  conn.on(TOKIO_EVENTS.KICKS, (d) => polls.kicks(d));
+  conn.on(TOKIO_EVENTS.SUPER_CHAT, (d) => polls.superchat(d));
   conn.on(TOKIO_EVENTS.DISCONNECTED, () => polls.disconnected());
 
   // Read when it goes, after the gift lists load, so it's never an old one.

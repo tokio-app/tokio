@@ -164,17 +164,7 @@ describe("polls events", () => {
       ],
       [
         {
-          votes: "gift",
-          options: [
-            { text: "A", gift: 1 },
-            { text: "B", gift: null },
-          ],
-        },
-        "Pick a gift for each option.",
-      ],
-      [
-        {
-          votes: "gift",
+          votes: "both",
           options: [
             { text: "A", gift: 1 },
             { text: "B", gift: 1 },

@@ -1945,6 +1945,5 @@
   "main.failure.polls": "Unable to update the poll.",
   "main.failure.getPolls": "Unable to load polls and giveaways.",
   "main.polls.fewOptions": "Write at least two options.",
-  "main.polls.noGift": "Pick a gift for each option.",
   "main.polls.sameGift": "Each option needs its own gift."
 }
