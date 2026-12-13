@@ -1893,7 +1893,7 @@
   "polls.overlay.option": "Option {number}",
   "studio.embed.polls": "Polls and giveaways",
   "polls.page.title": "Polls and giveaways",
-  "polls.page.description": "Polls viewers vote in.",
+  "polls.page.description": "Polls your viewers vote in.",
   "polls.page.copyUrl": "Copy the polls overlay's URL",
   "polls.page.serverOff": "The overlay server is off. Enable it in <link>Settings</link> to show polls on stream.",
   "polls.page.tabPoll": "Poll",

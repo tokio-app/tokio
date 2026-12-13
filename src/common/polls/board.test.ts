@@ -16,7 +16,7 @@ const LOOK: PollsLookView = {
   text: "#f1f5f9",
   muted: "#f1f5f99e",
   accent: "#f43f5e",
-  track: "#00000055",
+  track: "#f1f5f91a",
   fill: "#f1f5f93d",
 };
 
@@ -29,7 +29,6 @@ const POLL: PollCardView = {
       chip: "1",
       gift: null,
       label: "Minecraft",
-      count: "62",
       percent: 62,
       lead: true,
     },
@@ -37,7 +36,6 @@ const POLL: PollCardView = {
       chip: "2",
       gift: null,
       label: "Roblox",
-      count: "38",
       percent: 38,
       lead: false,
     },

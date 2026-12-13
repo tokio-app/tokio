@@ -205,19 +205,19 @@ describe("Tools", () => {
 
     await polls(null);
     expect(row("Polls and giveaways")).toHaveAccessibleDescription(
-      "Polls viewers vote in. Nothing running",
+      "Polls your viewers vote in. Nothing running",
     );
     expect(row("Polls and giveaways").className).not.toMatch(/tool_live/);
 
     await polls(poll(false));
     expect(row("Polls and giveaways")).toHaveAccessibleDescription(
-      "Polls viewers vote in. 1,234 votes so far",
+      "Polls your viewers vote in. 1,234 votes so far",
     );
     expect(row("Polls and giveaways").className).toMatch(/tool_live/);
 
     await polls(poll(true));
     expect(row("Polls and giveaways")).toHaveAccessibleDescription(
-      "Polls viewers vote in. 1,234 votes, poll ended",
+      "Polls your viewers vote in. 1,234 votes, poll ended",
     );
     expect(row("Polls and giveaways").className).not.toMatch(/tool_live/);
   });

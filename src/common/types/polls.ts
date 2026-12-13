@@ -56,8 +56,6 @@ export interface PollRowView {
   // else null
   gift: string | null;
   label: string;
-  // Its votes, written for the language
-  count: string;
   // Its share of the votes, 0 to 100, whole
   percent: number;
   // In the lead, or among the winners once it ended. None before a vote.

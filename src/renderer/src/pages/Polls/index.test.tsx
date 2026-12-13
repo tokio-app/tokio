@@ -58,7 +58,7 @@ describe("Polls", () => {
 
     expect(sentEvents()).toContain(APP_EVENTS.GET_POLLS);
     const header = section("Polls and giveaways");
-    expect(header.getByText("Polls viewers vote in.")).toBeVisible();
+    expect(header.getByText("Polls your viewers vote in.")).toBeVisible();
     expect(
       header.getByRole("button", { name: "Back to Tools" }),
     ).toBeInTheDocument();

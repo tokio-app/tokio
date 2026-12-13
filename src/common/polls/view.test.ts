@@ -107,6 +107,7 @@ describe("pollsLookView", () => {
 
     expect(look.muted).toBe("#ffffff9e");
     expect(look.fill).toBe("#ffffff3d");
+    expect(look.track).toBe("#ffffff1a");
     expect(look.size).toBe(1);
   });
 });

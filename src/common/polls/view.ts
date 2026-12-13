@@ -7,7 +7,6 @@ import type {
   PollsLookView,
   PollsState,
 } from "../types/polls";
-import { formatStat } from "../util/format";
 
 // What the view needs that only its caller has
 export interface PollsViewDeps {
@@ -31,8 +30,8 @@ export function pollsLookView(look: PollsLook): PollsLookView {
     text: look.text_color,
     muted: shade(look.text_color, 0.62),
     accent: look.accent_color,
-    // Black at a third, so a bar's empty part reads on any card color
-    track: "#00000055",
+    // A tenth of the text's color: black vanished on dark cards
+    track: shade(look.text_color, 0.1),
     fill: shade(look.text_color, 0.24),
   };
 }
@@ -74,7 +73,6 @@ export function pollCardView(
           : deps.giftPicture(option.gift)
         : null,
       label: option.text,
-      count: formatStat(option.count, language).short,
       percent: total ? Math.round((option.count / total) * 100) : 0,
       lead: leads.includes(option),
     })),
