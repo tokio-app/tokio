@@ -62,6 +62,8 @@ export function pollCardView(
   const top = Math.max(0, ...run.options.map((option) => option.count));
   const leads = run.options.filter((option) => top > 0 && option.count === top);
   const sending = run.votes !== "chat";
+  // A gift saved before the profile dropped TikTok can't vote: it doesn't show
+  const gifts = sending && deps.platforms.includes("tiktok");
   const sent = listOf(
     language,
     deps.platforms.map((platform) => t(SENT[platform])),
@@ -94,7 +96,7 @@ export function pollCardView(
     rows: run.options.map((option, at) => ({
       chip: String(at + 1),
       gift:
-        sending && option.gift !== null ? deps.giftPicture(option.gift) : null,
+        gifts && option.gift !== null ? deps.giftPicture(option.gift) : null,
       label: option.text,
       percent: total ? Math.round((option.count / total) * 100) : 0,
       lead: leads.includes(option),

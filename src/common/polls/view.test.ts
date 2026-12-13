@@ -52,9 +52,10 @@ describe("pollCardView", () => {
       "Type the number, then send gifts or Bits",
     );
     const kick = { ...deps, platforms: ["kick"] as Platform[] };
-    expect(pollCardView(run({ votes: "paid" }), "en", kick).help).toBe(
-      "Type the number, then send Kicks",
-    );
+    const noTikTok = pollCardView(run({ votes: "paid" }), "en", kick);
+    expect(noTikTok.help).toBe("Type the number, then send Kicks");
+    // A gift saved while the profile had TikTok can't vote now
+    expect(noTikTok.rows.every((row) => row.gift === null)).toBe(true);
   });
 
   it("says who won once it ended, a tie, or no votes, with no time left", () => {
