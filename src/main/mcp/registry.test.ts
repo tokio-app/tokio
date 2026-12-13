@@ -362,6 +362,7 @@ describe("MCP registry", () => {
         timerService: {
           get: () => ({ state: { status: "idle", remaining: 1000 } }),
         },
+        pollsService: { state: () => ({ poll: null }) },
         serverService: { getPort: () => 37891 },
         updaterService: { getStatus: () => ({ state: "idle" }) },
       }).handler,
@@ -400,6 +401,7 @@ describe("MCP registry", () => {
       minecraft: { state: "off" },
       // No roblox: Tokio's Roblox games are hidden for now
       timer: { status: "idle", remainingMs: 1000 },
+      polls: { poll: null },
       overlayServer: { enabled: true, port: 37891 },
       update: { state: "idle" },
     });

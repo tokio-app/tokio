@@ -62,6 +62,7 @@ describe("MCP route", () => {
         timerService: {
           get: () => ({ state: { status: "idle", remaining: 0 } }),
         },
+        pollsService: { state: () => ({ poll: null }) },
         serverService: { getPort: () => server.getPort() },
         updaterService: { getStatus: () => ({ state: "idle" }) },
       },

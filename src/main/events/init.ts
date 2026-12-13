@@ -15,6 +15,7 @@ import {
   FEEDBACK_CODES,
   GiftEvent,
   MINECRAFT_CONNECT_COMMANDS,
+  POLLS_MESSAGE,
   MINECRAFT_EDITION_NAMES,
   Platform,
   PLATFORMS,
@@ -35,10 +36,12 @@ import {
   SERVER_PORT,
   PLATFORM_LABELS,
   TIMER_PATH,
+  POLLS_PATH,
   timerTriggers,
   FAKE_LIVE,
   isRobloxGame,
 } from "@/common/util";
+import { pollsView } from "@/common/polls/view";
 import config from "@/config";
 import { globalShortcut, systemPreferences } from "electron";
 import { profileReply } from "@/events/pages/settings";
@@ -1046,6 +1049,64 @@ const registerTimer = ({
   onLanguage(() => server.sendToClient(TIMER_PATH, overlayMessage(0)));
 };
 
+// Polls take votes from chat and gifts whatever features are on, and Home's
+// Pause doesn't stop them. Tools and the polls overlay follow them.
+const registerPolls = ({
+  connectorService: conn,
+  pollsService: polls,
+  serverService: server,
+  overlayService: overlays,
+  pathManagerService: paths,
+  win,
+}: AppHandlerVariables) => {
+  // One listener each: GIFT and CHAT have 9 with these, Node warns past 10
+  conn.on(TOKIO_EVENTS.CHAT, (d) => polls.chat(d));
+  conn.on(TOKIO_EVENTS.GIFT, (d) => polls.gift(d));
+  conn.on(TOKIO_EVENTS.DISCONNECTED, () => polls.disconnected());
+
+  // Read when it goes, after the gift lists load, so it's never an old one.
+  // The overlay counts a time limit down on its own.
+  const sendOverlay = async () => {
+    try {
+      // TikTok's first, so its entry wins for a gift on both lists
+      const gifts = [
+        ...(await overlays.getGifts()),
+        ...(await overlays.getCustomGifts()),
+      ];
+      const giftPicture = (id: number) =>
+        gifts.find((gift) => gift.value === id)?.img ?? "";
+      server.sendToClient(POLLS_PATH, {
+        type: POLLS_MESSAGE,
+        data: pollsView(polls.state(), polls.settings(), language(), {
+          giftPicture,
+        }),
+      });
+    } catch (error) {
+      Logger.error(
+        `<Polls> Unable to update the polls overlay -- ${formatError(error)}`,
+        paths.files.logs.overlays,
+        error,
+      );
+    }
+  };
+  // Votes come many times a second on a busy LIVE
+  const push = throttle(() => {
+    if (!win.isDestroyed()) {
+      win.webContents.send(APP_EVENTS_RESPONSE.POLLS, {
+        success: true,
+        data: { settings: polls.settings(), state: polls.state() },
+      });
+    }
+    void sendOverlay();
+  }, STATS_THROTTLE_MS);
+  polls.onChange(push);
+  server.onConnect((id) => {
+    if (id === POLLS_PATH) void sendOverlay();
+  });
+  // Its texts are in the app's language
+  onLanguage(() => void sendOverlay());
+};
+
 // Overlay Studio's elements react to live events whatever features are on,
 // and its texts follow the live numbers. Registered after registerStats and
 // registerSession: the connector runs its listeners in order, so the
@@ -1428,6 +1489,7 @@ const startApp = async (handler: AppHandlerVariables) => {
     updaterService,
     liveService,
     timerService,
+    pollsService,
     fansService,
     historyService,
     gamesService,
@@ -1455,6 +1517,7 @@ const startApp = async (handler: AppHandlerVariables) => {
       updaterService.setLogFile(files.logs.system);
       liveService.setLogFile(files.logs.connector);
       timerService.setLogFile(files.logs.system);
+      pollsService.setLogFile(files.logs.system);
       fansService.setLogFile(files.logs.system);
       historyService.setLogFile(files.logs.system);
       gamesService.setLogFile(files.logs.games);
@@ -1562,6 +1625,7 @@ const startApp = async (handler: AppHandlerVariables) => {
     registerMusic(handler);
     registerControls(handler);
     registerTimer(handler);
+    registerPolls(handler);
     registerGames(handler);
     registerFans(handler);
     registerHistory(handler);
@@ -1580,6 +1644,7 @@ const startApp = async (handler: AppHandlerVariables) => {
       settings.activeProfile.file,
       profile.platforms,
     );
+    pollsService.load(profile.polls);
   }
   // Its lists update now, so connecting YouTube doesn't wait for them
   if (profile?.music.provider.block_ads) musicService.prepareAdBlocker();

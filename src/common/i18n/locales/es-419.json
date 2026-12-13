@@ -1936,5 +1936,10 @@
   "polls.row.running#one": "voto hasta ahora",
   "polls.row.running#other": "votos hasta ahora",
   "polls.row.ended#one": "voto, encuesta terminada",
-  "polls.row.ended#other": "votos, encuesta terminada"
+  "polls.row.ended#other": "votos, encuesta terminada",
+  "main.failure.polls": "No se pudo actualizar la encuesta.",
+  "main.failure.getPolls": "No se pudieron cargar las encuestas y sorteos.",
+  "main.polls.fewOptions": "Escribe al menos dos opciones.",
+  "main.polls.noGift": "Elige un regalo para cada opción.",
+  "main.polls.sameGift": "Cada opción necesita su propio regalo."
 }

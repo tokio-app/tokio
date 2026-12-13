@@ -4,6 +4,7 @@ import {
   CatalogOverlay,
   GameAction,
   GOAL_TRIGGER,
+  PollsSettingsSchema,
   Profile,
   SavedEmote,
   StudioElementSchema,
@@ -33,6 +34,7 @@ import {
   LikeEvent,
   LiveHistory,
   MusicInfo,
+  POLLS_MESSAGE,
   RoomUserEvent,
   TOKIO_EVENTS,
   TokioPayload,
@@ -47,6 +49,7 @@ import {
   SAMPLE_NUMBERS,
   timerTriggers,
 } from "@/common/util";
+import { pollsView } from "@/common/polls/view";
 import config from "@/config";
 import { language, setLanguage } from "@/helper/i18n";
 import Logger from "@/logger";
@@ -61,6 +64,7 @@ import type { OverlayService } from "@/services/overlay";
 import type { RatesService } from "@/services/rates";
 import type { StoreManagerService } from "@/services/store";
 import { StudioService } from "@/services/studio";
+import { PollsService } from "@/services/polls";
 import type { TimerService } from "@/services/timer";
 import { TIMER_EVENTS } from "@/services/timer";
 import type { ConnectorService } from "@/services/connector";
@@ -81,6 +85,7 @@ import {
   type MockInstance,
   vi,
 } from "vitest";
+import type { z } from "zod";
 import init from "./init";
 
 const files: Files = {
@@ -410,6 +415,7 @@ function setup() {
     onChange: vi.fn((_listener: (deltaMs: number) => void) => {}),
     onSaveFailed: vi.fn((_listener: () => void) => {}),
   };
+  const pollsService = new PollsService();
   const fansService = {
     setLogFile: vi.fn(),
     initialize: vi.fn((..._args: Parameters<FansService["initialize"]>) => {}),
@@ -507,6 +513,7 @@ function setup() {
     licensesService,
     liveService,
     timerService,
+    pollsService,
     fansService,
     historyService,
     gamesService,
@@ -539,6 +546,7 @@ function setup() {
     liveService,
     timer,
     timerService,
+    pollsService,
     fansService,
     historyService,
     gamesService,
@@ -2561,6 +2569,180 @@ describe("init events", () => {
       await load(s);
 
       expect(s.timerService.load).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("polls", () => {
+    type PollInput = NonNullable<z.input<typeof PollsSettingsSchema>["poll"]>;
+    const pollSettings = (poll: PollInput = {}) =>
+      PollsSettingsSchema.parse({
+        poll: {
+          question: "Which game?",
+          options: [{ text: "Minecraft" }, { text: "Roblox" }],
+          seconds: 0,
+          ...poll,
+        },
+      });
+    const windowPushes = (s: Setup) => s.h.pushed(APP_EVENTS_RESPONSE.POLLS);
+    const overlayPushes = (s: Setup) =>
+      s.serverService.sendToClient.mock.calls
+        .filter(
+          ([id, payload]) => id === "polls" && payload.type === POLLS_MESSAGE,
+        )
+        .map(([, payload]) => payload);
+    // What the overlay should get now, its gifts from the lists main keeps
+    const expected = (s: Setup, lang = "en") => ({
+      type: POLLS_MESSAGE,
+      data: pollsView(s.pollsService.state(), s.pollsService.settings(), lang, {
+        giftPicture: (id) =>
+          [rose, lion].find((g) => g.value === id)?.img ?? "",
+      }),
+    });
+    // Past each throttle window, with setImmediate left real for flushPromises
+    const started = async (poll: PollInput = {}) => {
+      vi.useFakeTimers({
+        toFake: ["setTimeout", "clearTimeout", "performance"],
+      });
+      const s = await live();
+      s.overlayService.getGifts.mockResolvedValue([rose]);
+      s.overlayService.getCustomGifts.mockResolvedValue([lion]);
+      s.pollsService.load(pollSettings(poll));
+      s.pollsService.startPoll();
+      // The waiting push goes at 250 ms, and the window closes at 500
+      await vi.advanceTimersByTimeAsync(500);
+      await flushPromises();
+      s.serverService.sendToClient.mockClear();
+      s.h.win.webContents.send.mockClear();
+      return s;
+    };
+
+    it("loads the active profile's settings at startup", async () => {
+      const s = setup();
+      const load = vi.spyOn(s.pollsService, "load");
+
+      await s.h.invoke(init, APP_EVENTS.LOAD_APP);
+
+      expect(load).toHaveBeenCalledExactlyOnceWith(profile.polls);
+    });
+
+    it("takes votes from chat and gifts", async () => {
+      const s = await started({
+        votes: "gift",
+        options: [
+          { text: "Rose", gift: rose.value },
+          { text: "Lion", gift: lion.value },
+        ],
+      });
+      const chatted = vi.spyOn(s.pollsService, "chat");
+      const event = {
+        user,
+        gift: { ...giftEvent(String(lion.value), "Lion").gift, coins: 3 },
+      };
+
+      s.conn.emit(TOKIO_EVENTS.CHAT, chat("1"));
+      s.conn.emit(TOKIO_EVENTS.GIFT, event);
+
+      expect(chatted).toHaveBeenCalledExactlyOnceWith(chat("1"));
+      expect(s.pollsService.state().poll?.options.map((o) => o.count)).toEqual([
+        0, 3,
+      ]);
+    });
+
+    it("pushes its changes at most every 250ms, read when they go", async () => {
+      const s = await started();
+
+      s.conn.emit(TOKIO_EVENTS.CHAT, chat("1"));
+      s.conn.emit(TOKIO_EVENTS.CHAT, {
+        ...chat("2"),
+        user: { ...user, handle: "b" },
+      });
+      s.conn.emit(TOKIO_EVENTS.CHAT, {
+        ...chat("2"),
+        user: { ...user, handle: "c" },
+      });
+      expect(windowPushes(s)).toHaveLength(1);
+
+      await vi.advanceTimersByTimeAsync(250);
+      await flushPromises();
+
+      const data = {
+        settings: s.pollsService.settings(),
+        state: s.pollsService.state(),
+      };
+      expect(windowPushes(s)).toEqual([
+        { success: true, data: expect.anything() },
+        { success: true, data },
+      ]);
+      expect(data.state.poll?.options.map((o) => o.count)).toEqual([1, 2]);
+      expect(overlayPushes(s)).toEqual([expect.anything(), expected(s)]);
+    });
+
+    it("sends the overlay its cards with the gifts' pictures", async () => {
+      const s = await started({
+        votes: "gift",
+        options: [
+          { text: "Rose", gift: rose.value },
+          { text: "Lion", gift: lion.value },
+        ],
+      });
+      const connected = s.serverService.onConnect.mock.calls.map(
+        ([listener]) => listener,
+      );
+
+      for (const listener of connected) listener("other");
+      for (const listener of connected) listener("polls");
+      await flushPromises();
+
+      expect(overlayPushes(s)).toEqual([expected(s)]);
+      expect(expected(s).data.cards[0].rows.map((r) => r.gift)).toEqual([
+        "rose.png",
+        "lion.png",
+      ]);
+    });
+
+    it("sends the overlay again in a new language", async () => {
+      const s = await started();
+
+      setLanguage("es-419");
+      await flushPromises();
+
+      expect(overlayPushes(s)).toEqual([expected(s, "es-419")]);
+      expect(expected(s, "es-419").data.cards[0].help).toBe(
+        "Escribe el número para votar",
+      );
+    });
+
+    it("doesn't push to a closed window, but still to the overlay", async () => {
+      const s = await started();
+      s.h.win.close();
+
+      s.pollsService.endPoll();
+      await flushPromises();
+
+      expect(windowPushes(s)).toEqual([]);
+      expect(overlayPushes(s)).toEqual([expected(s)]);
+    });
+
+    it.each([TOKIO_EVENTS.CHAT, TOKIO_EVENTS.GIFT])(
+      "keeps %s's listeners where Node doesn't warn",
+      async (event) => {
+        const s = await live();
+
+        // Plus ServerService's, whose initEvents is a stub here. Node warns
+        // past 10.
+        expect(s.conn.listeners(event) + 1).toBeLessThanOrEqual(10);
+      },
+    );
+
+    it("keeps running while Home is paused", async () => {
+      const s = await started();
+      s.controlsService.setPaused(true);
+
+      s.conn.emit(TOKIO_EVENTS.CHAT, chat("2"));
+
+      expect(s.pollsService.state().poll?.options.map((o) => o.count)).toEqual([
+        0, 1,
+      ]);
     });
   });
 

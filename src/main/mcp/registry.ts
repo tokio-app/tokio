@@ -27,6 +27,7 @@ import * as games from "./tools/games";
 import * as live from "./tools/live";
 import * as music from "./tools/music";
 import * as overlays from "./tools/overlays";
+import * as polls from "./tools/polls";
 import * as settings from "./tools/settings";
 import * as studio from "./tools/studio";
 import * as tools from "./tools/tools";
@@ -42,6 +43,7 @@ const AREAS = [
   overlays,
   studio,
   tools,
+  polls,
 ];
 
 /** Every area's sections, kinds and tools. */
@@ -139,6 +141,7 @@ const getStatus = (handler: Handler): CallToolResult => {
       error: minecraft.error,
     },
     timer: { status: timer.status, remainingMs: timer.remaining },
+    polls: polls.pollsState(handler),
     overlayServer: {
       enabled: settings.server.enabled,
       port: serverService.getPort(),
@@ -164,7 +167,7 @@ function toolDefs({ sections, kinds, tools }: Registry): ToolDef<any>[] {
       name: "get_status",
       title: "Status",
       description:
-        "What Tokio is doing now: the LIVE connection and its stats, the features on, whether reactions are paused, the active profile, the music queue, Minecraft, the countdown timer, the overlay server and app updates. live.connected is also true while connecting, while reconnecting after a drop (live.reconnecting), and for 2 minutes after the LIVE stopped on its own, while Tokio looks for it again (live.waiting, with no startedAt). A LIVE can span the profile's platforms (TikTok, Twitch, YouTube, Kick): live.platforms says how each one that's on is doing, live.username names the one that started it, and live.twitch whether Tokio is signed in to Twitch. Each platform's currency is counted apart, never added up: live.coins is TikTok's coins, live.kicks Kick's Kicks, live.bits Twitch's Bits, and live.superChats YouTube's Super Chats, their count and their total in US dollars (null until the exchange rates load). live.giftSubs counts the subs gifted on Twitch, YouTube (gifted memberships) and Kick.",
+        "What Tokio is doing now: the LIVE connection and its stats, the features on, whether reactions are paused, the active profile, the music queue, Minecraft, the countdown timer, the poll that runs, the overlay server and app updates. live.connected is also true while connecting, while reconnecting after a drop (live.reconnecting), and for 2 minutes after the LIVE stopped on its own, while Tokio looks for it again (live.waiting, with no startedAt). A LIVE can span the profile's platforms (TikTok, Twitch, YouTube, Kick): live.platforms says how each one that's on is doing, live.username names the one that started it, and live.twitch whether Tokio is signed in to Twitch. Each platform's currency is counted apart, never added up: live.coins is TikTok's coins, live.kicks Kick's Kicks, live.bits Twitch's Bits, and live.superChats YouTube's Super Chats, their count and their total in US dollars (null until the exchange rates load). live.giftSubs counts the subs gifted on Twitch, YouTube (gifted memberships) and Kick.",
       input: z.object({}).strict(),
       annotations: READ,
       run: getStatus,
