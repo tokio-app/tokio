@@ -1,8 +1,9 @@
-import { TestOverlay } from "@/common/schemas";
+import { PollsSettingsSchema, TestOverlay } from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
   Fan,
+  PollRun,
   TimerData,
 } from "@/common/types";
 import {
@@ -25,6 +26,11 @@ const CLOCK: TestOverlay = { id: "4f9c2a", name: "Clock" };
 
 const timer = (recipe?: (data: TimerData) => void) =>
   send(APP_EVENTS_RESPONSE.TIMER, timerReply(recipe));
+const polls = (poll: PollRun | null) =>
+  send(APP_EVENTS_RESPONSE.POLLS, {
+    success: true,
+    data: { settings: PollsSettingsSchema.parse({}), state: { poll } },
+  });
 const lives = (...data: ReturnType<typeof liveSummary>[]) =>
   send(APP_EVENTS_RESPONSE.LIVES, {
     data: { lives: data, gifters: [], subGifters: [] },
@@ -47,6 +53,7 @@ describe("Tools", () => {
     await renderApp("/tools");
     const names = [
       "Countdown",
+      "Polls and giveaways",
       "Overlay Studio",
       "LIVE history",
       "Fans",
@@ -57,6 +64,7 @@ describe("Tools", () => {
     expect(links).toEqual(names.map(row));
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/tools/timer",
+      "/tools/polls",
       "/tools/studio",
       "/tools/coin-stats",
       "/tools/fans",
@@ -71,6 +79,7 @@ describe("Tools", () => {
     await renderApp("/tools");
 
     expect(sent(APP_EVENTS.GET_TIMER)).toHaveLength(1);
+    expect(sent(APP_EVENTS.GET_POLLS)).toHaveLength(1);
     expect(sent(APP_EVENTS.GET_STUDIO)).toHaveLength(1);
     expect(sent(APP_EVENTS.GET_LIVES)).toHaveLength(1);
     expect(sent(APP_EVENTS.GET_FANS)).toHaveLength(1);
@@ -178,6 +187,39 @@ describe("Tools", () => {
     await wait(5000);
     expect(clock().getByText("00:00:09")).toBeVisible();
     expect(clock().getByText("Paused, still adding time")).toBeVisible();
+  });
+
+  it("shows the poll's votes, live while it runs", async () => {
+    await renderApp("/tools");
+    const poll = (ended: boolean): PollRun => ({
+      id: "run-1",
+      question: "Which game next?",
+      votes: "chat",
+      options: [
+        { text: "Minecraft", gift: null, count: 1200 },
+        { text: "Roblox", gift: null, count: 34 },
+      ],
+      remaining: ended ? null : 42_000,
+      ended,
+    });
+
+    await polls(null);
+    expect(row("Polls and giveaways")).toHaveAccessibleDescription(
+      "Polls viewers vote in. Nothing running",
+    );
+    expect(row("Polls and giveaways").className).not.toMatch(/tool_live/);
+
+    await polls(poll(false));
+    expect(row("Polls and giveaways")).toHaveAccessibleDescription(
+      "Polls viewers vote in. 1,234 votes so far",
+    );
+    expect(row("Polls and giveaways").className).toMatch(/tool_live/);
+
+    await polls(poll(true));
+    expect(row("Polls and giveaways")).toHaveAccessibleDescription(
+      "Polls viewers vote in. 1,234 votes, poll ended",
+    );
+    expect(row("Polls and giveaways").className).not.toMatch(/tool_live/);
   });
 
   it("warms the timer's row only while it runs", async () => {

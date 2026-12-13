@@ -22,6 +22,7 @@ import {
   Music,
   OfficialOverlays,
   Overlays,
+  Polls,
   Settings,
   Studio,
   StudioEditor,
@@ -140,6 +141,12 @@ const countdownTimerRoute = createRoute({
   component: CountdownTimer,
 });
 
+const pollsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/tools/polls",
+  component: Polls,
+});
+
 const studioRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/tools/studio",
@@ -195,6 +202,7 @@ const routeTree = rootRoute.addChildren([
   gameRoute,
   toolsRoute,
   countdownTimerRoute,
+  pollsRoute,
   studioRoute,
   studioEditorRoute,
   coinStatsRoute,

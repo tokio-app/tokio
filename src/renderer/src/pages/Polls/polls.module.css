@@ -1,0 +1,141 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* HEADER: the tabs' line under it stands in for the section's divider */
+
+.header {
+  margin-bottom: var(--space-6);
+}
+
+.tabs {
+  margin-bottom: var(--space-8);
+}
+
+/* PREVIEW: the cards on a vertical stream's width, over a soft rose wash */
+
+.preview {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-6) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(
+      ellipse at 50% 0,
+      color-mix(in srgb, var(--accent-primary) 8%, var(--background-tertiary)),
+      var(--background-tertiary) 70%
+    ),
+    var(--background-tertiary);
+}
+
+.board {
+  width: min(100%, 420px);
+}
+
+/* The status on the left, the controls on the right */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.left {
+  color: var(--font-secondary);
+  font-size: var(--font-sm);
+  font-weight: 500;
+}
+
+/* The readout, as the countdown's */
+.clock {
+  color: var(--font-primary);
+  font-size: var(--font-xl);
+  font-stretch: var(--stretch-readout);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* SETUP */
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* What viewers type, in the readout, so the rows read as the card's */
+.number {
+  min-width: 2ch;
+  color: var(--font-secondary);
+  font-size: var(--font-lg);
+  font-stretch: var(--stretch-readout);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.option_text {
+  flex: 1;
+  min-width: 0;
+}
+
+.gift {
+  width: 220px;
+  flex-shrink: 0;
+}
+
+.add {
+  align-self: flex-start;
+}
+
+.seconds {
+  width: 96px;
+}
+
+.unit {
+  margin-right: var(--space-4);
+  color: var(--font-secondary);
+  font-size: var(--font-md);
+}
+
+/* LOOK */
+
+.colors {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+.note {
+  grid-column: 1 / -1;
+  margin-top: calc(-1 * var(--space-3));
+  color: var(--font-secondary);
+  font-size: var(--font-sm);
+}

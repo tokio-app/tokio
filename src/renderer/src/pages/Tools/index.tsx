@@ -9,14 +9,16 @@ import {
   useTimerPush,
 } from "@/pages/CountdownTimer/helper";
 import homeStyles from "@/pages/Home/home.module.css";
+import { pollRunning, PollsPush, usePollsPush } from "@/pages/Polls/helper";
 import { useLanguage, useT } from "@/ui/i18n";
 import { Link } from "@tanstack/react-router";
 import { ReactNode, useId, useState } from "react";
 import styles from "./tools.module.css";
 
 /**
- * The tools, one row each, with what each holds now: the time left, and
- * how many studio overlays, LIVEs, fans and test overlays there are.
+ * The tools, one row each, with what each holds now: the time left, the
+ * poll's votes, and how many studio overlays, LIVEs, fans and test
+ * overlays there are.
  */
 export function Tools() {
   const t = useT();
@@ -27,6 +29,7 @@ export function Tools() {
   const [studio, setStudio] = useState<number>();
 
   const timer = useTimerPush();
+  const polls = usePollsPush();
   useIpcRequest(APP_EVENTS.GET_STUDIO);
   useIpcRequest(APP_EVENTS.GET_LIVES);
   useIpcRequest(APP_EVENTS.GET_FANS);
@@ -60,6 +63,7 @@ export function Tools() {
       <Section title={t("nav.tools")}>
         <ul className={styles.tools}>
           <CountdownRow timer={timer} />
+          <PollsRow polls={polls} />
           <ToolRow
             to="/tools/studio"
             name={t("studio.title")}
@@ -135,9 +139,42 @@ function CountdownRow({ timer }: { timer: TimerPush | null }) {
   );
 }
 
+// The poll's votes, live while it runs
+function PollsRow({ polls }: { polls: PollsPush | null }) {
+  const t = useT();
+  const language = useLanguage();
+  const poll = polls?.data.state.poll;
+  const running = pollRunning(polls);
+  const votes = poll?.options.reduce((sum, option) => sum + option.count, 0);
+
+  let label: ReactNode = polls && t("polls.row.idle");
+  if (votes !== undefined) {
+    label = running ? (
+      <>
+        <span className={cx(homeStyles.dot, homeStyles.dot_live)} />
+        {t("polls.row.running", { count: votes })}
+      </>
+    ) : (
+      t("polls.row.ended", { count: votes })
+    );
+  }
+
+  return (
+    <ToolRow
+      to="/tools/polls"
+      name={t("polls.page.title")}
+      description={t("polls.page.description")}
+      live={running}
+      value={votes !== undefined && formatStat(votes, language).full}
+      label={label}
+    />
+  );
+}
+
 interface RowProps {
   to:
     | "/tools/timer"
+    | "/tools/polls"
     | "/tools/studio"
     | "/tools/coin-stats"
     | "/tools/fans"
@@ -147,7 +184,7 @@ interface RowProps {
   // Nothing on the right until main sends them
   value?: ReactNode;
   label?: ReactNode;
-  // The timer running, the list's one rose
+  // The timer or a poll running, the list's rose
   live?: boolean;
 }
 
