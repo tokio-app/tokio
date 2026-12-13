@@ -1,0 +1,3 @@
+/* The polls board's stylesheet: the overlay page (polls.html) inlines it, and
+   the app loads it globally for its previews, so every class takes the
+   polls- prefix. */
