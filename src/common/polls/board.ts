@@ -37,9 +37,11 @@ const clockText = (ms: number) => {
 
 interface Row {
   el: HTMLLIElement;
-  // The chip with what to type, or the gift's picture
-  mark: HTMLElement;
+  // What to type for it
+  chip: HTMLElement;
   label: HTMLElement;
+  // Its own gift's picture, after the label, while sending counts
+  gift: HTMLImageElement;
   percent: HTMLElement;
   fill: HTMLElement;
 }
@@ -62,28 +64,24 @@ interface Card {
 
 function createRow(list: HTMLOListElement): Row {
   const el = node("li", "row", list);
-  const mark = node("span", "chip", el);
-  const label = node("span", "label", el);
+  const chip = node("span", "chip", el);
+  // The label and its gift flow as one text, the picture after the last word
+  const name = node("span", "name", el);
+  const label = node("span", "label", name);
+  const gift = node("img", "gift", name);
+  gift.alt = "";
+  gift.hidden = true;
   const percent = node("span", "percent", el);
   const bar = node("span", "bar", el);
   const fill = node("span", "fill", bar);
-  return { el, mark, label, percent, fill };
+  return { el, chip, label, gift, percent, fill };
 }
 
-// The chip says what to type; with gift votes the gift's picture takes its
-// place, an empty chip when the gift list misses it
-function setMark(row: Row, view: PollRowView) {
-  const picture = !!view.gift;
-  if (picture !== row.mark instanceof HTMLImageElement) {
-    const next = picture ? node("img", "gift") : node("span", "chip");
-    if (next instanceof HTMLImageElement) next.alt = "";
-    row.mark.replaceWith(next);
-    row.mark = next;
-  }
-  if (row.mark instanceof HTMLImageElement) {
-    if (row.mark.getAttribute("src") !== view.gift) row.mark.src = view.gift!;
-  } else {
-    setText(row.mark, view.chip ?? "");
+// Nothing without a gift, or when the gift list misses its picture
+function setGift(row: Row, view: PollRowView) {
+  row.gift.hidden = !view.gift;
+  if (view.gift && row.gift.getAttribute("src") !== view.gift) {
+    row.gift.src = view.gift;
   }
 }
 
@@ -94,8 +92,9 @@ function drawRows(card: Card, view: PollCardView) {
   }
   view.rows.forEach((rowView, at) => {
     const row = card.rows[at];
-    setMark(row, rowView);
+    setText(row.chip, rowView.chip);
     setText(row.label, rowView.label);
+    setGift(row, rowView);
     setText(row.percent, `${rowView.percent}%`);
     // A new row has no style to ease from, so it's drawn at once
     row.fill.style.transform = `scaleX(${rowView.percent / 100})`;

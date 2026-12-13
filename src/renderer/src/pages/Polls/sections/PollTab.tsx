@@ -1,4 +1,4 @@
-import { MessageKey } from "@/common/i18n";
+import { listOf, MessageKey } from "@/common/i18n";
 import {
   POLL_MAX_OPTIONS,
   POLL_MAX_SECONDS,
@@ -8,7 +8,7 @@ import {
   PollAction,
   PollVotes,
 } from "@/common/schemas";
-import { APP_EVENTS } from "@/common/types";
+import { APP_EVENTS, Platform } from "@/common/types";
 import {
   Btn,
   Check,
@@ -19,10 +19,11 @@ import {
   RadioGroup,
   Section,
 } from "@/components";
+import { usePlatforms } from "@/context/platforms";
 import { cx } from "@/helper";
 import { flushSettings, scopeUpdater, useNow } from "@/hooks";
 import homeStyles from "@/pages/Home/home.module.css";
-import { rich, useT } from "@/ui/i18n";
+import { rich, useLanguage, useT } from "@/ui/i18n";
 import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { FiPlay, FiPlus, FiSquare, FiTrash2, FiX } from "react-icons/fi";
@@ -118,6 +119,7 @@ function PollStatus({ polls }: { polls: PollsPush }) {
   );
 }
 
+// The hints of the two that count what viewers send name it, as {sent}
 const VOTES: { value: PollVotes; label: MessageKey; hint: MessageKey }[] = [
   {
     value: "chat",
@@ -125,16 +127,58 @@ const VOTES: { value: PollVotes; label: MessageKey; hint: MessageKey }[] = [
     hint: "polls.setup.votesChatHint",
   },
   {
+    value: "both",
+    label: "polls.setup.votesBoth",
+    hint: "polls.setup.votesBothHint",
+  },
+  {
     value: "paid",
-    label: "polls.setup.votesGift",
-    hint: "polls.setup.votesGiftHint",
+    label: "polls.setup.votesPaid",
+    hint: "polls.setup.votesPaidHint",
   },
 ];
 
+// What's a vote each, as the rate line names it. A Super Chat dollar is 100.
+const UNITS: Partial<Record<Platform, MessageKey>> = {
+  tiktok: "polls.setup.unit.tiktok",
+  twitch: "polls.setup.unit.twitch",
+  kick: "polls.setup.unit.kick",
+};
+
+/** How many votes what the profile's platforms send is worth. */
+function RateLine() {
+  const t = useT();
+  const language = useLanguage();
+  const platforms = usePlatforms();
+  const units = listOf(
+    language,
+    platforms.flatMap((platform) => {
+      const unit = UNITS[platform];
+      return unit ? [t(unit)] : [];
+    }),
+    { type: "or" },
+  );
+  let rate = t("polls.setup.rate", { units });
+  if (!platforms.includes("youtube")) {
+    rate = t("polls.setup.rateUnits", { units });
+  } else if (!units) {
+    rate = t("polls.setup.rateSuperChat");
+  }
+  return <p className={styles.rate}>{rate}</p>;
+}
+
 function SetupSection({ settings, update, gifts }: TabProps) {
   const t = useT();
+  const language = useLanguage();
+  const platforms = usePlatforms();
   const id = useId();
   const { poll } = settings;
+  const sending = poll.votes !== "chat";
+  const sent = listOf(
+    language,
+    platforms.map((platform) => t(`polls.overlay.sent.${platform}`)),
+    { type: "or" },
+  );
   const set = scopeUpdater(update, "poll");
   // The time to go back to when "Until I end it" is unchecked
   const [lastSeconds, setLastSeconds] = useState(poll.seconds || 60);
@@ -218,10 +262,12 @@ function SetupSection({ settings, update, gifts }: TabProps) {
                     });
                   }}
                 />
-                {poll.votes === "paid" && (
+                {/* Optional: other gifts vote for the number typed */}
+                {sending && platforms.includes("tiktok") && (
                   <div className={styles.gift}>
                     <GiftSelect
                       gifts={gifts}
+                      placeholder={t("polls.setup.giftPlaceholder")}
                       value={option.gift ?? undefined}
                       onChange={(gift) =>
                         set((p) => {
@@ -229,6 +275,20 @@ function SetupSection({ settings, update, gifts }: TabProps) {
                         })
                       }
                     />
+                    {option.gift !== null && (
+                      <Btn
+                        variant="icon"
+                        title={t("polls.setup.clearGift", { number })}
+                        aria-label={t("polls.setup.clearGift", { number })}
+                        onClick={() =>
+                          set((p) => {
+                            p.options[at].gift = null;
+                          })
+                        }
+                      >
+                        <FiX size={16} />
+                      </Btn>
+                    )}
                   </div>
                 )}
                 <Btn
@@ -262,7 +322,7 @@ function SetupSection({ settings, update, gifts }: TabProps) {
           options={VOTES.map(({ value, label, hint }) => ({
             value,
             label: t(label),
-            description: t(hint),
+            description: t(hint, { sent }),
           }))}
           onChange={(votes) =>
             set((p) => {
@@ -270,6 +330,7 @@ function SetupSection({ settings, update, gifts }: TabProps) {
             })
           }
         />
+        {sending && <RateLine />}
       </Field>
 
       <Field label={t("polls.setup.time")}>

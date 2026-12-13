@@ -107,9 +107,20 @@
   min-width: 0;
 }
 
+/* Its gift and, once picked, the button that clears it, in one width so
+   the trash buttons line up */
 .gift {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   width: 220px;
   flex-shrink: 0;
+}
+
+/* What a vote costs, under the ways to vote */
+.rate {
+  color: var(--font-secondary);
+  font-size: var(--font-sm);
 }
 
 .add {

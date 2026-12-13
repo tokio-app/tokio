@@ -553,9 +553,10 @@ function Editor({ saved }: { saved: StudioOverlay }) {
         {
           giftPicture: (id) =>
             giftChoices.find((gift) => gift.value === id)?.img ?? "",
+          platforms,
         },
       ),
-    [polls, giftChoices, language],
+    [polls, giftChoices, language, platforms],
   );
 
   // Each column of the games overlay can be placed on its own, and so can one

@@ -2,11 +2,12 @@ import { PollsSettingsSchema } from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
+  Platform,
   PollRun,
   PollsData,
 } from "@/common/types";
 import { getOverlayURL, POLLS_PATH } from "@/common/util";
-import { failure, settingsReply } from "@test/fixtures";
+import { failure, profileReply, settingsReply } from "@test/fixtures";
 import { send, sent, sentEvents } from "@test/ipc";
 import { section } from "@test/queries";
 import { renderApp, renderWithProviders } from "@test/render";
@@ -35,6 +36,14 @@ const run = (overrides: Partial<PollRun> = {}): PollRun => ({
   ended: false,
   ...overrides,
 });
+
+const profile = (platforms: Platform[]) =>
+  send(
+    APP_EVENTS_RESPONSE.GET_PROFILE,
+    profileReply((p) => {
+      p.platforms = platforms;
+    }),
+  );
 
 const button = (name: string) => screen.getByRole("button", { name });
 const tab = (name: string | RegExp) => screen.getByRole("tab", { name });
@@ -78,6 +87,7 @@ describe("Polls", () => {
     expect(tab("Poll")).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tabpanel")).toHaveAccessibleName("Poll");
     expect(sent(APP_EVENTS.GET_GIFTS)).toHaveLength(1);
+    expect(sent(APP_EVENTS.GET_PROFILE)).toHaveLength(1);
   });
 
   it("opens from Tools' route", async () => {
@@ -101,13 +111,87 @@ describe("Polls", () => {
       "Which game?",
     );
     await user.type(setup.getByRole("textbox", { name: "Option 1" }), "Yes");
-    await user.click(setup.getByRole("radio", { name: /Sending its gift/ }));
     await wait(1000);
 
     const saved = sent(APP_EVENTS.SET_POLLS_SETTINGS).at(-1)!.settings.poll;
     expect(saved.question).toBe("Which game?");
     expect(saved.options[0].text).toBe("Yes");
-    expect(saved.votes).toBe("gift");
+  });
+
+  it("saves each way to vote", async () => {
+    vi.useFakeTimers();
+    const { user } = renderWithProviders(<Polls />, fakeTimers());
+    await polls();
+    const votes = within(
+      section("Setup").getByRole("group", { name: "How viewers vote" }),
+    );
+    const saved = () =>
+      sent(APP_EVENTS.SET_POLLS_SETTINGS).at(-1)!.settings.poll.votes;
+    expect(
+      votes.getByRole("radio", { name: /Typing its number/ }),
+    ).toBeChecked();
+
+    await user.click(votes.getByRole("radio", { name: /Typing and sending/ }));
+    await wait(1000);
+    expect(saved()).toBe("both");
+
+    await user.click(votes.getByRole("radio", { name: /Sending only/ }));
+    await wait(1000);
+    expect(saved()).toBe("paid");
+
+    // Main's echo, then back
+    await polls((d) => {
+      d.settings.poll.votes = "paid";
+    });
+    await user.click(votes.getByRole("radio", { name: /Typing its number/ }));
+    await wait(1000);
+    expect(saved()).toBe("chat");
+  });
+
+  it("names what the profile's platforms send, and what it's worth", async () => {
+    renderWithProviders(<Polls />);
+    await polls((d) => {
+      d.settings.poll.votes = "paid";
+    });
+    const votes = section("Setup").getByRole("group", {
+      name: "How viewers vote",
+    });
+    const help = () => document.querySelector(".polls-help")!.textContent;
+
+    expect(votes).toHaveTextContent("One vote each, in any platform's chat");
+    expect(votes).toHaveTextContent("Sending gifts adds votes");
+    expect(votes).toHaveTextContent("Only gifts count");
+    expect(votes).toHaveTextContent("Each coin is a vote.");
+    expect(help()).toBe("Type the number, then send gifts");
+
+    await profile(["tiktok", "twitch", "youtube", "kick"]);
+    expect(votes).toHaveTextContent(
+      "Only gifts, Bits, Super Chats, or Kicks count",
+    );
+    expect(votes).toHaveTextContent(
+      "Each coin, Bit, or Kick is a vote, and each Super Chat dollar is 100.",
+    );
+    expect(help()).toBe(
+      "Type the number, then send gifts, Bits, Super Chats, or Kicks",
+    );
+
+    await profile(["youtube"]);
+    expect(votes).toHaveTextContent("Sending Super Chats adds votes");
+    expect(votes).toHaveTextContent("Each Super Chat dollar is 100 votes.");
+
+    await profile(["twitch", "kick"]);
+    expect(votes).toHaveTextContent("Each Bit or Kick is a vote.");
+    expect(votes).not.toHaveTextContent("Super Chat dollar");
+  });
+
+  it("says nothing of what a vote costs when only typing counts", async () => {
+    renderWithProviders(<Polls />);
+    await polls();
+
+    expect(section("Setup").queryByText(/is a vote/)).toBeNull();
+    expect(document.querySelector(".polls-help")!.textContent).toBe(
+      "Type the number to vote",
+    );
   });
 
   it("adds options up to six and removes them down to two", async () => {
@@ -130,17 +214,35 @@ describe("Polls", () => {
     expect(button("Remove option 5")).toHaveFocus();
   });
 
-  it("asks for each option's gift with gift votes", async () => {
-    renderWithProviders(<Polls />);
-    await polls((d) => {
-      d.settings.poll.votes = "gift";
-    });
+  it("offers each option its own gift while sending counts on TikTok", async () => {
+    vi.useFakeTimers();
+    const { user } = renderWithProviders(<Polls />, fakeTimers());
+    const pickers = () =>
+      section("Setup").queryAllByRole("button", {
+        name: "Its own gift (optional)",
+      });
+    await polls();
+    expect(pickers()).toEqual([]);
 
+    await polls((d) => {
+      d.settings.poll.votes = "both";
+      d.settings.poll.options[1].gift = 5655;
+    });
+    // The second has one, which it can clear
+    expect(pickers()).toHaveLength(1);
     expect(
-      within(section("Setup").getAllByRole("listitem")[0]).getByRole("button", {
-        name: "Select a gift...",
-      }),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: "Clear option 1's gift" }),
+    ).toBeNull();
+    await user.click(button("Clear option 2's gift"));
+    await wait(1000);
+    expect(
+      sent(APP_EVENTS.SET_POLLS_SETTINGS).at(-1)!.settings.poll.options[1].gift,
+    ).toBeNull();
+    expect(pickers()).toHaveLength(2);
+
+    // Only TikTok has gifts of its own
+    await profile(["twitch", "youtube"]);
+    expect(pickers()).toEqual([]);
   });
 
   it("runs until it's ended with its time checked off", async () => {

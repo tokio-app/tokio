@@ -8,8 +8,10 @@
    section.polls-card.polls-<kind>   one per kind, .polls-ended once it ended
      div.polls-head                  the title and the time left
      ol.polls-rows > li.polls-row    one per option, .polls-lead in the lead
-       .polls-chip or img.polls-gift what to type, or the gift to send
-       .polls-label .polls-percent
+       .polls-chip                   what to type
+       .polls-name                   .polls-label, then img.polls-gift,
+                                     its own gift while sending counts
+       .polls-percent
        .polls-bar > .polls-fill      scaled to the share
      div.polls-foot                  the help line and the total
 
@@ -116,23 +118,19 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas:
-    "mark label percent"
-    "mark bar bar";
+    "chip name percent"
+    "chip bar bar";
   align-items: end;
   column-gap: 0.55em;
   row-gap: 0.3em;
   transition: opacity 0.4s;
 }
 
-.polls-chip,
-.polls-gift {
-  grid-area: mark;
-  align-self: center;
-  box-sizing: border-box;
-}
-
 /* 1.9em of the row's size, its numeral 1.2em */
 .polls-chip {
+  grid-area: chip;
+  align-self: center;
+  box-sizing: border-box;
   display: grid;
   place-items: center;
   width: 1.58em;
@@ -146,17 +144,20 @@
     color 0.3s;
 }
 
-.polls-gift {
-  width: 1.9em;
-  height: 1.9em;
-  object-fit: contain;
-}
-
-.polls-label {
-  grid-area: label;
+.polls-name {
+  grid-area: name;
   min-width: 0;
   font-size: 0.9em;
   overflow-wrap: anywhere;
+}
+
+/* As tall as the label's line, so it sits in the text like a word */
+.polls-gift {
+  width: 1.2em;
+  height: 1.2em;
+  margin-left: 0.3em;
+  vertical-align: top;
+  object-fit: contain;
 }
 
 .polls-percent {

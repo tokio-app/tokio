@@ -4,6 +4,7 @@ import "@/common/polls/overlay.css";
 import { createPollsBoard } from "@/common/polls/board";
 import { pollsView, samplePollRun } from "@/common/polls/view";
 import { PollsBoard } from "@/common/types";
+import { usePlatforms } from "@/context/platforms";
 import { useLanguage } from "@/ui/i18n";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { TabProps } from "./helper";
@@ -23,6 +24,7 @@ export function BoardPreview({
   gifts,
 }: Omit<TabProps, "update">) {
   const language = useLanguage();
+  const platforms = usePlatforms();
   const root = useRef<HTMLDivElement>(null);
   const board = useRef<PollsBoard | null>(null);
   const { state } = polls.data;
@@ -37,9 +39,9 @@ export function BoardPreview({
         : state,
       settings,
       language,
-      { giftPicture: (id) => pictures.get(id) ?? "" },
+      { giftPicture: (id) => pictures.get(id) ?? "", platforms },
     );
-  }, [state, still, settings, language, gifts]);
+  }, [state, still, settings, language, gifts, platforms]);
 
   // The base follows the box's width, as the page's follows the source's
   useLayoutEffect(() => {

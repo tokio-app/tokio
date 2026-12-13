@@ -162,24 +162,36 @@ describe("createPollsBoard", () => {
     ]);
   });
 
-  it("shows the gift's picture in place of the chip with gift votes", () => {
+  it("shows an option's own gift after its label, keeping the chip", () => {
     board = createPollsBoard(root);
-    const gift = (picture: string) =>
-      POLL.rows.map((row) => ({ ...row, chip: null, gift: picture }));
+    const shown = () =>
+      all(".polls-name").map((name) => {
+        const img = name.querySelector("img")!;
+        return [name.textContent, img.hidden ? null : img.getAttribute("src")];
+      });
+    expect(shown()).toEqual([]);
 
-    board.show(view({ rows: gift("https://p.example/rose.png") }));
-    expect(all("img.polls-gift").map((img) => img.getAttribute("src"))).toEqual(
-      ["https://p.example/rose.png", "https://p.example/rose.png"],
+    board.show(
+      view({
+        rows: [
+          { ...POLL.rows[0], gift: "https://p.example/rose.png" },
+          POLL.rows[1],
+        ],
+      }),
     );
-    expect($(".polls-chip")).toBeNull();
-
-    // A gift the list misses shows an empty chip
-    board.show(view({ rows: gift("") }));
-    expect($("img")).toBeNull();
-    expect(all(".polls-chip").map((c) => c.textContent)).toEqual(["", ""]);
-
-    board.show(view(POLL));
+    expect(shown()).toEqual([
+      ["Minecraft", "https://p.example/rose.png"],
+      ["Roblox", null],
+    ]);
     expect(all(".polls-chip").map((c) => c.textContent)).toEqual(["1", "2"]);
+    expect($("img.polls-gift")).toHaveProperty("alt", "");
+
+    // Nothing when the gift list misses its picture
+    board.show(view({ rows: [{ ...POLL.rows[0], gift: "" }, POLL.rows[1]] }));
+    expect(shown()).toEqual([
+      ["Minecraft", null],
+      ["Roblox", null],
+    ]);
   });
 
   it("hides the question when there's none, and the time without one", () => {
