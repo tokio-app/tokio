@@ -2634,14 +2634,11 @@ describe("init events", () => {
         payments: { tiktok: "gifts" },
         options: [
           { text: "Rose", gift: rose.value },
-          { text: "Lion", gift: lion.value },
+          { text: "Lion", gift: lion.value, gift_votes: 3 },
         ],
       });
       const chatted = vi.spyOn(s.pollsService, "chat");
-      const event = {
-        user,
-        gift: { ...giftEvent(String(lion.value), "Lion").gift, coins: 3 },
-      };
+      const event = { user, gift: giftEvent(String(lion.value), "Lion").gift };
 
       s.conn.emit(TOKIO_EVENTS.CHAT, chat("1"));
       s.conn.emit(TOKIO_EVENTS.GIFT, event);

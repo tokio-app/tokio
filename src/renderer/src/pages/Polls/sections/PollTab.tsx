@@ -16,6 +16,7 @@ import {
   Btn,
   Check,
   Field,
+  GiftMultiSelect,
   GiftSelect,
   Input,
   NumberInput,
@@ -26,6 +27,7 @@ import {
 } from "@/components";
 import { usePlatforms } from "@/context/platforms";
 import { cx, PLATFORM_ICONS } from "@/helper";
+import { coinsLabel } from "@/helper/gifts";
 import { flushSettings, scopeUpdater, Updater, useNow } from "@/hooks";
 import homeStyles from "@/pages/Home/home.module.css";
 import { rich, useLanguage, useT } from "@/ui/i18n";
@@ -143,10 +145,7 @@ const VOTES: { value: PollVotes; label: MessageKey; hint: MessageKey }[] = [
   },
 ];
 
-type RateKey = Exclude<
-  keyof PollPayments,
-  "tiktok" | "gift_id" | "gift_counts"
->;
+type RateKey = Exclude<keyof PollPayments, "tiktok" | "chosen">;
 
 // What's sent on each platform but TikTok, whose tab has more
 const RATES: Record<Exclude<Platform, "tiktok">, RateKey> = {
@@ -207,20 +206,8 @@ function Payments({
     );
   };
 
-  // A specific gift counted by its coins starts at one vote a gift, every
-  // as many coins as it costs (the user's call), whenever it's picked or
-  // set to its coins; the streamer changes it from there
-  const atItsPrice = (p: PollPayments) => {
-    const coins = gifts.find((gift) => gift.value === p.gift_id)?.coins;
-    if (p.tiktok === "gift" && p.gift_counts === "coin" && coins) {
-      p.coin = { every: Math.min(Math.max(coins, 1), POLL_MAX_RATE), votes: 1 };
-    }
-  };
-
   let panel;
   if (tab === "tiktok") {
-    const picked = payments.tiktok !== "coins";
-    const perGift = picked && payments.gift_counts === "gift";
     panel = (
       <>
         <Field label={t("polls.setup.tiktokCounts")}>
@@ -234,9 +221,9 @@ function Payments({
                 description: t("polls.setup.tiktokCoinsHint"),
               },
               {
-                value: "gift",
-                label: t("polls.setup.tiktokGift"),
-                description: t("polls.setup.tiktokGiftHint"),
+                value: "chosen",
+                label: t("polls.setup.tiktokChosen"),
+                description: t("polls.setup.tiktokChosenHint"),
               },
               {
                 value: "gifts",
@@ -247,61 +234,14 @@ function Payments({
             onChange={(tiktok) =>
               set((p) => {
                 p.tiktok = tiktok;
-                atItsPrice(p);
               })
             }
           />
         </Field>
-        {payments.tiktok === "gift" && (
-          <Field label={t("polls.setup.oneGift")}>
-            <div className={styles.gift}>
-              <GiftSelect
-                gifts={gifts}
-                placeholder={t("polls.setup.oneGiftPlaceholder")}
-                value={payments.gift_id ?? undefined}
-                onChange={(gift) =>
-                  set((p) => {
-                    p.gift_id = gift;
-                    atItsPrice(p);
-                  })
-                }
-              />
-              {payments.gift_id !== null && (
-                <Btn
-                  variant="icon"
-                  title={t("polls.setup.clearOneGift")}
-                  aria-label={t("polls.setup.clearOneGift")}
-                  onClick={() =>
-                    set((p) => {
-                      p.gift_id = null;
-                    })
-                  }
-                >
-                  <FiX size={16} />
-                </Btn>
-              )}
-            </div>
-          </Field>
+        {payments.tiktok === "coins" && rate("coin")}
+        {payments.tiktok === "chosen" && (
+          <ChosenGifts chosen={payments.chosen} set={set} gifts={gifts} />
         )}
-        {picked && (
-          <Field label={t("polls.setup.giftCounts")}>
-            <RadioGroup
-              name={`${id}-gift-counts`}
-              value={payments.gift_counts}
-              options={[
-                { value: "coin", label: t("polls.setup.giftCountsCoin") },
-                { value: "gift", label: t("polls.setup.giftCountsGift") },
-              ]}
-              onChange={(counts) =>
-                set((p) => {
-                  p.gift_counts = counts;
-                  atItsPrice(p);
-                })
-              }
-            />
-          </Field>
-        )}
-        {rate(perGift ? "gift" : "coin")}
       </>
     );
   } else {
@@ -337,6 +277,93 @@ function Payments({
   );
 }
 
+// "[5] votes each" after a gift's field, its form following the number
+function VotesEach({
+  label,
+  votes,
+  onChange,
+}: {
+  label: string;
+  votes: number;
+  onChange: (votes: number) => void;
+}) {
+  const t = useT();
+  return (
+    <span className={styles.votes_each}>
+      <NumberInput
+        className={styles.votes}
+        aria-label={label}
+        min={0}
+        max={POLL_MAX_RATE}
+        value={votes}
+        onChange={onChange}
+      />
+      {t("polls.setup.votesEach", { count: votes })}
+    </span>
+  );
+}
+
+/** TikTok's chosen gifts, each with the votes it adds. */
+function ChosenGifts({
+  chosen,
+  set,
+  gifts,
+}: {
+  chosen: PollPayments["chosen"];
+  set: Updater<PollPayments>;
+  gifts: CustomGift[];
+}) {
+  const t = useT();
+  const language = useLanguage();
+  return (
+    <Field label={t("polls.setup.chosen")}>
+      <GiftMultiSelect
+        gifts={gifts}
+        value={chosen.map((c) => c.gift)}
+        // The gifts kept keep their votes, and a new one starts at 1
+        onChange={(picked) =>
+          set((p) => {
+            p.chosen = picked.map(
+              (gift) =>
+                p.chosen.find((c) => c.gift === gift) ?? { gift, votes: 1 },
+            );
+          })
+        }
+      />
+      {chosen.length > 0 && (
+        <ul className={styles.chosen}>
+          {chosen.map(({ gift, votes }, at) => {
+            const known = gifts.find((g) => g.value === gift);
+            const name = known?.label ?? String(gift);
+            return (
+              <li key={gift} className={styles.chosen_gift}>
+                {known?.img ? (
+                  <img src={known.img} alt="" className={styles.chosen_img} />
+                ) : (
+                  <span />
+                )}
+                <span className={styles.chosen_name}>{name}</span>
+                <span className={styles.chosen_coins}>
+                  {known && coinsLabel(known.coins, language)}
+                </span>
+                <VotesEach
+                  label={t("polls.setup.chosenVotes", { gift: name })}
+                  votes={votes}
+                  onChange={(value) =>
+                    set((p) => {
+                      p.chosen[at].votes = value;
+                    })
+                  }
+                />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Field>
+  );
+}
+
 function SetupSection({ settings, update, gifts }: TabProps) {
   const t = useT();
   const language = useLanguage();
@@ -363,7 +390,7 @@ function SetupSection({ settings, update, gifts }: TabProps) {
   const addOption = () => {
     flushSync(() =>
       set((p) => {
-        p.options.push({ text: "", gift: null });
+        p.options.push({ text: "", gift: null, gift_votes: 1 });
       }),
     );
     // Add stays focused, unless the list is full: then the new option
@@ -412,7 +439,10 @@ function SetupSection({ settings, update, gifts }: TabProps) {
       </Field>
 
       <Field label={t("polls.setup.options")}>
-        <ol ref={list} className={styles.options}>
+        <ol
+          ref={list}
+          className={cx(styles.options, gifted && styles.options_gifted)}
+        >
           {poll.options.map((option, at) => {
             const number = String(at + 1);
             const name = t("polls.overlay.option", { number });
@@ -436,35 +466,47 @@ function SetupSection({ settings, update, gifts }: TabProps) {
                   }}
                 />
                 {gifted && (
-                  <div className={styles.gift}>
-                    <GiftSelect
-                      gifts={gifts}
-                      placeholder={t("polls.setup.giftPlaceholder")}
-                      value={option.gift ?? undefined}
-                      onChange={(gift) =>
+                  <div className={styles.option_gift}>
+                    <div className={styles.gift}>
+                      <GiftSelect
+                        gifts={gifts}
+                        placeholder={t("polls.setup.giftPlaceholder")}
+                        value={option.gift ?? undefined}
+                        onChange={(gift) =>
+                          set((p) => {
+                            p.options[at].gift = gift;
+                          })
+                        }
+                      />
+                      {option.gift !== null && (
+                        <Btn
+                          variant="icon"
+                          title={t("polls.setup.clearGift", { number })}
+                          aria-label={t("polls.setup.clearGift", { number })}
+                          onClick={() =>
+                            set((p) => {
+                              p.options[at].gift = null;
+                            })
+                          }
+                        >
+                          <FiX size={16} />
+                        </Btn>
+                      )}
+                    </div>
+                    <VotesEach
+                      label={t("polls.setup.giftVotes", { number })}
+                      votes={option.gift_votes}
+                      onChange={(votes) =>
                         set((p) => {
-                          p.options[at].gift = gift;
+                          p.options[at].gift_votes = votes;
                         })
                       }
                     />
-                    {option.gift !== null && (
-                      <Btn
-                        variant="icon"
-                        title={t("polls.setup.clearGift", { number })}
-                        aria-label={t("polls.setup.clearGift", { number })}
-                        onClick={() =>
-                          set((p) => {
-                            p.options[at].gift = null;
-                          })
-                        }
-                      >
-                        <FiX size={16} />
-                      </Btn>
-                    )}
                   </div>
                 )}
                 <Btn
                   variant="icon"
+                  className={styles.remove}
                   data-remove
                   disabled={few}
                   title={t("polls.setup.removeOption", { number })}

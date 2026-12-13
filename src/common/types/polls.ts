@@ -15,11 +15,11 @@ export interface PollRun {
   id: string;
   question: string;
   votes: PollVotes;
-  // What counts on TikTok while sending counts: any gift's coins, one gift,
-  // or each option's own gift
+  // What counts on TikTok while sending counts: any gift's coins, the chosen
+  // gifts, or each option's own gift
   tiktok: PollTikTok;
-  // The one gift that counts while TikTok is on "gift", else null
-  tiktokGift: number | null;
+  // The gifts that count while TikTok is on "chosen", else none
+  tiktokGifts: number[];
   // Each option's text and gift, and its votes: one per viewer who typed its
   // number (their last counts) unless only sending counts, plus what viewers
   // sent for it at the rates the setup gives, so a count may be a fraction
@@ -82,9 +82,9 @@ export interface PollCardView {
   rows: PollRowView[];
   // How to vote while it runs, who won once it ended
   help: string;
-  // The picture of the one gift that counts, after the help line while it
-  // runs ("" when the gift list misses it), else null
-  gift: string | null;
+  // The pictures of the chosen gifts, after the help line while it runs,
+  // without the ones the gift list misses
+  gifts: string[];
   // "184 votes"
   total: string;
   remaining: number | null;

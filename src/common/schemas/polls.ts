@@ -10,16 +10,12 @@ const POLLS_ANCHORS = ["top", "bottom"] as const;
 const POLL_VOTES = ["chat", "both", "paid"] as const;
 
 // What counts on TikTok while sending counts (the user's call): any gift's
-// coins, or one gift picked, for the option the viewer typed; or each
-// option's own gift
-const POLL_TIKTOK = ["coins", "gift", "gifts"] as const;
+// coins, or the chosen gifts, for the option the viewer typed; or each
+// option's own gift. A chosen or an option's gift adds its own votes.
+const POLL_TIKTOK = ["coins", "chosen", "gifts"] as const;
 
-// How a picked gift counts, the one or each option's: by its coins, or a set
-// number per gift
-const POLL_GIFT_COUNTS = ["coin", "gift"] as const;
-
-// The most either number of a rate takes, above TikTok's priciest gift
-// (44,999 coins), so any gift can be worth one vote
+// The most a rate's numbers or a gift's votes take, above TikTok's priciest
+// gift (44,999 coins), so any gift can be worth one vote
 export const POLL_MAX_RATE = 100_000;
 
 // A poll's buttons on its tab, and MCP's
@@ -45,11 +41,16 @@ const PollsLookSchema = z.object({
   accent_color: ColorSchema.default("#f43f5e"),
 });
 
+// The votes each of a gift adds, a chosen gift or an option's (the user's
+// call: each starts at 1)
+const giftVotes = () => z.number().min(0).max(POLL_MAX_RATE).default(1);
+
 const PollOptionSchema = z.object({
   // Not trimmed: main's echo of a save would drop a space being typed
   text: z.string().max(POLL_OPTION_MAX_LENGTH).default(""),
   // The TikTok gift that votes for it while TikTok counts a gift per option
   gift: z.number().int().nullable().default(null),
+  gift_votes: giftVotes(),
 });
 
 // Every `every` sent are worth `votes` (the user's call: "100 Bits will be
@@ -66,13 +67,12 @@ const rate = (every: number, votes: number) =>
 // call), starting at about a cent a vote
 const PollPaymentsSchema = z.object({
   tiktok: z.enum(POLL_TIKTOK).default("coins"),
-  // The one gift that counts while TikTok is on "gift"
-  gift_id: z.number().int().nullable().default(null),
-  gift_counts: z.enum(POLL_GIFT_COUNTS).default("coin"),
-  // TikTok coins, the picked gifts (when they count per gift), Twitch
-  // Bits, Kick's Kicks and Super Chat dollars
+  // The gifts that count while TikTok is on "chosen", in the page's order
+  chosen: z
+    .array(z.object({ gift: z.number().int(), votes: giftVotes() }))
+    .default([]),
+  // TikTok coins, Twitch Bits, Kick's Kicks and Super Chat dollars
   coin: rate(1, 1),
-  gift: rate(1, 1),
   bit: rate(1, 1),
   kick: rate(1, 1),
   dollar: rate(1, 100),

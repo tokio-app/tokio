@@ -54,9 +54,10 @@ interface Card {
   time: HTMLElement;
   list: HTMLOListElement;
   rows: Row[];
+  helpLine: HTMLElement;
   help: HTMLElement;
-  // The one gift that counts, after the help line's words
-  helpGift: HTMLImageElement;
+  // The chosen gifts' pictures, after the help line's words
+  helpGifts: HTMLImageElement[];
   total: HTMLElement;
   // performance.now() when the time runs out, null without a time
   ends: number | null;
@@ -104,6 +105,21 @@ function drawRows(card: Card, view: PollCardView) {
   });
 }
 
+// One picture per gift, kept by place, so a picture already drawn doesn't
+// load again
+function drawHelpGifts(card: Card, pictures: string[]) {
+  const imgs = card.helpGifts;
+  while (imgs.length > pictures.length) imgs.pop()!.remove();
+  while (imgs.length < pictures.length) {
+    const img = node("img", "gift", card.helpLine);
+    img.alt = "";
+    imgs.push(img);
+  }
+  pictures.forEach((picture, at) => {
+    if (imgs[at].getAttribute("src") !== picture) imgs[at].src = picture;
+  });
+}
+
 function createCard(kind: PollsCardView["kind"]): Card {
   const el = node("section", `card polls-${kind}`);
   const head = node("div", "head", el);
@@ -114,9 +130,6 @@ function createCard(kind: PollsCardView["kind"]): Card {
   // The words and the gift flow as one text, as a row's name does
   const helpLine = node("span", "help", foot);
   const help = node("span", "help-text", helpLine);
-  const helpGift = node("img", "gift", helpLine);
-  helpGift.alt = "";
-  helpGift.hidden = true;
   const total = node("span", "total", foot);
   return {
     kind,
@@ -126,8 +139,9 @@ function createCard(kind: PollsCardView["kind"]): Card {
     time,
     list,
     rows: [],
+    helpLine,
     help,
-    helpGift,
+    helpGifts: [],
     total,
     ends: null,
     leaving: null,
@@ -177,10 +191,7 @@ export function createPollsBoard(
     if (view.remaining !== null) drawTime(card, view.remaining);
     drawRows(card, view);
     setText(card.help, view.help);
-    card.helpGift.hidden = !view.gift;
-    if (view.gift && card.helpGift.getAttribute("src") !== view.gift) {
-      card.helpGift.src = view.gift;
-    }
+    drawHelpGifts(card, view.gifts);
     setText(card.total, view.total);
     card.el.classList.toggle("polls-ended", view.ended);
     // Once it ended with a winner, or a tie, the other rows dim

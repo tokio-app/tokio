@@ -13,7 +13,9 @@
                                      its own gift while sending counts
        .polls-percent
        .polls-bar > .polls-fill      scaled to the share
-     div.polls-foot                  the help line and the total
+     div.polls-foot                  .polls-help (its words, then an
+                                     img.polls-gift per chosen gift) and
+                                     the total
 
    The host sets --polls-base, the type size at 100%; the board sets the look
    (--polls-size and the colors) on its root. Everything else is in em.

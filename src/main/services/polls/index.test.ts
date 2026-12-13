@@ -114,7 +114,7 @@ describe("PollsService", () => {
         question: "Which game?",
         votes: "chat",
         tiktok: "coins",
-        tiktokGift: null,
+        tiktokGifts: [],
         options: [
           { text: "Minecraft", gift: null, count: 0 },
           { text: "Roblox", gift: null, count: 0 },
@@ -252,17 +252,13 @@ describe("PollsService", () => {
     expect(counts(polls)).toEqual([0, 4]);
   });
 
-  it("counts only the options' own gifts, by their coins, with a gift per option", () => {
+  it("counts only the options' own gifts, each at its votes, with a gift per option", () => {
     const { polls } = setup({
       votes: "paid",
-      payments: {
-        tiktok: "gifts",
-        gift_counts: "coin",
-        coin: { every: 1, votes: 2 },
-      },
+      payments: { tiktok: "gifts" },
       options: [
         { text: "A", gift: 1 },
-        { text: "B", gift: 2 },
+        { text: "B", gift: 2, gift_votes: 50 },
       ],
     });
     const ana = viewer("ana");
@@ -273,28 +269,26 @@ describe("PollsService", () => {
     // Its own option, whatever ana typed, each gift of a streak once
     polls.gift(gift(ana, 1, 3));
     polls.gift(gift(ana, 1, 3, true));
-    polls.gift(gift(viewer("bo"), 2, 1, true, 100));
+    polls.gift(gift(viewer("bo"), 2, 2, true, 100));
     // Another gift counts nothing, even from a viewer who typed
     polls.gift(gift(ana, 9, 1, true, 50));
 
-    expect(counts(polls)).toEqual([10, 200]);
+    expect(counts(polls)).toEqual([1, 100]);
   });
 
-  it("refuses a specific gift that isn't picked, on a profile with TikTok", () => {
-    const { polls } = setup({ votes: "paid", payments: { tiktok: "gift" } });
+  it("refuses chosen gifts with none chosen, on a profile with TikTok", () => {
+    const { polls } = setup({ votes: "paid", payments: { tiktok: "chosen" } });
 
-    expect(polls.startPoll(ALL)).toEqual({ success: false, error: "oneGift" });
+    expect(polls.startPoll(ALL)).toEqual({ success: false, error: "chosen" });
     expect(polls.startPoll(["kick"])).toEqual({ success: true });
   });
 
-  it("counts only the specific gift, by its coins, for the option the viewer typed", () => {
+  it("counts only the chosen gifts, each at its votes, for the option the viewer typed", () => {
     const { polls } = setup({
-      votes: "paid",
+      votes: "both",
       payments: {
-        tiktok: "gift",
-        gift_id: 7,
-        gift_counts: "coin",
-        coin: { every: 1, votes: 2 },
+        tiktok: "chosen",
+        chosen: [{ gift: 7 }, { gift: 8, votes: 0.5 }],
       },
     });
     polls.startPoll(ALL);
@@ -302,54 +296,17 @@ describe("PollsService", () => {
     polls.chat(chat(ana, "2"));
 
     polls.gift(gift(ana, 7, 3, true));
-    // Another gift counts nothing, nor the gift from a viewer who typed none
+    polls.gift(gift(ana, 8, 5, true, 100));
+    // Another gift counts nothing, nor a chosen one from a viewer who typed none
     polls.gift(gift(ana, 9, 1, true, 50));
     polls.gift(gift(viewer("bo"), 7, 1, true));
 
-    expect(counts(polls)).toEqual([0, 30]);
-    expect(polls.state().poll).toMatchObject({ tiktok: "gift", tiktokGift: 7 });
-  });
-
-  it("counts the specific gift at the gift rate", () => {
-    const { polls } = setup({
-      votes: "both",
-      payments: {
-        tiktok: "gift",
-        gift_id: 7,
-        gift_counts: "gift",
-        gift: { every: 1, votes: 10 },
-      },
+    // ana's typed vote, then 3 × 1 and 5 × 0.5
+    expect(counts(polls)).toEqual([0, 6.5]);
+    expect(polls.state().poll).toMatchObject({
+      tiktok: "chosen",
+      tiktokGifts: [7, 8],
     });
-    polls.startPoll(ALL);
-    const ana = viewer("ana");
-    polls.chat(chat(ana, "1"));
-
-    polls.gift(gift(ana, 7, 2, true, 100));
-
-    expect(counts(polls)).toEqual([21, 0]);
-  });
-
-  it("counts an option's own gifts at the gift rate", () => {
-    const { polls } = setup({
-      votes: "both",
-      payments: {
-        tiktok: "gifts",
-        gift_counts: "gift",
-        gift: { every: 2, votes: 5 },
-      },
-      options: [
-        { text: "A", gift: 1 },
-        { text: "B", gift: 2 },
-      ],
-    });
-    polls.startPoll(ALL);
-    const ana = viewer("ana");
-    polls.chat(chat(ana, "1"));
-
-    polls.gift(gift(ana, 2, 3, true, 100));
-    polls.gift(gift(ana, 9, 1, true, 100));
-
-    expect(counts(polls)).toEqual([1, 7.5]);
   });
 
   it("takes nothing from YouTube's gifts, which have no coins", () => {

@@ -171,12 +171,11 @@ describe("polls MCP tools", () => {
             votes: "both",
             payments: {
               tiktok: "gifts",
-              gift_counts: "gift",
-              gift: { every: 2, votes: 1 },
+              chosen: [{ gift: 5655, votes: 2 }],
             },
             options: [
               { text: "A", gift: 5655 },
-              { text: "B", gift: 6369 },
+              { text: "B", gift: 6369, gift_votes: 10 },
             ],
           },
         },
@@ -191,9 +190,12 @@ describe("polls MCP tools", () => {
           votes: "both",
           payments: {
             tiktok: "gifts",
-            gift_counts: "gift",
-            gift: { every: 2, votes: 1 },
+            chosen: [{ gift: 5655, votes: 2 }],
           },
+          options: [
+            { text: "A", gift: 5655, gift_votes: 1 },
+            { text: "B", gift: 6369, gift_votes: 10 },
+          ],
         },
       });
       expect(
@@ -221,13 +223,40 @@ describe("polls MCP tools", () => {
       expect(res.text).toContain("Unknown gifts: 1.");
       expect(storeManagerService.updateProfileData).not.toHaveBeenCalled();
 
-      // The one gift that counts too
-      const one = await call("update_settings", {
+      // The chosen gifts too
+      const chosen = await call("update_settings", {
         section: "polls",
-        changes: { poll: { payments: { tiktok: "gift", gift_id: 2 } } },
+        changes: {
+          poll: { payments: { tiktok: "chosen", chosen: [{ gift: 2 }] } },
+        },
       });
-      expect(one.isError).toBe(true);
-      expect(one.text).toContain("Unknown gifts: 2.");
+      expect(chosen.isError).toBe(true);
+      expect(chosen.text).toContain("Unknown gifts: 2.");
+      expect(storeManagerService.updateProfileData).not.toHaveBeenCalled();
+    });
+
+    it("refuses a gift chosen twice", async () => {
+      const { h, storeManagerService } = setup();
+      const { call } = await mcpClient(h.handler);
+
+      const res = await call("update_settings", {
+        section: "polls",
+        changes: {
+          poll: {
+            payments: {
+              tiktok: "chosen",
+              chosen: [
+                { gift: 5655 },
+                { gift: 6369 },
+                { gift: 5655, votes: 3 },
+              ],
+            },
+          },
+        },
+      });
+
+      expect(res.isError).toBe(true);
+      expect(res.text).toContain("Chosen twice: 5655.");
       expect(storeManagerService.updateProfileData).not.toHaveBeenCalled();
     });
 

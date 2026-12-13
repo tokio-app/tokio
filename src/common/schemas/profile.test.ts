@@ -71,9 +71,15 @@ describe("ProfileSchema", () => {
     );
   });
 
-  it("loads a poll saved with gift votes as paid, and a profile without polls with their defaults", () => {
+  it("loads a poll saved with gift votes as paid, TikTok's one gift as the chosen gift, and a profile without polls with their defaults", () => {
     const saved: Partial<Profile> = structuredClone(defaultProfile);
-    const poll = { ...defaultProfile.polls.poll, votes: "gift" };
+    const payments = {
+      ...defaultProfile.polls.poll.payments,
+      tiktok: "gift",
+      gift_id: 5655,
+      gift_counts: "gift",
+    };
+    const poll = { ...defaultProfile.polls.poll, votes: "gift", payments };
 
     const { polls } = ProfileSchema.parse({
       ...saved,
@@ -81,6 +87,19 @@ describe("ProfileSchema", () => {
     });
 
     expect(polls.poll.votes).toBe("paid");
+    expect(polls.poll.payments).toMatchObject({
+      tiktok: "chosen",
+      chosen: [{ gift: 5655, votes: 1 }],
+    });
+    expect(polls.poll.payments).not.toHaveProperty("gift_id");
+    // Without a gift picked, nothing is chosen
+    const none = { ...payments, gift_id: null };
+    expect(
+      ProfileSchema.parse({
+        ...saved,
+        polls: { ...defaultProfile.polls, poll: { ...poll, payments: none } },
+      }).polls.poll.payments.chosen,
+    ).toEqual([]);
     delete saved.polls;
     expect(ProfileSchema.parse(saved).polls).toEqual(defaultProfile.polls);
   });

@@ -67,7 +67,7 @@ export function pollCardView(
   // profile dropped TikTok can't vote
   const tiktok = sending && deps.platforms.includes("tiktok");
   const gifts = tiktok && run.tiktok === "gifts";
-  const oneGift = tiktok && run.tiktok === "gift" && run.tiktokGift !== null;
+  const chosen = tiktok && run.tiktok === "chosen" ? run.tiktokGifts : [];
   // On TikTok alone, the gift picks the option or the help line shows it
   const alone = deps.platforms.length === 1;
   const sent = listOf(
@@ -84,11 +84,12 @@ export function pollCardView(
           ? "polls.overlay.voteBothGift"
           : "polls.overlay.votePaidGift",
       );
-    else if (oneGift && alone)
+    else if (chosen.length > 0 && alone)
       help = t(
         run.votes === "both"
-          ? "polls.overlay.voteBothOne"
-          : "polls.overlay.votePaidOne",
+          ? "polls.overlay.voteBothChosen"
+          : "polls.overlay.votePaidChosen",
+        { count: chosen.length },
       );
     else
       help = t(
@@ -117,7 +118,9 @@ export function pollCardView(
       lead: leads.includes(option),
     })),
     help,
-    gift: oneGift && !run.ended ? deps.giftPicture(run.tiktokGift ?? 0) : null,
+    gifts: run.ended
+      ? []
+      : chosen.map((gift) => deps.giftPicture(gift)).filter(Boolean),
     total: t("polls.overlay.votes", { count: Math.round(total) }),
     remaining: run.ended ? null : run.remaining,
     ended: run.ended,
@@ -150,7 +153,7 @@ export function samplePollRun(setup: PollSetup, language: string): PollRun {
     question: setup.question.trim(),
     votes: setup.votes,
     tiktok: setup.payments.tiktok,
-    tiktokGift: setup.payments.gift_id,
+    tiktokGifts: setup.payments.chosen.map((chosen) => chosen.gift),
     options: setup.options.map((option, at) => ({
       text:
         option.text.trim() ||

@@ -185,8 +185,8 @@ describe("polls events", () => {
         "Pick a gift for each option.",
       ],
       [
-        { votes: "paid", payments: { tiktok: "gift" } },
-        "Pick the gift that counts.",
+        { votes: "paid", payments: { tiktok: "chosen" } },
+        "Choose the gifts that count.",
       ],
     ];
 

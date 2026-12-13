@@ -28,7 +28,7 @@ const START_ERRORS = {
   options: "main.polls.fewOptions",
   gift: "main.polls.noGift",
   gifts: "main.polls.sameGift",
-  oneGift: "main.polls.noOneGift",
+  chosen: "main.polls.noChosen",
 } as const satisfies Record<PollStartError, string>;
 
 const replyPolls = ({ pollsService }: AppHandlerVariables, e: ReplyEvent) =>

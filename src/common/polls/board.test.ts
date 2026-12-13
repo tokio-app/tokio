@@ -41,7 +41,7 @@ const POLL: PollCardView = {
     },
   ],
   help: "Type the number to vote",
-  gift: null,
+  gifts: [],
   total: "100 votes",
   remaining: 42_000,
   ended: false,
@@ -195,24 +195,33 @@ describe("createPollsBoard", () => {
     ]);
   });
 
-  it("shows the one gift that counts after the help line", () => {
+  it("shows the chosen gifts after the help line, keeping a picture drawn", () => {
     board = createPollsBoard(root);
-    const gift = () => $(".polls-help img.polls-gift")!;
+    const gifts = () =>
+      [...root.querySelectorAll(".polls-help img.polls-gift")].map((img) =>
+        img.getAttribute("src"),
+      );
+    const rose = "https://p.example/rose.png";
+    const lion = "https://p.example/lion.png";
 
     board.show(
       view({
-        help: "Type the number, then send this gift",
-        gift: "https://p.example/rose.png",
+        help: "Type the number, then send one of these gifts",
+        gifts: [rose, lion],
       }),
     );
     expect($(".polls-help")!.textContent).toBe(
-      "Type the number, then send this gift",
+      "Type the number, then send one of these gifts",
     );
-    expect(gift().hidden).toBe(false);
-    expect(gift().getAttribute("src")).toBe("https://p.example/rose.png");
+    expect(gifts()).toEqual([rose, lion]);
 
-    board.show(view({ gift: null }));
-    expect(gift().hidden).toBe(true);
+    const first = $(".polls-help img.polls-gift");
+    board.show(view({ gifts: [rose] }));
+    expect(gifts()).toEqual([rose]);
+    expect($(".polls-help img.polls-gift")).toBe(first);
+
+    board.show(view({ gifts: [] }));
+    expect(gifts()).toEqual([]);
   });
 
   it("hides the question when there's none, and the time without one", () => {
