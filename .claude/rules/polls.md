@@ -24,13 +24,18 @@ paths:
 ## Polls
 
 - How viewers vote (the user's call): `chat`, a message that's only an option's number, on any platform, one per viewer and their last counting (keyed by `userId`, else platform and handle); `both`, that plus what viewers send; `paid`, only what they send, a typed number still choosing where it goes. Votes count only while it's open.
-- What viewers send is about a cent a vote, with nothing to set (the user's call): a TikTok coin, a Twitch Bit and a Kick are 1, a Super Chat dollar 100 (`usd`, rounded; none without it).
-- A cheer, Super Chat or Kicks votes for the first whole number in its message that names an option, else the viewer's last typed option. A TikTok gift votes for the option whose own gift it is, else the last typed option; with neither, nothing. A typed number moves only later payments.
+- What viewers send counts at each platform's rate, set in the setup's `payments` (the user's call, "100 Bits will be 1 vote"): every `every` coins, gifts, Bits, Kicks or Super Chat dollars are worth `votes`, so a payment adds sent / every × votes. Counts keep their fractions and only the view rounds the total. A payment worth no votes is dropped, and a Super Chat without `usd` adds nothing.
+- A cheer, Super Chat or Kicks votes for the first whole number in its message that names an option, else the viewer's last typed option. TikTok counts by `payments.tiktok` (the user's call): `coins`, any gift's coins for the last typed option; `gifts`, only the options' own gifts, each for its option, by its coins or per gift (`gift_counts`), and other gifts nothing. A typed number moves only later payments, and payers are keyed as voters, so a Twitch cheer doesn't follow a number typed on TikTok.
 - Every gift goes through `GiftStreaks`, even while no poll is open, so a streak begun before Start counts only what follows; a gift without a currency (YouTube's) adds nothing. The streaks key by handle and the voters by `userId`: keep the two apart.
-- Start runs the saved setup, trimmed, blank options left out. It refuses fewer than two options, or, while sending counts, a gift on two options (`AppFailure`, a warning), so the page's Start is never disabled. A gift is optional, and the page clears one with its own button, since `GiftSelect` can't unpick. The overlay shows an option's gift only while the profile has TikTok. Starting replaces what runs.
+- Start runs the saved setup, trimmed, blank options left out. It refuses fewer than two options, or, while sending counts with TikTok on `gifts` and the profile on TikTok, an option without its own gift or a gift on two options (`AppFailure`, a warning); otherwise gifts don't matter. `startPoll` takes the platforms, which the handler reads, and the page's Start is never disabled. Only then do the page's gift pickers and the overlay's gift pictures show; the page clears a gift with its own button, since `GiftSelect` can't unpick. Starting replaces what runs.
 - End keeps the result `POLL_RESULT_MS` (20 s). Cancel, which the page calls Hide once it ended, clears it at once. A profile switch (`load`) and a restart drop it, and Home's Pause doesn't stop it.
-- `SET_POLLS_SETTINGS` takes the profile file before the write and calls `setSettings` only if that profile is still active, so a switch during the save can't put the old profile's settings in memory. A running poll keeps the setup it started with.
+- `SET_POLLS_SETTINGS` takes the profile file before the write and calls `setSettings` only if that profile is still active, so a switch during the save can't put the old profile's settings in memory. A running poll keeps the setup and the payments it started with.
 - On the connector, ServerService's included, CHAT and GIFT have 9 listeners, CHEER and KICKS 7, SUPER_CHAT 8, and Node warns past 10 (an init test checks all five). Later activities share `registerPolls`' one listener per event.
+
+## The page
+
+- A rate's sentence ("Every [100] Bits are worth [1] vote") is `rich()` around two `NumberInput`s, its plural form following the saved numbers. Every form of a `polls.setup.rate.*` text keeps `{every}` before `{votes}`: `rich()` keys its pieces by position, so a swapped translation would remount the field being typed in.
+- The platform tabs show the profile's platforms while sending counts, with no tab row for one platform, as `PermissionsSection` does.
 
 ## The board
 
