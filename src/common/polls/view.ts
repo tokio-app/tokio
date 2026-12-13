@@ -58,12 +58,17 @@ export function pollCardView(
 ): PollCardView {
   const t = (key: MessageKey, params?: Params) =>
     translate(language, key, params);
+  // Rates can make fractions of a vote: the total shows whole
   const total = run.options.reduce((sum, option) => sum + option.count, 0);
   const top = Math.max(0, ...run.options.map((option) => option.count));
   const leads = run.options.filter((option) => top > 0 && option.count === top);
   const sending = run.votes !== "chat";
-  // A gift saved before the profile dropped TikTok can't vote: it doesn't show
-  const gifts = sending && deps.platforms.includes("tiktok");
+  // An option's gift shows while TikTok counts them: one saved before the
+  // profile dropped TikTok can't vote
+  const gifts =
+    sending && run.tiktok === "gifts" && deps.platforms.includes("tiktok");
+  // On TikTok alone, with a gift per option, the gift picks the option
+  const giftsOnly = gifts && deps.platforms.length === 1;
   const sent = listOf(
     language,
     deps.platforms.map((platform) => t(SENT[platform])),
@@ -71,17 +76,20 @@ export function pollCardView(
   );
   let help: string;
   if (!run.ended) {
-    help =
-      run.votes === "chat"
-        ? t("polls.overlay.vote")
-        : t(
-            run.votes === "both"
-              ? "polls.overlay.voteBoth"
-              : "polls.overlay.votePaid",
-            {
-              sent,
-            },
-          );
+    if (run.votes === "chat") help = t("polls.overlay.vote");
+    else if (giftsOnly)
+      help = t(
+        run.votes === "both"
+          ? "polls.overlay.voteBothGift"
+          : "polls.overlay.votePaidGift",
+      );
+    else
+      help = t(
+        run.votes === "both"
+          ? "polls.overlay.voteBoth"
+          : "polls.overlay.votePaid",
+        { sent },
+      );
   } else if (leads.length === 0) {
     help = t("polls.overlay.noVotes");
   } else if (leads.length > 1) {
@@ -102,7 +110,7 @@ export function pollCardView(
       lead: leads.includes(option),
     })),
     help,
-    total: t("polls.overlay.votes", { count: total }),
+    total: t("polls.overlay.votes", { count: Math.round(total) }),
     remaining: run.ended ? null : run.remaining,
     ended: run.ended,
   };
@@ -133,6 +141,7 @@ export function samplePollRun(setup: PollSetup, language: string): PollRun {
     id: "sample",
     question: setup.question.trim(),
     votes: setup.votes,
+    tiktok: setup.payments.tiktok,
     options: setup.options.map((option, at) => ({
       text:
         option.text.trim() ||

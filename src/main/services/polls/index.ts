@@ -1,6 +1,7 @@
 import {
   PollsSettings,
   PollsSettingsSchema,
+  PollTikTok,
   PollVotes,
 } from "@/common/schemas";
 import type {
@@ -30,6 +31,7 @@ interface Running {
   id: string;
   question: string;
   votes: PollVotes;
+  tiktok: PollTikTok;
   options: { text: string; gift: number | null }[];
   // The option each viewer typed last, in every mode: their free vote, and
   // where their payments go
@@ -109,6 +111,7 @@ export class PollsService extends Service {
       id: randomUUID(),
       question: setup.question.trim(),
       votes: setup.votes,
+      tiktok: setup.payments.tiktok,
       options,
       voters: new Map(),
       paid: options.map(() => 0),
@@ -214,6 +217,7 @@ export class PollsService extends Service {
       id: poll.id,
       question: poll.question,
       votes: poll.votes,
+      tiktok: poll.tiktok,
       options: poll.options.map((option, at) => ({
         ...option,
         count: counts[at],

@@ -6,9 +6,18 @@ const POLLS_ANCHORS = ["top", "bottom"] as const;
 
 // How viewers vote in a poll (the user's call): typing an option's number
 // in any platform's chat, one vote each; that and sending, what they send
-// adding votes; or sending only. A payment is about a cent a vote: a TikTok
-// coin, a Twitch Bit or a Kick each 1, a Super Chat dollar 100.
+// adding votes (payments); or sending only
 const POLL_VOTES = ["chat", "both", "paid"] as const;
+
+// What counts on TikTok while sending counts: any gift's coins, for the
+// option the viewer typed, or each option's own gift (the user's call)
+const POLL_TIKTOK = ["coins", "gifts"] as const;
+
+// How an option's own gift counts: by its coins, or a set number per gift
+const POLL_GIFT_COUNTS = ["coin", "gift"] as const;
+
+// The most votes one coin, gift, Bit, Kick or Super Chat dollar adds
+export const POLL_MAX_RATE = 10_000;
 
 // A poll's buttons on its tab, and MCP's
 export const POLL_ACTIONS = ["start", "end", "cancel"] as const;
@@ -36,9 +45,25 @@ const PollsLookSchema = z.object({
 const PollOptionSchema = z.object({
   // Not trimmed: main's echo of a save would drop a space being typed
   text: z.string().max(POLL_OPTION_MAX_LENGTH).default(""),
-  // A TikTok gift that votes for it while sending counts, whatever the
-  // viewer typed. Optional: other gifts vote for the option they typed.
+  // The TikTok gift that votes for it while TikTok counts a gift per option
   gift: z.number().int().nullable().default(null),
+});
+
+const rate = (value: number) =>
+  z.number().min(0).max(POLL_MAX_RATE).default(value);
+
+// What a payment adds while sending counts, set per platform (the user's
+// call), starting at about a cent a vote. Votes may be fractions.
+const PollPaymentsSchema = z.object({
+  tiktok: z.enum(POLL_TIKTOK).default("coins"),
+  gift_counts: z.enum(POLL_GIFT_COUNTS).default("coin"),
+  // Votes per TikTok coin, per option's gift (when it counts per gift), per
+  // Twitch Bit, per Kick and per Super Chat dollar
+  per_coin: rate(1),
+  per_gift: rate(1),
+  per_bit: rate(1),
+  per_kick: rate(1),
+  per_dollar: rate(100),
 });
 
 // The poll the Poll tab sets up, which Start copies
@@ -50,6 +75,7 @@ const PollSetupSchema = z.object({
     .max(POLL_MAX_OPTIONS)
     .default(() => [PollOptionSchema.parse({}), PollOptionSchema.parse({})]),
   votes: z.enum(POLL_VOTES).default("chat"),
+  payments: PollPaymentsSchema.prefault({}),
   // Seconds it runs on its own, 0 until it's ended
   seconds: z.number().int().min(0).max(POLL_MAX_SECONDS).default(60),
 });
@@ -63,6 +89,8 @@ export const PollsSettingsSchema = z.object({
 
 export type PollsAnchor = (typeof POLLS_ANCHORS)[number];
 export type PollVotes = (typeof POLL_VOTES)[number];
+export type PollTikTok = (typeof POLL_TIKTOK)[number];
+export type PollPayments = z.infer<typeof PollPaymentsSchema>;
 export type PollAction = (typeof POLL_ACTIONS)[number];
 export type PollsLook = z.infer<typeof PollsLookSchema>;
 export type PollSetup = z.infer<typeof PollSetupSchema>;

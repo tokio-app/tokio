@@ -1886,6 +1886,8 @@
   "polls.overlay.vote": "Type the number to vote",
   "polls.overlay.voteBoth": "Type the number, and add votes with {sent}",
   "polls.overlay.votePaid": "Type the number, then send {sent}",
+  "polls.overlay.voteBothGift": "Type the number, or send its gift",
+  "polls.overlay.votePaidGift": "Send an option's gift to vote",
   "polls.overlay.sent.tiktok": "gifts",
   "polls.overlay.sent.twitch": "Bits",
   "polls.overlay.sent.youtube": "Super Chats",

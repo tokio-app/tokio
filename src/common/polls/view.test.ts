@@ -14,6 +14,7 @@ const run = (patch: Partial<PollRun> = {}): PollRun => ({
   id: "r1",
   question: "Which game next?",
   votes: "chat",
+  tiktok: "coins",
   options: [
     { text: "Minecraft", gift: 5655, count: 6 },
     { text: "Roblox", gift: 5827, count: 3 },
@@ -39,23 +40,71 @@ describe("pollCardView", () => {
     expect(card.remaining).toBe(42_000);
   });
 
-  it("shows an option's own gift while sending counts, naming what the platforms send", () => {
-    const both = pollCardView(run({ votes: "both" }), "en", deps);
+  it("shows an option's own gift while TikTok counts a gift per option, naming what the platforms send", () => {
+    const gifts = pollCardView(
+      run({ votes: "both", tiktok: "gifts" }),
+      "en",
+      deps,
+    );
 
-    expect(both.rows.map((row) => [row.chip, row.gift])).toEqual([
+    expect(gifts.rows.map((row) => [row.chip, row.gift])).toEqual([
       ["1", "https://gifts/5655.png"],
       ["2", "https://gifts/5827.png"],
       ["3", null],
     ]);
+    expect(gifts.help).toBe(
+      "Type the number, and add votes with gifts or Bits",
+    );
+    // With coins, any gift votes for the typed number: no gift shows
+    const both = pollCardView(run({ votes: "both" }), "en", deps);
+    expect(both.rows.every((row) => row.gift === null)).toBe(true);
     expect(both.help).toBe("Type the number, and add votes with gifts or Bits");
     expect(pollCardView(run({ votes: "paid" }), "en", deps).help).toBe(
       "Type the number, then send gifts or Bits",
     );
     const kick = { ...deps, platforms: ["kick"] as Platform[] };
-    const noTikTok = pollCardView(run({ votes: "paid" }), "en", kick);
+    const noTikTok = pollCardView(
+      run({ votes: "paid", tiktok: "gifts" }),
+      "en",
+      kick,
+    );
     expect(noTikTok.help).toBe("Type the number, then send Kicks");
     // A gift saved while the profile had TikTok can't vote now
     expect(noTikTok.rows.every((row) => row.gift === null)).toBe(true);
+  });
+
+  it("says to send an option's gift on TikTok alone, with a gift per option", () => {
+    const tiktok = { ...deps, platforms: ["tiktok"] as Platform[] };
+    const paid = run({ votes: "paid", tiktok: "gifts" });
+
+    expect(pollCardView(paid, "en", tiktok).help).toBe(
+      "Send an option's gift to vote",
+    );
+    expect(pollCardView({ ...paid, votes: "both" }, "en", tiktok).help).toBe(
+      "Type the number, or send its gift",
+    );
+    expect(pollCardView(paid, "es-419", tiktok).help).toBe(
+      "Envía el regalo de una opción para votar",
+    );
+  });
+
+  it("shows whole votes when rates make fractions", () => {
+    const card = pollCardView(
+      run({
+        options: [
+          { text: "A", gift: null, count: 1.5 },
+          { text: "B", gift: null, count: 2.25 },
+        ],
+      }),
+      "en",
+      deps,
+    );
+
+    expect(card.total).toBe("4 votes");
+    expect(card.rows.map((row) => [row.percent, row.lead])).toEqual([
+      [40, false],
+      [60, true],
+    ]);
   });
 
   it("says who won once it ended, a tie, or no votes, with no time left", () => {
@@ -142,6 +191,7 @@ describe("samplePollRun", () => {
       id: "sample",
       question: "Next?",
       votes: "chat",
+      tiktok: "coins",
       options: [
         { text: "Yes", gift: null, count: 62 },
         { text: "Option 2", gift: null, count: 23 },

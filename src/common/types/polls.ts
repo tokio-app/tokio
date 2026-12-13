@@ -1,4 +1,9 @@
-import type { PollsAnchor, PollsSettings, PollVotes } from "../schemas/polls";
+import type {
+  PollsAnchor,
+  PollsSettings,
+  PollTikTok,
+  PollVotes,
+} from "../schemas/polls";
 
 // The overlay page's one message, private to it like tokio:timer: the cards
 // to show, null for none
@@ -10,9 +15,12 @@ export interface PollRun {
   id: string;
   question: string;
   votes: PollVotes;
+  // What counts on TikTok while sending counts: any gift's coins, or each
+  // option's own gift
+  tiktok: PollTikTok;
   // Each option's text and gift, and its votes: one per viewer who typed its
   // number (their last counts) unless only sending counts, plus what viewers
-  // sent for it, about a cent a vote
+  // sent for it at the rates the setup gives, so a count may be a fraction
   options: { text: string; gift: number | null; count: number }[];
   // Milliseconds left when it was sent, null without a time limit or once
   // ended. Pages count down on their own clock: OBS may run on another PC.
@@ -53,8 +61,8 @@ export interface PollsLookView {
 export interface PollRowView {
   // What to type for it ("1")
   chip: string;
-  // The picture of its own gift while sending counts ("" when the gift list
-  // misses it), else null
+  // The picture of its own gift while TikTok counts a gift per option (""
+  // when the gift list misses it), else null
   gift: string | null;
   label: string;
   // Its share of the votes, 0 to 100, whole
