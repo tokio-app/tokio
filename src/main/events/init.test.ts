@@ -367,6 +367,9 @@ function setup() {
     setMediaFolder: vi.fn(),
     setSpeaker: vi.fn(),
     setServer: vi.fn(),
+    onMediaShow: vi.fn(
+      (..._args: Parameters<AlertsService["onMediaShow"]>) => {},
+    ),
     handle: vi.fn(async (..._args: Parameters<AlertsService["handle"]>) => {}),
     skip: vi.fn((..._args: Parameters<AlertsService["skip"]>) => {}),
     clear: vi.fn(),
@@ -1495,6 +1498,7 @@ describe("init events", () => {
         expect(studioSent(s, "tokio:studio:react")).toEqual([
           {
             element: "a",
+            seconds: 5,
             media: {
               src: "/alerts/media/clip.mp4",
               kind: "video",
@@ -1506,6 +1510,31 @@ describe("init events", () => {
           },
         ]),
       );
+    });
+
+    it("brings an embedded alert in as its alert's media shows, for as long", async () => {
+      const s = await live();
+      withOverlay(s, [
+        element("a", {
+          kind: "overlay",
+          source: { type: "alert", id: "gifts" },
+          when: "event",
+        }),
+      ]);
+      const [[shown]] = s.alertsService.onMediaShow.mock.calls;
+
+      shown("gifts", {
+        src: "/alerts/media/clip.mp4",
+        kind: "video",
+        duration: 4,
+        volume: 70,
+        start: 0,
+        end: null,
+      });
+
+      expect(studioSent(s, "tokio:studio:react")).toEqual([
+        { element: "a", seconds: 4 },
+      ]);
     });
 
     describe("sound elements", () => {

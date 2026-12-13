@@ -49,6 +49,7 @@ import {
   testedItems,
   testPlays,
   usesNumbers,
+  whenOf,
 } from "./studio";
 import { formatStat } from "./format";
 import { generateEventSample } from "./samples";
@@ -166,9 +167,9 @@ describe("usesNumbers and studioEventVariables", () => {
 
     expect(reactsToEvents(text)).toBe(false);
     expect(studioEventVariables(text)).toEqual([]);
-    expect(reactsToEvents({ when: "event" })).toBe(true);
-    expect(reactsToEvents({ when: "animate" })).toBe(true);
-    expect(reactsToEvents({ when: "always" })).toBe(false);
+    expect(reactsToEvents({ ...text, when: "event" })).toBe(true);
+    expect(reactsToEvents({ ...text, when: "animate" })).toBe(true);
+    expect(reactsToEvents({ ...text, when: "always" })).toBe(false);
   });
 
   it("gives a Like no viewer or count, its likes coming from every viewer", () => {
@@ -243,6 +244,24 @@ describe("studioView", () => {
     guides: { x: [], y: [], locked: false },
     counters: [],
     items: [StudioGroupSchema.parse({ kind: "group", id: "l", elements })],
+  });
+
+  it("shows an embedded alert saved moving always, as the editor does", () => {
+    const view = (when: string) =>
+      studioView(
+        overlay([
+          element("a", {
+            kind: "overlay",
+            source: { type: "alert", id: "gifts" },
+            when,
+          }),
+        ]),
+        deps(),
+      )?.layers[0].elements[0].when;
+
+    expect(view("loop")).toBe("always");
+    expect(view("animate")).toBe("always");
+    expect(view("event")).toBe("event");
   });
 
   it("resolves each kind, back to front", () => {
@@ -1233,5 +1252,27 @@ describe("testedItems and testable", () => {
     expect(testPlays(alert, "g")).toBe(true);
     expect(testPlays(alert, "a")).toBe(true);
     expect(testPlays(timer)).toBe(false);
+  });
+
+  it("lets an embedded alert follow its alert, never its own triggers, and shows one saved moving always", () => {
+    const alert = element("a", {
+      kind: "overlay",
+      source: { type: "alert", id: "gifts" },
+      when: "event",
+    });
+    const timer = element("t", {
+      kind: "overlay",
+      source: { type: "timer" },
+      when: "animate",
+    });
+
+    expect(reactsToEvents(alert)).toBe(false);
+    expect(reactsToEvents({ ...alert, when: "animate" })).toBe(false);
+    expect(whenOf(alert)).toBe("event");
+    expect(whenOf({ ...alert, when: "animate" })).toBe("always");
+    expect(whenOf({ ...alert, when: "loop" })).toBe("always");
+    // Other embeds keep their own
+    expect(reactsToEvents(timer)).toBe(true);
+    expect(whenOf({ ...timer, when: "loop" })).toBe("loop");
   });
 });

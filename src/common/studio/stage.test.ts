@@ -1049,11 +1049,14 @@ describe("cropped and rounded pictures", () => {
   });
 
   // An embedded alert, and what a Test shows in it
-  const alertEmbed = () =>
+  const alertEmbed = (
+    fields: Partial<Extract<StudioElementView, { kind: "overlay" }>> = {},
+  ) =>
     embed({
       source: { type: "alert", id: "gifts" },
       src: "/alerts/gifts/",
       label: "Gifts",
+      ...fields,
     });
   const media: AlertMediaShow = {
     src: "/alerts/media/clip.mp4",
@@ -1078,6 +1081,18 @@ describe("cropped and rounded pictures", () => {
     // A react without media hands nothing
     stage.react({ element: "jar" });
     expect(post).toHaveBeenCalledOnce();
+  });
+
+  it("keeps an embedded alert in for its react's seconds, its alert's media's, not its own", () => {
+    vi.useFakeTimers();
+    draw(view(alertEmbed({ when: "event", seconds: 2, exit: "fade" })));
+    expect(body("jar").classList).toContain("studio-hidden");
+
+    stage.react({ element: "jar", seconds: 5 });
+    vi.advanceTimersByTime(4999);
+    expect(body("jar").className).toBe("studio-body studio-enter-pop");
+    vi.advanceTimersByTime(1);
+    expect(body("jar").className).toBe("studio-body studio-exit-fade");
   });
 
   it("leaves an embedded alert's media to the editor's own preview", () => {

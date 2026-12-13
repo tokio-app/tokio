@@ -1,6 +1,11 @@
 // Overlay Studio's editor: what elements show and react to, the profile's
 // platforms, effects and animations, counters, tests and media files
-import { AlertMedia, GOAL_TRIGGER, TriggerSchema } from "@/common/schemas";
+import {
+  AlertMedia,
+  GOAL_TRIGGER,
+  StudioElementOf,
+  TriggerSchema,
+} from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
@@ -1227,9 +1232,13 @@ describe("StudioEditor", () => {
         ...media,
       },
     });
-    const opened = async (alert = party()) => {
+    const opened = async (
+      alert = party(),
+      patch: Partial<StudioElementOf<"overlay">> = {},
+    ) => {
       const embed = elementOf("overlay", {
         source: { type: "alert", id: "party" },
+        ...patch,
       });
       const view = await open(scene(embed));
       await send(
@@ -1290,6 +1299,53 @@ describe("StudioEditor", () => {
 
       expect(shown(embed.id)).toBeNull();
       expect(drawn(embed.id)).toHaveTextContent("Alert: Party");
+    });
+
+    it("shows always or with its alert, with no trigger or delay of its own", async () => {
+      const { user } = await opened();
+      expect(field("When").getAllByRole("radio")).toHaveLength(2);
+      expect(
+        page().getByRole("radio", { name: "Always on screen" }),
+      ).toBeChecked();
+
+      await user.click(
+        page().getByRole("radio", { name: "Shows when the alert plays" }),
+      );
+
+      await waitFor(() =>
+        expect(savedElement()).toMatchObject({ when: "event" }),
+      );
+      expect(page().getByRole("group", { name: "Entrance" })).toBeVisible();
+      expect(
+        field("Seconds on screen").getByText("Until the alert ends"),
+      ).toBeVisible();
+      expect(page().queryByRole("group", { name: "Trigger" })).toBeNull();
+      expect(page().queryByRole("group", { name: "Delay (s)" })).toBeNull();
+      expect(
+        rowOf(/^Alert: Party/).getByText("Shows when the alert plays"),
+      ).toBeVisible();
+    });
+
+    it("shows one saved moving as always on screen", async () => {
+      await opened(party(), { when: "animate" });
+
+      expect(
+        page().getByRole("radio", { name: "Always on screen" }),
+      ).toBeChecked();
+      expect(page().queryByRole("group", { name: "Animation" })).toBeNull();
+    });
+
+    it("plays its Test at once, whatever delay it saved", async () => {
+      const { user, embed } = await opened(party(), {
+        when: "event",
+        delay: 3,
+      });
+
+      await user.click(panelTest());
+
+      expect(shown(embed.id)?.getAttribute("src")).toBe(
+        getMediaPreviewURL("party.png"),
+      );
     });
   });
 

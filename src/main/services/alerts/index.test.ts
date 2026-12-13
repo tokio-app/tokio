@@ -1433,6 +1433,20 @@ describe("AlertsService", () => {
       ]);
     });
 
+    it("tells Overlay Studio when the media shows, for its embeds", () => {
+      const shown = vi.fn();
+      service.onMediaShow(shown);
+      service.showMedia(show);
+
+      vi.advanceTimersByTime(1999);
+      expect(shown).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(shown).toHaveBeenCalledExactlyOnceWith(
+        "alert-1",
+        expect.objectContaining({ kind: "image", duration: 6.5 }),
+      );
+    });
+
     it("keeps the numbers in range", () => {
       service.showMedia({
         ...show,

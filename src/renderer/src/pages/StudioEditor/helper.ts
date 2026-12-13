@@ -30,10 +30,12 @@ import { CustomGift, Platform, StudioView, TOKIO_EVENTS } from "@/common/types";
 import {
   ALERT_MESSAGE_VARIABLES,
   Currency,
+  isAlertEmbed,
   PLATFORM_CURRENCY,
   STUDIO_NUMBERS,
   studioNumbersFor,
   triggersOf,
+  whenOf,
 } from "@/common/util";
 import { EmoteOption, eventName } from "@/components";
 import { soundClip } from "@/pages/Alerts/helper";
@@ -181,20 +183,21 @@ export function retype(
 
 /**
  * An element's or a group's When, as the layers list says it, its triggers
- * joined as the language joins alternatives. A sound plays.
+ * joined as the language joins alternatives. A sound plays, and an embedded
+ * alert shows with its alert.
  */
 export function whenText(
-  item: Pick<StudioElement, "when" | "trigger" | "also_triggers"> & {
-    kind?: string;
-  },
+  item: StudioItem,
   t: (key: MessageKey, params?: Params) => string,
   language: string,
 ) {
   const sound = item.kind === "sound";
-  if (item.when === "always") {
+  const when = whenOf(item);
+  if (when === "always") {
     return t(sound ? "studio.rows.soundAlways" : "studio.rows.always");
   }
-  if (item.when === "loop") return t("studio.rows.loop");
+  if (when === "loop") return t("studio.rows.loop");
+  if (isAlertEmbed(item)) return t("studio.rows.alertEvent");
   const names = triggersOf(item).map((trigger) =>
     trigger.type === GOAL_TRIGGER
       ? t("studio.goal.trigger")

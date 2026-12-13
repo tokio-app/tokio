@@ -258,6 +258,17 @@ describe("whenText", () => {
       whenText({ ...newStudioGroup("Group 1"), when: "event" }, t, "en"),
     ).toBe("shows on Follow");
   });
+
+  it("says an embedded alert shows with its alert, and one saved moving always", () => {
+    const alert = (when: "event" | "animate" | "loop") =>
+      element("overlay", { source: { type: "alert", id: "party" }, when });
+
+    expect(whenText(alert("event"), t, "en")).toBe(
+      "shows when the alert plays",
+    );
+    expect(whenText(alert("animate"), t, "en")).toBe("always on screen");
+    expect(whenText(alert("loop"), t, "en")).toBe("always on screen");
+  });
 });
 
 describe("whenText with several triggers", () => {

@@ -292,6 +292,30 @@ export class StudioService extends Service {
   }
 
   /**
+   * An alert's media shows: each embed of that alert that shows with it
+   * comes in, for the seconds the media shows. Its own triggers and delay
+   * play no part (the user's call).
+   */
+  public alertPlayed(
+    alertId: string,
+    seconds: number,
+    overlays: readonly StudioOverlay[],
+  ) {
+    for (const overlay of overlays) {
+      for (const item of studioItems(overlay)) {
+        if (
+          item.kind === "overlay" &&
+          item.source?.type === "alert" &&
+          item.source.id === alertId &&
+          item.when === "event"
+        ) {
+          this._onReact?.(overlay.id, { element: item.id, seconds });
+        }
+      }
+    }
+  }
+
+  /**
    * What an element shows from its last event, or from a Test while it
    * shows, none before its first or once the trigger type it matched is no
    * longer one of its triggers.
@@ -532,23 +556,27 @@ export class StudioService extends Service {
     samples: Samples,
     numbers: () => StudioNumbers,
   ) {
-    // An embedded alert shows its alert's media, whatever its When: only in
-    // this overlay, never on the alert's own page (the user's call)
+    // An embedded alert shows its alert's media, whatever its When, at once
+    // as its alert would: only in this overlay, never on the alert's own
+    // page (the user's call)
     if (item.kind === "overlay" && item.source?.type === "alert") {
       const alertId = item.source.id;
-      this._schedule(overlay.id, item, numbers, false, () => {
-        this._alertMedia?.(alertId)
-          .then((media) => {
-            if (media) this._onReact?.(overlay.id, { element: item.id, media });
-          })
-          .catch((error: unknown) =>
-            Logger.error(
-              `<Studio> Unable to read alert ${alertId}'s media -- ${formatError(error)}`,
-              this._logFile,
-              error,
-            ),
-          );
-      });
+      this._alertMedia?.(alertId)
+        .then((media) => {
+          if (!media) return;
+          this._onReact?.(overlay.id, {
+            element: item.id,
+            seconds: media.duration,
+            media,
+          });
+        })
+        .catch((error: unknown) =>
+          Logger.error(
+            `<Studio> Unable to read alert ${alertId}'s media -- ${formatError(error)}`,
+            this._logFile,
+            error,
+          ),
+        );
       return;
     }
     const { trigger } = item;

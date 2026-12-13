@@ -1461,28 +1461,79 @@ describe("StudioService's embedded alerts", () => {
     return { ...s, lookup };
   };
 
-  it("shows an embedded alert's media on Test after its delay, whatever its When", async () => {
+  it("shows an embedded alert's media on Test at once, for as long, whatever its When or delay", async () => {
     const s = withMedia(media);
     s.studio.test(overlayOf(embed({ delay: 2 })), () => NUMBERS, ["tiktok"]);
 
-    await vi.advanceTimersByTimeAsync(1999);
-    expect(s.onReact).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(0);
     expect(s.lookup).toHaveBeenCalledWith("gifts");
-    expect(s.onReact.mock.calls).toEqual([["o1", { element: "e", media }]]);
+    expect(s.onReact.mock.calls).toEqual([
+      ["o1", { element: "e", seconds: 5, media }],
+    ]);
   });
 
   it("shows it on the embed's own Test, and nothing when the alert has no media", async () => {
     const s = withMedia(media);
     s.studio.test(overlayOf(embed()), () => NUMBERS, ["tiktok"], "e");
     await vi.runAllTimersAsync();
-    expect(s.onReact.mock.calls).toEqual([["o1", { element: "e", media }]]);
+    expect(s.onReact.mock.calls).toEqual([
+      ["o1", { element: "e", seconds: 5, media }],
+    ]);
 
     const none = withMedia(null);
     none.studio.test(overlayOf(embed()), () => NUMBERS, ["tiktok"], "e");
     await vi.runAllTimersAsync();
     expect(none.lookup).toHaveBeenCalledWith("gifts");
     expect(none.onReact).not.toHaveBeenCalled();
+  });
+
+  it("brings in each embed of the alert that shows with it, as its media shows, at once", () => {
+    const { studio, onReact } = setup();
+    const overlays = [
+      overlayOf(
+        embed({ when: "event", delay: 3 }),
+        embed({ id: "always" }),
+        embed({
+          id: "other",
+          when: "event",
+          source: { type: "alert", id: "follows" },
+        }),
+        element("timer", { kind: "overlay", source: { type: "timer" } }),
+      ),
+      { ...overlayOf(embed({ id: "copy", when: "event" })), id: "o2" },
+    ];
+
+    studio.alertPlayed("gifts", 4, overlays);
+
+    expect(onReact.mock.calls).toEqual([
+      ["o1", { element: "e", seconds: 4 }],
+      ["o2", { element: "copy", seconds: 4 }],
+    ]);
+  });
+
+  it("never reacts an embedded alert to its own trigger or goal", () => {
+    const { studio, onReact, numbers } = setup();
+    const overlays = [
+      overlayOf(
+        embed({ when: "event" }),
+        embed({
+          id: "goal",
+          when: "event",
+          trigger: { type: GOAL_TRIGGER, number: "likes", goal: 1 },
+        }),
+      ),
+    ];
+
+    studio.handle(
+      TOKIO_EVENTS.FOLLOW,
+      { user: user("Ana") },
+      overlays,
+      numbers,
+    );
+    studio.goals(overlays, numbers);
+    vi.runAllTimers();
+
+    expect(onReact).not.toHaveBeenCalled();
   });
 
   it("logs a lookup that fails, and sends nothing", async () => {

@@ -1374,9 +1374,14 @@ export function createStage(
     }, EXIT_MS);
   };
 
-  // It comes in on its event, for its seconds, its videos from their part's
-  // start; mid-exit, it comes in again
-  const enter = (mover: Mover, motion: StudioMotion) => {
+  // It comes in on its event, for its seconds (an embedded alert's react
+  // sets them), its videos from their part's start; mid-exit, it comes in
+  // again
+  const enter = (
+    mover: Mover,
+    motion: StudioMotion,
+    seconds = motion.seconds,
+  ) => {
     clearTimeout(mover.timer);
     mover.shown = true;
     mover.leaving = false;
@@ -1400,7 +1405,7 @@ export function createStage(
         return;
       }
       leave(mover);
-    }, motion.seconds * 1000);
+    }, seconds * 1000);
     for (const entry of under(mover)) {
       // In the editor, the sounds that show with it play: its own, which its
       // react asked, and a group's that don't wait for their own event
@@ -1412,9 +1417,9 @@ export function createStage(
   };
 
   // What a react plays: an entrance or an animation. A loop has no trigger.
-  const move = (mover: Mover) => {
+  const move = (mover: Mover, seconds?: number) => {
     const { motion } = mover;
-    if (motion?.when === "event") enter(mover, motion);
+    if (motion?.when === "event") enter(mover, motion, seconds);
     else if (motion?.when === "animate") {
       restart(mover.node, `studio-play-${motion.animation}`);
     }
@@ -1630,7 +1635,7 @@ export function createStage(
     const sound = element.kind === "sound";
     if (sound && r.speech === undefined) entry.asked = "loop";
     fill(entry);
-    move(entry.mover);
+    move(entry.mover, r.seconds);
     // An embedded alert's media, from a Test: its page shows it (alert.html),
     // in this overlay only, never on the alert's own. The editor previews it
     // in its slot itself.

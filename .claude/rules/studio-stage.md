@@ -38,6 +38,7 @@ Motion runs on movers, an element's `.studio-body` or a group's `.studio-group`,
 - A video without loop keeps an element on screen past its seconds, not a group. On stream, a group that hides it meanwhile sends it back to waiting (`playback`), or the group's next event would bring it back too. `enter` sets a mover's timer before its videos play, so a shown mover with no timer is only ever one its video holds.
 - Keyframes take their class's name, since spin and flip are in several lists. Only `transform` moves things: Chromium 103 has no `translate`, `rotate` or `scale` properties and no `animation-composition`, so a group's motion and its elements' combine only because they're on different nodes.
 - In the editor, a react plays the entrance, the seconds and the exit, and the mover comes back as it waits; loops play.
+- A react's `seconds` (an embedded alert's: its media's duration) holds an element for that entrance in place of its own seconds.
 
 ## Video and sound
 

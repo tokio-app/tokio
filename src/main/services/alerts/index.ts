@@ -173,6 +173,7 @@ export class AlertsService extends Service {
   private _shows = new Set<NodeJS.Timeout>();
   // Alerts whose overlay showed media since the last clear
   private _shown = new Set<string>();
+  private _onMedia?: (alertId: string, media: AlertMediaShow) => void;
   // Keyed by sound file name, in least recently used order
   private _cache = new Map<string, Uint8Array>();
   private _cacheBytes = 0;
@@ -200,6 +201,14 @@ export class AlertsService extends Service {
 
   public setServer(server: Server): void {
     this._server = server;
+  }
+
+  // One listener, init.ts: Overlay Studio's embeds of the alert come in
+  // with its media
+  public onMediaShow(
+    listener: (alertId: string, media: AlertMediaShow) => void,
+  ): void {
+    this._onMedia = listener;
   }
 
   /**
@@ -413,6 +422,7 @@ export class AlertsService extends Service {
           data,
         });
         if (sent) this._shown.add(id);
+        this._onMedia?.(id, data);
       },
       clamp(delay, MAX_SECONDS) * 1000,
     );

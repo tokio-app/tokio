@@ -16,6 +16,7 @@ import {
   StudioPictureKind,
   StudioSize,
   StudioSource,
+  StudioWhen,
 } from "../schemas/studio";
 import { extent, unionBox } from "../studio/stage";
 import {
@@ -126,10 +127,20 @@ export const SAMPLE_FILL = 0.6;
 export const usesNumbers = (text: string) =>
   STUDIO_NUMBERS.some((name) => text.includes(`{${name}}`));
 
-// Whether an element or a group reacts to its trigger: one that's always on
-// screen or moves all the time has none
-export const reactsToEvents = (item: Pick<StudioElement, "when">) =>
-  item.when === "event" || item.when === "animate";
+// An embedded alert: it has no trigger of its own, it shows always or as
+// its alert's image or video shows, and its Test shows that media whatever
+// its When (the user's call)
+export const isAlertEmbed = (item: StudioItem) =>
+  item.kind === "overlay" && item.source?.type === "alert";
+// Whether an element or a group reacts to its triggers: one that's always on
+// screen or moves all the time has none, and an embedded alert follows its
+// alert
+export const reactsToEvents = (item: StudioItem) =>
+  (item.when === "event" || item.when === "animate") && !isAlertEmbed(item);
+// What its When does: an embedded alert saved moving, before it followed
+// its alert, shows always
+export const whenOf = (item: StudioItem): StudioWhen =>
+  isAlertEmbed(item) && item.when !== "event" ? "always" : item.when;
 
 // Every group and element of the overlay, a group just before its elements,
 // so the stage gets its reacts in the order the overlay holds them
@@ -166,11 +177,6 @@ export function testedItems(overlay: StudioOverlay, id?: string): StudioItem[] {
   if (item.kind === "group") return [item, ...item.elements];
   return group?.when === "event" ? [group, item] : [item];
 }
-
-// An embedded alert, whose Test shows the alert's image or video in it,
-// whatever its When (the user's call)
-export const isAlertEmbed = (item: StudioItem) =>
-  item.kind === "overlay" && item.source?.type === "alert";
 
 // What a Test shows of an element on any When: an embedded alert's media
 const showsOnTest = (e: StudioElement) => reactsToEvents(e) || isAlertEmbed(e);
@@ -369,7 +375,7 @@ function elementView(
         }
       : null,
     blur: element.blur,
-    when: element.when,
+    when: whenOf(element),
     seconds: element.seconds,
     entrance: element.entrance,
     exit: element.exit,

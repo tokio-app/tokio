@@ -83,6 +83,12 @@ describe("chatCommands", () => {
       items: [
         text("wave", "event"),
         text("still", "always"),
+        // An embedded alert follows its alert, never its own trigger
+        StudioElementSchema.parse({
+          ...text("embed", "event"),
+          kind: "overlay",
+          source: { type: "alert", id: "gifts" },
+        }),
         StudioGroupSchema.parse({
           id: "group",
           kind: "group",

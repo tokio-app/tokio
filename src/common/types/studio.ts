@@ -236,8 +236,8 @@ export type AlertMediaShow = {
 // tokio:studio:react: an element's or a group's trigger fired. The text (a
 // text's) and the picture and name (a viewer's) replace what it shows; a
 // group's has none. speech is a sound element's spoken message, its audio
-// file's bytes in base64. media is an embedded alert's, which a Test shows
-// in it.
+// file's bytes in base64. An embedded alert's has the seconds its alert's
+// media shows, which it stays for, and on a Test that media, to show in it.
 export type StudioReact = {
   // An element's id or a group's: ids are unique across both
   element: string;
@@ -245,6 +245,7 @@ export type StudioReact = {
   picture?: string;
   name?: string;
   speech?: string;
+  seconds?: number;
   media?: AlertMediaShow;
 };
 

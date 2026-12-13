@@ -1084,6 +1084,10 @@ const registerStudio = (handler: AppHandlerVariables) => {
     const media = profile?.alerts.items.find((a) => a.id === alertId)?.media;
     return media ? mediaShow(media) : null;
   });
+  // And its embeds come in as the alert shows it, for as long
+  alerts.onMediaShow((alertId, media) =>
+    studio.alertPlayed(alertId, media.duration, store.getStudio()),
+  );
   // Logged only when the notice goes out, as a spoken alert's failure is
   studio.onSpeechError((id, element, error) => {
     const overlay = store.getStudio().find((o) => o.id === id);

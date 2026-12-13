@@ -591,7 +591,10 @@ function Editor({ saved }: { saved: StudioOverlay }) {
         name === kind
           ? capitalize(when, language)
           : t("studio.editor.rowMeta", { kind, when });
-      const reacts = reactsToEvents(element);
+      // An embedded alert waits for its alert as others wait for an event
+      const reacts =
+        reactsToEvents(element) ||
+        (isAlertEmbed(element) && element.when === "event");
       return [
         element.id,
         { name, meta, when: reacts ? capitalize(when, language) : null },
@@ -936,16 +939,16 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   // Plays one element or group as Test does, after its delay on the stage:
   // an element with its sample, a message once main has spoken it in its
   // voice (TEST_ALERT, filled with a sample of its first event), an embedded
-  // alert with its alert's media in its box (none when it has none)
+  // alert at once with its alert's media in its box, for as long (nothing
+  // when it has none)
   const playTest = (item: StudioItem, used: Samples) => {
     if (item.kind === "overlay" && item.source?.type === "alert") {
       const alertId = item.source.id;
-      later(item.id, item.delay, () => {
-        stage.current?.react({ element: item.id });
-        const media = profile?.alerts.items.find(
-          (a) => a.id === alertId,
-        )?.media;
-        if (media) showAlertTest(item.id, media);
+      const media = profile?.alerts.items.find((a) => a.id === alertId)?.media;
+      later(item.id, 0, () => {
+        if (!media) return;
+        stage.current?.react({ element: item.id, seconds: media.duration });
+        showAlertTest(item.id, media);
       });
       return;
     }
