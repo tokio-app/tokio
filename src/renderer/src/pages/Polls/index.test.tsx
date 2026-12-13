@@ -7,7 +7,7 @@ import {
   PollsData,
 } from "@/common/types";
 import { getOverlayURL, POLLS_PATH } from "@/common/util";
-import { failure, profileReply, settingsReply } from "@test/fixtures";
+import { failure, gift, profileReply, settingsReply } from "@test/fixtures";
 import { send, sent, sentEvents } from "@test/ipc";
 import { section } from "@test/queries";
 import { renderApp, renderWithProviders } from "@test/render";
@@ -361,6 +361,34 @@ describe("Polls", () => {
     await user.click(button("Clear the gift that counts"));
     await wait(1000);
     expect(saved().payments.gift_id).toBeNull();
+  });
+
+  it("starts a specific gift counted by its coins at one vote a gift", async () => {
+    vi.useFakeTimers();
+    const { user } = renderWithProviders(<Polls />, fakeTimers());
+    await polls((d) => {
+      d.settings.poll.votes = "paid";
+      d.settings.poll.payments.tiktok = "gift";
+    });
+    // The tabs ask for the gifts once main sent the polls
+    await send(APP_EVENTS_RESPONSE.GET_GIFTS, {
+      data: [gift(5655, "Rose"), gift(500, "Galaxy")],
+    });
+    const setup = section("Setup");
+
+    await user.click(setup.getByRole("button", { name: "Pick the gift" }));
+    await user.click(within(screen.getByRole("dialog")).getByTitle("Galaxy"));
+    await wait(1000);
+    expect(saved().payments).toMatchObject({
+      gift_id: 500,
+      coin: { every: 500, votes: 1 },
+    });
+
+    // Per gift leaves the coins alone; its coins again start at its price
+    const how = within(setup.getByRole("group", { name: "How a gift counts" }));
+    await user.click(how.getByRole("radio", { name: "Per gift" }));
+    await wait(1000);
+    expect(saved().payments.coin).toEqual({ every: 500, votes: 1 });
   });
 
   it("names the payments in Spanish", async () => {

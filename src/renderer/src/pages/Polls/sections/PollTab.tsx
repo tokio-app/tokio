@@ -207,6 +207,16 @@ function Payments({
     );
   };
 
+  // A specific gift counted by its coins starts at one vote a gift, every
+  // as many coins as it costs (the user's call), whenever it's picked or
+  // set to its coins; the streamer changes it from there
+  const atItsPrice = (p: PollPayments) => {
+    const coins = gifts.find((gift) => gift.value === p.gift_id)?.coins;
+    if (p.tiktok === "gift" && p.gift_counts === "coin" && coins) {
+      p.coin = { every: Math.min(Math.max(coins, 1), POLL_MAX_RATE), votes: 1 };
+    }
+  };
+
   let panel;
   if (tab === "tiktok") {
     const picked = payments.tiktok !== "coins";
@@ -237,6 +247,7 @@ function Payments({
             onChange={(tiktok) =>
               set((p) => {
                 p.tiktok = tiktok;
+                atItsPrice(p);
               })
             }
           />
@@ -251,6 +262,7 @@ function Payments({
                 onChange={(gift) =>
                   set((p) => {
                     p.gift_id = gift;
+                    atItsPrice(p);
                   })
                 }
               />
@@ -283,6 +295,7 @@ function Payments({
               onChange={(counts) =>
                 set((p) => {
                   p.gift_counts = counts;
+                  atItsPrice(p);
                 })
               }
             />

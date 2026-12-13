@@ -18,9 +18,9 @@ const POLL_TIKTOK = ["coins", "gift", "gifts"] as const;
 // number per gift
 const POLL_GIFT_COUNTS = ["coin", "gift"] as const;
 
-// The most either number of a rate takes: 10,000 Bits for a vote, or a
-// Super Chat dollar for 10,000 votes
-export const POLL_MAX_RATE = 10_000;
+// The most either number of a rate takes, above TikTok's priciest gift
+// (44,999 coins), so any gift can be worth one vote
+export const POLL_MAX_RATE = 100_000;
 
 // A poll's buttons on its tab, and MCP's
 export const POLL_ACTIONS = ["start", "end", "cancel"] as const;
