@@ -23,6 +23,7 @@ const setup = () => {
   );
   const storeManagerService = {
     getActiveProfileFile: () => "main.json",
+    getProfileData: async () => ({ platforms: ["tiktok" as const] }),
     updateProfileData: vi.fn(async (..._args: [object, string?]) => true),
   };
   const h = createHandler(
@@ -50,6 +51,7 @@ describe("polls MCP tools", () => {
       poll: {
         question: "Which game?",
         votes: "chat",
+        tiktok: "coins",
         options: [
           { number: 1, text: "Minecraft", gift: null, count: 0 },
           { number: 2, text: "Roblox", gift: null, count: 0 },
@@ -62,7 +64,7 @@ describe("polls MCP tools", () => {
 
   it("ends and cancels it", async () => {
     const { h, pollsService } = setup();
-    pollsService.startPoll();
+    pollsService.startPoll(["tiktok"]);
     const { call } = await mcpClient(h.handler);
 
     expect((await call("polls", { action: "end" })).value).toMatchObject({
@@ -80,7 +82,7 @@ describe("polls MCP tools", () => {
         poll: { votes: "both", options: [{ text: "A" }, { text: "B" }] },
       }),
     );
-    pollsService.startPoll();
+    pollsService.startPoll(["tiktok"]);
     const ana = { username: "ana", handle: "ana", profilePictures: [] };
     pollsService.chat({
       user: ana,
@@ -115,6 +117,27 @@ describe("polls MCP tools", () => {
     });
   });
 
+  it("refuses an option without its gift while TikTok counts one per option", async () => {
+    const { h, pollsService } = setup();
+    pollsService.setSettings(
+      PollsSettingsSchema.parse({
+        poll: {
+          votes: "paid",
+          payments: { tiktok: "gifts" },
+          options: [{ text: "A", gift: 5655 }, { text: "B" }],
+        },
+      }),
+    );
+    const { call } = await mcpClient(h.handler);
+
+    const res = await call("polls", { action: "start" });
+
+    expect(res).toMatchObject({
+      isError: true,
+      text: "Pick a gift for each option.",
+    });
+  });
+
   it("refuses an activity it doesn't run yet", async () => {
     const { h } = setup();
     const { call } = await mcpClient(h.handler);
@@ -146,6 +169,11 @@ describe("polls MCP tools", () => {
           look: { anchor: "bottom" },
           poll: {
             votes: "both",
+            payments: {
+              tiktok: "gifts",
+              gift_counts: "gift",
+              gift: { every: 2, votes: 1 },
+            },
             options: [
               { text: "A", gift: 5655 },
               { text: "B", gift: 6369 },
@@ -158,7 +186,15 @@ describe("polls MCP tools", () => {
       expect(storeManagerService.updateProfileData).toHaveBeenCalledOnce();
       expect(pollsService.settings()).toMatchObject({
         look: { anchor: "bottom", size: 100 },
-        poll: { question: "Which game?", votes: "both" },
+        poll: {
+          question: "Which game?",
+          votes: "both",
+          payments: {
+            tiktok: "gifts",
+            gift_counts: "gift",
+            gift: { every: 2, votes: 1 },
+          },
+        },
       });
       expect(
         (await call("get_settings", { section: "polls" })).value,

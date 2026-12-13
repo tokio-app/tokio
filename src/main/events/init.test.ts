@@ -2608,7 +2608,9 @@ describe("init events", () => {
       s.overlayService.getGifts.mockResolvedValue([rose]);
       s.overlayService.getCustomGifts.mockResolvedValue([lion]);
       s.pollsService.load(pollSettings(poll));
-      s.pollsService.startPoll();
+      expect(s.pollsService.startPoll(profile.platforms)).toEqual({
+        success: true,
+      });
       // The waiting push goes at 250 ms, and the window closes at 500
       await vi.advanceTimersByTimeAsync(500);
       await flushPromises();
@@ -2629,6 +2631,7 @@ describe("init events", () => {
     it("takes votes from chat and gifts", async () => {
       const s = await started({
         votes: "both",
+        payments: { tiktok: "gifts" },
         options: [
           { text: "Rose", gift: rose.value },
           { text: "Lion", gift: lion.value },
@@ -2707,6 +2710,7 @@ describe("init events", () => {
     it("sends the overlay its cards with the gifts' pictures", async () => {
       const s = await started({
         votes: "paid",
+        payments: { tiktok: "gifts" },
         options: [
           { text: "Rose", gift: rose.value },
           { text: "Lion", gift: lion.value },

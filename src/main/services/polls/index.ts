@@ -1,7 +1,7 @@
 import {
+  PollPayments,
   PollsSettings,
   PollsSettingsSchema,
-  PollTikTok,
   PollVotes,
 } from "@/common/schemas";
 import type {
@@ -9,6 +9,7 @@ import type {
   CheerEvent,
   GiftEvent,
   KicksEvent,
+  Platform,
   PollRun,
   PollsState,
   SuperChatEvent,
@@ -23,21 +24,25 @@ import { Service, ServiceResult } from "../shared";
 // How long an ended poll's result stays on the overlay
 export const POLL_RESULT_MS = 20_000;
 
-// Why a start failed: fewer than two options with text, or two options
-// sharing a gift while sending counts
-export type PollStartError = "options" | "gifts";
+// Why a start failed: fewer than two options with text, or, while TikTok
+// counts a gift per option, an option without its own gift or two sharing one
+export type PollStartError = "options" | "gift" | "gifts";
+
+// The payments' rates, each every N sent worth M votes
+type Rate = "coin" | "gift" | "bit" | "kick" | "dollar";
 
 interface Running {
   id: string;
   question: string;
   votes: PollVotes;
-  tiktok: PollTikTok;
+  // The setup's own copy, so a change to the settings waits for the next poll
+  payments: PollPayments;
   options: { text: string; gift: number | null }[];
   // The option each viewer typed last, in every mode: their free vote, and
   // where their payments go
   voters: Map<string, number>;
-  // What viewers sent for each option while sending counts, about a cent a
-  // vote
+  // The votes viewers sent for each option while sending counts, at the
+  // payments' rates: fractions, never rounded
   paid: number[];
   // On performance.now()'s clock, null without a time limit
   endsAt: number | null;
@@ -90,19 +95,30 @@ export class PollsService extends Service {
     this._emit();
   }
 
-  /** Starts the saved setup, replacing a poll that runs or just ended. */
-  public startPoll(): ServiceResult & { error?: PollStartError } {
+  /**
+   * Starts the saved setup, replacing a poll that runs or just ended. The
+   * profile's platforms say whether TikTok's gifts per option need checking.
+   */
+  public startPoll(
+    platforms: Platform[],
+  ): ServiceResult & { error?: PollStartError } {
     const setup = this._settings.poll;
     const options = setup.options
       .map((option) => ({ text: option.text.trim(), gift: option.gift }))
       .filter((option) => option.text !== "");
     if (options.length < 2) return { success: false, error: "options" };
-    // A gift is optional, but votes for one option only
-    const gifts = options.flatMap((option) =>
-      option.gift === null ? [] : [option.gift],
-    );
-    if (setup.votes !== "chat" && new Set(gifts).size < gifts.length) {
-      return { success: false, error: "gifts" };
+    // Only while TikTok counts a gift per option does each need its own
+    if (
+      setup.votes !== "chat" &&
+      setup.payments.tiktok === "gifts" &&
+      platforms.includes("tiktok")
+    ) {
+      if (options.some((option) => option.gift === null)) {
+        return { success: false, error: "gift" };
+      }
+      if (new Set(options.map((option) => option.gift)).size < options.length) {
+        return { success: false, error: "gifts" };
+      }
     }
 
     this._clear();
@@ -111,7 +127,7 @@ export class PollsService extends Service {
       id: randomUUID(),
       question: setup.question.trim(),
       votes: setup.votes,
-      tiktok: setup.payments.tiktok,
+      payments: structuredClone(setup.payments),
       options,
       voters: new Map(),
       paid: options.map(() => 0),
@@ -167,8 +183,9 @@ export class PollsService extends Service {
   }
 
   /**
-   * A TikTok gift adds its coins, each gift of a streak once, to the option
-   * whose gift it is, else the one the viewer typed last.
+   * A TikTok gift, each of a streak once: with coins, its coins at the coin
+   * rate for the option the viewer typed last; with a gift per option, only
+   * an option's own gift counts, for it, by its coins or at the gift rate.
    */
   public gift(event: GiftEvent) {
     // Through the streaks even while closed, so a streak begun before the
@@ -176,30 +193,36 @@ export class PollsService extends Service {
     const { added } = this._streaks.add(event);
     // Only TikTok's gifts have a price: YouTube's add nothing
     if (!GIFT_CURRENCY[platformOf(event.user)]) return;
-    const own = this._poll?.options.findIndex(
+    const poll = this._poll;
+    if (!poll) return;
+    const coins = added * event.gift.coins;
+    if (poll.payments.tiktok === "coins") {
+      return this._pay(event.user, coins, "coin");
+    }
+    const own = poll.options.findIndex(
       (option) => option.gift === Number(event.gift.id),
     );
-    this._pay(
-      event.user,
-      added * Math.max(0, event.gift.coins),
-      own === undefined || own < 0 ? undefined : own,
-    );
+    if (own < 0) return;
+    if (poll.payments.gift_counts === "coin") {
+      this._pay(event.user, coins, "coin", own);
+    } else this._pay(event.user, added, "gift", own);
   }
 
-  /** Twitch's Bits, a vote each. */
+  /** Twitch's Bits, at the bit rate. */
   public cheer({ user, bits, message }: CheerEvent) {
-    this._pay(user, bits, this._named(message));
+    this._pay(user, bits, "bit", this._named(message));
   }
 
-  /** Kick's Kicks, a vote each. */
+  /** Kick's Kicks, at the kick rate. */
   public kicks({ user, kicks, message }: KicksEvent) {
-    this._pay(user, kicks, this._named(message));
+    this._pay(user, kicks, "kick", this._named(message));
   }
 
-  /** A Super Chat's dollars, 100 votes each; none when they're unknown. */
+  /** A Super Chat's dollars, at the dollar rate; none when they're unknown. */
   public superchat({ user, usd, message }: SuperChatEvent) {
-    if (typeof usd !== "number") return;
-    this._pay(user, Math.round(usd * 100), this._named(message));
+    if (typeof usd === "number") {
+      this._pay(user, usd, "dollar", this._named(message));
+    }
   }
 
   /** Gift streaks' ends may be missed once the LIVE drops. */
@@ -217,7 +240,7 @@ export class PollsService extends Service {
       id: poll.id,
       question: poll.question,
       votes: poll.votes,
-      tiktok: poll.tiktok,
+      tiktok: poll.payments.tiktok,
       options: poll.options.map((option, at) => ({
         ...option,
         count: counts[at],
@@ -246,12 +269,16 @@ export class PollsService extends Service {
     return this._poll ? named(message, this._poll.options.length) : undefined;
   }
 
-  // Adds votes sent while sending counts, to the option given, else the one
-  // the viewer typed last; with neither they vote for nothing
-  private _pay(user: UserData, votes: number, at: number | undefined) {
+  // Adds what was sent while sending counts, every `every` worth `votes` at
+  // its rate, to the option given, else the one the viewer typed last; with
+  // neither it votes for nothing. Votes may be fractions; a payment that adds
+  // none counts nothing.
+  private _pay(user: UserData, sent: number, rate: Rate, at?: number) {
     const poll = this._open();
     if (!poll || poll.votes === "chat") return;
-    if (!Number.isFinite(votes) || votes < 1) return;
+    const { every, votes: worth } = poll.payments[rate];
+    const votes = (sent / every) * worth;
+    if (!Number.isFinite(votes) || votes <= 0) return;
     const option = at ?? poll.voters.get(viewerKey(user));
     if (option === undefined) return;
     poll.paid[option] += votes;

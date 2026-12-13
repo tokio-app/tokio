@@ -26,6 +26,7 @@ const pollsOptions = {
 
 const START_ERRORS = {
   options: "main.polls.fewOptions",
+  gift: "main.polls.noGift",
   gifts: "main.polls.sameGift",
 } as const satisfies Record<PollStartError, string>;
 
@@ -68,11 +69,13 @@ events.push(
 
 events.push(
   APP_EVENTS.POLL_CONTROL,
-  async ({ pollsService }, _e, data) => {
+  async ({ pollsService, storeManagerService }, _e, data) => {
     const action = z.enum(POLL_ACTIONS).parse(data.action);
     if (action === "end") return pollsService.endPoll();
     if (action === "cancel") return pollsService.cancelPoll();
-    const res = pollsService.startPoll();
+    // Gifts per option need checking only on a profile with TikTok
+    const profile = await storeManagerService.getProfileData();
+    const res = pollsService.startPoll(profile?.platforms ?? ["tiktok"]);
     if (!res.success) {
       throw new AppFailure(
         FEEDBACK_CODES.POLL_START_FAILED,

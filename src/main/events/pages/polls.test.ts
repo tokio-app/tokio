@@ -3,6 +3,7 @@ import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
   FEEDBACK_CODES,
+  type Platform,
 } from "@/common/types";
 import { setLanguage } from "@/helper/i18n";
 import { PollsService } from "@/services/polls";
@@ -21,12 +22,14 @@ const settingsWith = (poll: PollInput = {}) =>
 const setup = ({
   saved = true,
   poll = {},
-}: { saved?: boolean; poll?: PollInput } = {}) => {
+  platforms = ["tiktok"],
+}: { saved?: boolean; poll?: PollInput; platforms?: Platform[] } = {}) => {
   const pollsService = new PollsService();
   pollsService.load(settingsWith(poll));
   let file = "stream.json";
   const storeManagerService = {
     getActiveProfileFile: () => file,
+    getProfileData: async () => ({ platforms }),
     updateProfileData: vi.fn(
       async (..._args: [object, string?]): Promise<boolean> => saved,
     ),
@@ -43,7 +46,7 @@ const setup = ({
 describe("polls events", () => {
   it("replies the settings and what runs on GET_POLLS", async () => {
     const { h, pollsService } = setup({ poll: { seconds: 0 } });
-    pollsService.startPoll();
+    pollsService.startPoll(["tiktok"]);
 
     await h.invoke(polls, APP_EVENTS.GET_POLLS);
 
@@ -165,12 +168,21 @@ describe("polls events", () => {
       [
         {
           votes: "both",
+          payments: { tiktok: "gifts" },
           options: [
             { text: "A", gift: 1 },
             { text: "B", gift: 1 },
           ],
         },
         "Each option needs its own gift.",
+      ],
+      [
+        {
+          votes: "paid",
+          payments: { tiktok: "gifts" },
+          options: [{ text: "A", gift: 1 }, { text: "B" }],
+        },
+        "Pick a gift for each option.",
       ],
     ];
 
@@ -197,6 +209,22 @@ describe("polls events", () => {
         ]);
       },
     );
+
+    it("checks gifts per option only on a profile with TikTok", async () => {
+      const { h, pollsService } = setup({
+        platforms: ["twitch", "kick"],
+        poll: {
+          votes: "paid",
+          payments: { tiktok: "gifts" },
+          options: [{ text: "A" }, { text: "B" }],
+        },
+      });
+
+      await h.invoke(polls, APP_EVENTS.POLL_CONTROL, { action: "start" });
+
+      expect(pollsService.state().poll).toMatchObject({ ended: false });
+      expect(h.notices).toEqual([]);
+    });
 
     it("says why in the user's language", async () => {
       setLanguage("es-419");

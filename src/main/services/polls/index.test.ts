@@ -4,6 +4,7 @@ import type {
   CheerEvent,
   GiftEvent,
   KicksEvent,
+  Platform,
   SuperChatEvent,
   UserData,
 } from "@/common/types";
@@ -12,6 +13,8 @@ import type { z } from "zod";
 import { POLL_RESULT_MS, PollsService } from ".";
 
 type PollInput = NonNullable<z.input<typeof PollsSettingsSchema>["poll"]>;
+
+const ALL: Platform[] = ["tiktok", "twitch", "youtube", "kick"];
 
 const viewer = (handle: string, extra: Partial<UserData> = {}): UserData => ({
   username: handle,
@@ -103,13 +106,14 @@ describe("PollsService", () => {
       options: [{ text: " Minecraft " }, { text: "  " }, { text: "Roblox" }],
     });
 
-    expect(polls.startPoll()).toEqual({ success: true });
+    expect(polls.startPoll(ALL)).toEqual({ success: true });
 
     expect(polls.state()).toEqual({
       poll: {
         id: expect.any(String),
         question: "Which game?",
         votes: "chat",
+        tiktok: "coins",
         options: [
           { text: "Minecraft", gift: null, count: 0 },
           { text: "Roblox", gift: null, count: 0 },
@@ -126,44 +130,60 @@ describe("PollsService", () => {
       options: [{ text: "Minecraft" }, { text: " " }],
     });
 
-    expect(polls.startPoll()).toEqual({ success: false, error: "options" });
+    expect(polls.startPoll(ALL)).toEqual({ success: false, error: "options" });
     expect(polls.state()).toEqual({ poll: null });
     expect(changes).not.toHaveBeenCalled();
   });
 
-  it.each(["both", "paid"] as const)(
-    "refuses two options with the same gift while sending counts: %s",
-    (votes) => {
+  it.each([
+    ["both", [5655, null], "gift"],
+    ["paid", [5655, 5655], "gifts"],
+    // A blank option needs none
+    ["paid", [5655, 5827, null], undefined],
+  ] as const)(
+    "with TikTok on a gift per option, %s votes with gifts %j: %s",
+    (votes, gifts, error) => {
       const { polls } = setup({
         votes,
-        options: [
-          { text: "A", gift: 5655 },
-          { text: "B", gift: 5655 },
-        ],
+        payments: { tiktok: "gifts" },
+        options: gifts.map((gift, at) => ({
+          text: at < 2 ? `${at}` : "",
+          gift,
+        })),
       });
 
-      expect(polls.startPoll()).toEqual({ success: false, error: "gifts" });
+      expect(polls.startPoll(ALL)).toEqual(
+        error ? { success: false, error } : { success: true },
+      );
     },
   );
 
-  it.each([
-    ["chat", [5655, 5655]],
-    ["both", [5655, null, null]],
-    ["paid", [null, null]],
-  ] as const)("starts %s votes with gifts %j", (votes, gifts) => {
-    const { polls } = setup({
-      votes,
-      options: gifts.map((id, at) => ({ text: `Option ${at}`, gift: id })),
-    });
+  it.each<[string, PollInput, Platform[]]>([
+    ["chat votes", { votes: "chat", payments: { tiktok: "gifts" } }, ALL],
+    ["TikTok on coins", { votes: "paid" }, ALL],
+    ["no TikTok", { votes: "paid", payments: { tiktok: "gifts" } }, ["kick"]],
+  ])(
+    "starts without gifts, or with one shared, with %s",
+    (_, poll, platforms) => {
+      for (const gifts of [
+        [null, null],
+        [5655, 5655],
+      ]) {
+        const { polls } = setup({
+          ...poll,
+          options: gifts.map((gift, at) => ({ text: `${at}`, gift })),
+        });
 
-    expect(polls.startPoll()).toEqual({ success: true });
-  });
+        expect(polls.startPoll(platforms)).toEqual({ success: true });
+      }
+    },
+  );
 
   it("takes a chat vote per viewer, their last one, from any platform", () => {
     const { polls, changes } = setup({
       options: [{ text: "A" }, { text: "B" }, { text: "C" }],
     });
-    polls.startPoll();
+    polls.startPoll(ALL);
     changes.mockClear();
 
     polls.chat(chat(viewer("ana"), " 1 "));
@@ -181,7 +201,7 @@ describe("PollsService", () => {
 
   it("ignores messages that aren't only an option's number", () => {
     const { polls, changes } = setup();
-    polls.startPoll();
+    polls.startPoll(ALL);
     changes.mockClear();
 
     for (const text of ["0", "3", "1 please", "#1", "-1", "1.5", ""]) {
@@ -198,7 +218,7 @@ describe("PollsService", () => {
   it("takes no votes before it starts or after it ends", () => {
     const { polls } = setup();
     polls.chat(chat(viewer("ana"), "1"));
-    polls.startPoll();
+    polls.startPoll(ALL);
     polls.endPoll();
 
     polls.chat(chat(viewer("bo"), "2"));
@@ -206,9 +226,11 @@ describe("PollsService", () => {
     expect(counts(polls)).toEqual([0, 0]);
   });
 
-  it("adds an option's gift's coins, each gift of a streak once", () => {
+  it("adds any gift's coins at the coin rate to the typed option, with coins", () => {
     const { polls } = setup({
       votes: "paid",
+      payments: { tiktok: "coins", coin: { every: 2, votes: 1 } },
+      // An option's own gift doesn't pick it
       options: [
         { text: "A", gift: 1 },
         { text: "B", gift: 2 },
@@ -217,28 +239,76 @@ describe("PollsService", () => {
     const ana = viewer("ana");
     // A streak begun before the start counts only what comes after
     polls.gift(gift(ana, 1, 2));
-    polls.startPoll();
+    polls.startPoll(ALL);
+    polls.chat(chat(ana, "2"));
 
     polls.gift(gift(ana, 1, 3));
     polls.gift(gift(ana, 1, 3, true));
+    polls.gift(gift(ana, 9, 1, true, 3));
+    // bo typed nothing
     polls.gift(gift(viewer("bo"), 2, 1, true, 100));
-    // Not an option's gift, from a viewer who typed nothing
-    polls.gift(gift(ana, 9, 1, true));
 
-    expect(counts(polls)).toEqual([5, 100]);
+    expect(counts(polls)).toEqual([0, 4]);
   });
 
-  it("takes nothing from YouTube's gifts, which have no coins", () => {
+  it("counts only the options' own gifts, by their coins, with a gift per option", () => {
     const { polls } = setup({
       votes: "paid",
+      payments: {
+        tiktok: "gifts",
+        gift_counts: "coin",
+        coin: { every: 1, votes: 2 },
+      },
       options: [
         { text: "A", gift: 1 },
         { text: "B", gift: 2 },
       ],
     });
-    polls.startPoll();
+    const ana = viewer("ana");
+    polls.gift(gift(ana, 1, 2));
+    polls.startPoll(ALL);
+    polls.chat(chat(ana, "2"));
 
-    polls.gift(gift(viewer("ana", { platform: "youtube" }), 1, 1, true));
+    // Its own option, whatever ana typed, each gift of a streak once
+    polls.gift(gift(ana, 1, 3));
+    polls.gift(gift(ana, 1, 3, true));
+    polls.gift(gift(viewer("bo"), 2, 1, true, 100));
+    // Another gift counts nothing, even from a viewer who typed
+    polls.gift(gift(ana, 9, 1, true, 50));
+
+    expect(counts(polls)).toEqual([10, 200]);
+  });
+
+  it("counts an option's own gifts at the gift rate", () => {
+    const { polls } = setup({
+      votes: "both",
+      payments: {
+        tiktok: "gifts",
+        gift_counts: "gift",
+        gift: { every: 2, votes: 5 },
+      },
+      options: [
+        { text: "A", gift: 1 },
+        { text: "B", gift: 2 },
+      ],
+    });
+    polls.startPoll(ALL);
+    const ana = viewer("ana");
+    polls.chat(chat(ana, "1"));
+
+    polls.gift(gift(ana, 2, 3, true, 100));
+    polls.gift(gift(ana, 9, 1, true, 100));
+
+    expect(counts(polls)).toEqual([1, 7.5]);
+  });
+
+  it("takes nothing from YouTube's gifts, which have no coins", () => {
+    const { polls } = setup({ votes: "paid" });
+    polls.startPoll(ALL);
+    const ana = viewer("ana", { platform: "youtube" });
+    polls.chat(chat(ana, "1"));
+
+    polls.gift(gift(ana, 1, 1, true));
 
     expect(counts(polls)).toEqual([0, 0]);
   });
@@ -248,23 +318,23 @@ describe("PollsService", () => {
       votes: "both",
       options: [{ text: "A" }, { text: "B", gift: 2 }, { text: "C" }],
     });
-    polls.startPoll();
+    polls.startPoll(ALL);
     changes.mockClear();
     const ana = viewer("ana");
 
     polls.chat(chat(ana, "1"));
     polls.chat(chat(viewer("bo"), "3"));
-    // Another gift goes to the option ana typed, an option's own to it
+    // With coins, every gift goes to the option ana typed
     polls.gift(gift(ana, 9, 1, true, 10));
     polls.gift(gift(ana, 2, 1, true, 7));
 
-    expect(counts(polls)).toEqual([11, 7, 1]);
+    expect(counts(polls)).toEqual([18, 0, 1]);
     expect(changes).toHaveBeenCalledTimes(4);
   });
 
   it("counts only what viewers send with paid, routed by what they typed", () => {
     const { polls, changes } = setup({ votes: "paid" });
-    polls.startPoll();
+    polls.startPoll(ALL);
     changes.mockClear();
     const ana = viewer("ana");
 
@@ -287,7 +357,7 @@ describe("PollsService", () => {
     const { polls } = setup({
       options: [{ text: "A", gift: 1 }, { text: "B" }],
     });
-    polls.startPoll();
+    polls.startPoll(ALL);
     const ana = viewer("ana");
     polls.chat(chat(ana, "2"));
 
@@ -315,7 +385,7 @@ describe("PollsService", () => {
         votes: "paid",
         options: [{ text: "A" }, { text: "B" }, { text: "C" }],
       });
-      polls.startPoll();
+      polls.startPoll(ALL);
       const ana = viewer("ana");
       polls.chat(chat({ ...ana, platform }, "1"));
 
@@ -330,24 +400,81 @@ describe("PollsService", () => {
     },
   );
 
-  it("takes nothing from a Super Chat without its dollars", () => {
-    const { polls } = setup({ votes: "paid" });
-    polls.startPoll();
+  it("counts each platform at its own rate, in fractions", () => {
+    const { polls } = setup({
+      votes: "paid",
+      payments: {
+        coin: { every: 10, votes: 1 },
+        // "100 Bits will be 1 vote"
+        bit: { every: 100, votes: 1 },
+        kick: { every: 1, votes: 2 },
+        dollar: { every: 1, votes: 10 },
+      },
+      options: [{ text: "A" }, { text: "B" }, { text: "C" }, { text: "D" }],
+    });
+    polls.startPoll(ALL);
+    const ana = viewer("ana");
+    polls.chat(chat(ana, "1"));
+
+    polls.gift(gift(ana, 9, 1, true, 5));
+    polls.cheer(cheer(ana, 250, "2"));
+    polls.kicks(kicks(ana, 3, "3"));
+    polls.superchat(superchat(ana, 1.25, "4"));
+
+    expect(counts(polls)).toEqual([0.5, 2.5, 6, 12.5]);
+  });
+
+  it("takes nothing from a payment that adds no votes", () => {
+    const { polls, changes } = setup({
+      votes: "paid",
+      payments: { bit: { every: 1, votes: 0 } },
+    });
+    polls.startPoll(ALL);
+    changes.mockClear();
     const ana = viewer("ana");
 
-    for (const usd of [null, undefined, 0, -1, 0.004, Number.NaN]) {
+    polls.cheer(cheer(ana, 100, "1"));
+    polls.kicks(kicks(ana, -5, "1"));
+    polls.gift(gift(ana, 9, 1, true, Number.NaN));
+    for (const usd of [null, undefined, 0, -1, Number.NaN]) {
       polls.superchat(superchat(ana, usd, "1"));
     }
-    polls.superchat(superchat(ana, 0.999, "2"));
+    expect(changes).not.toHaveBeenCalled();
 
-    expect(counts(polls)).toEqual([0, 100]);
+    polls.superchat(superchat(ana, 0.004, "2"));
+    expect(counts(polls)).toEqual([0, 0.4]);
+  });
+
+  it("keeps the payments it started with when the settings change", () => {
+    const { polls } = setup({ votes: "paid" });
+    polls.startPoll(ALL);
+    const ana = viewer("ana");
+    polls.chat(chat(ana, "1"));
+
+    polls.setSettings(
+      PollsSettingsSchema.parse({
+        poll: {
+          votes: "paid",
+          payments: {
+            tiktok: "gifts",
+            coin: { every: 1, votes: 9 },
+            bit: { every: 1, votes: 9 },
+          },
+        },
+      }),
+    );
+    polls.cheer(cheer(ana, 2, "1"));
+    polls.gift(gift(ana, 9, 1, true, 3));
+
+    expect(counts(polls)).toEqual([5, 0]);
+    expect(polls.state().poll?.tiktok).toBe("coins");
   });
 
   it("takes nothing sent before it starts or after it ends", () => {
     const { polls } = setup({ votes: "both" });
     const ana = viewer("ana");
     polls.cheer(cheer(ana, 100, "1"));
-    polls.startPoll();
+    polls.startPoll(ALL);
     polls.endPoll();
 
     polls.cheer(cheer(ana, 100, "1"));
@@ -358,7 +485,7 @@ describe("PollsService", () => {
 
   it("ends on its own after its seconds, and counts them down", () => {
     const { polls, changes } = setup({ seconds: 30 });
-    polls.startPoll();
+    polls.startPoll(ALL);
 
     vi.advanceTimersByTime(10_000);
     expect(polls.state().poll?.remaining).toBe(20_000);
@@ -371,7 +498,7 @@ describe("PollsService", () => {
 
   it("keeps an ended poll's result 20 s, then clears it", () => {
     const { polls, changes } = setup({ seconds: 30 });
-    polls.startPoll();
+    polls.startPoll(ALL);
     polls.chat(chat(viewer("ana"), "2"));
 
     polls.endPoll();
@@ -388,7 +515,7 @@ describe("PollsService", () => {
 
   it("cancels at once", () => {
     const { polls, changes } = setup({ seconds: 30 });
-    polls.startPoll();
+    polls.startPoll(ALL);
     changes.mockClear();
 
     polls.cancelPoll();
@@ -401,11 +528,11 @@ describe("PollsService", () => {
 
   it("replaces a poll that runs with a new one", () => {
     const { polls } = setup({ seconds: 30 });
-    polls.startPoll();
+    polls.startPoll(ALL);
     const first = polls.state().poll?.id;
     polls.chat(chat(viewer("ana"), "1"));
 
-    polls.startPoll();
+    polls.startPoll(ALL);
 
     expect(polls.state().poll?.id).not.toBe(first);
     expect(counts(polls)).toEqual([0, 0]);
@@ -414,7 +541,7 @@ describe("PollsService", () => {
 
   it("cancels the poll when another profile loads", () => {
     const { polls, changes } = setup({ seconds: 30 });
-    polls.startPoll();
+    polls.startPoll(ALL);
     changes.mockClear();
     const other = PollsSettingsSchema.parse({ look: { size: 150 } });
 
@@ -429,7 +556,7 @@ describe("PollsService", () => {
 
   it("keeps a running poll's setup when the settings change", () => {
     const { polls, changes } = setup();
-    polls.startPoll();
+    polls.startPoll(ALL);
     changes.mockClear();
 
     polls.setSettings(

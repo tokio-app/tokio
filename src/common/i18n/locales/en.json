@@ -1957,5 +1957,6 @@
   "polls.setup.rateUnits": "Each {units} is a vote.",
   "polls.setup.rateSuperChat": "Each Super Chat dollar is 100 votes.",
   "polls.setup.giftPlaceholder": "Its own gift (optional)",
-  "polls.setup.clearGift": "Clear option {number}'s gift"
+  "polls.setup.clearGift": "Clear option {number}'s gift",
+  "main.polls.noGift": "Pick a gift for each option."
 }
