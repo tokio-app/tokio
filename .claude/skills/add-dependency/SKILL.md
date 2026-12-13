@@ -28,6 +28,8 @@ Every package's license is checked before it goes in (Licensing in `AGENTS.md`).
 
 ## Traps
 
+- `resolutions` in `package.json` force `tar` 8 and `minimatch` 11 onto electron-builder, whose own ranges are still `tar` 7 and `minimatch` 10 and 9, for Dependabot alerts (the user's call). Drop each once electron-builder's range covers a fixed version, and check the packaged files (`npx asar list`) don't change. The `minimatch` ones name `app-builder-lib` and `@electron/universal` only: asar's `glob` 7 needs `minimatch` 3. `glob` itself can't move (its alert is dismissed): `@electron/asar` 3.4.1 promisifies glob 7's callback API, so glob 14 hangs packaging, and asar 4 is ESM-only.
+
 - On Windows, VS Code's Fallow extension runs its language server from `node_modules/@fallow-cli/<platform>/fallow.exe`, which Yarn can't replace while it runs (EPERM). Before an install that changes `fallow`, ask the user to disable the extension; **Fallow: Restart Language Server** locks the new binary at once.
 - On Windows, VS Code's oxc extension runs the project's `oxlint --lsp`, which loads `node_modules/@oxlint/binding-win32-x64-msvc/oxlint.win32-x64-msvc.node`.
   - A `yarn upgrade` of any package can relink that file and fail with EPERM before it writes `package.json` and `yarn.lock`, leaving the upgraded package half done (Electron's new `package.json` over the old `dist`).
