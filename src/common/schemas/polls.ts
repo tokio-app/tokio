@@ -9,11 +9,13 @@ const POLLS_ANCHORS = ["top", "bottom"] as const;
 // adding votes (payments); or sending only
 const POLL_VOTES = ["chat", "both", "paid"] as const;
 
-// What counts on TikTok while sending counts: any gift's coins, for the
-// option the viewer typed, or each option's own gift (the user's call)
-const POLL_TIKTOK = ["coins", "gifts"] as const;
+// What counts on TikTok while sending counts (the user's call): any gift's
+// coins, or one gift picked, for the option the viewer typed; or each
+// option's own gift
+const POLL_TIKTOK = ["coins", "gift", "gifts"] as const;
 
-// How an option's own gift counts: by its coins, or a set number per gift
+// How a picked gift counts, the one or each option's: by its coins, or a set
+// number per gift
 const POLL_GIFT_COUNTS = ["coin", "gift"] as const;
 
 // The most either number of a rate takes: 10,000 Bits for a vote, or a
@@ -64,8 +66,10 @@ const rate = (every: number, votes: number) =>
 // call), starting at about a cent a vote
 const PollPaymentsSchema = z.object({
   tiktok: z.enum(POLL_TIKTOK).default("coins"),
+  // The one gift that counts while TikTok is on "gift"
+  gift_id: z.number().int().nullable().default(null),
   gift_counts: z.enum(POLL_GIFT_COUNTS).default("coin"),
-  // TikTok coins, an option's own gifts (when they count per gift), Twitch
+  // TikTok coins, the picked gifts (when they count per gift), Twitch
   // Bits, Kick's Kicks and Super Chat dollars
   coin: rate(1, 1),
   gift: rate(1, 1),

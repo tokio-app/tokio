@@ -41,6 +41,7 @@ const POLL: PollCardView = {
     },
   ],
   help: "Type the number to vote",
+  gift: null,
   total: "100 votes",
   remaining: 42_000,
   ended: false,
@@ -192,6 +193,26 @@ describe("createPollsBoard", () => {
       ["Minecraft", null],
       ["Roblox", null],
     ]);
+  });
+
+  it("shows the one gift that counts after the help line", () => {
+    board = createPollsBoard(root);
+    const gift = () => $(".polls-help img.polls-gift")!;
+
+    board.show(
+      view({
+        help: "Type the number, then send this gift",
+        gift: "https://p.example/rose.png",
+      }),
+    );
+    expect($(".polls-help")!.textContent).toBe(
+      "Type the number, then send this gift",
+    );
+    expect(gift().hidden).toBe(false);
+    expect(gift().getAttribute("src")).toBe("https://p.example/rose.png");
+
+    board.show(view({ gift: null }));
+    expect(gift().hidden).toBe(true);
   });
 
   it("hides the question when there's none, and the time without one", () => {

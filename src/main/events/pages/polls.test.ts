@@ -184,6 +184,10 @@ describe("polls events", () => {
         },
         "Pick a gift for each option.",
       ],
+      [
+        { votes: "paid", payments: { tiktok: "gift" } },
+        "Pick the gift that counts.",
+      ],
     ];
 
     it.each(cantStart)(

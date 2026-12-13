@@ -26,7 +26,7 @@ export const POLL_RESULT_MS = 20_000;
 
 // Why a start failed: fewer than two options with text, or, while TikTok
 // counts a gift per option, an option without its own gift or two sharing one
-export type PollStartError = "options" | "gift" | "gifts";
+export type PollStartError = "options" | "gift" | "gifts" | "oneGift";
 
 // The payments' rates, each every N sent worth M votes
 type Rate = "coin" | "gift" | "bit" | "kick" | "dollar";
@@ -107,12 +107,17 @@ export class PollsService extends Service {
       .map((option) => ({ text: option.text.trim(), gift: option.gift }))
       .filter((option) => option.text !== "");
     if (options.length < 2) return { success: false, error: "options" };
-    // Only while TikTok counts a gift per option does each need its own
+    const tiktok = setup.votes !== "chat" && platforms.includes("tiktok");
+    // While TikTok counts one gift, it has to be picked
     if (
-      setup.votes !== "chat" &&
-      setup.payments.tiktok === "gifts" &&
-      platforms.includes("tiktok")
+      tiktok &&
+      setup.payments.tiktok === "gift" &&
+      setup.payments.gift_id === null
     ) {
+      return { success: false, error: "oneGift" };
+    }
+    // Only while TikTok counts a gift per option does each need its own
+    if (tiktok && setup.payments.tiktok === "gifts") {
       if (options.some((option) => option.gift === null)) {
         return { success: false, error: "gift" };
       }
@@ -199,6 +204,14 @@ export class PollsService extends Service {
     if (poll.payments.tiktok === "coins") {
       return this._pay(event.user, coins, "coin");
     }
+    // One gift, for the option the viewer typed; others count nothing
+    if (poll.payments.tiktok === "gift") {
+      if (Number(event.gift.id) !== poll.payments.gift_id) return;
+      if (poll.payments.gift_counts === "coin") {
+        return this._pay(event.user, coins, "coin");
+      }
+      return this._pay(event.user, added, "gift");
+    }
     const own = poll.options.findIndex(
       (option) => option.gift === Number(event.gift.id),
     );
@@ -241,6 +254,8 @@ export class PollsService extends Service {
       question: poll.question,
       votes: poll.votes,
       tiktok: poll.payments.tiktok,
+      tiktokGift:
+        poll.payments.tiktok === "gift" ? poll.payments.gift_id : null,
       options: poll.options.map((option, at) => ({
         ...option,
         count: counts[at],

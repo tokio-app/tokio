@@ -15,6 +15,7 @@ const run = (patch: Partial<PollRun> = {}): PollRun => ({
   question: "Which game next?",
   votes: "chat",
   tiktok: "coins",
+  tiktokGift: null,
   options: [
     { text: "Minecraft", gift: 5655, count: 6 },
     { text: "Roblox", gift: 5827, count: 3 },
@@ -86,6 +87,30 @@ describe("pollCardView", () => {
     expect(pollCardView(paid, "es-419", tiktok).help).toBe(
       "Envía el regalo de una opción para votar",
     );
+  });
+
+  it("shows the specific gift after the help line while it runs", () => {
+    const one = run({ votes: "paid", tiktok: "gift", tiktokGift: 5655 });
+    const tiktok = { ...deps, platforms: ["tiktok"] as Platform[] };
+
+    expect(pollCardView(one, "en", tiktok)).toMatchObject({
+      help: "Type the number, then send this gift",
+      gift: "https://gifts/5655.png",
+    });
+    expect(pollCardView({ ...one, votes: "both" }, "en", tiktok).help).toBe(
+      "Type the number, and add votes with this gift",
+    );
+    // With more platforms the usual line, the gift after it, and no option's
+    const several = pollCardView(one, "en", deps);
+    expect(several).toMatchObject({
+      help: "Type the number, then send gifts or Bits",
+      gift: "https://gifts/5655.png",
+    });
+    expect(several.rows.every((row) => row.gift === null)).toBe(true);
+    // Once it ended, or without TikTok, none
+    expect(pollCardView({ ...one, ended: true }, "en", tiktok).gift).toBeNull();
+    const kick = { ...deps, platforms: ["kick"] as Platform[] };
+    expect(pollCardView(one, "en", kick).gift).toBeNull();
   });
 
   it("shows whole votes when rates make fractions", () => {
@@ -192,6 +217,7 @@ describe("samplePollRun", () => {
       question: "Next?",
       votes: "chat",
       tiktok: "coins",
+      tiktokGift: null,
       options: [
         { text: "Yes", gift: null, count: 62 },
         { text: "Option 2", gift: null, count: 23 },

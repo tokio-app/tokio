@@ -65,10 +65,11 @@ export function pollCardView(
   const sending = run.votes !== "chat";
   // An option's gift shows while TikTok counts them: one saved before the
   // profile dropped TikTok can't vote
-  const gifts =
-    sending && run.tiktok === "gifts" && deps.platforms.includes("tiktok");
-  // On TikTok alone, with a gift per option, the gift picks the option
-  const giftsOnly = gifts && deps.platforms.length === 1;
+  const tiktok = sending && deps.platforms.includes("tiktok");
+  const gifts = tiktok && run.tiktok === "gifts";
+  const oneGift = tiktok && run.tiktok === "gift" && run.tiktokGift !== null;
+  // On TikTok alone, the gift picks the option or the help line shows it
+  const alone = deps.platforms.length === 1;
   const sent = listOf(
     language,
     deps.platforms.map((platform) => t(SENT[platform])),
@@ -77,11 +78,17 @@ export function pollCardView(
   let help: string;
   if (!run.ended) {
     if (run.votes === "chat") help = t("polls.overlay.vote");
-    else if (giftsOnly)
+    else if (gifts && alone)
       help = t(
         run.votes === "both"
           ? "polls.overlay.voteBothGift"
           : "polls.overlay.votePaidGift",
+      );
+    else if (oneGift && alone)
+      help = t(
+        run.votes === "both"
+          ? "polls.overlay.voteBothOne"
+          : "polls.overlay.votePaidOne",
       );
     else
       help = t(
@@ -110,6 +117,7 @@ export function pollCardView(
       lead: leads.includes(option),
     })),
     help,
+    gift: oneGift && !run.ended ? deps.giftPicture(run.tiktokGift ?? 0) : null,
     total: t("polls.overlay.votes", { count: Math.round(total) }),
     remaining: run.ended ? null : run.remaining,
     ended: run.ended,
@@ -142,6 +150,7 @@ export function samplePollRun(setup: PollSetup, language: string): PollRun {
     question: setup.question.trim(),
     votes: setup.votes,
     tiktok: setup.payments.tiktok,
+    tiktokGift: setup.payments.gift_id,
     options: setup.options.map((option, at) => ({
       text:
         option.text.trim() ||

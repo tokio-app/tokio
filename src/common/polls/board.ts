@@ -55,6 +55,8 @@ interface Card {
   list: HTMLOListElement;
   rows: Row[];
   help: HTMLElement;
+  // The one gift that counts, after the help line's words
+  helpGift: HTMLImageElement;
   total: HTMLElement;
   // performance.now() when the time runs out, null without a time
   ends: number | null;
@@ -109,7 +111,12 @@ function createCard(kind: PollsCardView["kind"]): Card {
   const time = node("div", "time", head);
   const list = node("ol", "rows", el);
   const foot = node("div", "foot", el);
-  const help = node("span", "help", foot);
+  // The words and the gift flow as one text, as a row's name does
+  const helpLine = node("span", "help", foot);
+  const help = node("span", "help-text", helpLine);
+  const helpGift = node("img", "gift", helpLine);
+  helpGift.alt = "";
+  helpGift.hidden = true;
   const total = node("span", "total", foot);
   return {
     kind,
@@ -120,6 +127,7 @@ function createCard(kind: PollsCardView["kind"]): Card {
     list,
     rows: [],
     help,
+    helpGift,
     total,
     ends: null,
     leaving: null,
@@ -169,6 +177,10 @@ export function createPollsBoard(
     if (view.remaining !== null) drawTime(card, view.remaining);
     drawRows(card, view);
     setText(card.help, view.help);
+    card.helpGift.hidden = !view.gift;
+    if (view.gift && card.helpGift.getAttribute("src") !== view.gift) {
+      card.helpGift.src = view.gift;
+    }
     setText(card.total, view.total);
     card.el.classList.toggle("polls-ended", view.ended);
     // Once it ended with a winner, or a tie, the other rows dim

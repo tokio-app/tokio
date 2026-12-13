@@ -29,6 +29,7 @@ const run = (overrides: Partial<PollRun> = {}): PollRun => ({
   question: "Which game next?",
   votes: "chat",
   tiktok: "coins",
+  tiktokGift: null,
   options: [
     { text: "Minecraft", gift: null, count: 12 },
     { text: "Roblox", gift: null, count: 5 },
@@ -331,6 +332,35 @@ describe("Polls", () => {
     expect(saved().payments.tiktok).toBe("coins");
     expect(how()).toBeNull();
     expect(shown("Coins")).toBeInTheDocument();
+  });
+
+  it("picks the specific gift that counts on TikTok, which no option shows", async () => {
+    vi.useFakeTimers();
+    const { user } = renderWithProviders(<Polls />, fakeTimers());
+    await polls((d) => {
+      d.settings.poll.votes = "paid";
+    });
+    const setup = section("Setup");
+
+    await user.click(setup.getByRole("radio", { name: /A specific gift/ }));
+    await wait(1000);
+    expect(saved().payments.tiktok).toBe("gift");
+    expect(setup.getByRole("button", { name: "Pick the gift" })).toBeVisible();
+    expect(setup.queryAllByRole("button", { name: "Pick its gift" })).toEqual(
+      [],
+    );
+    expect(
+      setup.getByRole("group", { name: "How a gift counts" }),
+    ).toBeVisible();
+
+    await polls((d) => {
+      d.settings.poll.votes = "paid";
+      d.settings.poll.payments.tiktok = "gift";
+      d.settings.poll.payments.gift_id = 5655;
+    });
+    await user.click(button("Clear the gift that counts"));
+    await wait(1000);
+    expect(saved().payments.gift_id).toBeNull();
   });
 
   it("names the payments in Spanish", async () => {

@@ -220,6 +220,15 @@ describe("polls MCP tools", () => {
       expect(res.isError).toBe(true);
       expect(res.text).toContain("Unknown gifts: 1.");
       expect(storeManagerService.updateProfileData).not.toHaveBeenCalled();
+
+      // The one gift that counts too
+      const one = await call("update_settings", {
+        section: "polls",
+        changes: { poll: { payments: { tiktok: "gift", gift_id: 2 } } },
+      });
+      expect(one.isError).toBe(true);
+      expect(one.text).toContain("Unknown gifts: 2.");
+      expect(storeManagerService.updateProfileData).not.toHaveBeenCalled();
     });
 
     it("refuses an unknown setting and a value out of range", async () => {

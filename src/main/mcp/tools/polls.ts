@@ -56,17 +56,20 @@ export const sections: Sections = {
     write: async (handler, values) => {
       // A gift the picker doesn't offer. Gifts already saved pass, so a gift
       // TikTok dropped from its list doesn't block every other change.
-      const saved = new Set(
-        handler.pollsService.settings().poll.options.map((o) => o.gift),
-      );
+      const { poll: stored } = handler.pollsService.settings();
+      const saved = new Set([
+        ...stored.options.map((o) => o.gift),
+        stored.payments.gift_id,
+      ]);
       const changed = guardProfile(handler);
       const known = await giftIds(handler);
-      const unknown = values.poll.options
-        .map((option) => option.gift)
-        .filter(
-          (gift): gift is number =>
-            gift !== null && !saved.has(gift) && !known.has(gift),
-        );
+      const unknown = [
+        ...values.poll.options.map((option) => option.gift),
+        values.poll.payments.gift_id,
+      ].filter(
+        (gift): gift is number =>
+          gift !== null && !saved.has(gift) && !known.has(gift),
+      );
       if (unknown.length > 0) {
         return fail(
           `Unknown gifts: ${unknown.join(", ")}. list gifts gives their ids. Nothing was saved.`,
@@ -80,7 +83,7 @@ export const sections: Sections = {
       });
       return error ?? ok({ saved: true });
     },
-    notes: `The active profile's polls and giveaways (Tools → Polls and giveaways). poll is the Poll tab's setup, which the polls tool's start runs: question, 2 to 6 options (each text, and gift: a TikTok gift id from list gifts, or null), votes (chat: viewers on any platform type an option's number, one vote each, their last counts; both: that, plus payments add votes; paid: only payments count, and typing a number only picks where they go), payments (what a payment adds while votes is both or paid: each rate is { every, votes }, every that many sent worth that many votes, so a payment adds sent / every × votes, fractions kept; every above 0 and votes 0 or more, both up to 10000; bit is for Twitch Bits ({ every: 100, votes: 1 } makes 100 Bits a vote), kick for Kicks, dollar for Super Chat dollars, none for a Super Chat without its dollar amount; tiktok is coins, where any gift's coins at the coin rate vote for the option the viewer last typed, or gifts, where only the options' own gifts count, each for its option, other gifts counting nothing, by gift_counts: coin, its coins at the coin rate, or gift, each gift at the gift rate) and seconds it runs on its own (0 until it's ended). Bits, Kicks and Super Chats vote for the first option number in their message, else the option the viewer last typed; with neither they vote for nothing. An option's gift matters only with tiktok gifts on a profile with TikTok: then start refuses an option without its own gift, or two options sharing one. Blank options are left out when it starts. look sets its overlay at http://tokio-app.local:37891/${POLLS_PATH}/: anchor (top or bottom, where the cards stack from), size (percent, 50 to 200), font (one installed where the streaming app runs, empty for Archivo) and card_color, text_color and accent_color (#rrggbb or #rrggbbaa).`,
+    notes: `The active profile's polls and giveaways (Tools → Polls and giveaways). poll is the Poll tab's setup, which the polls tool's start runs: question, 2 to 6 options (each text, and gift: a TikTok gift id from list gifts, or null), votes (chat: viewers on any platform type an option's number, one vote each, their last counts; both: that, plus payments add votes; paid: only payments count, and typing a number only picks where they go), payments (what a payment adds while votes is both or paid: each rate is { every, votes }, every that many sent worth that many votes, so a payment adds sent / every × votes, fractions kept; every above 0 and votes 0 or more, both up to 10000; bit is for Twitch Bits ({ every: 100, votes: 1 } makes 100 Bits a vote), kick for Kicks, dollar for Super Chat dollars, none for a Super Chat without its dollar amount; tiktok is coins, where any gift's coins at the coin rate vote for the option the viewer last typed; gift, where only the gift gift_id (a TikTok gift id) counts, for the option the viewer last typed; or gifts, where only the options' own gifts count, each for its option; other gifts count nothing with gift or gifts, and a counting gift goes by gift_counts: coin, its coins at the coin rate, or gift, each gift at the gift rate) and seconds it runs on its own (0 until it's ended). Bits, Kicks and Super Chats vote for the first option number in their message, else the option the viewer last typed; with neither they vote for nothing. On a profile with TikTok, start refuses tiktok gift without a gift_id, and tiktok gifts with an option without its own gift or two options sharing one; otherwise the gifts don't matter. Blank options are left out when it starts. look sets its overlay at http://tokio-app.local:37891/${POLLS_PATH}/: anchor (top or bottom, where the cards stack from), size (percent, 50 to 200), font (one installed where the streaming app runs, empty for Archivo) and card_color, text_color and accent_color (#rrggbb or #rrggbbaa).`,
   }),
 };
 
@@ -99,7 +102,7 @@ export const tools: ToolDef<any>[] = [
     name: "polls",
     title: "Polls and giveaways",
     description:
-      "Runs the active profile's polls. activity is poll, the default. start runs the poll set up in the polls section, replacing one that runs; end ends it now and shows the result on the overlay for 20 seconds; cancel takes it off at once. Returns what runs: the poll's question, its votes (chat, both or paid) and tiktok (coins or gifts, see the polls section), its options with their counts (typed votes unless paid, plus payments at the rates the poll started with, maybe fractions), the seconds left (null without a time limit or once ended) and whether it ended, or poll null.",
+      "Runs the active profile's polls. activity is poll, the default. start runs the poll set up in the polls section, replacing one that runs; end ends it now and shows the result on the overlay for 20 seconds; cancel takes it off at once. Returns what runs: the poll's question, its votes (chat, both or paid) and tiktok (coins, gift or gifts, see the polls section), its options with their counts (typed votes unless paid, plus payments at the rates the poll started with, maybe fractions), the seconds left (null without a time limit or once ended) and whether it ended, or poll null.",
     input: PollsInput,
     annotations: WRITE,
     run: async (handler, { action }) => {

@@ -10,7 +10,7 @@ import {
   PollPayments,
   PollVotes,
 } from "@/common/schemas";
-import { APP_EVENTS, Platform, PLATFORMS } from "@/common/types";
+import { APP_EVENTS, CustomGift, Platform, PLATFORMS } from "@/common/types";
 import { PLATFORM_LABELS } from "@/common/util";
 import {
   Btn,
@@ -143,7 +143,10 @@ const VOTES: { value: PollVotes; label: MessageKey; hint: MessageKey }[] = [
   },
 ];
 
-type RateKey = Exclude<keyof PollPayments, "tiktok" | "gift_counts">;
+type RateKey = Exclude<
+  keyof PollPayments,
+  "tiktok" | "gift_id" | "gift_counts"
+>;
 
 // What's sent on each platform but TikTok, whose tab has more
 const RATES: Record<Exclude<Platform, "tiktok">, RateKey> = {
@@ -156,9 +159,11 @@ const RATES: Record<Exclude<Platform, "tiktok">, RateKey> = {
 function Payments({
   payments,
   set,
+  gifts,
 }: {
   payments: PollPayments;
   set: Updater<PollPayments>;
+  gifts: CustomGift[];
 }) {
   const t = useT();
   const id = useId();
@@ -204,8 +209,8 @@ function Payments({
 
   let panel;
   if (tab === "tiktok") {
-    const perGift =
-      payments.tiktok === "gifts" && payments.gift_counts === "gift";
+    const picked = payments.tiktok !== "coins";
+    const perGift = picked && payments.gift_counts === "gift";
     panel = (
       <>
         <Field label={t("polls.setup.tiktokCounts")}>
@@ -217,6 +222,11 @@ function Payments({
                 value: "coins",
                 label: t("polls.setup.tiktokCoins"),
                 description: t("polls.setup.tiktokCoinsHint"),
+              },
+              {
+                value: "gift",
+                label: t("polls.setup.tiktokGift"),
+                description: t("polls.setup.tiktokGiftHint"),
               },
               {
                 value: "gifts",
@@ -231,7 +241,37 @@ function Payments({
             }
           />
         </Field>
-        {payments.tiktok === "gifts" && (
+        {payments.tiktok === "gift" && (
+          <Field label={t("polls.setup.oneGift")}>
+            <div className={styles.gift}>
+              <GiftSelect
+                gifts={gifts}
+                placeholder={t("polls.setup.oneGiftPlaceholder")}
+                value={payments.gift_id ?? undefined}
+                onChange={(gift) =>
+                  set((p) => {
+                    p.gift_id = gift;
+                  })
+                }
+              />
+              {payments.gift_id !== null && (
+                <Btn
+                  variant="icon"
+                  title={t("polls.setup.clearOneGift")}
+                  aria-label={t("polls.setup.clearOneGift")}
+                  onClick={() =>
+                    set((p) => {
+                      p.gift_id = null;
+                    })
+                  }
+                >
+                  <FiX size={16} />
+                </Btn>
+              )}
+            </div>
+          </Field>
+        )}
+        {picked && (
           <Field label={t("polls.setup.giftCounts")}>
             <RadioGroup
               name={`${id}-gift-counts`}
@@ -453,6 +493,7 @@ function SetupSection({ settings, update, gifts }: TabProps) {
           <Payments
             payments={poll.payments}
             set={scopeUpdater(set, "payments")}
+            gifts={gifts}
           />
         )}
       </Field>
