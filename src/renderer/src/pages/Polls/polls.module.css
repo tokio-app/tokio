@@ -117,10 +117,32 @@
   flex-shrink: 0;
 }
 
-/* What a vote costs, under the ways to vote */
-.rate {
+/* What sending adds, a tab per platform under the ways to vote */
+.payments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+
+.payments_panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* A sentence with two number fields in it */
+.rate_line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--font-secondary);
-  font-size: var(--font-sm);
+  font-size: var(--font-md);
+}
+
+.rate {
+  width: 96px;
 }
 
 .add {

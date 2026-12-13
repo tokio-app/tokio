@@ -1,14 +1,17 @@
 import { listOf, MessageKey } from "@/common/i18n";
 import {
   POLL_MAX_OPTIONS,
+  POLL_MAX_RATE,
   POLL_MAX_SECONDS,
   POLL_MIN_OPTIONS,
   POLL_OPTION_MAX_LENGTH,
   POLL_QUESTION_MAX_LENGTH,
   PollAction,
+  PollPayments,
   PollVotes,
 } from "@/common/schemas";
-import { APP_EVENTS, Platform } from "@/common/types";
+import { APP_EVENTS, Platform, PLATFORMS } from "@/common/types";
+import { PLATFORM_LABELS } from "@/common/util";
 import {
   Btn,
   Check,
@@ -18,10 +21,12 @@ import {
   NumberInput,
   RadioGroup,
   Section,
+  tabPanel,
+  Tabs,
 } from "@/components";
 import { usePlatforms } from "@/context/platforms";
-import { cx } from "@/helper";
-import { flushSettings, scopeUpdater, useNow } from "@/hooks";
+import { cx, PLATFORM_ICONS } from "@/helper";
+import { flushSettings, scopeUpdater, Updater, useNow } from "@/hooks";
 import homeStyles from "@/pages/Home/home.module.css";
 import { rich, useLanguage, useT } from "@/ui/i18n";
 import { useId, useRef, useState } from "react";
@@ -138,33 +143,145 @@ const VOTES: { value: PollVotes; label: MessageKey; hint: MessageKey }[] = [
   },
 ];
 
-// What's a vote each, as the rate line names it. A Super Chat dollar is 100.
-const UNITS: Partial<Record<Platform, MessageKey>> = {
-  tiktok: "polls.setup.unit.tiktok",
-  twitch: "polls.setup.unit.twitch",
-  kick: "polls.setup.unit.kick",
+type RateKey = Exclude<keyof PollPayments, "tiktok" | "gift_counts">;
+
+// What's sent on each platform but TikTok, whose tab has more
+const RATES: Record<Exclude<Platform, "tiktok">, RateKey> = {
+  twitch: "bit",
+  youtube: "dollar",
+  kick: "kick",
 };
 
-/** How many votes what the profile's platforms send is worth. */
-function RateLine() {
+/** A tab per platform of the profile's, with what its payments add. */
+function Payments({
+  payments,
+  set,
+}: {
+  payments: PollPayments;
+  set: Updater<PollPayments>;
+}) {
   const t = useT();
-  const language = useLanguage();
-  const platforms = usePlatforms();
-  const units = listOf(
-    language,
-    platforms.flatMap((platform) => {
-      const unit = UNITS[platform];
-      return unit ? [t(unit)] : [];
-    }),
-    { type: "or" },
-  );
-  let rate = t("polls.setup.rate", { units });
-  if (!platforms.includes("youtube")) {
-    rate = t("polls.setup.rateUnits", { units });
-  } else if (!units) {
-    rate = t("polls.setup.rateSuperChat");
+  const id = useId();
+  const profilePlatforms = usePlatforms();
+  const tabs = PLATFORMS.filter((p) => profilePlatforms.includes(p));
+  // Page state, not saved
+  const [picked, setPicked] = useState<Platform>();
+  const tab = (picked && tabs.includes(picked) ? picked : tabs[0]) ?? "tiktok";
+  const several = tabs.length > 1;
+
+  // "Every 100 Bits are worth 1 vote", both numbers fields. Its plural form
+  // follows the amount, and the votes' word their number. Every form keeps
+  // {every} before {votes}, or a field typed in remounts when the form
+  // changes. Keyed, so a field doesn't keep the text typed in the one it
+  // replaced.
+  const rate = (key: RateKey) => {
+    const { every, votes } = payments[key];
+    const field = (part: "every" | "votes", label: string, min: number) => (
+      <NumberInput
+        className={styles.rate}
+        aria-label={label}
+        // The amount must be more than 0, the votes may be 0
+        min={min}
+        max={POLL_MAX_RATE}
+        value={payments[key][part]}
+        onChange={(value) =>
+          set((p) => {
+            p[key][part] = value;
+          })
+        }
+      />
+    );
+    return (
+      <p key={key} className={styles.rate_line}>
+        {rich(t(`polls.setup.rate.${key}`, { count: every }), {
+          every: field("every", t(`polls.setup.amount.${key}`), 0.01),
+          votes: field("votes", t("polls.setup.rateVotes"), 0),
+          voteUnit: t("polls.setup.voteUnit", { count: votes }),
+        })}
+      </p>
+    );
+  };
+
+  let panel;
+  if (tab === "tiktok") {
+    const perGift =
+      payments.tiktok === "gifts" && payments.gift_counts === "gift";
+    panel = (
+      <>
+        <Field label={t("polls.setup.tiktokCounts")}>
+          <RadioGroup
+            name={`${id}-tiktok`}
+            value={payments.tiktok}
+            options={[
+              {
+                value: "coins",
+                label: t("polls.setup.tiktokCoins"),
+                description: t("polls.setup.tiktokCoinsHint"),
+              },
+              {
+                value: "gifts",
+                label: t("polls.setup.tiktokGifts"),
+                description: t("polls.setup.tiktokGiftsHint"),
+              },
+            ]}
+            onChange={(tiktok) =>
+              set((p) => {
+                p.tiktok = tiktok;
+              })
+            }
+          />
+        </Field>
+        {payments.tiktok === "gifts" && (
+          <Field label={t("polls.setup.giftCounts")}>
+            <RadioGroup
+              name={`${id}-gift-counts`}
+              value={payments.gift_counts}
+              options={[
+                { value: "coin", label: t("polls.setup.giftCountsCoin") },
+                { value: "gift", label: t("polls.setup.giftCountsGift") },
+              ]}
+              onChange={(counts) =>
+                set((p) => {
+                  p.gift_counts = counts;
+                })
+              }
+            />
+          </Field>
+        )}
+        {rate(perGift ? "gift" : "coin")}
+      </>
+    );
+  } else {
+    panel = rate(RATES[tab]);
   }
-  return <p className={styles.rate}>{rate}</p>;
+
+  return (
+    <div className={styles.payments}>
+      {several && (
+        <Tabs
+          label={t("polls.setup.payments")}
+          tabs={tabs.map((value) => {
+            const Icon = PLATFORM_ICONS[value];
+            return {
+              value,
+              icon: <Icon aria-hidden />,
+              label: PLATFORM_LABELS[value],
+            };
+          })}
+          value={tab}
+          onChange={setPicked}
+          panelId={id}
+        />
+      )}
+      <div
+        key={tab}
+        {...(several ? tabPanel(id, tab) : {})}
+        className={styles.payments_panel}
+      >
+        {panel}
+      </div>
+    </div>
+  );
 }
 
 function SetupSection({ settings, update, gifts }: TabProps) {
@@ -174,6 +291,9 @@ function SetupSection({ settings, update, gifts }: TabProps) {
   const id = useId();
   const { poll } = settings;
   const sending = poll.votes !== "chat";
+  // Then each option needs its gift: main refuses Start without
+  const gifted =
+    sending && poll.payments.tiktok === "gifts" && platforms.includes("tiktok");
   const sent = listOf(
     language,
     platforms.map((platform) => t(`polls.overlay.sent.${platform}`)),
@@ -262,8 +382,7 @@ function SetupSection({ settings, update, gifts }: TabProps) {
                     });
                   }}
                 />
-                {/* Optional: other gifts vote for the number typed */}
-                {sending && platforms.includes("tiktok") && (
+                {gifted && (
                   <div className={styles.gift}>
                     <GiftSelect
                       gifts={gifts}
@@ -330,7 +449,12 @@ function SetupSection({ settings, update, gifts }: TabProps) {
             })
           }
         />
-        {sending && <RateLine />}
+        {sending && (
+          <Payments
+            payments={poll.payments}
+            set={scopeUpdater(set, "payments")}
+          />
+        )}
       </Field>
 
       <Field label={t("polls.setup.time")}>
