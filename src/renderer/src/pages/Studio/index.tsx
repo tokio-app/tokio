@@ -16,14 +16,11 @@ import toolsStyles from "@/pages/Tools/tools.module.css";
 import { rich, useT } from "@/ui/i18n";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { FiLink, FiPlus, FiTrash2 } from "react-icons/fi";
-import {
-  LuCopyPlus,
-  LuRectangleHorizontal,
-  LuRectangleVertical,
-} from "react-icons/lu";
+import { FiPlus, FiTrash2 } from "react-icons/fi";
+import { LuCopyPlus } from "react-icons/lu";
 import { copyName, newOverlayName, sizeText } from "./helper";
 import styles from "./studio.module.css";
+import { ViewLinkIcon } from "./ViewLinkIcon";
 
 /**
  * Overlay Studio's overlays, one row each. New overlay makes one and opens
@@ -124,25 +121,26 @@ export function Studio() {
                 })}
               </span>
               <span className={styles.actions}>
+                {/* Its view's canvas with a link, apart from Duplicate's
+                    copy icon */}
                 {overlay.both_views ? (
                   <>
                     <CopyButton
                       value={getStudioOverlayURL(overlay.id, "portrait")}
                       title={t("studio.copyUrlPortrait")}
-                      icon={<LuRectangleVertical size={18} />}
+                      icon={<ViewLinkIcon size="portrait" />}
                     />
                     <CopyButton
                       value={getStudioOverlayURL(overlay.id, "landscape")}
                       title={t("studio.copyUrlLandscape")}
-                      icon={<LuRectangleHorizontal size={18} />}
+                      icon={<ViewLinkIcon size="landscape" />}
                     />
                   </>
                 ) : (
                   <CopyButton
                     value={getStudioOverlayURL(overlay.id)}
                     title={t("studio.copyUrl")}
-                    // Apart from Duplicate's copy icon
-                    icon={<FiLink size={18} />}
+                    icon={<ViewLinkIcon size={overlay.size} />}
                   />
                 )}
                 <Btn

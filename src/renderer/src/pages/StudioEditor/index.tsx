@@ -84,6 +84,7 @@ import { useTriggerChoices } from "@/pages/Alerts/useTriggerChoices";
 import { capitalize } from "@/helper/format";
 import { useTimerPush } from "@/pages/CountdownTimer/helper";
 import { newOverlayName, sizeText } from "@/pages/Studio/helper";
+import { ViewLinkIcon } from "@/pages/Studio/ViewLinkIcon";
 import toolsStyles from "@/pages/Tools/tools.module.css";
 import { PlatformsContext } from "@/context/platforms";
 import { rich, useLanguage, useT } from "@/ui/i18n";
@@ -97,7 +98,6 @@ import {
   useState,
 } from "react";
 import { IconType } from "react-icons";
-import { FiLink } from "react-icons/fi";
 import {
   LuRectangleHorizontal,
   LuRectangleVertical,
@@ -1087,7 +1087,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
               title={t(
                 stored.both_views ? COPY_VIEW_URL[showing] : "studio.copyUrl",
               )}
-              icon={<FiLink size={18} />}
+              icon={<ViewLinkIcon size={showing} />}
             />
           </>
         }
