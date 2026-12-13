@@ -24,7 +24,9 @@
   margin-bottom: var(--space-8);
 }
 
-/* PREVIEW: the cards on a vertical stream's width, over a soft rose wash */
+/* PREVIEW: the cards on a vertical stream's width, over a rose wash that
+   stands in for the stream: a Panel card would vanish on a Panel. Solid
+   stops mixed into the Ink, so the wash shows no rings. */
 
 .preview {
   display: flex;
@@ -32,16 +34,15 @@
   padding: var(--space-6) var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background:
-    radial-gradient(
-      ellipse at 50% 0,
-      color-mix(in srgb, var(--accent-primary) 8%, var(--background-tertiary)),
-      var(--background-tertiary) 70%
-    ),
-    var(--background-tertiary);
+  background: linear-gradient(
+    160deg,
+    color-mix(in oklab, var(--accent-primary) 26%, var(--background-primary)),
+    var(--background-primary) 72%
+  );
 }
 
-.board {
+/* Two classes: the board's own .polls-board, loaded later, sets width: 100% */
+.preview > .board {
   width: min(100%, 420px);
 }
 
