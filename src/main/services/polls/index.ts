@@ -79,7 +79,7 @@ export class PollsService extends Service {
       .map((option) => ({ text: option.text.trim(), gift: option.gift }))
       .filter((option) => option.text !== "");
     if (options.length < 2) return { success: false, error: "options" };
-    if (setup.votes === "gift") {
+    if (setup.votes === "paid") {
       if (options.some((option) => option.gift === null)) {
         return { success: false, error: "gift" };
       }
@@ -150,7 +150,7 @@ export class PollsService extends Service {
     // Through the streaks even while closed, so a streak begun before the
     // start counts only what comes after
     const { added } = this._streaks.add(event);
-    const poll = this._open("gift");
+    const poll = this._open("paid");
     // Only TikTok's gifts have a price: YouTube's add nothing
     if (!poll || added === 0 || !GIFT_CURRENCY[platformOf(event.user)]) return;
     const at = poll.options.findIndex(
@@ -171,7 +171,7 @@ export class PollsService extends Service {
     const poll = this._poll;
     if (!poll) return { poll: null };
     const counts =
-      poll.votes === "gift" ? [...poll.coins] : poll.options.map(() => 0);
+      poll.votes === "paid" ? [...poll.coins] : poll.options.map(() => 0);
     if (poll.votes === "chat")
       for (const at of poll.voters.values()) counts[at]++;
     const run: PollRun = {

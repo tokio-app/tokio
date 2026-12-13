@@ -1,5 +1,6 @@
-import { type MessageKey, type Params, translate } from "../i18n";
+import { listOf, type MessageKey, type Params, translate } from "../i18n";
 import type { PollSetup, PollsLook, PollsSettings } from "../schemas/polls";
+import type { Platform } from "../types/connector";
 import type {
   PollCardView,
   PollRun,
@@ -12,7 +13,17 @@ import type {
 export interface PollsViewDeps {
   // A TikTok gift's picture, "" when the gift list doesn't have it
   giftPicture: (id: number) => string;
+  // The profile's platforms, whose payments the help line names
+  platforms: readonly Platform[];
 }
+
+// What each platform's viewers send that votes, as the help line names it
+const SENT: Record<Platform, MessageKey> = {
+  tiktok: "polls.overlay.sent.tiktok",
+  twitch: "polls.overlay.sent.twitch",
+  youtube: "polls.overlay.sent.youtube",
+  kick: "polls.overlay.sent.kick",
+};
 
 // The color's hex at an alpha: Chromium 103, OBS 30's, has no color-mix()
 const shade = (hex: string, alpha: number) =>
@@ -50,10 +61,25 @@ export function pollCardView(
   const total = run.options.reduce((sum, option) => sum + option.count, 0);
   const top = Math.max(0, ...run.options.map((option) => option.count));
   const leads = run.options.filter((option) => top > 0 && option.count === top);
-  const gift = run.votes === "gift";
+  const sending = run.votes !== "chat";
+  const sent = listOf(
+    language,
+    deps.platforms.map((platform) => t(SENT[platform])),
+    { type: "or" },
+  );
   let help: string;
   if (!run.ended) {
-    help = t(gift ? "polls.overlay.voteGift" : "polls.overlay.vote");
+    help =
+      run.votes === "chat"
+        ? t("polls.overlay.vote")
+        : t(
+            run.votes === "both"
+              ? "polls.overlay.voteBoth"
+              : "polls.overlay.votePaid",
+            {
+              sent,
+            },
+          );
   } else if (leads.length === 0) {
     help = t("polls.overlay.noVotes");
   } else if (leads.length > 1) {
@@ -66,12 +92,9 @@ export function pollCardView(
     id: run.id,
     title: run.question,
     rows: run.options.map((option, at) => ({
-      chip: gift ? null : String(at + 1),
-      gift: gift
-        ? option.gift === null
-          ? ""
-          : deps.giftPicture(option.gift)
-        : null,
+      chip: String(at + 1),
+      gift:
+        sending && option.gift !== null ? deps.giftPicture(option.gift) : null,
       label: option.text,
       percent: total ? Math.round((option.count / total) * 100) : 0,
       lead: leads.includes(option),

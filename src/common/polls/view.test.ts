@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { PollsSettingsSchema } from "../schemas/polls";
+import type { Platform } from "../types/connector";
 import type { PollRun } from "../types/polls";
 import { pollCardView, pollsLookView, pollsView, samplePollRun } from "./view";
 
-const deps = { giftPicture: (id: number) => `https://gifts/${id}.png` };
+const platforms: Platform[] = ["tiktok", "twitch"];
+const deps = {
+  giftPicture: (id: number) => `https://gifts/${id}.png`,
+  platforms,
+};
 
 const run = (patch: Partial<PollRun> = {}): PollRun => ({
   id: "r1",
@@ -34,15 +39,22 @@ describe("pollCardView", () => {
     expect(card.remaining).toBe(42_000);
   });
 
-  it("shows each option's gift, blank for one without, with gift votes", () => {
-    const card = pollCardView(run({ votes: "gift" }), "en", deps);
+  it("shows an option's own gift while sending counts, naming what the platforms send", () => {
+    const both = pollCardView(run({ votes: "both" }), "en", deps);
 
-    expect(card.rows.map((row) => [row.chip, row.gift])).toEqual([
-      [null, "https://gifts/5655.png"],
-      [null, "https://gifts/5827.png"],
-      [null, ""],
+    expect(both.rows.map((row) => [row.chip, row.gift])).toEqual([
+      ["1", "https://gifts/5655.png"],
+      ["2", "https://gifts/5827.png"],
+      ["3", null],
     ]);
-    expect(card.help).toBe("Send its gift to vote");
+    expect(both.help).toBe("Type the number, and add votes with gifts or Bits");
+    expect(pollCardView(run({ votes: "paid" }), "en", deps).help).toBe(
+      "Type the number, then send gifts or Bits",
+    );
+    const kick = { ...deps, platforms: ["kick"] as Platform[] };
+    expect(pollCardView(run({ votes: "paid" }), "en", kick).help).toBe(
+      "Type the number, then send Kicks",
+    );
   });
 
   it("says who won once it ended, a tie, or no votes, with no time left", () => {
@@ -82,6 +94,9 @@ describe("pollCardView", () => {
 
     expect(card.help).toBe("Gana Minecraft");
     expect(pollCardView(run(), "es-419", deps).total).toBe("10 votos");
+    expect(pollCardView(run({ votes: "paid" }), "es-419", deps).help).toBe(
+      "Escribe el número y envía regalos o Bits",
+    );
   });
 });
 

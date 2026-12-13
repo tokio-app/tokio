@@ -11,7 +11,8 @@ export interface PollRun {
   question: string;
   votes: PollVotes;
   // Each option's text and gift, and its votes: one per viewer who typed its
-  // number (their last counts), or its gift's coins
+  // number (their last counts) unless only sending counts, plus what viewers
+  // sent for it, about a cent a vote
   options: { text: string; gift: number | null; count: number }[];
   // Milliseconds left when it was sent, null without a time limit or once
   // ended. Pages count down on their own clock: OBS may run on another PC.
@@ -50,10 +51,10 @@ export interface PollsLookView {
 
 // One option's row on a poll's card
 export interface PollRowView {
-  // What to type for it ("1"), null with gift votes
-  chip: string | null;
-  // Its gift's picture with gift votes ("" when the gift list misses it),
-  // else null
+  // What to type for it ("1")
+  chip: string;
+  // The picture of its own gift while sending counts ("" when the gift list
+  // misses it), else null
   gift: string | null;
   label: string;
   // Its share of the votes, 0 to 100, whole

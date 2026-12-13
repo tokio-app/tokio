@@ -125,7 +125,7 @@ const VOTES: { value: PollVotes; label: MessageKey; hint: MessageKey }[] = [
     hint: "polls.setup.votesChatHint",
   },
   {
-    value: "gift",
+    value: "paid",
     label: "polls.setup.votesGift",
     hint: "polls.setup.votesGiftHint",
   },
@@ -218,7 +218,7 @@ function SetupSection({ settings, update, gifts }: TabProps) {
                     });
                   }}
                 />
-                {poll.votes === "gift" && (
+                {poll.votes === "paid" && (
                   <div className={styles.gift}>
                     <GiftSelect
                       gifts={gifts}

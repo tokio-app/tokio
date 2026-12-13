@@ -4,9 +4,11 @@ import { ColorSchema, FONT_MAX_LENGTH } from "./timer";
 // Where the overlay's stack of cards grows from
 const POLLS_ANCHORS = ["top", "bottom"] as const;
 
-// How viewers vote in a poll: typing an option's number in any platform's
-// chat, or sending its gift (TikTok's), each coin a vote
-const POLL_VOTES = ["chat", "gift"] as const;
+// How viewers vote in a poll (the user's call): typing an option's number
+// in any platform's chat, one vote each; that and sending, what they send
+// adding votes; or sending only. A payment is about a cent a vote: a TikTok
+// coin, a Twitch Bit or a Kick each 1, a Super Chat dollar 100.
+const POLL_VOTES = ["chat", "both", "paid"] as const;
 
 // A poll's buttons on its tab, and MCP's
 export const POLL_ACTIONS = ["start", "end", "cancel"] as const;
@@ -34,7 +36,8 @@ const PollsLookSchema = z.object({
 const PollOptionSchema = z.object({
   // Not trimmed: main's echo of a save would drop a space being typed
   text: z.string().max(POLL_OPTION_MAX_LENGTH).default(""),
-  // The TikTok gift that votes for it while votes are "gift"
+  // A TikTok gift that votes for it while sending counts, whatever the
+  // viewer typed. Optional: other gifts vote for the option they typed.
   gift: z.number().int().nullable().default(null),
 });
 

@@ -1056,6 +1056,7 @@ const registerPolls = ({
   pollsService: polls,
   serverService: server,
   overlayService: overlays,
+  storeManagerService: store,
   pathManagerService: paths,
   win,
 }: AppHandlerVariables) => {
@@ -1075,10 +1076,13 @@ const registerPolls = ({
       ];
       const giftPicture = (id: number) =>
         gifts.find((gift) => gift.value === id)?.img ?? "";
+      // Its help line names what the profile's platforms send
+      const platforms = (await store.getProfileData())?.platforms ?? ["tiktok"];
       server.sendToClient(POLLS_PATH, {
         type: POLLS_MESSAGE,
         data: pollsView(polls.state(), polls.settings(), language(), {
           giftPicture,
+          platforms,
         }),
       });
     } catch (error) {
