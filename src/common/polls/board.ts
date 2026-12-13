@@ -12,7 +12,7 @@ const ORDER: PollsCardView["kind"][] = ["poll"];
 // A card's fade out, overlay.css's polls-out
 export const LEAVE_MS = 250;
 // The time left takes the accent from here on
-export const HURRY_MS = 10_000;
+const HURRY_MS = 10_000;
 
 const node = <K extends keyof HTMLElementTagNameMap>(
   tag: K,

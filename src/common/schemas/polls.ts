@@ -2,11 +2,11 @@ import { z } from "zod";
 import { ColorSchema, FONT_MAX_LENGTH } from "./timer";
 
 // Where the overlay's stack of cards grows from
-export const POLLS_ANCHORS = ["top", "bottom"] as const;
+const POLLS_ANCHORS = ["top", "bottom"] as const;
 
 // How viewers vote in a poll: typing an option's number in any platform's
 // chat, or sending its gift (TikTok's), each coin a vote
-export const POLL_VOTES = ["chat", "gift"] as const;
+const POLL_VOTES = ["chat", "gift"] as const;
 
 // A poll's buttons on its tab, and MCP's
 export const POLL_ACTIONS = ["start", "end", "cancel"] as const;
@@ -62,6 +62,5 @@ export type PollsAnchor = (typeof POLLS_ANCHORS)[number];
 export type PollVotes = (typeof POLL_VOTES)[number];
 export type PollAction = (typeof POLL_ACTIONS)[number];
 export type PollsLook = z.infer<typeof PollsLookSchema>;
-export type PollOption = z.infer<typeof PollOptionSchema>;
 export type PollSetup = z.infer<typeof PollSetupSchema>;
 export type PollsSettings = z.infer<typeof PollsSettingsSchema>;
