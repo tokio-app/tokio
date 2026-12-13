@@ -12,13 +12,12 @@ paths:
 
 - A fan is keyed by `UserData.userId`, since handles change. Viewers without one are skipped.
 - The user of each `FAN_EVENTS` event with a fan level of 1 or more updates their entry: name, handle, level, `fanBadge` and `seenAt`. A level of 0 changes nothing, since a missing badge isn't proof they left the fan club. ROOM_USER's ranks carry no badges, so they're left out.
-- `superfan`: chat and gifts carry TikTok's flag (`isSubscriberOfAnchor`), so they set it either way, and `SUPER_FAN` and `SUPER_FAN_JOIN` set it. The other events keep what's known, since the connector fills their flag with `false` (`SUPERFAN`).
+- `superfan`: chat and gifts carry TikTok's flag (`isSubscriberOfAnchor`), so they set it either way, and `SUPER_FAN` and `SUPER_FAN_JOIN` set it. On the other events only the Super Fan's badge sets it, and a missing one keeps what's known (`SUPERFAN`).
 - **Twitch's, Kick's and YouTube's fans** are their subscribers and members:
   - Recorded when an event's viewer wears the subscriber, founder or member badge (`superfan`, which the providers set), or on a `SUBSCRIBE`. A missing badge changes nothing, not even `seenAt`.
   - Their records have `platform`, `fanLevel` 0, `fanBadge` "" and `superfan` true.
   - `months` is the most known of the record's own, the badge's (`UserData.subMonths`, `.claude/rules/platforms.md`) and a sub's `months`: YouTube's badge says only its milestone.
 - A new live event with a `user` goes in `FAN_EVENTS`, and in `SUPERFAN` when it tells whether they're a Super Fan. Kick's Kicks stay out, as Twitch's cheers do: their viewer comes without badges, so they'd record nothing.
-- `isSuperFan(userId)` answers `ConnectorService`, which turns a known Super Fan's TikTok join into their Super Fan join (`.claude/rules/platforms.md`).
 - Up to `MAX_FANS` per platform in each profile, when recording a new fan and when loading: a known fan seen again adds none, so it skips the trim's full scan. Each platform drops its own fan not seen for the longest first, in the `Map`'s order, which the file keeps.
 - No profile pictures (the user's call): TikTok signs their links (`x-expires`) and they expire about 2 days after they're sent. An overlay takes a fan's picture from their live events.
 - `fanBadge` is the fan badge's picture (`getFanBadge` in the connector): TikTok's fixed, unsigned file, one per 10 levels and with no number, so overlays draw `fanLevel` next to it.

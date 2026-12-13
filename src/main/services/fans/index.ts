@@ -29,9 +29,10 @@ export const FAN_EVENTS = [
 
 export type FanEvent = (typeof FAN_EVENTS)[number];
 
-// What an event says about a viewer's Super Fan subscription. Only chat and
-// gifts carry TikTok's flag (the connector says false on the others), and
-// becoming a Super Fan or joining as one says yes. The rest keep what's known.
+// What an event says about a viewer's Super Fan subscription. Chat and gifts
+// carry TikTok's flag, so they say yes or no, and becoming a Super Fan or
+// joining as one says yes. On the rest, only the Super Fan's badge says yes
+// (the connector's flag), and a missing one keeps what's known.
 const SUPERFAN: Partial<Record<FanEvent, (user: UserData) => boolean>> = {
   [TOKIO_EVENTS.CHAT]: (user) => Boolean(user.superfan),
   [TOKIO_EVENTS.GIFT]: (user) => Boolean(user.superfan),
@@ -144,11 +145,6 @@ export class FansService extends Service {
     this._emit();
   }
 
-  /** Whether the profile's fans know this viewer as a TikTok Super Fan. */
-  public isSuperFan(userId: string): boolean {
-    return this._fans.get(userId)?.superfan === true;
-  }
-
   /**
    * TikTok's fans, the highest levels first, then the most recently seen:
    * what overlays get, the first SENT_FANS. The other platforms' would fill a
@@ -213,7 +209,7 @@ export class FansService extends Service {
         ...base,
         fanLevel: level,
         fanBadge: user.fanBadge ?? "",
-        superfan: said ?? known?.superfan ?? false,
+        superfan: said ?? (user.superfan || (known?.superfan ?? false)),
         seenAt: Date.now(),
       };
     }

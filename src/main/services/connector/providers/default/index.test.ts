@@ -111,7 +111,7 @@ const rawUser = {
       sceneType: 10,
       combine: {
         icon: {
-          uri: "webcast-va/fans_badge_icon_lv10_v4.png",
+          uri: "webcast-va-fans_badge_icon_lv10_v2.png",
           urlList: ["https://img/lv10.png", "https://img2/lv10.png"],
         },
       },
@@ -1012,6 +1012,36 @@ describe("TikTokLiveConnector", () => {
       expect(onFollow).toHaveBeenCalledWith({ user: mappedUser });
       expect(onShare).toHaveBeenCalledWith({ user: mappedUser, shareCount: 2 });
       expect(onMember).toHaveBeenCalledWith({ user: mappedUser });
+    });
+
+    it("marks a viewer wearing the Super Fan's fan badge as a Super Fan, on a join too", () => {
+      const onMember = capture(TOKIO_EVENTS.MEMBER_JOIN);
+      const onLike = capture(TOKIO_EVENTS.LIKE);
+      const [badge] = rawUser.badgeList;
+      const wearing = (uri: string) => ({
+        ...rawUser,
+        badgeList: [
+          { ...badge, combine: { icon: { ...badge.combine.icon, uri } } },
+        ],
+      });
+      const superFan = wearing("webcast-va/fans_badge_icon_lv10_v4.png");
+
+      connection().emit("member", { user: superFan });
+      connection().emit("like", { user: superFan, count: 1, total: 1 });
+      // Another fan's badge, grey once their fan club lapses
+      connection().emit("member", {
+        user: wearing("webcast-va-fans_badge_icon_lv10_grey_v2.png"),
+      });
+
+      expect(onMember.mock.calls).toEqual([
+        [{ user: { ...mappedUser, superfan: true } }],
+        [{ user: mappedUser }],
+      ]);
+      expect(onLike).toHaveBeenCalledWith({
+        user: { ...mappedUser, superfan: true },
+        likeCount: 1,
+        totalLikes: 1,
+      });
     });
 
     it("maps envelopes and super fans", () => {

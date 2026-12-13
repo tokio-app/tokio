@@ -209,33 +209,6 @@ describe("ConnectorService", () => {
     expect(reconnect).toHaveBeenCalledExactlyOnceWith("reconnected", "tiktok");
   });
 
-  it("turns a TikTok join from a known Super Fan into their Super Fan join, alone", () => {
-    const { service, provider } = setup();
-    const joins = vi.fn();
-    const superFanJoins = vi.fn();
-    service.on(TOKIO_EVENTS.MEMBER_JOIN, joins);
-    service.on(TOKIO_EVENTS.SUPER_FAN_JOIN, superFanJoins);
-    const fan = { ...viewer, userId: "fan", superfan: false };
-    const other = { ...viewer, userId: "other" };
-    const anonymous = { ...viewer, userId: "" };
-
-    // Before the fans are wired, every join is a join
-    provider.fire(TOKIO_EVENTS.MEMBER_JOIN, { user: fan });
-    service.setSuperFans((id) => id === "fan" || id === "");
-    provider.fire(TOKIO_EVENTS.MEMBER_JOIN, { user: fan });
-    provider.fire(TOKIO_EVENTS.MEMBER_JOIN, { user: other });
-    provider.fire(TOKIO_EVENTS.MEMBER_JOIN, { user: anonymous });
-
-    expect(joins.mock.calls).toEqual([
-      [{ user: fan }],
-      [{ user: other }],
-      [{ user: anonymous }],
-    ]);
-    expect(superFanJoins).toHaveBeenCalledExactlyOnceWith({
-      user: { ...fan, superfan: true },
-    });
-  });
-
   it("gives every listener a Super Chat's dollars, null without rates or a readable amount", () => {
     const { service, provider } = setup();
     const first = vi.fn();

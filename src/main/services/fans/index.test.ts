@@ -90,12 +90,16 @@ describe("FansService", () => {
 
     fans.record({ ...viewer("1"), superfan: true }, TOKIO_EVENTS.CHAT);
     expect(superfan()).toBe(true);
-    // Likes carry no Super Fan flag: the connector says false
+    // On a like, a missing Super Fan badge isn't proof
     fans.record({ ...viewer("1"), superfan: false }, TOKIO_EVENTS.LIKE);
     expect(superfan()).toBe(true);
     // A gift says they no longer are
     fans.record({ ...viewer("1"), superfan: false }, TOKIO_EVENTS.GIFT);
     expect(superfan()).toBe(false);
+    // and a like wearing the badge says they are again
+    fans.record({ ...viewer("1"), superfan: true }, TOKIO_EVENTS.LIKE);
+    expect(superfan()).toBe(true);
+    fans.record({ ...viewer("1"), superfan: false }, TOKIO_EVENTS.GIFT);
     // Becoming one, or joining as one, says they are, whatever the flag
     fans.record({ ...viewer("1"), superfan: false }, TOKIO_EVENTS.SUPER_FAN);
     expect(superfan()).toBe(true);
@@ -104,17 +108,6 @@ describe("FansService", () => {
       TOKIO_EVENTS.SUPER_FAN_JOIN,
     );
     expect(fans.list().find((f) => f.userId === "2")?.superfan).toBe(true);
-  });
-
-  it("says by id whether a viewer is a known Super Fan", async () => {
-    const fans = await loaded();
-
-    fans.record({ ...viewer("1"), superfan: true }, TOKIO_EVENTS.CHAT);
-    fans.record({ ...viewer("2"), superfan: false }, TOKIO_EVENTS.CHAT);
-
-    expect(fans.isSuperFan("1")).toBe(true);
-    expect(fans.isSuperFan("2")).toBe(false);
-    expect(fans.isSuperFan("3")).toBe(false);
   });
 
   it("loads a fan saved without a badge picture or Super Fan status", async () => {

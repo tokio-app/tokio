@@ -564,6 +564,11 @@ function getFanBadge(badgeList: Badge[] = []): Badge | undefined {
   return badgeList.find((b) => b.combine?.icon?.uri.includes("fans_badge"));
 }
 
+// A Super Fan wears their own fan club badge, on every message, a join
+// included (other fans wear webcast-va-fans_badge_icon_lv<N>_v2), while only
+// chat and gifts carry TikTok's userIdentity flag
+const SUPER_FAN_BADGE = /fans_badge_icon_lv\d+_v4\./;
+
 function getUserData(user?: User, userIdentity?: UserIdentity): UserData {
   const fanBadge = getFanBadge(user?.badgeList);
   const level = Number(fanBadge?.privilegeLogExtra?.level || 0);
@@ -571,7 +576,9 @@ function getUserData(user?: User, userIdentity?: UserIdentity): UserData {
     username: user?.nickname ?? "",
     handle: user?.displayId ?? "",
     profilePictures: user?.avatarThumb?.urlList ?? [],
-    superfan: userIdentity?.isSubscriberOfAnchor ?? false,
+    superfan:
+      (userIdentity?.isSubscriberOfAnchor ?? false) ||
+      SUPER_FAN_BADGE.test(fanBadge?.combine?.icon?.uri ?? ""),
     follower: userIdentity?.isFollowerOfAnchor ?? false,
     moderator: userIdentity?.isModeratorOfAnchor ?? false,
     fanLevel: Number.isFinite(level) ? level : 0,
