@@ -1,4 +1,6 @@
 import GAMES_STYLES from "@/common/games/overlay.css?raw";
+import BOARD from "@/common/polls/board.ts?script";
+import POLLS_STYLES from "@/common/polls/overlay.css?raw";
 import STUDIO_STYLES from "@/common/studio/overlay.css?raw";
 import STAGE from "@/common/studio/stage.ts?script";
 import {
@@ -18,6 +20,7 @@ import {
   formatError,
   GAMES,
   GAMES_PATH,
+  POLLS_PATH,
   SERVER_PORT,
   STUDIO_CAMERA_PATH,
   STUDIO_PATH,
@@ -38,6 +41,7 @@ import { Service } from "../shared";
 import ALERT_PAGE from "./alert.html?raw";
 import { CameraFeeds } from "./camera";
 import GAMES_HTML from "./games.html?raw";
+import POLLS_HTML from "./polls.html?raw";
 import STUDIO_HTML from "./studio.html?raw";
 import TIMER_HTML from "./timer.html?raw";
 import { sameKey } from "./remote";
@@ -51,6 +55,11 @@ const GAMES_PAGE = GAMES_HTML.replace("__ARCHIVO__", () => ARCHIVO).replace(
   "/* __STYLES__ */",
   () => GAMES_STYLES,
 );
+
+// With the look and the board it shares with the app's previews
+const POLLS_PAGE = POLLS_HTML.replace("__ARCHIVO__", () => ARCHIVO)
+  .replace("/* __STYLES__ */", () => POLLS_STYLES)
+  .replace("/* __BOARD__ */", () => BOARD);
 
 // With the look and the renderer it shares with Overlay Studio's editor
 const STUDIO_PAGE = STUDIO_HTML.replace("__ARCHIVO__", () => ARCHIVO)
@@ -106,6 +115,10 @@ export class ServerService extends Service {
     // The countdown timer's overlay. Express 5 matches /timer/ too.
     this._app.get(`/${TIMER_PATH}`, (_req, res) => {
       res.type("html").send(TIMER_PAGE);
+    });
+    // The polls and giveaways overlay, /polls/ too
+    this._app.get(`/${POLLS_PATH}`, (_req, res) => {
+      res.type("html").send(POLLS_PAGE);
     });
     // Each Overlay Studio overlay, the same page: it reads its id from its
     // path.

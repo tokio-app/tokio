@@ -17,6 +17,7 @@ import {
   StudioSize,
   StudioSource,
 } from "@/common/schemas";
+import { pollsView, samplePollRun } from "@/common/polls/view";
 import { Stage } from "@/common/studio/stage";
 import {
   APP_EVENTS,
@@ -56,6 +57,7 @@ import {
   testable,
   testedItems,
   testPlays,
+  POLLS_PATH,
   TIMER_PATH,
 } from "@/common/util";
 import {
@@ -278,7 +280,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     });
   const [installed, setInstalled] = useState<OverlayApp[]>([]);
   const [profile, setProfile] =
-    useState<Pick<Profile, "alerts" | "games" | "tts">>();
+    useState<Pick<Profile, "alerts" | "games" | "polls" | "tts">>();
   // The trigger pickers follow the active profile's, though overlays are
   // every profile's
   const [platforms, setPlatforms] = useState<Platform[]>(["tiktok"]);
@@ -338,6 +340,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     setProfile({
       alerts: res.profile.alerts,
       games: res.profile.games,
+      polls: res.profile.polls,
       tts: res.profile.tts,
     });
     const next = res.profile.platforms;
@@ -478,6 +481,8 @@ function Editor({ saved }: { saved: StudioOverlay }) {
       }
       case "timer":
         return t("tools.countdown.title");
+      case "polls":
+        return t("studio.embed.polls");
       default: {
         if (source.column === null) return t("studio.embed.games");
         const n = String(source.column);
@@ -507,7 +512,9 @@ function Editor({ saved }: { saved: StudioOverlay }) {
               ? getAlertOverlayURL(source.id)
               : source.type === "timer"
                 ? getOverlayURL(TIMER_PATH)
-                : getMinecraftOverlayURL(source.column ?? undefined),
+                : source.type === "polls"
+                  ? getOverlayURL(POLLS_PATH)
+                  : getMinecraftOverlayURL(source.column ?? undefined),
         // The stage shows it straight from this window (previewCamera), so
         // its src only names the camera and its quality
         camera: (element) =>
@@ -534,6 +541,23 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     [games, giftChoices, emotes, language],
   );
 
+  // The poll its tab sets up, with sample votes, in the profile's look
+  const polls = profile?.polls;
+  const pollsPreview = useMemo(
+    () =>
+      polls &&
+      pollsView(
+        { poll: samplePollRun(polls.poll, language) },
+        polls,
+        language,
+        {
+          giftPicture: (id) =>
+            giftChoices.find((gift) => gift.value === id)?.img ?? "",
+        },
+      ),
+    [polls, giftChoices, language],
+  );
+
   // Each column of the games overlay can be placed on its own, and so can one
   // an element kept after the games overlay lost it
   const elements = studioElements(overlay);
@@ -548,6 +572,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   const sources: SelectOption<string>[] = [
     ...installed.map((o) => ({ value: `installed:${o.id}`, label: o.name })),
     { value: "timer", label: t("tools.countdown.title") },
+    { value: "polls", label: t("studio.embed.polls") },
     { value: "games", label: t("studio.embed.games") },
     ...(gameColumns > 1
       ? Array.from({ length: gameColumns }, (_, i) => {
@@ -1188,6 +1213,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
                   installed={installed}
                   timer={timer}
                   games={gamesPreview ?? null}
+                  polls={pollsPreview ?? null}
                   test={alertTests.get(embed.id) ?? null}
                   sound={sound}
                   onTestEnd={(key) => endAlertTest(embed.id, key)}

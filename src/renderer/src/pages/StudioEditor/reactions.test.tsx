@@ -1151,6 +1151,38 @@ describe("StudioEditor", () => {
     ).not.toBeNull();
   });
 
+  it("draws the polls overlay's real board with its tab's poll", async () => {
+    const polls = elementOf("overlay", {
+      label: "Polls",
+      source: { type: "polls" },
+    });
+    const { user } = await open(scene(polls));
+    await send(
+      APP_EVENTS_RESPONSE.GET_PROFILE,
+      profileReply((p) => {
+        p.polls.poll.question = "Which game next?";
+        p.polls.poll.options = [
+          { text: "Minecraft", gift: null },
+          { text: "", gift: null },
+        ];
+        p.polls.look.anchor = "bottom";
+      }),
+    );
+
+    const board = drawn(polls.id).querySelector(".polls-board")!;
+    expect(board).toHaveClass("polls-bottom");
+    expect(board).toHaveTextContent("Which game next?");
+    expect(board).toHaveTextContent("Minecraft");
+    // A blank option, as the tab's preview names it
+    expect(board).toHaveTextContent("Option 2");
+    // Held still at the poll's time
+    expect(board.querySelector(".polls-time")).toHaveTextContent("1:00");
+
+    await user.click(row(/^Polls/));
+    await user.click(field("Overlay").getByText("Polls and giveaways"));
+    expect(screen.getAllByText("Countdown").length).toBeGreaterThan(0);
+  });
+
   it("places one column of the games overlay on its own", async () => {
     const column = elementOf("overlay", {
       source: { type: "games", column: 2 },

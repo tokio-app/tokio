@@ -1890,5 +1890,6 @@
   "polls.overlay.noVotes": "Sin votos",
   "polls.overlay.votes#one": "{count} voto",
   "polls.overlay.votes#other": "{count} votos",
-  "polls.overlay.option": "Opción {number}"
+  "polls.overlay.option": "Opción {number}",
+  "studio.embed.polls": "Encuestas y sorteos"
 }

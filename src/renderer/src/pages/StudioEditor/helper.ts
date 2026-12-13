@@ -88,7 +88,7 @@ export function sourceValue(source: StudioSource | null) {
 }
 
 export function sourceOf(value: string): StudioSource {
-  if (value === "timer") return { type: value };
+  if (value === "timer" || value === "polls") return { type: value };
   if (value === "games") return { type: value, column: null };
   const at = value.indexOf(":");
   const type = value.slice(0, at);

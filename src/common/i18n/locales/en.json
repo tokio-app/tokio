@@ -1890,5 +1890,6 @@
   "polls.overlay.noVotes": "No votes",
   "polls.overlay.votes#one": "{count} vote",
   "polls.overlay.votes#other": "{count} votes",
-  "polls.overlay.option": "Option {number}"
+  "polls.overlay.option": "Option {number}",
+  "studio.embed.polls": "Polls and giveaways"
 }

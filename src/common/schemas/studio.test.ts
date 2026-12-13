@@ -296,6 +296,7 @@ describe("StudioElementSchema", () => {
 
     expect(embed({ type: "installed", id: "gift-jar" })).toBe(true);
     expect(embed({ type: "timer" })).toBe(true);
+    expect(embed({ type: "polls" })).toBe(true);
     expect(embed({ type: "alert" })).toBe(false);
     expect(embed({ type: "page", id: "x" })).toBe(false);
   });

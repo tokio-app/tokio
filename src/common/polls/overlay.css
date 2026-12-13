@@ -1,3 +1,278 @@
 /* The polls board's stylesheet: the overlay page (polls.html) inlines it, and
    the app loads it globally for its previews, so every class takes the
-   polls- prefix. */
+   polls- prefix.
+
+   The board (board.ts) draws into its root, .polls-board, a column of cards
+   that fills its width:
+
+   section.polls-card.polls-<kind>   one per kind, .polls-ended once it ended
+     div.polls-head                  the title and the time left
+     ol.polls-rows > li.polls-row    one per option, .polls-lead in the lead
+       .polls-chip or img.polls-gift what to type, or the gift to send
+       .polls-label .polls-percent
+       .polls-bar > .polls-fill      scaled to the share
+     div.polls-foot                  the help line and the total
+
+   The host sets --polls-base, the type size at 100%; the board sets the look
+   (--polls-size and the colors) on its root. Everything else is in em.
+   Chromium 103 (OBS 30): no color-mix(), nesting or :has(), and one
+   transform per node. */
+
+.polls-board {
+  --polls-card: #18181b;
+  --polls-text: #f1f5f9;
+  --polls-muted: #f1f5f99e;
+  --polls-accent: #f43f5e;
+  --polls-track: #00000055;
+  --polls-fill: #f1f5f93d;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.4em;
+  width: 100%;
+  height: 100%;
+  font-family: "Archivo Variable", sans-serif;
+  font-size: calc(var(--polls-base, 16px) * var(--polls-size, 1));
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--polls-text);
+}
+
+/* The display below would beat the browser's own [hidden] */
+.polls-board [hidden] {
+  display: none;
+}
+
+/* The stack grows from the bottom, in the same order */
+.polls-board.polls-bottom {
+  justify-content: flex-end;
+}
+
+/* Tokio's readout, as the countdown's clock: Archivo whatever the font */
+.polls-time,
+.polls-chip,
+.polls-percent,
+.polls-total {
+  font-family: "Archivo Variable", sans-serif;
+  font-weight: 800;
+  font-stretch: 75%;
+  font-variant-numeric: tabular-nums;
+}
+
+.polls-card {
+  flex: none;
+  box-sizing: border-box;
+  padding: 0.7em 0.8em 0.6em;
+  border-radius: 0.6em;
+  background: var(--polls-card);
+  animation: polls-in 0.25s ease-out;
+}
+
+/* LEAVE_MS in board.ts */
+.polls-card.polls-leaving {
+  animation: polls-out 0.25s ease-in forwards;
+}
+
+.polls-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  margin-bottom: 0.6em;
+}
+
+.polls-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.polls-time {
+  flex: none;
+  margin-left: auto;
+  font-size: 1.1em;
+  line-height: 1;
+  transition: color 0.3s;
+}
+
+.polls-time.polls-hurry {
+  color: var(--polls-accent);
+}
+
+.polls-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The chip spans the label's line and the bar's */
+.polls-row {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "mark label percent"
+    "mark bar bar";
+  align-items: end;
+  column-gap: 0.55em;
+  row-gap: 0.3em;
+  transition: opacity 0.4s;
+}
+
+.polls-chip,
+.polls-gift {
+  grid-area: mark;
+  align-self: center;
+  box-sizing: border-box;
+}
+
+/* 1.9em of the row's size, its numeral 1.2em */
+.polls-chip {
+  display: grid;
+  place-items: center;
+  width: 1.58em;
+  height: 1.58em;
+  border: 0.075em solid var(--polls-accent);
+  border-radius: 0.25em;
+  font-size: 1.2em;
+  line-height: 1;
+  transition:
+    background-color 0.3s,
+    color 0.3s;
+}
+
+.polls-gift {
+  width: 1.9em;
+  height: 1.9em;
+  object-fit: contain;
+}
+
+.polls-label {
+  grid-area: label;
+  min-width: 0;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+.polls-percent {
+  grid-area: percent;
+  line-height: 1;
+}
+
+.polls-bar {
+  grid-area: bar;
+  height: 0.5em;
+  overflow: hidden;
+  border-radius: 0.3em;
+  background: var(--polls-track);
+}
+
+/* A flat rectangle scaled to the share, its far end cut round by the bar */
+.polls-fill {
+  display: block;
+  height: 100%;
+  background: var(--polls-fill);
+  transform-origin: left;
+  transition:
+    transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 0.3s;
+}
+
+.polls-lead .polls-fill {
+  background: var(--polls-accent);
+}
+
+.polls-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.8em;
+  margin-top: 0.6em;
+  font-size: 0.8em;
+}
+
+.polls-help {
+  min-width: 0;
+  color: var(--polls-muted);
+  overflow-wrap: anywhere;
+}
+
+.polls-total {
+  flex: none;
+  font-size: 1.1em;
+}
+
+/* Ended: who won says so, the winners' chips light, the rest dim */
+.polls-ended .polls-help {
+  font-weight: 600;
+  color: var(--polls-text);
+}
+
+.polls-ended .polls-lead .polls-chip {
+  background: var(--polls-accent);
+}
+
+.polls-decided .polls-row:not(.polls-lead) {
+  opacity: 0.4;
+}
+
+/* The one reveal: an accent sweep under each winner, once */
+.polls-ended .polls-lead::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -0.25em -0.4em;
+  border-radius: 0.3em;
+  background: var(--polls-accent);
+  opacity: 0;
+  transform-origin: left;
+  animation: polls-sweep 1.2s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .polls-ended .polls-lead::before {
+    animation-name: polls-pulse;
+  }
+}
+
+@keyframes polls-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes polls-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes polls-sweep {
+  from {
+    opacity: 0.35;
+    transform: scaleX(0);
+  }
+  50% {
+    opacity: 0.35;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+@keyframes polls-pulse {
+  from,
+  to {
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.3;
+  }
+}

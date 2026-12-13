@@ -29,6 +29,7 @@ import {
   studioView,
   StudioViewDeps,
   otherView,
+  POLLS_PATH,
   TIMER_PATH,
   usesNumbers,
 } from "@/common/util";
@@ -121,6 +122,7 @@ const embedPath = (source: StudioSource) => {
     return `/${ALERTS_PATH}/${encodeURIComponent(source.id)}/`;
   }
   if (source.type === "timer") return `/${TIMER_PATH}/`;
+  if (source.type === "polls") return `/${POLLS_PATH}/`;
   // One column's page, or every column's
   return source.column === null
     ? `/${MINECRAFT_OVERLAY_PATH}/`

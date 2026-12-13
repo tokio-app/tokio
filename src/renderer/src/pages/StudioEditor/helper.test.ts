@@ -358,6 +358,7 @@ describe("sourceValue and sourceOf", () => {
       { type: "installed", id: "gift-jar" },
       { type: "alert", id: "a:1" },
       { type: "timer" },
+      { type: "polls" },
       { type: "games", column: null },
       { type: "games", column: 2 },
     ] as const) {
