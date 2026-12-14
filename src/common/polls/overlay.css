@@ -8,14 +8,18 @@
    section.polls-card.polls-<kind>   one per kind, .polls-ended once it ended
      div.polls-head                  the title and the time left
      ol.polls-rows > li.polls-row    one per option, .polls-lead in the lead
-       .polls-chip                   what to type
-       .polls-name                   .polls-label, then an img.polls-gift
-                                     per gift while TikTok is on gifts
+       .polls-chip                   what to type, or a .polls-turn of
+                                     its gifts while nobody types
+       .polls-name                   .polls-label, then a .polls-turn of
+                                     its gifts while TikTok is on gifts
        .polls-percent
        .polls-bar > .polls-fill      scaled to the share
-     div.polls-foot                  .polls-help (its words, then an
-                                     img.polls-gift per chosen gift) and
+     div.polls-foot                  .polls-help (its words, then a
+                                     .polls-turn of the chosen gifts) and
                                      the total
+
+   A .polls-turn stacks an img.polls-gift per gift and shows the one
+   marked .polls-on, which board.ts moves on every TURN_MS.
 
    The host sets --polls-base, the type size at 100%; the board sets the look
    (--polls-size and the colors) on its root. Everything else is in em.
@@ -154,12 +158,37 @@
 }
 
 /* As tall as the label's line, so it sits in the text like a word */
-.polls-gift {
+.polls-turn {
+  position: relative;
+  display: inline-block;
   width: 1.2em;
   height: 1.2em;
   margin-left: 0.3em;
   vertical-align: top;
+}
+
+/* One gift at a time: the last goes at once and the next fades in, as two
+   pictures crossfading showed through each other */
+.polls-gift {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+  opacity: 0;
+}
+
+.polls-gift.polls-on {
+  opacity: 1;
+  transition: opacity 0.3s;
+}
+
+/* In the numeral's place */
+.polls-chip .polls-turn {
+  width: 1.05em;
+  height: 1.05em;
+  margin: 0;
 }
 
 .polls-percent {
@@ -205,8 +234,10 @@
   overflow-wrap: anywhere;
 }
 
+/* At the end even when the instructions are hidden */
 .polls-total {
   flex: none;
+  margin-left: auto;
   font-size: 1.1em;
 }
 
@@ -240,6 +271,10 @@
 @media (prefers-reduced-motion: reduce) {
   .polls-ended .polls-lead::before {
     animation-name: polls-pulse;
+  }
+
+  .polls-gift.polls-on {
+    transition: none;
   }
 }
 

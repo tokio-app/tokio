@@ -26,6 +26,9 @@ export interface PollRun {
   // counts) where typing counts, plus what viewers sent for it at the rates
   // and votes the setup gives, so a count may be a fraction
   options: { text: string; gifts: number[]; count: number }[];
+  // The streamer's instructions while it runs: null for the automatic ones,
+  // "" for none
+  help: string | null;
   // Milliseconds left when it was sent, null without a time limit or once
   // ended. Pages count down on their own clock: OBS may run on another PC.
   remaining: number | null;
@@ -82,8 +85,10 @@ export interface PollCardView {
   // The question, "" for none
   title: string;
   rows: PollRowView[];
-  // How to vote while it runs, who won once it ended
+  // How to vote while it runs, "" for none; who won once it ended
   help: string;
+  // Each row's gifts take its number's place: nobody types
+  giftChips: boolean;
   // The pictures of the chosen gifts, after the help line while it runs,
   // without the ones the gift list misses
   gifts: string[];

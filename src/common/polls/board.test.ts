@@ -6,7 +6,7 @@ import type {
   PollsBoardView,
   PollsLookView,
 } from "../types/polls";
-import { createPollsBoard, LEAVE_MS } from "./board";
+import { createPollsBoard, LEAVE_MS, TURN_MS } from "./board";
 
 const LOOK: PollsLookView = {
   anchor: "top",
@@ -41,6 +41,7 @@ const POLL: PollCardView = {
     },
   ],
   help: "Type the number to vote",
+  giftChips: false,
   gifts: [],
   total: "100 votes",
   remaining: 42_000,
@@ -163,63 +164,105 @@ describe("createPollsBoard", () => {
     ]);
   });
 
-  it("shows an option's gifts after its label, keeping the chip", () => {
+  it("turns an option's gifts one at a time after its label, all in step", () => {
     board = createPollsBoard(root);
     const rose = "https://p.example/rose.png";
     const lion = "https://p.example/lion.png";
     const shown = () =>
-      all(".polls-name").map((name) => [
-        name.textContent,
-        [...name.querySelectorAll("img")].map((img) => img.getAttribute("src")),
-      ]);
+      all(".polls-name img.polls-on").map((img) => img.getAttribute("src"));
     expect(shown()).toEqual([]);
 
     board.show(
-      view({ rows: [{ ...POLL.rows[0], gifts: [rose, lion] }, POLL.rows[1]] }),
+      view({
+        rows: [
+          { ...POLL.rows[0], gifts: [rose, lion] },
+          { ...POLL.rows[1], gifts: [lion] },
+        ],
+      }),
     );
-    expect(shown()).toEqual([
-      ["Minecraft", [rose, lion]],
-      ["Roblox", []],
-    ]);
+    // Every picture is drawn, stacked, one of each showing
+    expect(all(".polls-name img")).toHaveLength(3);
+    expect(shown()).toEqual([rose, lion]);
     expect(all(".polls-chip").map((c) => c.textContent)).toEqual(["1", "2"]);
     expect($("img.polls-gift")).toHaveProperty("alt", "");
 
+    vi.advanceTimersByTime(TURN_MS);
+    expect(shown()).toEqual([lion, lion]);
+    vi.advanceTimersByTime(TURN_MS);
+    expect(shown()).toEqual([rose, lion]);
+
+    // A change keeps the pictures drawn
+    const first = $(".polls-name img");
     board.show(
-      view({ rows: [{ ...POLL.rows[0], gifts: [lion] }, POLL.rows[1]] }),
+      view({ rows: [{ ...POLL.rows[0], gifts: [rose, lion] }, POLL.rows[1]] }),
     );
-    expect(shown()).toEqual([
-      ["Minecraft", [lion]],
-      ["Roblox", []],
+    expect($(".polls-name img")).toBe(first);
+    expect(all(".polls-name .polls-turn").map((t) => t.hidden)).toEqual([
+      false,
+      true,
     ]);
   });
 
-  it("shows the chosen gifts after the help line, keeping a picture drawn", () => {
+  it("turns an option's gifts in its chip while nobody types", () => {
     board = createPollsBoard(root);
-    const gifts = () =>
-      [...root.querySelectorAll(".polls-help img.polls-gift")].map((img) =>
-        img.getAttribute("src"),
-      );
     const rose = "https://p.example/rose.png";
     const lion = "https://p.example/lion.png";
+    board.show(
+      view({
+        giftChips: true,
+        rows: [{ ...POLL.rows[0], gifts: [rose, lion] }, POLL.rows[1]],
+      }),
+    );
+    const [chip, other] = all(".polls-chip");
+    const on = () => chip.querySelector("img.polls-on")!.getAttribute("src");
+
+    expect(chip.querySelector<HTMLElement>(".polls-chip-text")!.hidden).toBe(
+      true,
+    );
+    expect(on()).toBe(rose);
+    expect(all(".polls-name img")).toEqual([]);
+    // An option without gifts keeps its number
+    expect(other.textContent).toBe("2");
+
+    vi.advanceTimersByTime(TURN_MS);
+    expect(on()).toBe(lion);
+  });
+
+  it("turns the chosen gifts after the instructions, keeping a picture drawn", () => {
+    board = createPollsBoard(root);
+    const rose = "https://p.example/rose.png";
+    const lion = "https://p.example/lion.png";
+    const on = () => $(".polls-help img.polls-on")?.getAttribute("src") ?? null;
 
     board.show(
       view({
-        help: "Type the number, then send one of these gifts",
+        help: "Type the number, and add votes with these gifts",
         gifts: [rose, lion],
       }),
     );
     expect($(".polls-help")!.textContent).toBe(
-      "Type the number, then send one of these gifts",
+      "Type the number, and add votes with these gifts",
     );
-    expect(gifts()).toEqual([rose, lion]);
+    expect(on()).toBe(rose);
+    vi.advanceTimersByTime(TURN_MS);
+    expect(on()).toBe(lion);
 
     const first = $(".polls-help img.polls-gift");
     board.show(view({ gifts: [rose] }));
-    expect(gifts()).toEqual([rose]);
+    expect(on()).toBe(rose);
     expect($(".polls-help img.polls-gift")).toBe(first);
 
     board.show(view({ gifts: [] }));
-    expect(gifts()).toEqual([]);
+    expect(on()).toBeNull();
+  });
+
+  it("hides the instructions when there are none, keeping the total", () => {
+    board = createPollsBoard(root);
+
+    board.show(view({ help: "", gifts: [] }));
+
+    expect($(".polls-help")!.hidden).toBe(true);
+    expect($(".polls-total")!.textContent).toBe("100 votes");
   });
 
   it("hides the question when there's none, and the time without one", () => {

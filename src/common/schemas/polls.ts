@@ -25,6 +25,7 @@ export const POLL_MIN_OPTIONS = 2;
 export const POLL_MAX_OPTIONS = 6;
 export const POLL_QUESTION_MAX_LENGTH = 100;
 export const POLL_OPTION_MAX_LENGTH = 40;
+export const POLL_HELP_MAX_LENGTH = 100;
 // The longest a poll runs on its own: an hour
 export const POLL_MAX_SECONDS = 3600;
 
@@ -94,6 +95,10 @@ const PollSetupSchema = z.object({
     .default(() => [PollOptionSchema.parse({}), PollOptionSchema.parse({})]),
   // Seconds it runs on its own, 0 until it's ended
   seconds: z.number().int().min(0).max(POLL_MAX_SECONDS).default(60),
+  // The instructions under the options while it runs (the user's call): the
+  // streamer's own, the automatic ones while empty, none with show_help off
+  help: z.string().max(POLL_HELP_MAX_LENGTH).default(""),
+  show_help: z.boolean().default(true),
   // How each platform's viewers vote
   tiktok: PollTikTokSchema.prefault({}),
   twitch: typed(1, 1),

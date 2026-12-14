@@ -1,5 +1,7 @@
 import { MessageKey } from "@/common/i18n";
+import { pollCardView, samplePollRun } from "@/common/polls/view";
 import {
+  POLL_HELP_MAX_LENGTH,
   POLL_MAX_OPTIONS,
   POLL_MAX_RATE,
   POLL_MAX_SECONDS,
@@ -504,8 +506,16 @@ function Votes({
 
 function SetupSection({ settings, update, gifts }: TabProps) {
   const t = useT();
+  const language = useLanguage();
+  const platforms = usePlatforms();
   const { poll } = settings;
   const set = scopeUpdater(update, "poll");
+  // What viewers read while the instructions are left empty
+  const automatic = pollCardView(
+    samplePollRun({ ...poll, help: "", show_help: true }, language),
+    language,
+    { giftPicture: () => "", platforms },
+  ).help;
   // The time to go back to when "Until I end it" is unchecked
   const [lastSeconds, setLastSeconds] = useState(poll.seconds || 60);
   const list = useRef<HTMLOListElement>(null);
@@ -644,6 +654,34 @@ function SetupSection({ settings, update, gifts }: TabProps) {
 
       <Field label={t("polls.setup.votes")}>
         <Votes poll={poll} set={set} gifts={gifts} />
+      </Field>
+
+      <Field label={t("polls.setup.instructions")}>
+        <div className={styles.row}>
+          <Input
+            className={styles.instructions}
+            maxLength={POLL_HELP_MAX_LENGTH}
+            placeholder={automatic}
+            disabled={!poll.show_help}
+            value={poll.help}
+            onChange={(e) => {
+              const help = e.target.value;
+              set((p) => {
+                p.help = help;
+              });
+            }}
+          />
+          <Check
+            label={t("polls.setup.hideInstructions")}
+            checked={!poll.show_help}
+            onChange={(e) => {
+              const shown = !e.target.checked;
+              set((p) => {
+                p.show_help = shown;
+              });
+            }}
+          />
+        </div>
       </Field>
     </Section>
   );

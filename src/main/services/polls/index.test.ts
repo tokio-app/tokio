@@ -119,6 +119,7 @@ describe("PollsService", () => {
           youtube: "chat",
           kick: "chat",
         },
+        help: null,
         tiktok: "coins",
         tiktokGifts: [],
         options: [
@@ -130,6 +131,16 @@ describe("PollsService", () => {
       },
     });
     expect(changes).toHaveBeenCalledOnce();
+  });
+
+  it("shows the instructions it was set up with", () => {
+    const own = setup({ help: " Roses for 1! " });
+    own.polls.startPoll(ALL);
+    const hidden = setup({ help: "Roses for 1!", show_help: false });
+    hidden.polls.startPoll(ALL);
+
+    expect(own.polls.state().poll?.help).toBe("Roses for 1!");
+    expect(hidden.polls.state().poll?.help).toBe("");
   });
 
   it("refuses fewer than two options with text", () => {

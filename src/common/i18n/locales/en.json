@@ -1929,6 +1929,8 @@
   "polls.setup.time": "Time",
   "polls.setup.seconds": "seconds",
   "polls.setup.untilEnd": "Until I end it",
+  "polls.setup.instructions": "Instructions",
+  "polls.setup.hideInstructions": "Hide them",
   "polls.look.description": "Every card on the overlay.",
   "polls.look.card": "Card",
   "polls.look.text": "Text",

@@ -115,6 +115,11 @@
   width: 96px;
 }
 
+.instructions {
+  flex: 1;
+  min-width: 0;
+}
+
 .unit {
   margin-right: var(--space-4);
   color: var(--font-secondary);

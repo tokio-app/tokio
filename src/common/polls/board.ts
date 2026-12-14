@@ -12,6 +12,8 @@ const ORDER: PollsCardView["kind"][] = ["poll"];
 export const LEAVE_MS = 250;
 // The time left takes the accent from here on
 const HURRY_MS = 10_000;
+// How long each gift shows before the next takes its turn
+export const TURN_MS = 2000;
 
 const node = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -34,14 +36,21 @@ const clockText = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
+// Gifts that show one at a time, in step with every other turn on the board
+interface Turn {
+  el: HTMLElement;
+  imgs: HTMLImageElement[];
+}
+
 interface Row {
   el: HTMLLIElement;
-  // What to type for it
   chip: HTMLElement;
-  name: HTMLElement;
+  // What to type for it, unless its gifts take its place
+  chipText: HTMLElement;
+  chipTurn: Turn;
   label: HTMLElement;
-  // Its gifts' pictures, after the label, while TikTok is on "gifts"
-  gifts: HTMLImageElement[];
+  // Its gifts after the label, while TikTok is on "gifts" and others type
+  turn: Turn;
   percent: HTMLElement;
   fill: HTMLElement;
 }
@@ -56,8 +65,8 @@ interface Card {
   rows: Row[];
   helpLine: HTMLElement;
   help: HTMLElement;
-  // The chosen gifts' pictures, after the help line's words
-  helpGifts: HTMLImageElement[];
+  // The chosen gifts, after the help line's words
+  helpTurn: Turn;
   total: HTMLElement;
   // performance.now() when the time runs out, null without a time
   ends: number | null;
@@ -65,46 +74,65 @@ interface Card {
   leaving: ReturnType<typeof setTimeout> | null;
 }
 
-function createRow(list: HTMLOListElement): Row {
-  const el = node("li", "row", list);
-  const chip = node("span", "chip", el);
-  // The label and its gift flow as one text, the picture after the last word
-  const name = node("span", "name", el);
-  const label = node("span", "label", name);
-  const percent = node("span", "percent", el);
-  const bar = node("span", "bar", el);
-  const fill = node("span", "fill", bar);
-  return { el, chip, name, label, gifts: [], percent, fill };
+function createTurn(parent: HTMLElement): Turn {
+  const el = node("span", "turn", parent);
+  el.hidden = true;
+  return { el, imgs: [] };
 }
 
-// One picture per gift at the end of parent, kept by place, so a picture
-// already drawn doesn't load again
-function drawPictures(
-  parent: HTMLElement,
-  imgs: HTMLImageElement[],
-  pictures: string[],
-) {
-  while (imgs.length > pictures.length) imgs.pop()!.remove();
-  while (imgs.length < pictures.length) {
-    const img = node("img", "gift", parent);
-    img.alt = "";
-    imgs.push(img);
-  }
-  pictures.forEach((picture, at) => {
-    if (imgs[at].getAttribute("src") !== picture) imgs[at].src = picture;
+// The one picture of the turn's on
+function showTurn(turn: Turn, at: number) {
+  turn.imgs.forEach((img, i) => {
+    img.classList.toggle("polls-on", i === at % turn.imgs.length);
   });
 }
 
-function drawRows(card: Card, view: PollCardView) {
+// One picture per gift, stacked and kept by place, so a picture already
+// drawn doesn't load again
+function drawTurn(turn: Turn, pictures: string[], at: number) {
+  const { imgs } = turn;
+  while (imgs.length > pictures.length) imgs.pop()!.remove();
+  while (imgs.length < pictures.length) {
+    const img = node("img", "gift", turn.el);
+    img.alt = "";
+    imgs.push(img);
+  }
+  pictures.forEach((picture, i) => {
+    if (imgs[i].getAttribute("src") !== picture) imgs[i].src = picture;
+  });
+  turn.el.hidden = pictures.length === 0;
+  showTurn(turn, at);
+}
+
+function createRow(list: HTMLOListElement): Row {
+  const el = node("li", "row", list);
+  const chip = node("span", "chip", el);
+  const chipText = node("span", "chip-text", chip);
+  const chipTurn = createTurn(chip);
+  // The label and its gift flow as one text, the picture after the last word
+  const name = node("span", "name", el);
+  const label = node("span", "label", name);
+  const turn = createTurn(name);
+  const percent = node("span", "percent", el);
+  const bar = node("span", "bar", el);
+  const fill = node("span", "fill", bar);
+  return { el, chip, chipText, chipTurn, label, turn, percent, fill };
+}
+
+function drawRows(card: Card, view: PollCardView, turnAt: number) {
   while (card.rows.length > view.rows.length) card.rows.pop()!.el.remove();
   while (card.rows.length < view.rows.length) {
     card.rows.push(createRow(card.list));
   }
   view.rows.forEach((rowView, at) => {
     const row = card.rows[at];
-    setText(row.chip, rowView.chip);
+    // An option without gifts keeps its number
+    const inChip = view.giftChips && rowView.gifts.length > 0;
+    setText(row.chipText, rowView.chip);
+    row.chipText.hidden = inChip;
+    drawTurn(row.chipTurn, inChip ? rowView.gifts : [], turnAt);
     setText(row.label, rowView.label);
-    drawPictures(row.name, row.gifts, rowView.gifts);
+    drawTurn(row.turn, inChip ? [] : rowView.gifts, turnAt);
     setText(row.percent, `${rowView.percent}%`);
     // A new row has no style to ease from, so it's drawn at once
     row.fill.style.transform = `scaleX(${rowView.percent / 100})`;
@@ -122,6 +150,7 @@ function createCard(kind: PollsCardView["kind"]): Card {
   // The words and the gift flow as one text, as a row's name does
   const helpLine = node("span", "help", foot);
   const help = node("span", "help-text", helpLine);
+  const helpTurn = createTurn(helpLine);
   const total = node("span", "total", foot);
   return {
     kind,
@@ -133,7 +162,7 @@ function createCard(kind: PollsCardView["kind"]): Card {
     rows: [],
     helpLine,
     help,
-    helpGifts: [],
+    helpTurn,
     total,
     ends: null,
     leaving: null,
@@ -154,6 +183,18 @@ export function createPollsBoard(
   const { still = false } = options;
   const cards = new Map<PollsCardView["kind"], Card>();
   let ticker: ReturnType<typeof setInterval> | null = null;
+  // Which of each turn's gifts shows, all in step
+  let turnAt = 0;
+  let turner: ReturnType<typeof setInterval> | null = null;
+  const turns = () =>
+    [...cards.values()].flatMap((card) => [
+      card.helpTurn,
+      ...card.rows.flatMap((row) => [row.chipTurn, row.turn]),
+    ]);
+  const turn = () => {
+    turnAt++;
+    for (const t of turns()) showTurn(t, turnAt);
+  };
   root.classList.add("polls-board");
 
   const drawTime = (card: Card, remaining: number) => {
@@ -181,9 +222,10 @@ export function createPollsBoard(
         ? null
         : performance.now() + view.remaining;
     if (view.remaining !== null) drawTime(card, view.remaining);
-    drawRows(card, view);
+    drawRows(card, view, turnAt);
     setText(card.help, view.help);
-    drawPictures(card.helpLine, card.helpGifts, view.gifts);
+    drawTurn(card.helpTurn, view.gifts, turnAt);
+    card.helpLine.hidden = !view.help && view.gifts.length === 0;
     setText(card.total, view.total);
     card.el.classList.toggle("polls-ended", view.ended);
     // Once it ended with a winner, or a tie, the other rows dim
@@ -247,11 +289,19 @@ export function createPollsBoard(
       clearInterval(ticker);
       ticker = null;
     }
+    const turning = turns().some((t) => t.imgs.length > 1);
+    if (turning && !turner) turner = setInterval(turn, TURN_MS);
+    if (!turning && turner) {
+      clearInterval(turner);
+      turner = null;
+    }
   };
 
   const destroy = () => {
     if (ticker) clearInterval(ticker);
     ticker = null;
+    if (turner) clearInterval(turner);
+    turner = null;
     for (const card of cards.values()) {
       if (card.leaving) clearTimeout(card.leaving);
       card.el.remove();

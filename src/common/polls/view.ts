@@ -42,6 +42,10 @@ export const pollModes = (
   kick: setup.kick.mode,
 });
 
+/** The instructions a setup asks for: see PollRun's help. */
+export const pollHelp = (setup: Pick<PollSetup, "help" | "show_help">) =>
+  setup.show_help ? setup.help.trim() || null : "";
+
 /** The look the board's stylesheet takes, the quieter colors made here. */
 export function pollsLookView(look: PollsLook): PollsLookView {
   return {
@@ -91,7 +95,8 @@ export function pollCardView(
   const pictures = (ids: number[]) =>
     ids.map((id) => deps.giftPicture(id)).filter(Boolean);
   let help: string;
-  if (!run.ended) {
+  if (!run.ended && run.help !== null) help = run.help;
+  else if (!run.ended) {
     if (gifts && typers.length === 0) help = t("polls.overlay.voteGifts");
     else if (gifts)
       help = t(
@@ -130,7 +135,9 @@ export function pollCardView(
       lead: leads.includes(option),
     })),
     help,
-    gifts: run.ended ? [] : pictures(chosen),
+    giftChips: gifts && typers.length === 0,
+    // They point at the instructions' "these gifts"
+    gifts: run.ended || run.help === "" ? [] : pictures(chosen),
     total: t("polls.overlay.votes", { count: Math.round(total) }),
     remaining: run.ended ? null : run.remaining,
     ended: run.ended,
@@ -162,6 +169,7 @@ export function samplePollRun(setup: PollSetup, language: string): PollRun {
     id: "sample",
     question: setup.question.trim(),
     modes: pollModes(setup),
+    help: pollHelp(setup),
     tiktok: setup.tiktok.counts,
     tiktokGifts: setup.tiktok.chosen.map((chosen) => chosen.gift),
     options: setup.options.map((option, at) => ({

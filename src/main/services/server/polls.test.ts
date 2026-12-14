@@ -40,6 +40,7 @@ const VIEW: PollsBoardView = {
         },
       ],
       help: "Type the number to vote",
+      giftChips: false,
       gifts: [],
       total: "4 votes",
       remaining: 30_000,

@@ -28,6 +28,7 @@ const run = (overrides: Partial<PollRun> = {}): PollRun => ({
   id: "run-1",
   question: "Which game next?",
   modes: { tiktok: "chat", twitch: "chat", youtube: "chat", kick: "chat" },
+  help: null,
   tiktok: "coins",
   tiktokGifts: [],
   options: [
@@ -423,6 +424,29 @@ describe("Polls", () => {
     } finally {
       history.replaceState(null, "", "/");
     }
+  });
+
+  it("writes or hides the instructions, the automatic ones while empty", async () => {
+    vi.useFakeTimers();
+    const { user } = renderWithProviders(<Polls />, fakeTimers());
+    await polls();
+    const group = within(
+      section("Setup").getByRole("group", { name: "Instructions" }),
+    );
+    const field = group.getByRole("textbox");
+    const help = () => document.querySelector<HTMLElement>(".polls-help")!;
+    expect(field).toHaveAttribute("placeholder", "Type the number to vote");
+
+    await user.type(field, "Vote now!");
+    await wait(1000);
+    expect(saved().help).toBe("Vote now!");
+    expect(help().textContent).toBe("Vote now!");
+
+    await user.click(group.getByRole("checkbox", { name: "Hide them" }));
+    await wait(1000);
+    expect(saved().show_help).toBe(false);
+    expect(field).toBeDisabled();
+    expect(help().hidden).toBe(true);
   });
 
   it("adds options up to six and removes them down to two", async () => {

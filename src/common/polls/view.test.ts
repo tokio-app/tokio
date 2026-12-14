@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { PollsSettingsSchema } from "../schemas/polls";
 import type { Platform } from "../types/connector";
 import type { PollRun } from "../types/polls";
-import { pollCardView, pollsLookView, pollsView, samplePollRun } from "./view";
+import {
+  pollCardView,
+  pollHelp,
+  pollsLookView,
+  pollsView,
+  samplePollRun,
+} from "./view";
 
 const platforms: Platform[] = ["tiktok", "twitch"];
 const deps = {
@@ -19,6 +25,7 @@ const run = (patch: Partial<PollRun> = {}): PollRun => ({
   id: "r1",
   question: "Which game next?",
   modes: { tiktok: "chat", twitch: "chat", youtube: "chat", kick: "chat" },
+  help: null,
   tiktok: "coins",
   tiktokGifts: [],
   options: [
@@ -68,6 +75,8 @@ describe("pollCardView", () => {
     const card = pollCardView(gifts, "en", only("tiktok"));
 
     expect(card.help).toBe("Send an option's gift to vote");
+    // Nobody types: the gifts take the numbers' place
+    expect(card.giftChips).toBe(true);
     expect(card.rows.map((row) => row.gifts)).toEqual([
       ["https://gifts/5655.png"],
       ["https://gifts/5827.png", "https://gifts/6369.png"],
@@ -77,9 +86,10 @@ describe("pollCardView", () => {
       "Envía el regalo de una opción para votar",
     );
     // Other platforms still type, which TikTok's viewers can't
-    expect(pollCardView(gifts, "en", deps).help).toBe(
-      "Send an option's gift on TikTok, or type the number on Twitch",
-    );
+    expect(pollCardView(gifts, "en", deps)).toMatchObject({
+      help: "Send an option's gift on TikTok, or type the number on Twitch",
+      giftChips: false,
+    });
     expect(
       pollCardView(
         { ...gifts, ...modes({ tiktok: "gifts", twitch: "both" }) },
@@ -143,6 +153,30 @@ describe("pollCardView", () => {
       [],
     );
     expect(pollCardView(chosen, "en", only("kick")).gifts).toEqual([]);
+  });
+
+  it("takes the streamer's instructions, or none, while it runs", () => {
+    const chosen = run({
+      ...modes({ tiktok: "both" }),
+      tiktok: "chosen",
+      tiktokGifts: [5655],
+    });
+    const tiktok = only("tiktok");
+
+    expect(
+      pollCardView({ ...chosen, help: "Roses for 1!" }, "en", tiktok),
+    ).toMatchObject({
+      help: "Roses for 1!",
+      gifts: ["https://gifts/5655.png"],
+    });
+    expect(pollCardView({ ...chosen, help: "" }, "en", tiktok)).toMatchObject({
+      help: "",
+      gifts: [],
+    });
+    // Who won shows all the same
+    expect(
+      pollCardView({ ...chosen, help: "", ended: true }, "en", tiktok).help,
+    ).toBe("Minecraft wins");
   });
 
   it("shows whole votes when rates make fractions", () => {
@@ -243,6 +277,14 @@ describe("pollsLookView", () => {
   });
 });
 
+describe("pollHelp", () => {
+  it('gives the streamer\'s instructions trimmed, null for the automatic ones, "" for none', () => {
+    expect(pollHelp({ help: " Go! ", show_help: true })).toBe("Go!");
+    expect(pollHelp({ help: "  ", show_help: true })).toBeNull();
+    expect(pollHelp({ help: "Go!", show_help: false })).toBe("");
+  });
+});
+
 describe("samplePollRun", () => {
   it("previews the setup with sample votes and names blank options", () => {
     const setup = PollsSettingsSchema.parse({
@@ -262,6 +304,7 @@ describe("samplePollRun", () => {
       id: "sample",
       question: "Next?",
       modes: { tiktok: "both", twitch: "chat", youtube: "chat", kick: "both" },
+      help: null,
       tiktok: "chosen",
       tiktokGifts: [6369],
       options: [

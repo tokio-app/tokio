@@ -1929,6 +1929,8 @@
   "polls.setup.time": "Duración",
   "polls.setup.seconds": "segundos",
   "polls.setup.untilEnd": "Hasta que la termine",
+  "polls.setup.instructions": "Instrucciones",
+  "polls.setup.hideInstructions": "Ocultarlas",
   "polls.look.description": "Todas las tarjetas del overlay.",
   "polls.look.card": "Tarjeta",
   "polls.look.text": "Texto",

@@ -1,4 +1,4 @@
-import { pollModes } from "@/common/polls/view";
+import { pollHelp, pollModes } from "@/common/polls/view";
 import {
   PollSetup,
   PollsSettings,
@@ -244,6 +244,7 @@ export class PollsService extends Service {
       id: poll.id,
       question: poll.question,
       modes: pollModes(poll.setup),
+      help: pollHelp(poll.setup),
       tiktok: tiktok.counts,
       tiktokGifts:
         tiktok.mode === "both" && tiktok.counts === "chosen"
