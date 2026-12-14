@@ -358,6 +358,11 @@
   background: var(--background-primary);
 }
 
+/* The tabs that pick its card, close above it */
+.look_preview > :first-child {
+  margin-bottom: var(--space-3);
+}
+
 .colors {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -637,7 +637,7 @@ describe("Polls", () => {
     };
 
     await user.click(tab("Look"));
-    expect(screen.getByRole("tabpanel")).toHaveAccessibleName("Look");
+    expect(screen.getByRole("tabpanel", { name: "Look" })).toBeInTheDocument();
     const colors = section("Colors");
     expect(
       ["Card", "Text", "Accent", "Bars", "Bar background", "Border"].map(
@@ -651,7 +651,7 @@ describe("Polls", () => {
     await type(number(shape, /Bar thickness/), "200");
     await pick(shape, "Spacing", "Roomy");
     const card = section("On the card");
-    await user.click(card.getByRole("checkbox", { name: "The question" }));
+    await user.click(card.getByRole("checkbox", { name: "Titles" }));
     await pick(card, "Each option shows", "Both");
     const place = section("Size and place");
     await user.click(place.getByRole("radio", { name: "The bottom" }));
@@ -677,6 +677,33 @@ describe("Polls", () => {
       true,
     );
     expect(document.querySelector(".polls-board")).toHaveClass("polls-roomy");
+  });
+
+  it("previews any card on the Look tab", async () => {
+    const { user } = renderWithProviders(<Polls />);
+    await polls();
+    await user.click(tab("Look"));
+    const board = (card: string) =>
+      // A card that left stays for its exit
+      document.querySelector(`.polls-board .polls-${card}:not(.polls-leaving)`);
+    const picks = () =>
+      within(screen.getByRole("tablist", { name: "Preview" }));
+
+    // The poll first
+    expect(picks().getByRole("tab", { name: "Poll" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(board("poll")).not.toBeNull();
+    expect(board("giveaway")).toBeNull();
+
+    await user.click(picks().getByRole("tab", { name: "Giveaway" }));
+    expect(board("giveaway")).not.toBeNull();
+    expect(board("poll")).toBeNull();
+
+    await user.click(picks().getByRole("tab", { name: "Wheel" }));
+    expect(board("wheel")).not.toBeNull();
+    expect(board("giveaway")).toBeNull();
   });
 
   it("warns while the overlay server is off", async () => {
