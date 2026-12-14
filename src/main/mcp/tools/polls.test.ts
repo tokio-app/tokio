@@ -179,7 +179,7 @@ describe("polls MCP tools", () => {
     const { h, pollsService } = setup();
     pollsService.setSettings(
       PollsSettingsSchema.parse({
-        giveaway: { prize: "A hoodie", winners: 2 },
+        giveaway: { prize: "A hoodie", winners: 2, draw: "eliminations" },
       }),
     );
     await pollsService.loadWinners("main.json");
@@ -193,6 +193,7 @@ describe("polls MCP tools", () => {
       giveaway: {
         prize: "A hoodie",
         keyword: "!join",
+        draw: "eliminations",
         phase: "open",
         entrants: 0,
         winners: [],
@@ -260,7 +261,10 @@ describe("polls MCP tools", () => {
     const { h, pollsService } = setup();
     pollsService.setSettings(
       PollsSettingsSchema.parse({
-        wheel: { segments: [{ text: "Squats" }, { text: "", chance: 2 }] },
+        wheel: {
+          title: " Workout ",
+          segments: [{ text: "Squats" }, { text: "", chance: 2 }],
+        },
       }),
     );
     const { call } = await mcpClient(h.handler);
@@ -269,6 +273,7 @@ describe("polls MCP tools", () => {
       (await call("polls", { activity: "wheel", action: "show" })).value,
     ).toMatchObject({
       wheel: {
+        title: "Workout",
         segments: [
           { number: 1, text: "Squats", chance: 1 },
           { number: 2, text: "Segment 2", chance: 2 },
@@ -335,6 +340,45 @@ describe("polls MCP tools", () => {
       expect(
         (await call("get_settings", { section: "polls" })).value,
       ).toMatchObject({ values: { look: { anchor: "bottom" } } });
+    });
+
+    it("saves and reads the giveaway's and the wheel's options", async () => {
+      const { h, pollsService } = setup();
+      const { call } = await mcpClient(h.handler);
+      const changes = {
+        giveaway: {
+          draw: "eliminations",
+          draw_seconds: 20,
+          result_seconds: 30,
+          auto_draw: true,
+          skip_winners: true,
+          help: "Type it to win",
+          show_joins: false,
+        },
+        wheel: {
+          title: "Workout",
+          remove: true,
+          spin_seconds: 10,
+          result_seconds: 2,
+          only_spinning: true,
+          show_help: false,
+        },
+        look: { show_total: false },
+      };
+
+      const res = await call("update_settings", { section: "polls", changes });
+
+      expect(res.value).toEqual({ saved: true });
+      expect(pollsService.settings()).toMatchObject(changes);
+      expect(
+        (await call("get_settings", { section: "polls" })).value,
+      ).toMatchObject({ values: changes });
+
+      const long = await call("update_settings", {
+        section: "polls",
+        changes: { giveaway: { draw_seconds: 61 } },
+      });
+      expect(long.isError).toBe(true);
     });
 
     it("refuses a gift the picker doesn't offer", async () => {
