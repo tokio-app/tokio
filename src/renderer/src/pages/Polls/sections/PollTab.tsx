@@ -1,7 +1,6 @@
 import { MessageKey } from "@/common/i18n";
 import { pollCardView, samplePollRun } from "@/common/polls/view";
 import {
-  POLL_HELP_MAX_LENGTH,
   POLL_MAX_OPTIONS,
   POLL_MAX_RATE,
   POLL_MAX_RESULT_SECONDS,
@@ -36,6 +35,7 @@ import { pollRunning, PollsPush, pollTimeLeft, TabProps } from "../helper";
 import styles from "../polls.module.css";
 import {
   GiftRows,
+  InstructionsField,
   PlatformTabs,
   SecondsField,
   StatusLine,
@@ -579,33 +579,21 @@ function SetupSection({ settings, update, gifts }: TabProps) {
         <Votes poll={poll} set={set} gifts={gifts} />
       </Field>
 
-      <Field label={t("polls.setup.instructions")}>
-        <div className={styles.row}>
-          <Input
-            className={styles.instructions}
-            maxLength={POLL_HELP_MAX_LENGTH}
-            placeholder={automatic}
-            disabled={!poll.show_help}
-            value={poll.help}
-            onChange={(e) => {
-              const help = e.target.value;
-              set((p) => {
-                p.help = help;
-              });
-            }}
-          />
-          <Check
-            label={t("polls.setup.hideInstructions")}
-            checked={!poll.show_help}
-            onChange={(e) => {
-              const shown = !e.target.checked;
-              set((p) => {
-                p.show_help = shown;
-              });
-            }}
-          />
-        </div>
-      </Field>
+      <InstructionsField
+        help={poll.help}
+        shown={poll.show_help}
+        placeholder={automatic}
+        onHelp={(help) =>
+          set((p) => {
+            p.help = help;
+          })
+        }
+        onShown={(shown) =>
+          set((p) => {
+            p.show_help = shown;
+          })
+        }
+      />
     </Section>
   );
 }

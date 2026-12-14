@@ -31,12 +31,18 @@ const run = (overrides: Partial<GiveawayRun> = {}): GiveawayRun => ({
   keyword: "!join",
   phase: "open",
   entrants: 12,
-  names: [],
+  help: null,
+  joins: [],
+  shown: [],
+  picks: [],
+  out: [],
+  pool: 0,
   winners: [],
   draw: "roll",
   drawId: null,
   drawn: [],
   elapsed: 0,
+  drawMs: 10_000,
   remaining: 30_000,
   ...overrides,
 });
@@ -89,6 +95,13 @@ const fakeTimers = () => ({
 });
 const field = (name: string) =>
   within(section("Setup").getByRole("group", { name }));
+const drawing = (name: string) =>
+  within(section("The draw").getByRole("group", { name }));
+type User = ReturnType<typeof renderWithProviders>["user"];
+const retype = async (user: User, field: Element, value: string) => {
+  await user.clear(field);
+  await user.type(field, value);
+};
 const roles = () =>
   field("Who can join")
     .getAllByRole("checkbox")
@@ -113,13 +126,18 @@ describe("Polls' Giveaway tab", () => {
       d.state.giveaway = run({ phase: "closed" });
       d.state.wheel = {
         id: "wheel-1",
+        title: "",
         segments: [],
         command: null,
         gifts: [],
         sends: [],
         reward: "",
+        help: null,
         spin: null,
         waiting: 0,
+        spinMs: 6000,
+        resultMs: 4000,
+        away: false,
       };
     });
     expect(tab("Giveaway, running")).toBeInTheDocument();
@@ -237,11 +255,11 @@ describe("Polls' Giveaway tab", () => {
     await user.clear(winners);
     await user.type(winners, "3");
     await user.click(
-      field("The draw").getByRole("radio", { name: "A wheel of entrants" }),
+      drawing("Style").getByRole("radio", { name: "A wheel of entrants" }),
     );
     await wait(1000);
 
-    expect(saved()).toEqual({
+    expect(saved()).toMatchObject({
       prize: "Skin",
       keyword: "!enter",
       roles: ["follower"],
@@ -254,6 +272,83 @@ describe("Polls' Giveaway tab", () => {
     await user.clear(winners);
     await user.type(winners, "11");
     expect(winners).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("saves who can't join, the draw on time and what the card shows while open", async () => {
+    vi.useFakeTimers();
+    const { user } = renderWithProviders(<Polls />, fakeTimers());
+    await polls();
+    await user.click(tab("Giveaway"));
+    const setup = section("Setup");
+    const box = (name: string) => setup.getByRole("checkbox", { name });
+
+    // Past winners can join and entries stay open until closed, by default
+    expect(box("Past winners can't join")).not.toBeChecked();
+    await user.click(box("Past winners can't join"));
+    expect(box("Draw when time's up")).toBeDisabled();
+    await user.click(
+      field("Entry time").getByRole("checkbox", { name: "Until I close them" }),
+    );
+    expect(box("Draw when time's up")).toBeEnabled();
+    await user.click(box("Draw when time's up"));
+
+    // The automatic instructions show until some are typed
+    const help = field("Instructions").getByRole("textbox");
+    expect(help).toHaveAttribute("placeholder", "to enter");
+    await user.type(help, "Type it in chat");
+    expect(box("Show who joins")).toBeChecked();
+    await user.click(box("Show who joins"));
+    await wait(1000);
+
+    expect(saved()).toMatchObject({
+      skip_winners: true,
+      seconds: 60,
+      auto_draw: true,
+      help: "Type it in chat",
+      show_help: true,
+      show_joins: false,
+    });
+
+    // Hidden instructions can't be typed
+    await user.click(field("Instructions").getByRole("checkbox"));
+    expect(help).toBeDisabled();
+    await wait(1000);
+    expect(saved().show_help).toBe(false);
+  });
+
+  it("saves the draw's style, time and how long the winners stay", async () => {
+    vi.useFakeTimers();
+    const { user } = renderWithProviders(<Polls />, fakeTimers());
+    await polls();
+    await user.click(tab("Giveaway"));
+
+    const styles = drawing("Style");
+    expect(
+      styles.getAllByRole("radio").map((r) => r.closest("label")!.textContent),
+    ).toEqual(["Names roll", "A wheel of entrants", "Eliminations"]);
+    await user.click(styles.getByRole("radio", { name: "Eliminations" }));
+
+    const time = drawing("Draw time").getByRole("spinbutton");
+    expect(time).toHaveValue(10);
+    await retype(user, time, "20");
+    // 3 to 60 seconds
+    await retype(user, time, "2");
+    expect(time).toHaveAttribute("aria-invalid", "true");
+    await retype(user, time, "20");
+
+    // Until it's hidden by default, 20 seconds once unchecked
+    const result = drawing("Result");
+    expect(result.getByRole("spinbutton")).toBeDisabled();
+    await user.click(result.getByRole("checkbox", { name: "Until I hide it" }));
+    expect(result.getByRole("spinbutton")).toHaveValue(20);
+    await retype(user, result.getByRole("spinbutton"), "45");
+    await wait(1000);
+
+    expect(saved()).toMatchObject({
+      draw: "eliminations",
+      draw_seconds: 20,
+      result_seconds: 45,
+    });
   });
 
   it("offers the roles the profile's platforms say", async () => {

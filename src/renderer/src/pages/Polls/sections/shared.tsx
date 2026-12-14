@@ -1,10 +1,15 @@
-import { ViewerRole, VIEWER_ROLES } from "@/common/schemas";
+import {
+  POLL_HELP_MAX_LENGTH,
+  ViewerRole,
+  VIEWER_ROLES,
+} from "@/common/schemas";
 import { CustomGift, Platform, PLATFORMS, TOKIO_EVENTS } from "@/common/types";
 import { PLATFORM_LABELS, roleName, rowRoles } from "@/common/util";
 import {
   Check,
   Field,
   GiftMultiSelect,
+  Input,
   NumberInput,
   tabPanel,
   Tabs,
@@ -242,6 +247,73 @@ export function SecondsField({
           label={until}
           checked={value === 0}
           onChange={(e) => onChange(e.target.checked ? 0 : last)}
+        />
+      </div>
+    </Field>
+  );
+}
+
+// A whole number of seconds between min and max, with its unit after it
+export function WholeSeconds({
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  onChange: (seconds: number) => void;
+}) {
+  const t = useT();
+  return (
+    <div className={styles.row}>
+      <NumberInput
+        className={styles.seconds}
+        integer
+        min={min}
+        max={max}
+        value={value}
+        onChange={onChange}
+      />
+      <span className={styles.unit}>{t("polls.setup.seconds")}</span>
+    </div>
+  );
+}
+
+/**
+ * The overlay's instructions: the streamer's own words, the automatic ones
+ * (`placeholder`) while it's empty, none with Hide them checked.
+ */
+export function InstructionsField({
+  help,
+  shown,
+  placeholder,
+  onHelp,
+  onShown,
+}: {
+  help: string;
+  shown: boolean;
+  placeholder: string;
+  onHelp: (help: string) => void;
+  onShown: (shown: boolean) => void;
+}) {
+  const t = useT();
+  return (
+    <Field label={t("polls.setup.instructions")}>
+      <div className={styles.row}>
+        <Input
+          className={styles.instructions}
+          maxLength={POLL_HELP_MAX_LENGTH}
+          placeholder={placeholder}
+          disabled={!shown}
+          value={help}
+          onChange={(e) => onHelp(e.target.value)}
+        />
+        <Check
+          label={t("polls.setup.hideInstructions")}
+          checked={!shown}
+          onChange={(e) => onShown(!e.target.checked)}
         />
       </div>
     </Field>

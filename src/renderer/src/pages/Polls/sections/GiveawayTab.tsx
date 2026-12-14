@@ -1,8 +1,11 @@
 import {
+  GIVEAWAY_MAX_DRAW_SECONDS,
   GIVEAWAY_MAX_WINNERS,
+  GIVEAWAY_MIN_DRAW_SECONDS,
   GIVEAWAY_PRIZE_MAX_LENGTH,
   GiveawayAction,
   GiveawayDraw,
+  POLL_MAX_RESULT_SECONDS,
   POLL_MAX_SECONDS,
   POLLS_KEYWORD_MAX_LENGTH,
 } from "@/common/schemas";
@@ -11,6 +14,7 @@ import { PLATFORM_LABELS } from "@/common/util";
 import {
   Avatar,
   Btn,
+  Check,
   ClearWinnersModal,
   EmptyState,
   Field,
@@ -41,7 +45,13 @@ import {
   TabProps,
 } from "../helper";
 import styles from "../polls.module.css";
-import { RolesField, SecondsField, StatusLine } from "./shared";
+import {
+  InstructionsField,
+  RolesField,
+  SecondsField,
+  StatusLine,
+  WholeSeconds,
+} from "./shared";
 
 /** The giveaway: what runs and its controls, its setup, past winners. */
 export function GiveawayTab(props: TabProps) {
@@ -49,6 +59,7 @@ export function GiveawayTab(props: TabProps) {
     <>
       <LiveSection {...props} />
       <SetupSection {...props} />
+      <DrawSection {...props} />
       <WinnersSection polls={props.polls} />
     </>
   );
@@ -156,11 +167,10 @@ function GiveawayStatus({ polls }: { polls: PollsPush }) {
   );
 }
 
-const DRAWS: GiveawayDraw[] = ["roll", "wheel"];
+const DRAWS: GiveawayDraw[] = ["roll", "wheel", "eliminations"];
 
 function SetupSection({ settings, update }: TabProps) {
   const t = useT();
-  const id = useId();
   const { giveaway } = settings;
   const set = scopeUpdater(update, "giveaway");
 
@@ -206,6 +216,16 @@ function SetupSection({ settings, update }: TabProps) {
           })
         }
       />
+      <Check
+        label={t("polls.giveaway.skipWinners")}
+        checked={giveaway.skip_winners}
+        onChange={(e) => {
+          const skip = e.target.checked;
+          set((g) => {
+            g.skip_winners = skip;
+          });
+        }}
+      />
 
       <SecondsField
         label={t("polls.giveaway.time")}
@@ -218,6 +238,18 @@ function SetupSection({ settings, update }: TabProps) {
             g.seconds = seconds;
           })
         }
+      />
+      {/* Nothing closes the entries on time without one */}
+      <Check
+        label={t("polls.giveaway.autoDraw")}
+        disabled={giveaway.seconds === 0}
+        checked={giveaway.auto_draw}
+        onChange={(e) => {
+          const auto = e.target.checked;
+          set((g) => {
+            g.auto_draw = auto;
+          });
+        }}
       />
 
       <Field label={t("polls.giveaway.winners")}>
@@ -235,7 +267,47 @@ function SetupSection({ settings, update }: TabProps) {
         />
       </Field>
 
-      <Field label={t("polls.giveaway.drawLabel")}>
+      <InstructionsField
+        help={giveaway.help}
+        shown={giveaway.show_help}
+        placeholder={t("polls.overlay.giveaway.enter")}
+        onHelp={(help) =>
+          set((g) => {
+            g.help = help;
+          })
+        }
+        onShown={(shown) =>
+          set((g) => {
+            g.show_help = shown;
+          })
+        }
+      />
+      <Check
+        label={t("polls.giveaway.showJoins")}
+        checked={giveaway.show_joins}
+        onChange={(e) => {
+          const joins = e.target.checked;
+          set((g) => {
+            g.show_joins = joins;
+          });
+        }}
+      />
+    </Section>
+  );
+}
+
+function DrawSection({ settings, update }: TabProps) {
+  const t = useT();
+  const id = useId();
+  const { giveaway } = settings;
+  const set = scopeUpdater(update, "giveaway");
+
+  return (
+    <Section
+      title={t("polls.giveaway.drawLabel")}
+      description={t("polls.giveaway.drawDescription")}
+    >
+      <Field label={t("polls.giveaway.drawStyle")}>
         <RadioGroup
           name={`${id}-draw`}
           value={giveaway.draw}
@@ -250,6 +322,32 @@ function SetupSection({ settings, update }: TabProps) {
           }
         />
       </Field>
+
+      <Field label={t("polls.giveaway.drawTime")}>
+        <WholeSeconds
+          min={GIVEAWAY_MIN_DRAW_SECONDS}
+          max={GIVEAWAY_MAX_DRAW_SECONDS}
+          value={giveaway.draw_seconds}
+          onChange={(seconds) =>
+            set((g) => {
+              g.draw_seconds = seconds;
+            })
+          }
+        />
+      </Field>
+
+      <SecondsField
+        label={t("polls.setup.result")}
+        until={t("polls.setup.untilHidden")}
+        value={giveaway.result_seconds}
+        max={POLL_MAX_RESULT_SECONDS}
+        fallback={20}
+        onChange={(seconds) =>
+          set((g) => {
+            g.result_seconds = seconds;
+          })
+        }
+      />
     </Section>
   );
 }
