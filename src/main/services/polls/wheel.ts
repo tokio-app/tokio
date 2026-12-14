@@ -1,3 +1,4 @@
+import { pollHelp } from "@/common/polls/view";
 import { pollOptionColor, type WheelSetup } from "@/common/schemas";
 import {
   type ChatEvent,
@@ -153,7 +154,7 @@ export class Wheel {
       gifts: run.setup.tiktok.map((g) => g.gift),
       sends: run.sends,
       reward: run.reward,
-      help: null,
+      help: pollHelp(run.setup),
       spin: spin && {
         id: spin.id,
         at: spin.at,
@@ -165,7 +166,7 @@ export class Wheel {
       waiting: run.waiting.length,
       spinMs: run.setup.spin_seconds * 1000,
       resultMs: run.setup.result_seconds * 1000,
-      away: false,
+      away: run.setup.only_spinning && !spin,
     };
   }
 
@@ -203,7 +204,8 @@ export class Wheel {
     else this._emit();
   }
 
-  // Starts the next spin waiting: it turns, its result shows, then the next
+  // Starts the next spin waiting: it turns, its result shows, then the next.
+  // With remove, the segment it landed on leaves once its result showed.
   private _next(run: Running) {
     const next = run.waiting.shift();
     run.spin = next
@@ -231,6 +233,9 @@ export class Wheel {
       this._emit();
       this._timeout = setTimeout(() => {
         this._timeout = null;
+        if (run.setup.remove && run.segments.length > 1) {
+          run.segments = run.segments.toSpliced(spin.at, 1);
+        }
         this._next(run);
       }, run.setup.result_seconds * 1000);
     }, run.setup.spin_seconds * 1000);

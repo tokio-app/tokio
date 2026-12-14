@@ -1,11 +1,5 @@
 import { PollsSettingsSchema } from "@/common/schemas";
-import {
-  type GiftEvent,
-  type UserData,
-  WHEEL_RESULT_MS,
-  WHEEL_RESULTS,
-  WHEEL_SPIN_MS,
-} from "@/common/types";
+import { type GiftEvent, type UserData, WHEEL_RESULTS } from "@/common/types";
 import { setLanguage } from "@/helper/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { z } from "zod";
@@ -20,7 +14,10 @@ vi.mock("node:crypto", async (importOriginal) => {
 
 type WheelInput = NonNullable<z.input<typeof PollsSettingsSchema>["wheel"]>;
 
-const TURN = WHEEL_SPIN_MS + WHEEL_RESULT_MS;
+// The default spin_seconds and result_seconds
+const SPIN_MS = 6000;
+const RESULT_MS = 4000;
+const TURN = SPIN_MS + RESULT_MS;
 
 const viewer = (handle: string, extra: Partial<UserData> = {}): UserData => ({
   username: `${handle} name`,
@@ -82,6 +79,7 @@ describe("the wheel", () => {
   it("shows the saved setup, its texts trimmed and blank ones named", () => {
     setLanguage("en");
     const { polls } = setup({
+      title: " Workout ",
       segments: [
         { text: " Squats " },
         { text: " ", chance: 2, color: "#000000" },
@@ -96,6 +94,7 @@ describe("the wheel", () => {
 
     expect(polls.state().wheel).toEqual({
       id: expect.any(String),
+      title: "Workout",
       segments: [
         { text: "Squats", chance: 1, color: "#f43f5e" },
         { text: "Segment 2", chance: 2, color: "#000000" },
@@ -105,8 +104,12 @@ describe("the wheel", () => {
       gifts: [5655],
       sends: ["twitch", "kick"],
       reward: "Spin the wheel",
+      help: null,
       spin: null,
       waiting: 0,
+      spinMs: SPIN_MS,
+      resultMs: RESULT_MS,
+      away: false,
     });
   });
 
@@ -130,22 +133,22 @@ describe("the wheel", () => {
     });
     const first = polls.state().wheel?.spin?.id;
     vi.setSystemTime(5000);
-    vi.advanceTimersByTime(WHEEL_SPIN_MS);
+    vi.advanceTimersByTime(SPIN_MS);
     expect(polls.state().results).toEqual([
       {
         text: "B",
         by: null,
         via: "button",
         gift: null,
-        at: 5000 + WHEEL_SPIN_MS,
+        at: 5000 + SPIN_MS,
       },
     ]);
     expect(polls.state().wheel?.spin).toMatchObject({
       id: first,
-      elapsed: WHEEL_SPIN_MS,
+      elapsed: SPIN_MS,
     });
 
-    vi.advanceTimersByTime(WHEEL_RESULT_MS);
+    vi.advanceTimersByTime(RESULT_MS);
     expect(polls.state().wheel?.spin?.id).not.toBe(first);
     expect(polls.state().wheel).toMatchObject({ spin: { at: 0 }, waiting: 0 });
     vi.advanceTimersByTime(TURN);
@@ -237,7 +240,7 @@ describe("the wheel", () => {
       spin: { via: "gift", gift: 5655, by: { name: "ana name" } },
       waiting: 5,
     });
-    vi.advanceTimersByTime(WHEEL_SPIN_MS);
+    vi.advanceTimersByTime(SPIN_MS);
     expect(polls.state().results).toEqual([
       expect.objectContaining({ via: "gift", gift: 5655 }),
     ]);
@@ -360,5 +363,86 @@ describe("the wheel", () => {
 
     expect(polls.state().wheel).toBeNull();
     expect(polls.state().results).toEqual([]);
+  });
+
+  it("turns and shows its result for the setup's seconds", () => {
+    const { polls } = setup({ spin_seconds: 3, result_seconds: 1 });
+    polls.spinWheel();
+    polls.spinWheel();
+    const first = polls.state().wheel?.spin?.id;
+
+    expect(polls.state().wheel).toMatchObject({
+      spinMs: 3000,
+      resultMs: 1000,
+    });
+    vi.advanceTimersByTime(2999);
+    expect(polls.state().results).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(polls.state().results).toHaveLength(1);
+    vi.advanceTimersByTime(999);
+    expect(polls.state().wheel?.spin?.id).toBe(first);
+    vi.advanceTimersByTime(1);
+    expect(polls.state().wheel?.spin?.id).not.toBe(first);
+  });
+
+  it("takes off each segment it lands on once its result showed, never the last", () => {
+    const { polls } = setup({
+      segments: [{ text: "A" }, { text: "B" }, { text: "C" }],
+      remove: true,
+    });
+    const colors = polls.state().wheel!.segments.map((s) => s.color);
+    const texts = () => polls.state().wheel?.segments.map((s) => s.text);
+    for (let i = 0; i < 4; i++) polls.spinWheel();
+
+    vi.advanceTimersByTime(SPIN_MS);
+    expect(texts()).toEqual(["A", "B", "C"]);
+    vi.advanceTimersByTime(RESULT_MS);
+    expect(texts()).toEqual(["B", "C"]);
+    expect(polls.state().wheel?.segments[0].color).toBe(colors[1]);
+    vi.advanceTimersByTime(TURN * 3);
+
+    expect(texts()).toEqual(["C"]);
+    // Each result keeps the text it landed on
+    expect(polls.state().results.map((r) => r.text)).toEqual([
+      "C",
+      "C",
+      "B",
+      "A",
+    ]);
+
+    polls.hideWheel();
+    polls.showWheel();
+    expect(texts()).toEqual(["A", "B", "C"]);
+  });
+
+  it("keeps every segment without remove", () => {
+    const { polls } = setup();
+    polls.spinWheel();
+
+    vi.advanceTimersByTime(TURN);
+
+    expect(polls.state().wheel?.segments).toHaveLength(2);
+  });
+
+  it("is away from the overlay between spins with only_spinning", () => {
+    const { polls } = setup({ only_spinning: true });
+    expect(polls.state().wheel?.away).toBe(true);
+
+    polls.spinWheel();
+    expect(polls.state().wheel?.away).toBe(false);
+    vi.advanceTimersByTime(TURN - 1);
+    expect(polls.state().wheel?.away).toBe(false);
+    vi.advanceTimersByTime(1);
+
+    expect(polls.state().wheel?.away).toBe(true);
+  });
+
+  it.each([
+    [{ help: " Spin it " }, "Spin it"],
+    [{ help: "Spin it", show_help: false }, ""],
+  ])("gives its help (%o)", (wheel, help) => {
+    const { polls } = setup(wheel);
+
+    expect(polls.state().wheel?.help).toBe(help);
   });
 });
