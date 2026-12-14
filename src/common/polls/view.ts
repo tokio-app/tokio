@@ -1,19 +1,29 @@
 import { listOf, type MessageKey, type Params, translate } from "../i18n";
 import {
+  type GiveawaySetup,
   pollOptionColor,
   type PollSetup,
   type PollsLook,
   type PollsSettings,
+  type WheelSetup,
 } from "../schemas/polls";
 import type { Platform } from "../types/connector";
 import { formatStat } from "../util/format";
 import { PLATFORM_LABELS } from "../util/platforms";
-import type {
-  PollCardView,
-  PollRun,
-  PollsBoardView,
-  PollsLookView,
-  PollsState,
+import {
+  GIVEAWAY_DRAW_MS,
+  type GiveawayCardView,
+  type GiveawayRun,
+  type PollCardView,
+  type PollRun,
+  type PollsBoardView,
+  type PollsCardView,
+  type PollsLookView,
+  type PollsState,
+  WHEEL_RESULT_MS,
+  WHEEL_SPIN_MS,
+  type WheelCardView,
+  type WheelRun,
 } from "../types/polls";
 
 // What the view needs that only its caller has
@@ -194,11 +204,117 @@ export function pollsView(
   language: string,
   deps: PollsViewDeps,
 ): PollsBoardView {
+  const cards: PollsCardView[] = [];
+  if (state.poll) {
+    cards.push(pollCardView(state.poll, language, deps, settings.look));
+  }
+  if (state.giveaway) {
+    cards.push(giveawayCardView(state.giveaway, language, deps));
+  }
+  if (state.wheel) cards.push(wheelCardView(state.wheel, language, deps));
+  return { look: pollsLookView(settings.look), cards };
+}
+
+/**
+ * A giveaway's card. A first cut for the contract: its texts and its draw
+ * come with the giveaway's board.
+ */
+export function giveawayCardView(
+  run: GiveawayRun,
+  _language: string,
+  _deps: PollsViewDeps,
+): GiveawayCardView {
   return {
-    look: pollsLookView(settings.look),
-    cards: state.poll
-      ? [pollCardView(state.poll, language, deps, settings.look)]
-      : [],
+    kind: "giveaway",
+    id: run.id,
+    title: run.prize,
+    chip: run.phase === "open" ? run.keyword : "",
+    help: "",
+    total: String(run.entrants),
+    remaining: run.phase === "open" ? run.remaining : null,
+    phase: run.phase,
+    names: run.names,
+    winners: run.winners,
+    draw: run.draw,
+    drawId: run.drawId,
+    drawn: run.drawn,
+    elapsed: run.elapsed,
+    drawMs: GIVEAWAY_DRAW_MS,
+  };
+}
+
+/**
+ * The wheel's card. A first cut for the contract: its texts, inks and
+ * shares come with the wheel's board.
+ */
+export function wheelCardView(
+  run: WheelRun,
+  _language: string,
+  _deps: PollsViewDeps,
+): WheelCardView {
+  const total = run.segments.reduce((sum, s) => sum + s.chance, 0) || 1;
+  return {
+    kind: "wheel",
+    id: run.id,
+    segments: run.segments.map((segment) => ({
+      text: segment.text,
+      color: segment.color,
+      ink: "#f1f5f9",
+      share: segment.chance / total,
+    })),
+    spin: run.spin && {
+      id: run.spin.id,
+      at: run.spin.at,
+      elapsed: run.spin.elapsed,
+      spinMs: WHEEL_SPIN_MS,
+      resultMs: WHEEL_RESULT_MS,
+    },
+    result: "",
+    by: "",
+    picture: "",
+    help: "",
+    waiting: "",
+  };
+}
+
+/** The giveaway a tab sets up, with sample entrants, for its preview. */
+export function sampleGiveawayRun(
+  setup: GiveawaySetup,
+  _language: string,
+): GiveawayRun {
+  return {
+    id: "sample",
+    prize: setup.prize.trim(),
+    keyword: setup.keyword.trim(),
+    phase: "open",
+    entrants: 128,
+    names: [],
+    winners: [],
+    draw: setup.draw,
+    drawId: null,
+    drawn: [],
+    elapsed: 0,
+    remaining: setup.seconds ? setup.seconds * 1000 : null,
+  };
+}
+
+/** The wheel a tab sets up, for its preview. */
+export function sampleWheelRun(setup: WheelSetup, _language: string): WheelRun {
+  return {
+    id: "sample",
+    segments: setup.segments.map((segment, at) => ({
+      text: segment.text.trim(),
+      chance: segment.chance,
+      color: pollOptionColor(segment.color, at),
+    })),
+    command: setup.command.on ? setup.command.keyword.trim() : null,
+    gifts: setup.tiktok.map((gift) => gift.gift),
+    sends: (["twitch", "youtube", "kick"] as const).filter(
+      (platform) => setup[platform].on,
+    ),
+    reward: setup.reward.trim(),
+    spin: null,
+    waiting: 0,
   };
 }
 
