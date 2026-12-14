@@ -206,10 +206,53 @@ export function pollsView(
     cards.push(pollCardView(state.poll, language, deps, settings.look));
   }
   if (state.giveaway) {
-    cards.push(giveawayCardView(state.giveaway, language, deps));
+    cards.push(giveawayCardView(state.giveaway, language, deps, settings.look));
   }
-  if (state.wheel) cards.push(wheelCardView(state.wheel, language, deps));
+  if (state.wheel && !state.wheel.away) {
+    cards.push(wheelCardView(state.wheel, language, deps, settings.look));
+  }
   return { look: pollsLookView(settings.look), cards };
+}
+
+// How an elimination's knockouts bunch up: a burst, then slower, the last
+// two most of a second apart at 10 s
+const KNOCKOUT_EASE = 2.4;
+// The steps its count of entrants takes down to the ones on screen
+const COUNT_STEPS = 8;
+
+/**
+ * An elimination's timeline, in ms into its draw: the entrants off screen
+ * counted out first, then the ones on screen knocked out, a burst slowing
+ * down, until the winners are left at 80% of the draw.
+ */
+function eliminations(run: GiveawayRun, language: string, totals: boolean) {
+  if (run.draw !== "eliminations" || !run.drawId) return { out: [], left: [] };
+  const T = run.drawMs;
+  const n = run.shown.length;
+  const m = run.out.length;
+  const counting = run.pool > n;
+  const from = counting ? 0.2 * T : 0.06 * T;
+  const to = 0.8 * T;
+  const out = run.out.map((index, k) => ({
+    at: from + (to - from) * ((k + 1) / m) ** KNOCKOUT_EASE,
+    index,
+  }));
+  if (!totals) return { out, left: [] };
+  const left = (count: number) =>
+    translate(language, "polls.overlay.giveaway.left", { count });
+  const texts: GiveawayCardView["left"] = [];
+  if (counting) {
+    for (let i = 0; i <= COUNT_STEPS; i++) {
+      const p = i / COUNT_STEPS;
+      const count = Math.round(run.pool - (run.pool - n) * (1 - (1 - p) ** 2));
+      // A small gap would repeat a count
+      if (texts.at(-1)?.text !== left(count)) {
+        texts.push({ at: p * from, text: left(count) });
+      }
+    }
+  } else texts.push({ at: 0, text: left(n) });
+  out.forEach(({ at }, k) => texts.push({ at, text: left(n - k - 1) }));
+  return { out, left: texts };
 }
 
 /**
@@ -220,12 +263,13 @@ export function giveawayCardView(
   run: GiveawayRun,
   language: string,
   _deps?: PollsViewDeps,
+  look: Shows = SHOW_ALL,
 ): GiveawayCardView {
   const t = (key: MessageKey, params?: Params) =>
     translate(language, key, params);
   const open = run.phase === "open";
   const help = {
-    open: () => t("polls.overlay.giveaway.enter"),
+    open: () => run.help ?? t("polls.overlay.giveaway.enter"),
     closed: () => t("polls.overlay.giveaway.closed"),
     drawing: () =>
       t("polls.overlay.giveaway.drawing", {
@@ -245,12 +289,20 @@ export function giveawayCardView(
   return {
     kind: "giveaway",
     id: run.id,
-    title: run.prize,
+    title: look.show_title ? run.prize : "",
     chip: open ? run.keyword : "",
     help,
-    joins: [],
-    total: t("polls.overlay.giveaway.entered", { count: run.entrants }),
-    remaining: open ? run.remaining : null,
+    joins: open
+      ? run.joins.map(({ entry, name, picture }) => ({
+          key: entry,
+          name,
+          picture,
+        }))
+      : [],
+    total: look.show_total
+      ? t("polls.overlay.giveaway.entered", { count: run.entrants })
+      : "",
+    remaining: open && look.show_time ? run.remaining : null,
     phase: run.phase,
     shown: run.shown.map(({ name, picture }) => ({ name, picture })),
     picks: run.picks,
@@ -260,8 +312,7 @@ export function giveawayCardView(
     drawn: run.drawn,
     elapsed: run.elapsed,
     drawMs: run.drawMs,
-    out: [],
-    left: [],
+    ...eliminations(run, language, look.show_total),
   };
 }
 
@@ -320,6 +371,7 @@ export function wheelCardView(
   run: WheelRun,
   language: string,
   deps: PollsViewDeps,
+  look: Shows = SHOW_ALL,
 ): WheelCardView {
   const total = run.segments.reduce((sum, s) => sum + s.chance, 0) || 1;
   const { spin } = run;
@@ -327,7 +379,7 @@ export function wheelCardView(
   return {
     kind: "wheel",
     id: run.id,
-    title: "",
+    title: look.show_title ? run.title : "",
     segments: run.segments.map((segment) => ({
       text: segment.text,
       color: segment.color,
@@ -347,10 +399,12 @@ export function wheelCardView(
         : "",
     by: spin?.by?.name ?? "",
     picture: giftPicture || (spin?.by?.picture ?? ""),
-    help: wheelHelp(run, language, deps),
-    gifts: deps.platforms.includes("tiktok")
-      ? run.gifts.map((id) => deps.giftPicture(id)).filter(Boolean)
-      : [],
+    help: run.help ?? wheelHelp(run, language, deps),
+    // They follow the instructions, so none go without them
+    gifts:
+      run.help !== "" && deps.platforms.includes("tiktok")
+        ? run.gifts.map((id) => deps.giftPicture(id)).filter(Boolean)
+        : [],
     waiting: run.waiting
       ? translate(language, "polls.overlay.wheel.waiting", {
           count: run.waiting,
@@ -370,8 +424,16 @@ export function sampleGiveawayRun(
     keyword: setup.keyword.trim(),
     phase: "open",
     entrants: 128,
-    help: null,
-    joins: [],
+    help: pollHelp(setup),
+    // So the preview shows what show_joins does
+    joins: setup.show_joins
+      ? ["Sora", "Kai", "Mika"].map((name, at) => ({
+          entry: 128 - at,
+          name,
+          picture: "",
+          platform: "tiktok" as const,
+        }))
+      : [],
     shown: [],
     picks: [],
     out: [],
@@ -407,7 +469,7 @@ export function sampleWheelRun(setup: WheelSetup, language: string): WheelRun {
       (platform) => setup[platform].on,
     ),
     reward: setup.reward.trim(),
-    help: null,
+    help: pollHelp(setup),
     spin: null,
     waiting: 0,
     spinMs: setup.spin_seconds * 1000,

@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PollsSettingsSchema } from "../schemas/polls";
 import type { Platform } from "../types/connector";
-import {
-  GIVEAWAY_DRAW_MS,
-  type GiveawayRun,
-  type PollRun,
-  WHEEL_RESULT_MS,
-  WHEEL_SPIN_MS,
-  type WheelRun,
-} from "../types/polls";
+import type { GiveawayRun, PollRun, WheelRun } from "../types/polls";
 import {
   giveawayCardView,
   inkOn,
@@ -467,15 +460,40 @@ const giveaway = (patch: Partial<GiveawayRun> = {}): GiveawayRun => ({
   keyword: "!join",
   phase: "open",
   entrants: 128,
-  names: ["Sora", "Kai", "Leo"],
+  help: null,
+  joins: [],
+  shown: [],
+  picks: [],
+  out: [],
+  pool: 0,
   winners: [],
   draw: "roll",
   drawId: null,
   drawn: [],
   elapsed: 0,
+  drawMs: 10_000,
   remaining: 30_000,
   ...patch,
 });
+
+// Shown entrants for a draw, the first `winners` of them left in
+const entrants = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({
+    name: `Viewer ${i + 1}`,
+    picture: "",
+    platform: "tiktok" as const,
+  }));
+const elimination = (shown: number, winners: number, pool = shown) =>
+  giveaway({
+    phase: "drawing",
+    draw: "eliminations",
+    drawId: "d1",
+    shown: entrants(shown),
+    picks: Array.from({ length: winners }, (_, i) => i),
+    out: Array.from({ length: shown - winners }, (_, i) => shown - 1 - i),
+    pool,
+    drawn: Array.from({ length: winners }, (_, i) => i),
+  });
 
 describe("giveawayCardView", () => {
   it("says what to type while it's open, and how many entered", () => {
@@ -488,7 +506,10 @@ describe("giveawayCardView", () => {
       help: "to enter",
       total: "128 entered",
       remaining: 30_000,
-      drawMs: GIVEAWAY_DRAW_MS,
+      drawMs: 10_000,
+      joins: [],
+      out: [],
+      left: [],
     });
     expect(giveawayCardView(giveaway({ entrants: 1 }), "es-419").total).toBe(
       "1 participante",
@@ -528,6 +549,123 @@ describe("giveawayCardView", () => {
     expect(giveawayCardView(two, "es-419").help).toBe("Ganan Sora y Kai");
     expect(giveawayCardView(one, "es-419").help).toBe("Gana Sora");
   });
+
+  it("leaves out the prize, the time and the total the look hides", () => {
+    const look = (patch: object) => ({
+      show_title: true,
+      show_time: true,
+      show_total: true,
+      numbers: "percent" as const,
+      ...patch,
+    });
+    const card = (patch: object, run = giveaway()) =>
+      giveawayCardView(run, "en", deps, look(patch));
+
+    expect(card({ show_title: false }).title).toBe("");
+    expect(card({ show_time: false }).remaining).toBeNull();
+    expect(card({ show_total: false }).total).toBe("");
+    expect(card({ show_total: false }, elimination(24, 1, 100)).left).toEqual(
+      [],
+    );
+    // The knockouts still play
+    expect(card({ show_total: false }, elimination(24, 1)).out).toHaveLength(
+      23,
+    );
+  });
+
+  it("takes the streamer's words beside the keyword, the automatic ones, or none", () => {
+    const help = (h: string | null) =>
+      giveawayCardView(giveaway({ help: h }), "en").help;
+
+    expect(help(null)).toBe("to enter");
+    expect(help("")).toBe("");
+    expect(help("for the jersey")).toBe("for the jersey");
+    // Only while it's open
+    expect(
+      giveawayCardView(giveaway({ help: "", phase: "closed" }), "en").help,
+    ).toBe("Entries closed");
+  });
+
+  it("shows the newest entrants while it's open, keyed by their entry", () => {
+    const joins = [
+      { ...sora, entry: 12 },
+      { ...kai, entry: 11 },
+    ];
+
+    expect(giveawayCardView(giveaway({ joins }), "en").joins).toEqual([
+      { key: 12, name: "Sora", picture: "https://pics/sora.png" },
+      { key: 11, name: "Kai", picture: "" },
+    ]);
+    expect(
+      giveawayCardView(giveaway({ joins, phase: "closed" }), "en").joins,
+    ).toEqual([]);
+  });
+
+  it("carries who a draw shows and where its winners are among them", () => {
+    const card = giveawayCardView(
+      giveaway({ shown: [sora, kai], picks: [1], drawId: "d1" }),
+      "en",
+    );
+
+    expect(card.shown).toEqual([
+      { name: "Sora", picture: "https://pics/sora.png" },
+      { name: "Kai", picture: "" },
+    ]);
+    expect(card.picks).toEqual([1]);
+  });
+
+  it("knocks an elimination's entrants out in a burst that slows down", () => {
+    const card = giveawayCardView(elimination(24, 1), "en");
+    const at = card.out.map((knockout) => knockout.at);
+
+    expect(card.out.map((knockout) => knockout.index)).toEqual(
+      elimination(24, 1).out,
+    );
+    for (let k = 1; k < at.length; k++)
+      expect(at[k]).toBeGreaterThan(at[k - 1]);
+    expect(at[0]).toBeGreaterThan(600);
+    expect(at.at(-1)).toBe(8000);
+    // The gaps grow: the last two most of a second apart
+    expect(at[1] - at[0]).toBeLessThan(at[22] - at[21]);
+    expect(at[22] - at[21]).toBeGreaterThan(600);
+    expect(at[22] - at[21]).toBeLessThan(900);
+    // No count to step through: it starts at the ones on screen
+    expect(card.left[0]).toEqual({ at: 0, text: "24 left" });
+    expect(card.left.slice(1).map((left) => left.at)).toEqual(at);
+    expect(card.left.at(-1)!.text).toBe("1 left");
+  });
+
+  it("counts the entrants off screen out first, when there are more", () => {
+    const card = giveawayCardView(elimination(24, 3, 128), "en");
+    const counting = card.left.filter((left) => left.at <= 2000);
+
+    expect(counting[0]).toEqual({ at: 0, text: "128 left" });
+    expect(counting.at(-1)).toEqual({ at: 2000, text: "24 left" });
+    expect(counting.length).toBeGreaterThan(5);
+    expect(card.out[0].at).toBeGreaterThan(2000);
+    expect(card.out.at(-1)!.at).toBe(8000);
+    expect(card.left.at(-1)!.text).toBe("3 left");
+    const counts = card.left.map((left) => Number.parseInt(left.text));
+    for (let k = 1; k < counts.length; k++) {
+      expect(counts[k]).toBeLessThan(counts[k - 1]);
+    }
+    expect(
+      giveawayCardView(elimination(24, 3, 128), "es-419").left.at(-1)!.text,
+    ).toBe("Quedan 3");
+  });
+
+  it("knocks nobody out in the other draws", () => {
+    const roll = giveawayCardView(
+      { ...elimination(24, 1), draw: "roll" },
+      "en",
+    );
+    expect([roll.out, roll.left]).toEqual([[], []]);
+    const before = giveawayCardView(
+      { ...elimination(24, 1), drawId: null },
+      "en",
+    );
+    expect([before.out, before.left]).toEqual([[], []]);
+  });
 });
 
 describe("inkOn", () => {
@@ -543,6 +681,7 @@ describe("inkOn", () => {
 
 const wheel = (patch: Partial<WheelRun> = {}): WheelRun => ({
   id: "w1",
+  title: "Dares",
   segments: [
     { text: "Push-ups", chance: 1, color: "#121212" },
     { text: "Sing", chance: 2, color: "#ffffff" },
@@ -552,8 +691,12 @@ const wheel = (patch: Partial<WheelRun> = {}): WheelRun => ({
   gifts: [],
   sends: [],
   reward: "",
+  help: null,
   spin: null,
   waiting: 0,
+  spinMs: 6000,
+  resultMs: 4000,
+  away: false,
   ...patch,
 });
 
@@ -588,15 +731,15 @@ describe("wheelCardView", () => {
       id: "s1",
       at: 1,
       elapsed: 1000,
-      spinMs: WHEEL_SPIN_MS,
-      resultMs: WHEEL_RESULT_MS,
+      spinMs: 6000,
+      resultMs: 4000,
     });
     expect(turning.result).toBe("");
     expect(turning.by).toBe("Sora");
     expect(turning.picture).toBe("https://pics/sora.png");
     expect(turning.waiting).toBe("3 waiting");
 
-    const landed = { ...spin, elapsed: WHEEL_SPIN_MS };
+    const landed = { ...spin, elapsed: 6000 };
     expect(wheelCardView(wheel({ spin: landed }), "en", deps).result).toBe(
       "Sing",
     );
@@ -652,6 +795,30 @@ describe("wheelCardView", () => {
       wheelCardView(wheel({ gifts: [5655] }), "en", only("twitch")).gifts,
     ).toEqual([]);
   });
+
+  it("takes the streamer's instructions, the gifts after them, or none", () => {
+    const card = (help: string | null) =>
+      wheelCardView(wheel({ gifts: [5655], help }), "en", deps);
+
+    expect(card("Spin for a dare").help).toBe("Spin for a dare");
+    expect(card("Spin for a dare").gifts).toEqual(["https://gifts/5655.png"]);
+    expect([card("").help, card("").gifts]).toEqual(["", []]);
+    expect(card(null).help).toBe("Type !spin or send this gift to spin");
+  });
+
+  it("shows its title unless the look hides titles", () => {
+    expect(wheelCardView(wheel(), "en", deps).title).toBe("Dares");
+    const look = {
+      show_title: false,
+      show_time: true,
+      show_total: false,
+      numbers: "percent" as const,
+    };
+    const hidden = wheelCardView(wheel({ waiting: 2 }), "en", deps, look);
+    expect(hidden.title).toBe("");
+    // What waits isn't a total
+    expect(hidden.waiting).toBe("2 waiting");
+  });
 });
 
 describe("pollsView's giveaway and wheel", () => {
@@ -670,13 +837,39 @@ describe("pollsView's giveaway and wheel", () => {
       "wheel",
     ]);
   });
+
+  it("gives them the look, and leaves the wheel out while it's away", () => {
+    const settings = PollsSettingsSchema.parse({
+      look: { show_title: false, show_total: false },
+    });
+    const view = pollsView(
+      {
+        poll: null,
+        giveaway: giveaway(),
+        wheel: wheel({ away: true }),
+        results: [],
+      },
+      settings,
+      "en",
+      deps,
+    );
+
+    expect(view.cards).toHaveLength(1);
+    expect(view.cards[0]).toMatchObject({ title: "", total: "" });
+  });
 });
 
 describe("sampleGiveawayRun and sampleWheelRun", () => {
   it("preview a giveaway taking entries and the wheel at rest", () => {
     const settings = PollsSettingsSchema.parse({
-      giveaway: { prize: " Jersey ", seconds: 60, draw: "wheel" },
+      giveaway: {
+        prize: " Jersey ",
+        seconds: 60,
+        draw: "wheel",
+        help: " for the jersey ",
+      },
       wheel: {
+        title: " Dares ",
         segments: [{ text: " Sing " }, { text: "", color: "#000000" }],
         command: { on: true },
         tiktok: [{ gift: 5655 }],
@@ -691,9 +884,22 @@ describe("sampleGiveawayRun and sampleWheelRun", () => {
       entrants: 128,
       draw: "wheel",
       remaining: 60_000,
+      help: "for the jersey",
+      drawMs: 10_000,
     });
+    // Sample joins show what show_joins does
+    expect(
+      sampleGiveawayRun(settings.giveaway).joins.map((join) => join.name),
+    ).toEqual(["Sora", "Kai", "Mika"]);
+    expect(
+      sampleGiveawayRun({ ...settings.giveaway, show_joins: false }).joins,
+    ).toEqual([]);
+    expect(
+      sampleGiveawayRun({ ...settings.giveaway, show_help: false }).help,
+    ).toBe("");
     expect(sampleWheelRun(settings.wheel, "en")).toEqual({
       id: "sample",
+      title: "Dares",
       segments: [
         { text: "Sing", chance: 1, color: "#f43f5e" },
         { text: "Segment 2", chance: 1, color: "#000000" },
@@ -702,8 +908,12 @@ describe("sampleGiveawayRun and sampleWheelRun", () => {
       gifts: [5655],
       sends: ["twitch"],
       reward: "",
+      help: null,
       spin: null,
       waiting: 0,
+      spinMs: 6000,
+      resultMs: 4000,
+      away: false,
     });
     expect(
       sampleWheelRun(PollsSettingsSchema.parse({}).wheel, "es-419").segments[3]
