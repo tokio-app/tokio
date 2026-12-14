@@ -26,6 +26,7 @@ const polls = (recipe?: (data: PollsData) => void) => {
 
 const run = (overrides: Partial<WheelRun> = {}): WheelRun => ({
   id: "wheel-1",
+  title: "",
   segments: [
     { text: "Push-ups", chance: 1, color: "#f43f5e" },
     { text: "Sing", chance: 1, color: "#3b82f6" },
@@ -34,8 +35,12 @@ const run = (overrides: Partial<WheelRun> = {}): WheelRun => ({
   gifts: [],
   sends: [],
   reward: "",
+  help: null,
   spin: null,
   waiting: 0,
+  spinMs: 6000,
+  resultMs: 4000,
+  away: false,
   ...overrides,
 });
 
@@ -197,6 +202,86 @@ describe("Polls' Wheel tab", () => {
     await retype(user, hex, "00ff00");
     await wait(1000);
     expect(saved().segments[0].color).toBe("#00ff00");
+  });
+
+  it("saves its title, times, instructions and what it does between spins", async () => {
+    vi.useFakeTimers();
+    const { user } = renderWithProviders(<Polls />, fakeTimers());
+    await polls();
+    await user.click(tab("Wheel"));
+    const setup = section("Setup");
+    const field = (name: string) => within(setup.getByRole("group", { name }));
+
+    await user.type(field("Title").getByRole("textbox"), "Spin for a dare");
+    const spin = field("Spin time").getByRole("spinbutton");
+    expect(spin).toHaveValue(6);
+    await retype(user, spin, "12");
+    // 3 to 30 seconds
+    await retype(user, spin, "31");
+    expect(spin).toHaveAttribute("aria-invalid", "true");
+    await retype(user, spin, "12");
+    const result = field("Result").getByRole("spinbutton");
+    expect(result).toHaveValue(4);
+    await retype(user, result, "0");
+    expect(result).toHaveAttribute("aria-invalid", "true");
+    await retype(user, result, "8");
+
+    // The automatic instructions show until some are typed, none without a
+    // way to spin it
+    const help = field("Instructions").getByRole("textbox");
+    expect(help).toHaveAttribute("placeholder", "");
+    await user.click(
+      spins().getByRole("checkbox", { name: "Spin with a chat command" }),
+    );
+    expect(help).toHaveAttribute("placeholder", "Type !spin to spin");
+    await user.type(help, "Chat decides");
+    await user.click(
+      setup.getByRole("checkbox", { name: "Only on screen while it spins" }),
+    );
+    await user.click(
+      section("Segments").getByRole("checkbox", { name: "Remove each result" }),
+    );
+    await wait(1000);
+
+    expect(saved()).toMatchObject({
+      title: "Spin for a dare",
+      spin_seconds: 12,
+      result_seconds: 8,
+      help: "Chat decides",
+      show_help: true,
+      only_spinning: true,
+      remove: true,
+    });
+
+    // Hidden instructions can't be typed
+    await user.click(field("Instructions").getByRole("checkbox"));
+    expect(help).toBeDisabled();
+    await wait(1000);
+    expect(saved().show_help).toBe(false);
+  });
+
+  it("says when it's hidden between spins, and still previews it", async () => {
+    const { user } = renderWithProviders(<Polls />);
+    await polls((d) => {
+      d.state.wheel = run({ title: "Dare", away: true });
+    });
+    await user.click(tab("Wheel, running"));
+    expect(onPage("On stream")).toHaveLength(1);
+    expect(onPage("Hidden between spins")).toHaveLength(1);
+    // The page's preview keeps it in view
+    expect(document.querySelector(".polls-board .polls-wheel")).not.toBeNull();
+
+    // Something waiting is the news
+    await polls((d) => {
+      d.state.wheel = run({ away: true, waiting: 2 });
+    });
+    expect(screen.queryByText("Hidden between spins")).toBeNull();
+    expect(onPage("2 waiting")).toHaveLength(1);
+
+    await polls((d) => {
+      d.state.wheel = run({ away: false });
+    });
+    expect(screen.queryByText("Hidden between spins")).toBeNull();
   });
 
   it("saves the chat command, shown only while it's on", async () => {

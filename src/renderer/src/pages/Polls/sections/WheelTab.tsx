@@ -1,14 +1,20 @@
+import { sampleWheelRun, wheelCardView } from "@/common/polls/view";
 import {
   POLL_MAX_RATE,
   POLL_MAX_SECONDS,
   pollOptionColor,
   POLLS_KEYWORD_MAX_LENGTH,
   WHEEL_MAX_CHANCE,
+  WHEEL_MAX_RESULT_SECONDS,
   WHEEL_MAX_SEGMENTS,
+  WHEEL_MAX_SPIN_SECONDS,
   WHEEL_MAX_SPINS,
+  WHEEL_MIN_RESULT_SECONDS,
   WHEEL_MIN_SEGMENTS,
+  WHEEL_MIN_SPIN_SECONDS,
   WHEEL_REWARD_MAX_LENGTH,
   WHEEL_SEGMENT_MAX_LENGTH,
+  WHEEL_TITLE_MAX_LENGTH,
   WheelAction,
   WheelSetup,
 } from "@/common/schemas";
@@ -36,10 +42,12 @@ import { TabProps, wheelShown } from "../helper";
 import styles from "../polls.module.css";
 import {
   GiftRows,
+  InstructionsField,
   PlatformTabs,
   RolesField,
   StatusLine,
   useListFocus,
+  WholeSeconds,
 } from "./shared";
 
 /** The wheel: what's on stream and its controls, its segments, its spins. */
@@ -47,6 +55,7 @@ export function WheelTab(props: TabProps) {
   return (
     <>
       <LiveSection {...props} />
+      <SetupSection {...props} />
       <SegmentsSection {...props} />
       <SpinsSection {...props} />
     </>
@@ -77,8 +86,10 @@ function LiveSection(props: TabProps) {
           live={shown}
           status={shown ? t("polls.wheel.shown") : t("polls.wheel.hidden")}
           readout={
-            !!wheel?.waiting &&
-            t("polls.wheel.waiting", { count: wheel.waiting })
+            wheel &&
+            (wheel.waiting
+              ? t("polls.wheel.waiting", { count: wheel.waiting })
+              : wheel.away && t("polls.wheel.away"))
           }
         />
         <div className={styles.row}>
@@ -143,6 +154,95 @@ function LiveSection(props: TabProps) {
           </ol>
         </Field>
       )}
+    </Section>
+  );
+}
+
+function SetupSection({ settings, update }: TabProps) {
+  const t = useT();
+  const language = useLanguage();
+  const platforms = usePlatforms();
+  const { wheel } = settings;
+  const set = scopeUpdater(update, "wheel");
+  // What viewers read while the instructions are left empty, none when the
+  // wheel has no way to spin it
+  const automatic = wheelCardView(
+    sampleWheelRun({ ...wheel, help: "", show_help: true }, language),
+    language,
+    { giftPicture: () => "", platforms },
+  ).help;
+
+  return (
+    <Section
+      title={t("polls.setup.title")}
+      description={t("polls.wheel.setupDescription")}
+    >
+      <Field label={t("polls.wheel.title")}>
+        <Input
+          maxLength={WHEEL_TITLE_MAX_LENGTH}
+          placeholder={t("polls.wheel.titlePlaceholder")}
+          value={wheel.title}
+          onChange={(e) => {
+            const title = e.target.value;
+            set((w) => {
+              w.title = title;
+            });
+          }}
+        />
+      </Field>
+
+      <FormGrid>
+        <Field label={t("polls.wheel.spinTime")}>
+          <WholeSeconds
+            min={WHEEL_MIN_SPIN_SECONDS}
+            max={WHEEL_MAX_SPIN_SECONDS}
+            value={wheel.spin_seconds}
+            onChange={(seconds) =>
+              set((w) => {
+                w.spin_seconds = seconds;
+              })
+            }
+          />
+        </Field>
+        <Field label={t("polls.setup.result")}>
+          <WholeSeconds
+            min={WHEEL_MIN_RESULT_SECONDS}
+            max={WHEEL_MAX_RESULT_SECONDS}
+            value={wheel.result_seconds}
+            onChange={(seconds) =>
+              set((w) => {
+                w.result_seconds = seconds;
+              })
+            }
+          />
+        </Field>
+      </FormGrid>
+
+      <InstructionsField
+        help={wheel.help}
+        shown={wheel.show_help}
+        placeholder={automatic}
+        onHelp={(help) =>
+          set((w) => {
+            w.help = help;
+          })
+        }
+        onShown={(shown) =>
+          set((w) => {
+            w.show_help = shown;
+          })
+        }
+      />
+      <Check
+        label={t("polls.wheel.onlySpinning")}
+        checked={wheel.only_spinning}
+        onChange={(e) => {
+          const only = e.target.checked;
+          set((w) => {
+            w.only_spinning = only;
+          });
+        }}
+      />
     </Section>
   );
 }
@@ -242,6 +342,16 @@ function SegmentsSection({ settings, update }: TabProps) {
       >
         <FiPlus size={16} /> {t("polls.wheel.addSegment")}
       </Btn>
+      <Check
+        label={t("polls.wheel.remove")}
+        checked={settings.wheel.remove}
+        onChange={(e) => {
+          const remove = e.target.checked;
+          set((w) => {
+            w.remove = remove;
+          });
+        }}
+      />
     </Section>
   );
 }

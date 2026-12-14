@@ -51,7 +51,10 @@ export function BoardPreview({
           : null,
       wheel:
         card === "wheel"
-          ? (state.wheel ?? sampleWheelRun(settings.wheel, language))
+          ? // Shown between spins, or the preview would sit empty
+            state.wheel
+            ? { ...state.wheel, away: false }
+            : sampleWheelRun(settings.wheel, language)
           : null,
       results: [],
     };
