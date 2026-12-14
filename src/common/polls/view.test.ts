@@ -29,10 +29,11 @@ const run = (patch: Partial<PollRun> = {}): PollRun => ({
   tiktok: "coins",
   tiktokGifts: [],
   options: [
-    { text: "Minecraft", gifts: [5655], count: 6 },
-    { text: "Roblox", gifts: [5827, 6369], count: 3 },
-    { text: "Fortnite", gifts: [], count: 1 },
+    { text: "Minecraft", gifts: [5655], color: null, count: 6 },
+    { text: "Roblox", gifts: [5827, 6369], color: null, count: 3 },
+    { text: "Fortnite", gifts: [], color: null, count: 1 },
   ],
+  sort: false,
   remaining: 42_000,
   ended: false,
   ...patch,
@@ -155,6 +156,74 @@ describe("pollCardView", () => {
     expect(pollCardView(chosen, "en", only("kick")).gifts).toEqual([]);
   });
 
+  it("shows each option's votes, its share or both, as the look says", () => {
+    const shown = (numbers: "percent" | "votes" | "both") =>
+      pollCardView(run(), "en", deps, {
+        show_title: true,
+        show_time: true,
+        show_total: true,
+        numbers,
+      }).rows.map((row) => [row.votes, row.share]);
+
+    expect(shown("percent")[0]).toEqual(["", "60%"]);
+    expect(shown("votes")[0]).toEqual(["6", ""]);
+    expect(shown("both")).toEqual([
+      ["6", "60%"],
+      ["3", "30%"],
+      ["1", "10%"],
+    ]);
+    // Many votes read short, fractions whole
+    const many = run({
+      options: [
+        { text: "A", gifts: [], color: null, count: 12_345 },
+        { text: "B", gifts: [], color: null, count: 2.6 },
+      ],
+    });
+    expect(
+      pollCardView(many, "en", deps, {
+        show_title: true,
+        show_time: true,
+        show_total: true,
+        numbers: "votes",
+      }).rows.map((row) => row.votes),
+    ).toEqual(["12.3K", "3"]);
+  });
+
+  it("leaves out the question, the time and the total the look hides", () => {
+    const card = pollCardView(run(), "en", deps, {
+      show_title: false,
+      show_time: false,
+      show_total: false,
+      numbers: "percent",
+    });
+
+    expect(card).toMatchObject({ title: "", remaining: null, total: "" });
+  });
+
+  it("puts the leader first while the options move by their votes", () => {
+    const tie = run({
+      sort: true,
+      options: [
+        { text: "A", gifts: [], color: null, count: 1 },
+        { text: "B", gifts: [], color: "#3b82f6", count: 5 },
+        { text: "C", gifts: [], color: null, count: 5 },
+      ],
+    });
+
+    const rows = pollCardView(tie, "en", deps).rows;
+    // A tie keeps the options' order, and each row its number and color
+    expect(rows.map((row) => [row.key, row.chip, row.color])).toEqual([
+      [1, "2", "#3b82f6"],
+      [2, "3", null],
+      [0, "1", null],
+    ]);
+    expect(
+      pollCardView({ ...tie, sort: false }, "en", deps).rows.map(
+        (row) => row.key,
+      ),
+    ).toEqual([0, 1, 2]);
+  });
+
   it("takes the streamer's instructions, or none, while it runs", () => {
     const chosen = run({
       ...modes({ tiktok: "both" }),
@@ -183,8 +252,8 @@ describe("pollCardView", () => {
     const card = pollCardView(
       run({
         options: [
-          { text: "A", gifts: [], count: 1.5 },
-          { text: "B", gifts: [], count: 2.25 },
+          { text: "A", gifts: [], color: null, count: 1.5 },
+          { text: "B", gifts: [], color: null, count: 2.25 },
         ],
       }),
       "en",
@@ -207,8 +276,8 @@ describe("pollCardView", () => {
     const tied = run({
       ended: true,
       options: [
-        { text: "A", gifts: [], count: 2 },
-        { text: "B", gifts: [], count: 2 },
+        { text: "A", gifts: [], color: null, count: 2 },
+        { text: "B", gifts: [], color: null, count: 2 },
       ],
     });
     const card = pollCardView(tied, "en", deps);
@@ -217,8 +286,8 @@ describe("pollCardView", () => {
     const none = run({
       ended: true,
       options: [
-        { text: "A", gifts: [], count: 0 },
-        { text: "B", gifts: [], count: 0 },
+        { text: "A", gifts: [], color: null, count: 0 },
+        { text: "B", gifts: [], color: null, count: 0 },
       ],
     });
     expect(pollCardView(none, "en", deps)).toMatchObject({
@@ -265,15 +334,36 @@ describe("pollsView", () => {
 });
 
 describe("pollsLookView", () => {
-  it("makes the quieter colors from the text's, with no color-mix", () => {
+  it("makes the muted color from the text's, with no color-mix", () => {
     const look = pollsLookView(
       PollsSettingsSchema.parse({ look: { text_color: "#ffffffcc" } }).look,
     );
 
     expect(look.muted).toBe("#ffffff9e");
-    expect(look.fill).toBe("#ffffff3d");
-    expect(look.track).toBe("#ffffff1a");
+    // The bars' colors are their own
+    expect(look.fill).toBe("#f1f5f93d");
+    expect(look.track).toBe("#f1f5f91a");
     expect(look.size).toBe(1);
+  });
+
+  it("turns the shape's settings into the factors the stylesheet takes", () => {
+    const look = pollsLookView(
+      PollsSettingsSchema.parse({
+        look: { corners: 0, border: 4, bar_size: 200, spacing: "roomy" },
+      }).look,
+    );
+
+    expect(look).toMatchObject({
+      radius: 0,
+      borderWidth: 0.1,
+      bar: 2,
+      spacing: "roomy",
+    });
+    expect(pollsLookView(PollsSettingsSchema.parse({}).look)).toMatchObject({
+      radius: 1,
+      borderWidth: 0,
+      bar: 1,
+    });
   });
 });
 
@@ -286,6 +376,28 @@ describe("pollHelp", () => {
 });
 
 describe("samplePollRun", () => {
+  it("colors the options by place while each has its own", () => {
+    const setup = PollsSettingsSchema.parse({
+      poll: {
+        option_colors: true,
+        sort: true,
+        options: [
+          { text: "A" },
+          { text: "B", color: "#000000" },
+          { text: "C" },
+        ],
+      },
+    }).poll;
+
+    const sample = samplePollRun(setup, "en");
+    expect(sample.options.map((option) => option.color)).toEqual([
+      "#f43f5e",
+      "#000000",
+      "#f59e0b",
+    ]);
+    expect(sample.sort).toBe(true);
+  });
+
   it("previews the setup with sample votes and names blank options", () => {
     const setup = PollsSettingsSchema.parse({
       poll: {
@@ -308,9 +420,10 @@ describe("samplePollRun", () => {
       tiktok: "chosen",
       tiktokGifts: [6369],
       options: [
-        { text: "Yes", gifts: [5655], count: 62 },
-        { text: "Option 2", gifts: [], count: 23 },
+        { text: "Yes", gifts: [5655], color: null, count: 62 },
+        { text: "Option 2", gifts: [], color: null, count: 23 },
       ],
+      sort: false,
       remaining: 30_000,
       ended: false,
     });

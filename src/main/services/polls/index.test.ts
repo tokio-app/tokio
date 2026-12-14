@@ -10,7 +10,7 @@ import type {
 } from "@/common/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { z } from "zod";
-import { POLL_RESULT_MS, PollsService } from ".";
+import { PollsService } from ".";
 
 type PollInput = NonNullable<z.input<typeof PollsSettingsSchema>["poll"]>;
 
@@ -123,9 +123,10 @@ describe("PollsService", () => {
         tiktok: "coins",
         tiktokGifts: [],
         options: [
-          { text: "Minecraft", gifts: [], count: 0 },
-          { text: "Roblox", gifts: [], count: 0 },
+          { text: "Minecraft", gifts: [], color: null, count: 0 },
+          { text: "Roblox", gifts: [], color: null, count: 0 },
         ],
+        sort: false,
         remaining: null,
         ended: false,
       },
@@ -503,7 +504,7 @@ describe("PollsService", () => {
 
     polls.endPoll();
     // Its time limit doesn't fire again
-    vi.advanceTimersByTime(POLL_RESULT_MS - 1);
+    vi.advanceTimersByTime(20_000 - 1);
     expect(polls.state().poll).toMatchObject({ ended: true });
     expect(counts(polls)).toEqual([0, 1]);
 
@@ -511,6 +512,49 @@ describe("PollsService", () => {
     vi.advanceTimersByTime(1);
     expect(polls.state()).toEqual({ poll: null });
     expect(changes).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the result the seconds it's set up with, or until it's hidden", () => {
+    const { polls } = setup({ result_seconds: 5 });
+    polls.startPoll(ALL);
+    polls.endPoll();
+    vi.advanceTimersByTime(4_999);
+    expect(polls.state().poll).toMatchObject({ ended: true });
+    vi.advanceTimersByTime(1);
+    expect(polls.state()).toEqual({ poll: null });
+
+    const kept = setup({ result_seconds: 0 });
+    kept.polls.startPoll(ALL);
+    kept.polls.endPoll();
+    vi.advanceTimersByTime(600_000);
+    expect(kept.polls.state().poll).toMatchObject({ ended: true });
+    kept.polls.cancelPoll();
+    expect(kept.polls.state()).toEqual({ poll: null });
+  });
+
+  it("colors the options by place, before the blank ones leave", () => {
+    const options = [
+      { text: "A" },
+      { text: " " },
+      { text: "C", color: "#000000" },
+      { text: "D" },
+    ];
+    const colored = setup({ option_colors: true, sort: true, options });
+    colored.polls.startPoll(ALL);
+    const plain = setup({ options });
+    plain.polls.startPoll(ALL);
+
+    expect(colored.polls.state().poll).toMatchObject({ sort: true });
+    expect(colored.polls.state().poll?.options.map((o) => o.color)).toEqual([
+      "#f43f5e",
+      "#000000",
+      "#22c55e",
+    ]);
+    expect(plain.polls.state().poll?.options.map((o) => o.color)).toEqual([
+      null,
+      null,
+      null,
+    ]);
   });
 
   it("cancels at once", () => {

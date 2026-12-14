@@ -4,6 +4,7 @@ import {
   POLL_HELP_MAX_LENGTH,
   POLL_MAX_OPTIONS,
   POLL_MAX_RATE,
+  POLL_MAX_RESULT_SECONDS,
   POLL_MAX_SECONDS,
   POLL_MIN_OPTIONS,
   POLL_OPTION_MAX_LENGTH,
@@ -11,6 +12,7 @@ import {
   PollAction,
   PollGiftVotes,
   PollMode,
+  pollOptionColor,
   PollSetup,
 } from "@/common/schemas";
 import { APP_EVENTS, CustomGift, Platform, PLATFORMS } from "@/common/types";
@@ -18,6 +20,7 @@ import { PLATFORM_LABELS } from "@/common/util";
 import {
   Btn,
   Check,
+  Color,
   Field,
   GiftMultiSelect,
   Input,
@@ -518,6 +521,8 @@ function SetupSection({ settings, update, gifts }: TabProps) {
   ).help;
   // The time to go back to when "Until I end it" is unchecked
   const [lastSeconds, setLastSeconds] = useState(poll.seconds || 60);
+  // The same for "Until I hide it"
+  const [lastResult, setLastResult] = useState(poll.result_seconds || 20);
   const list = useRef<HTMLOListElement>(null);
   const add = useRef<HTMLButtonElement>(null);
   const full = poll.options.length >= POLL_MAX_OPTIONS;
@@ -526,7 +531,7 @@ function SetupSection({ settings, update, gifts }: TabProps) {
   const addOption = () => {
     flushSync(() =>
       set((p) => {
-        p.options.push({ text: "", gifts: [] });
+        p.options.push({ text: "", gifts: [], color: null });
       }),
     );
     // Add stays focused, unless the list is full: then the new option
@@ -598,6 +603,19 @@ function SetupSection({ settings, update, gifts }: TabProps) {
                     });
                   }}
                 />
+                {poll.option_colors && (
+                  <span className={styles.option_color}>
+                    <Color
+                      label={t("polls.setup.optionColor", { number })}
+                      value={pollOptionColor(option.color, at)}
+                      onChange={(color) =>
+                        set((p) => {
+                          p.options[at].color = color;
+                        })
+                      }
+                    />
+                  </span>
+                )}
                 <Btn
                   variant="icon"
                   data-remove
@@ -620,6 +638,28 @@ function SetupSection({ settings, update, gifts }: TabProps) {
         >
           <FiPlus size={16} /> {t("polls.setup.addOption")}
         </Btn>
+        <div className={styles.row}>
+          <Check
+            label={t("polls.setup.optionColors")}
+            checked={poll.option_colors}
+            onChange={(e) => {
+              const colors = e.target.checked;
+              set((p) => {
+                p.option_colors = colors;
+              });
+            }}
+          />
+          <Check
+            label={t("polls.setup.sort")}
+            checked={poll.sort}
+            onChange={(e) => {
+              const sort = e.target.checked;
+              set((p) => {
+                p.sort = sort;
+              });
+            }}
+          />
+        </div>
       </Field>
 
       <Field label={t("polls.setup.time")}>
@@ -646,6 +686,36 @@ function SetupSection({ settings, update, gifts }: TabProps) {
               const seconds = e.target.checked ? 0 : lastSeconds;
               set((p) => {
                 p.seconds = seconds;
+              });
+            }}
+          />
+        </div>
+      </Field>
+
+      <Field label={t("polls.setup.result")}>
+        <div className={styles.row}>
+          <NumberInput
+            className={styles.seconds}
+            integer
+            min={1}
+            max={POLL_MAX_RESULT_SECONDS}
+            disabled={poll.result_seconds === 0}
+            value={poll.result_seconds || lastResult}
+            onChange={(seconds) => {
+              setLastResult(seconds);
+              set((p) => {
+                p.result_seconds = seconds;
+              });
+            }}
+          />
+          <span className={styles.unit}>{t("polls.setup.seconds")}</span>
+          <Check
+            label={t("polls.setup.untilHidden")}
+            checked={poll.result_seconds === 0}
+            onChange={(e) => {
+              const seconds = e.target.checked ? 0 : lastResult;
+              set((p) => {
+                p.result_seconds = seconds;
               });
             }}
           />

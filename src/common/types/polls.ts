@@ -2,6 +2,7 @@ import type {
   PollMode,
   PollsAnchor,
   PollsSettings,
+  PollsSpacing,
   PollTikTok,
 } from "../schemas/polls";
 import type { Platform } from "./connector";
@@ -22,10 +23,18 @@ export interface PollRun {
   // The gifts that count then while it's on "chosen", else none
   tiktokGifts: number[];
   // Each option's text, the TikTok gifts that vote for it while TikTok is on
-  // "gifts", and its votes: one per viewer who typed its number (their last
-  // counts) where typing counts, plus what viewers sent for it at the rates
-  // and votes the setup gives, so a count may be a fraction
-  options: { text: string; gifts: number[]; count: number }[];
+  // "gifts", its color while options have theirs (else null), and its
+  // votes: one per viewer who typed its number (their last counts) where
+  // typing counts, plus what viewers sent for it at the rates and votes the
+  // setup gives, so a count may be a fraction
+  options: {
+    text: string;
+    gifts: number[];
+    color: string | null;
+    count: number;
+  }[];
+  // The options move by their votes, the leader first
+  sort: boolean;
   // The streamer's instructions while it runs: null for the automatic ones,
   // "" for none
   help: string | null;
@@ -62,18 +71,33 @@ export interface PollsLookView {
   // A bar's empty part, and the bars not in the lead
   track: string;
   fill: string;
+  border: string;
+  // Of the card's border, in em, 0 for none
+  borderWidth: number;
+  // Factors of the corners' roundness and the bars' height, 1 as they come
+  radius: number;
+  bar: number;
+  spacing: PollsSpacing;
 }
 
 // One option's row on a poll's card
 export interface PollRowView {
+  // Its option's place, which keeps its row when the leader moves to the top
+  key: number;
   // What to type for it ("1")
   chip: string;
   // The pictures of its gifts while TikTok is on "gifts", without the ones
   // the gift list misses
   gifts: string[];
   label: string;
-  // Its share of the votes, 0 to 100, whole
+  // Its share of the votes, 0 to 100, whole, which its bar shows
   percent: number;
+  // What its numbers say: its share ("62%") and its votes ("33"), "" for
+  // the one the look leaves out
+  share: string;
+  votes: string;
+  // Its own color while options have theirs, else null for the accent
+  color: string | null;
   // In the lead, or among the winners once it ended. None before a vote.
   lead: boolean;
 }
@@ -82,7 +106,7 @@ export interface PollCardView {
   kind: "poll";
   // The run's id: a new one is a new poll
   id: string;
-  // The question, "" for none
+  // The question, "" for none or while the look hides it
   title: string;
   rows: PollRowView[];
   // How to vote while it runs, "" for none; who won once it ended
@@ -92,7 +116,7 @@ export interface PollCardView {
   // The pictures of the chosen gifts, after the help line while it runs,
   // without the ones the gift list misses
   gifts: string[];
-  // "184 votes"
+  // "184 votes", "" while the look hides it
   total: string;
   remaining: number | null;
   ended: boolean;

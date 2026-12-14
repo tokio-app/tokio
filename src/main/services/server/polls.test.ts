@@ -17,6 +17,11 @@ const VIEW: PollsBoardView = {
     accent: "#f43f5e",
     track: "#f1f5f91a",
     fill: "#f1f5f93d",
+    border: "#f43f5e",
+    borderWidth: 0,
+    radius: 1,
+    bar: 1,
+    spacing: "normal",
   },
   cards: [
     {
@@ -25,17 +30,25 @@ const VIEW: PollsBoardView = {
       title: "Which game next?",
       rows: [
         {
+          key: 0,
           chip: "1",
           gifts: [],
           label: "Minecraft",
           percent: 75,
+          share: "75%",
+          votes: "",
+          color: null,
           lead: true,
         },
         {
+          key: 1,
           chip: "2",
           gifts: [],
           label: "Roblox",
           percent: 25,
+          share: "25%",
+          votes: "",
+          color: null,
           lead: false,
         },
       ],

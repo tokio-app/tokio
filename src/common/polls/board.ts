@@ -51,6 +51,7 @@ interface Row {
   label: HTMLElement;
   // Its gifts after the label, while TikTok is on "gifts" and others type
   turn: Turn;
+  votes: HTMLElement;
   percent: HTMLElement;
   fill: HTMLElement;
 }
@@ -62,7 +63,8 @@ interface Card {
   title: HTMLElement;
   time: HTMLElement;
   list: HTMLOListElement;
-  rows: Row[];
+  // By option, so a row keeps its node when the leader moves up
+  rows: Map<number, Row>;
   helpLine: HTMLElement;
   help: HTMLElement;
   // The chosen gifts, after the help line's words
@@ -104,8 +106,8 @@ function drawTurn(turn: Turn, pictures: string[], at: number) {
   showTurn(turn, at);
 }
 
-function createRow(list: HTMLOListElement): Row {
-  const el = node("li", "row", list);
+function createRow(): Row {
+  const el = node("li", "row");
   const chip = node("span", "chip", el);
   const chipText = node("span", "chip-text", chip);
   const chipTurn = createTurn(chip);
@@ -113,19 +115,33 @@ function createRow(list: HTMLOListElement): Row {
   const name = node("span", "name", el);
   const label = node("span", "label", name);
   const turn = createTurn(name);
-  const percent = node("span", "percent", el);
+  const numbers = node("span", "numbers", el);
+  const votes = node("span", "votes", numbers);
+  const percent = node("span", "percent", numbers);
   const bar = node("span", "bar", el);
   const fill = node("span", "fill", bar);
-  return { el, chip, chipText, chipTurn, label, turn, percent, fill };
+  return { el, chip, chipText, chipTurn, label, turn, votes, percent, fill };
 }
 
 function drawRows(card: Card, view: PollCardView, turnAt: number) {
-  while (card.rows.length > view.rows.length) card.rows.pop()!.el.remove();
-  while (card.rows.length < view.rows.length) {
-    card.rows.push(createRow(card.list));
+  const keys = new Set(view.rows.map((row) => row.key));
+  for (const [key, row] of card.rows) {
+    if (keys.has(key)) continue;
+    row.el.remove();
+    card.rows.delete(key);
   }
+  // Where each row was, so a row that moves slides from there
+  const was = new Map(
+    [...card.rows].map(([key, row]) => [key, row.el.offsetTop]),
+  );
   view.rows.forEach((rowView, at) => {
-    const row = card.rows[at];
+    let row = card.rows.get(rowView.key);
+    if (!row) {
+      row = createRow();
+      card.rows.set(rowView.key, row);
+    }
+    const there = card.list.children[at];
+    if (there !== row.el) card.list.insertBefore(row.el, there ?? null);
     // An option without gifts keeps its number
     const inChip = view.giftChips && rowView.gifts.length > 0;
     setText(row.chipText, rowView.chip);
@@ -133,11 +149,32 @@ function drawRows(card: Card, view: PollCardView, turnAt: number) {
     drawTurn(row.chipTurn, inChip ? rowView.gifts : [], turnAt);
     setText(row.label, rowView.label);
     drawTurn(row.turn, inChip ? [] : rowView.gifts, turnAt);
-    setText(row.percent, `${rowView.percent}%`);
+    setText(row.votes, rowView.votes);
+    row.votes.hidden = !rowView.votes;
+    // Quieter beside its share
+    row.votes.classList.toggle("polls-quiet", !!rowView.share);
+    setText(row.percent, rowView.share);
+    row.percent.hidden = !rowView.share;
     // A new row has no style to ease from, so it's drawn at once
     row.fill.style.transform = `scaleX(${rowView.percent / 100})`;
     row.el.classList.toggle("polls-lead", rowView.lead);
+    row.el.classList.toggle("polls-colored", rowView.color !== null);
+    if (rowView.color)
+      row.el.style.setProperty("--polls-option", rowView.color);
+    else row.el.style.removeProperty("--polls-option");
   });
+  // Each row that moved starts where it was and eases into its place
+  for (const [key, top] of was) {
+    const el = card.rows.get(key)!.el;
+    const by = top - el.offsetTop;
+    if (!by) continue;
+    el.style.transition = "none";
+    el.style.transform = `translateY(${by}px)`;
+    // Laid out there before the transition takes it home
+    void el.offsetTop;
+    el.style.transition = "";
+    el.style.transform = "";
+  }
 }
 
 function createCard(kind: PollsCardView["kind"]): Card {
@@ -159,7 +196,7 @@ function createCard(kind: PollsCardView["kind"]): Card {
     title,
     time,
     list,
-    rows: [],
+    rows: new Map(),
     helpLine,
     help,
     helpTurn,
@@ -189,7 +226,7 @@ export function createPollsBoard(
   const turns = () =>
     [...cards.values()].flatMap((card) => [
       card.helpTurn,
-      ...card.rows.flatMap((row) => [row.chipTurn, row.turn]),
+      ...[...card.rows.values()].flatMap((row) => [row.chipTurn, row.turn]),
     ]);
   const turn = () => {
     turnAt++;
@@ -227,6 +264,7 @@ export function createPollsBoard(
     drawTurn(card.helpTurn, view.gifts, turnAt);
     card.helpLine.hidden = !view.help && view.gifts.length === 0;
     setText(card.total, view.total);
+    card.total.hidden = !view.total;
     card.el.classList.toggle("polls-ended", view.ended);
     // Once it ended with a winner, or a tie, the other rows dim
     card.el.classList.toggle(
@@ -256,6 +294,12 @@ export function createPollsBoard(
       root.style.setProperty("--polls-accent", look.accent);
       root.style.setProperty("--polls-track", look.track);
       root.style.setProperty("--polls-fill", look.fill);
+      root.style.setProperty("--polls-border", look.border);
+      root.style.setProperty("--polls-border-width", `${look.borderWidth}em`);
+      root.style.setProperty("--polls-radius", String(look.radius));
+      root.style.setProperty("--polls-bar", String(look.bar));
+      root.classList.toggle("polls-compact", look.spacing === "compact");
+      root.classList.toggle("polls-roomy", look.spacing === "roomy");
       // One property, so a font's name can't inject anything
       const font = look.font.trim();
       root.style.fontFamily = font

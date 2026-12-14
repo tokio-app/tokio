@@ -107,6 +107,12 @@
   min-width: 0;
 }
 
+/* The swatch alone, as wide as a control is tall */
+.option_color {
+  display: flex;
+  flex-shrink: 0;
+}
+
 .add {
   align-self: flex-start;
 }
@@ -239,6 +245,18 @@
 }
 
 /* LOOK */
+
+/* The preview stays in view above the settings, on the page's Ink so they
+   pass under it. It sticks past Layout's .content padding (--space-8, which
+   it follows), or the settings would show in that band above it. */
+.look_preview {
+  position: sticky;
+  top: calc(-1 * var(--space-8));
+  z-index: 2;
+  margin-top: calc(-1 * var(--space-8));
+  padding: var(--space-8) 0 var(--space-6);
+  background: var(--background-primary);
+}
 
 .colors {
   display: grid;

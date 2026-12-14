@@ -91,8 +91,8 @@ describe("ProfileSchema", () => {
     expect(polls.poll).toEqual({
       ...defaultProfile.polls.poll,
       options: [
-        { text: "A", gifts: [] },
-        { text: "B", gifts: [] },
+        { text: "A", gifts: [], color: null },
+        { text: "B", gifts: [], color: null },
       ],
     });
     delete saved.polls;

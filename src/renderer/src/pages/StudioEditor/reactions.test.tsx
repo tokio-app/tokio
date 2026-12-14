@@ -1162,8 +1162,8 @@ describe("StudioEditor", () => {
       profileReply((p) => {
         p.polls.poll.question = "Which game next?";
         p.polls.poll.options = [
-          { text: "Minecraft", gifts: [] },
-          { text: "", gifts: [] },
+          { text: "Minecraft", gifts: [], color: null },
+          { text: "", gifts: [], color: null },
         ];
         p.polls.look.anchor = "bottom";
       }),

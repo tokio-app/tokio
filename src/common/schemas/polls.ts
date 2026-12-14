@@ -3,6 +3,25 @@ import { ColorSchema, FONT_MAX_LENGTH } from "./timer";
 
 // Where the overlay's stack of cards grows from
 const POLLS_ANCHORS = ["top", "bottom"] as const;
+// How close the rows sit, and the card's edges
+const POLLS_SPACINGS = ["compact", "normal", "roomy"] as const;
+// What each option shows on the right of its row
+const POLLS_NUMBERS = ["percent", "votes", "both"] as const;
+
+// The options' colors by place while each has its own (the user's call:
+// team battles, red against blue), Rose first
+const POLL_COLORS = [
+  "#f43f5e",
+  "#3b82f6",
+  "#f59e0b",
+  "#22c55e",
+  "#a855f7",
+  "#06b6d4",
+] as const;
+
+/** An option's color: its own, else its place's. */
+export const pollOptionColor = (color: string | null, at: number) =>
+  color ?? POLL_COLORS[at % POLL_COLORS.length];
 
 // How a platform's viewers vote, set per platform (the user's call): typing
 // an option's number, one vote each; that, with what they send adding votes
@@ -28,6 +47,8 @@ export const POLL_OPTION_MAX_LENGTH = 40;
 export const POLL_HELP_MAX_LENGTH = 100;
 // The longest a poll runs on its own: an hour
 export const POLL_MAX_SECONDS = 3600;
+// The longest its result stays on its own: 5 minutes
+export const POLL_MAX_RESULT_SECONDS = 300;
 
 // How the overlay shows every card, the colors hex as Color gives them
 const PollsLookSchema = z.object({
@@ -40,6 +61,23 @@ const PollsLookSchema = z.object({
   text_color: ColorSchema.default("#f1f5f9"),
   // What's happening now: the lead, the winner, the last seconds
   accent_color: ColorSchema.default("#f43f5e"),
+  // The bars not in the lead, and every bar's empty part: the text's
+  // Paper at 24% and 10%
+  bar_color: ColorSchema.default("#f1f5f93d"),
+  track_color: ColorSchema.default("#f1f5f91a"),
+  border_color: ColorSchema.default("#f43f5e"),
+  // 0 square, 50 as it comes, 100 twice as round
+  corners: z.number().int().min(0).max(100).default(50),
+  // The border's width in fortieths of the text's size, none at 0
+  border: z.number().int().min(0).max(10).default(0),
+  // Percent of the bars' height
+  bar_size: z.number().int().min(50).max(300).default(100),
+  spacing: z.enum(POLLS_SPACINGS).default("normal"),
+  // The question, the time left and the total
+  show_title: z.boolean().default(true),
+  show_time: z.boolean().default(true),
+  show_total: z.boolean().default(true),
+  numbers: z.enum(POLLS_NUMBERS).default("percent"),
 });
 
 // A gift and the votes each of it adds (the user's call: each starts at 1)
@@ -53,6 +91,8 @@ const PollOptionSchema = z.object({
   text: z.string().max(POLL_OPTION_MAX_LENGTH).default(""),
   // The TikTok gifts that vote for it while TikTok is on "gifts"
   gifts: z.array(GiftVotesSchema).default([]),
+  // Its own color while options have theirs, null for its place's
+  color: ColorSchema.nullable().default(null),
 });
 
 // Every `every` sent are worth `votes` (the user's call: "100 Bits will be
@@ -99,6 +139,16 @@ const PollSetupSchema = z.object({
   // streamer's own, the automatic ones while empty, none with show_help off
   help: z.string().max(POLL_HELP_MAX_LENGTH).default(""),
   show_help: z.boolean().default(true),
+  option_colors: z.boolean().default(false),
+  // The options move by their votes, the leader first; their numbers stay
+  sort: z.boolean().default(false),
+  // Seconds the result stays once it ended, 0 until it's hidden
+  result_seconds: z
+    .number()
+    .int()
+    .min(0)
+    .max(POLL_MAX_RESULT_SECONDS)
+    .default(20),
   // How each platform's viewers vote
   tiktok: PollTikTokSchema.prefault({}),
   twitch: typed(1, 1),
@@ -114,6 +164,8 @@ export const PollsSettingsSchema = z.object({
 });
 
 export type PollsAnchor = (typeof POLLS_ANCHORS)[number];
+export type PollsSpacing = (typeof POLLS_SPACINGS)[number];
+export type PollsNumbers = (typeof POLLS_NUMBERS)[number];
 export type PollMode = (typeof POLL_MODES)[number];
 export type PollTikTok = (typeof POLL_TIKTOK)[number];
 export type PollGiftVotes = z.infer<typeof GiftVotesSchema>;

@@ -1,6 +1,12 @@
 import { listOf, type MessageKey, type Params, translate } from "../i18n";
-import type { PollSetup, PollsLook, PollsSettings } from "../schemas/polls";
+import {
+  pollOptionColor,
+  type PollSetup,
+  type PollsLook,
+  type PollsSettings,
+} from "../schemas/polls";
 import type { Platform } from "../types/connector";
+import { formatStat } from "../util/format";
 import { PLATFORM_LABELS } from "../util/platforms";
 import type {
   PollCardView,
@@ -56,11 +62,27 @@ export function pollsLookView(look: PollsLook): PollsLookView {
     text: look.text_color,
     muted: shade(look.text_color, 0.62),
     accent: look.accent_color,
-    // A tenth of the text's color: black vanished on dark cards
-    track: shade(look.text_color, 0.1),
-    fill: shade(look.text_color, 0.24),
+    track: look.track_color,
+    fill: look.bar_color,
+    border: look.border_color,
+    borderWidth: look.border / 40,
+    radius: look.corners / 50,
+    bar: look.bar_size / 100,
+    spacing: look.spacing,
   };
 }
+
+// What the look shows on a card, all of it unless it says otherwise
+type Shows = Pick<
+  PollsLook,
+  "show_title" | "show_time" | "show_total" | "numbers"
+>;
+const SHOW_ALL: Shows = {
+  show_title: true,
+  show_time: true,
+  show_total: true,
+  numbers: "percent",
+};
 
 /**
  * A poll's card: its options with their shares, the ones in the lead, how
@@ -70,6 +92,7 @@ export function pollCardView(
   run: PollRun,
   language: string,
   deps: PollsViewDeps,
+  look: Shows = SHOW_ALL,
 ): PollCardView {
   const t = (key: MessageKey, params?: Params) =>
     translate(language, key, params);
@@ -123,23 +146,43 @@ export function pollCardView(
   } else {
     help = t("polls.overlay.wins", { option: leads[0].text });
   }
-  return {
-    kind: "poll",
-    id: run.id,
-    title: run.question,
-    rows: run.options.map((option, at) => ({
+  const rows = run.options.map((option, at) => {
+    const percent = total ? Math.round((option.count / total) * 100) : 0;
+    return {
+      key: at,
       chip: String(at + 1),
       gifts: gifts ? pictures(option.gifts) : [],
       label: option.text,
-      percent: total ? Math.round((option.count / total) * 100) : 0,
+      percent,
+      share: look.numbers === "votes" ? "" : `${percent}%`,
+      votes:
+        look.numbers === "percent"
+          ? ""
+          : formatStat(Math.round(option.count), language).short,
+      color: option.color,
       lead: leads.includes(option),
-    })),
+    };
+  });
+  // The most votes first; a tie keeps the options' order
+  if (run.sort) {
+    rows.sort((a, b) => {
+      const by = run.options[b.key].count - run.options[a.key].count;
+      return by || a.key - b.key;
+    });
+  }
+  return {
+    kind: "poll",
+    id: run.id,
+    title: look.show_title ? run.question : "",
+    rows,
     help,
     giftChips: gifts && typers.length === 0,
     // They point at the instructions' "these gifts"
     gifts: run.ended || run.help === "" ? [] : pictures(chosen),
-    total: t("polls.overlay.votes", { count: Math.round(total) }),
-    remaining: run.ended ? null : run.remaining,
+    total: look.show_total
+      ? t("polls.overlay.votes", { count: Math.round(total) })
+      : "",
+    remaining: run.ended || !look.show_time ? null : run.remaining,
     ended: run.ended,
   };
 }
@@ -153,7 +196,9 @@ export function pollsView(
 ): PollsBoardView {
   return {
     look: pollsLookView(settings.look),
-    cards: state.poll ? [pollCardView(state.poll, language, deps)] : [],
+    cards: state.poll
+      ? [pollCardView(state.poll, language, deps, settings.look)]
+      : [],
   };
 }
 
@@ -177,8 +222,10 @@ export function samplePollRun(setup: PollSetup, language: string): PollRun {
         option.text.trim() ||
         translate(language, "polls.overlay.option", { number: at + 1 }),
       gifts: option.gifts.map((gift) => gift.gift),
+      color: setup.option_colors ? pollOptionColor(option.color, at) : null,
       count: SAMPLE_COUNTS[at] ?? 1,
     })),
+    sort: setup.sort,
     remaining: setup.seconds ? setup.seconds * 1000 : null,
     ended: false,
   };

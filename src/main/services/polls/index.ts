@@ -1,5 +1,6 @@
 import { pollHelp, pollModes } from "@/common/polls/view";
 import {
+  pollOptionColor,
   PollSetup,
   PollsSettings,
   PollsSettingsSchema,
@@ -20,9 +21,6 @@ import { GiftStreaks } from "@/helper/streaks";
 import Logger from "@/logger";
 import { randomUUID } from "node:crypto";
 import { Service, ServiceResult } from "../shared";
-
-// How long an ended poll's result stays on the overlay
-export const POLL_RESULT_MS = 20_000;
 
 // Why a start failed: fewer than two options with text; while TikTok is on
 // "gifts", an option without gifts or a gift on two options; or while it
@@ -65,7 +63,7 @@ const viewerKey = (user: UserData) =>
  * The active profile's polls and giveaways: its settings, and the poll that
  * runs, in memory only. Votes come from chat, and what viewers send (TikTok's
  * gifts, Bits, Kicks, Super Chats), while it's open; an ended poll's result
- * stays POLL_RESULT_MS.
+ * stays the setup's result_seconds.
  */
 export class PollsService extends Service {
   private _settings = PollsSettingsSchema.parse({});
@@ -100,8 +98,13 @@ export class PollsService extends Service {
     platforms: Platform[],
   ): ServiceResult & { error?: PollStartError } {
     const setup = structuredClone(this._settings.poll);
+    // Colors by place, before the blank options leave
     const options = setup.options
-      .map((option) => ({ ...option, text: option.text.trim() }))
+      .map((option, at) => ({
+        ...option,
+        text: option.text.trim(),
+        color: pollOptionColor(option.color, at),
+      }))
       .filter((option) => option.text !== "");
     if (options.length < 2) return { success: false, error: "options" };
     const { tiktok } = setup;
@@ -146,17 +149,23 @@ export class PollsService extends Service {
     return { success: true };
   }
 
-  /** Ends it now. Its result stays POLL_RESULT_MS, then clears. */
+  /**
+   * Ends it now. Its result stays the seconds its setup gives, then clears,
+   * or until it's hidden with none.
+   */
   public endPoll() {
     const poll = this._poll;
     if (!poll || poll.ended) return;
     this._clearTimeout();
     poll.ended = true;
-    this._timeout = setTimeout(() => {
-      this._timeout = null;
-      this._poll = null;
-      this._emit();
-    }, POLL_RESULT_MS);
+    const ms = poll.setup.result_seconds * 1000;
+    if (ms > 0) {
+      this._timeout = setTimeout(() => {
+        this._timeout = null;
+        this._poll = null;
+        this._emit();
+      }, ms);
+    }
     Logger.debug(`<Polls> A poll ended`, this._logFile);
     this._emit();
   }
@@ -253,8 +262,10 @@ export class PollsService extends Service {
       options: options.map((option, at) => ({
         text: option.text,
         gifts: option.gifts.map((gift) => gift.gift),
+        color: poll.setup.option_colors ? option.color : null,
         count: counts[at],
       })),
+      sort: poll.setup.sort,
       remaining:
         poll.ended || poll.endsAt === null
           ? null

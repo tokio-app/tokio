@@ -9,7 +9,7 @@ import {
 import { getOverlayURL, POLLS_PATH } from "@/common/util";
 import { failure, gift, profileReply, settingsReply } from "@test/fixtures";
 import { send, sent, sentEvents } from "@test/ipc";
-import { section } from "@test/queries";
+import { inList, section } from "@test/queries";
 import { renderApp, renderWithProviders } from "@test/render";
 import { act, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -32,9 +32,10 @@ const run = (overrides: Partial<PollRun> = {}): PollRun => ({
   tiktok: "coins",
   tiktokGifts: [],
   options: [
-    { text: "Minecraft", gifts: [], count: 12 },
-    { text: "Roblox", gifts: [], count: 5 },
+    { text: "Minecraft", gifts: [], color: null, count: 12 },
+    { text: "Roblox", gifts: [], color: null, count: 5 },
   ],
+  sort: false,
   remaining: 42_000,
   ended: false,
   ...overrides,
@@ -449,6 +450,38 @@ describe("Polls", () => {
     expect(help().hidden).toBe(true);
   });
 
+  it("gives each option its color, puts the leader on top, and times the result", async () => {
+    vi.useFakeTimers();
+    const { user } = renderWithProviders(<Polls />, fakeTimers());
+    await polls();
+    const setup = section("Setup");
+    const swatch = (number: number) =>
+      setup.queryByRole("button", { name: `Option ${number}'s color` });
+    expect(swatch(1)).toBeNull();
+
+    await user.click(setup.getByRole("checkbox", { name: "A color each" }));
+    // Each starts at its place's color
+    expect(swatch(1)).toHaveStyle({ backgroundColor: "#f43f5e" });
+    expect(swatch(2)).toHaveStyle({ backgroundColor: "#3b82f6" });
+    await user.click(setup.getByRole("checkbox", { name: "Leader on top" }));
+    const result = within(setup.getByRole("group", { name: "Result" }));
+    const seconds = result.getByRole("spinbutton");
+    expect(seconds).toHaveValue(20);
+    await user.clear(seconds);
+    await user.type(seconds, "45");
+    await wait(1000);
+    expect(saved()).toMatchObject({
+      option_colors: true,
+      sort: true,
+      result_seconds: 45,
+    });
+
+    await user.click(result.getByRole("checkbox", { name: "Until I hide it" }));
+    expect(seconds).toBeDisabled();
+    await wait(1000);
+    expect(saved().result_seconds).toBe(0);
+  });
+
   it("adds options up to six and removes them down to two", async () => {
     const { user } = renderWithProviders(<Polls />);
     await polls();
@@ -581,30 +614,66 @@ describe("Polls", () => {
     expect(screen.getByText("Running")).toBeInTheDocument();
   });
 
-  it("saves the look", async () => {
+  it("saves the look, which the preview follows", async () => {
     vi.useFakeTimers();
-    const { user } = renderWithProviders(<Polls />, fakeTimers());
+    const { user, container } = renderWithProviders(<Polls />, fakeTimers());
     await polls();
+    const number = (area: ReturnType<typeof section>, name: string | RegExp) =>
+      within(area.getByRole("group", { name })).getByRole("spinbutton");
+    const type = async (field: HTMLElement, value: string) => {
+      await user.clear(field);
+      await user.type(field, value);
+    };
+    const pick = async (
+      area: ReturnType<typeof section>,
+      name: string,
+      option: string,
+    ) => {
+      await user.click(area.getByRole("combobox", { name }));
+      await user.click(inList(container, option)!);
+    };
 
     await user.click(tab("Look"));
-    const look = section("Look");
     expect(screen.getByRole("tabpanel")).toHaveAccessibleName("Look");
-    await user.click(look.getByRole("radio", { name: "The bottom" }));
-    const size = within(look.getByRole("group", { name: /Size/ })).getByRole(
-      "spinbutton",
-    );
-    await user.clear(size);
-    await user.type(size, "150");
-    await wait(1000);
-
-    const saved = sent(APP_EVENTS.SET_POLLS_SETTINGS).at(-1)!.settings.look;
-    expect(saved.anchor).toBe("bottom");
-    expect(saved.size).toBe(150);
+    const colors = section("Colors");
     expect(
-      ["Card", "Text", "Accent", "Font"].map((name) =>
-        look.queryByRole("group", { name }),
+      ["Card", "Text", "Accent", "Bars", "Bar background", "Border"].map(
+        (name) => colors.queryByRole("group", { name }),
       ),
     ).not.toContain(null);
+
+    const shape = section("Shape");
+    await type(number(shape, /Roundness/), "0");
+    await type(number(shape, "Border width"), "4");
+    await type(number(shape, /Bar thickness/), "200");
+    await pick(shape, "Spacing", "Roomy");
+    const card = section("On the card");
+    await user.click(card.getByRole("checkbox", { name: "The question" }));
+    await pick(card, "Each option shows", "Both");
+    const place = section("Size and place");
+    await user.click(place.getByRole("radio", { name: "The bottom" }));
+    await type(number(place, /Size/), "150");
+    expect(place.getByRole("group", { name: "Font" })).toBeVisible();
+    await wait(1000);
+
+    expect(
+      sent(APP_EVENTS.SET_POLLS_SETTINGS).at(-1)!.settings.look,
+    ).toMatchObject({
+      corners: 0,
+      border: 4,
+      bar_size: 200,
+      spacing: "roomy",
+      show_title: false,
+      show_time: true,
+      show_total: true,
+      numbers: "both",
+      anchor: "bottom",
+      size: 150,
+    });
+    expect(document.querySelector<HTMLElement>(".polls-title")!.hidden).toBe(
+      true,
+    );
+    expect(document.querySelector(".polls-board")).toHaveClass("polls-roomy");
   });
 
   it("warns while the overlay server is off", async () => {

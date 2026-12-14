@@ -18,6 +18,11 @@ const LOOK: PollsLookView = {
   accent: "#f43f5e",
   track: "#f1f5f91a",
   fill: "#f1f5f93d",
+  border: "#f43f5e",
+  borderWidth: 0,
+  radius: 1,
+  bar: 1,
+  spacing: "normal",
 };
 
 const POLL: PollCardView = {
@@ -26,17 +31,25 @@ const POLL: PollCardView = {
   title: "Which game next?",
   rows: [
     {
+      key: 0,
       chip: "1",
       gifts: [],
       label: "Minecraft",
       percent: 62,
+      share: "62%",
+      votes: "",
+      color: null,
       lead: true,
     },
     {
+      key: 1,
       chip: "2",
       gifts: [],
       label: "Roblox",
       percent: 38,
+      share: "38%",
+      votes: "",
+      color: null,
       lead: false,
     },
   ],
@@ -152,7 +165,7 @@ describe("createPollsBoard", () => {
     board = createPollsBoard(root);
     board.show(view(POLL));
     const first = $(".polls-row");
-    const third = { ...POLL.rows[1], chip: "3", label: "Fortnite" };
+    const third = { ...POLL.rows[1], key: 2, chip: "3", label: "Fortnite" };
 
     board.show(view({ rows: [...POLL.rows, third] }));
     expect(all(".polls-row")).toHaveLength(3);
@@ -162,6 +175,94 @@ describe("createPollsBoard", () => {
     expect(all(".polls-label").map((l) => l.textContent)).toEqual([
       "Minecraft",
     ]);
+  });
+
+  it("moves the rows into the order it's given, each keeping its node", () => {
+    board = createPollsBoard(root);
+    board.show(view(POLL));
+    const [minecraft, roblox] = all(".polls-row");
+
+    board.show(view({ rows: [POLL.rows[1], POLL.rows[0]] }));
+
+    expect(all(".polls-row")).toEqual([roblox, minecraft]);
+    expect(all(".polls-chip").map((c) => c.textContent)).toEqual(["2", "1"]);
+  });
+
+  it("shows each option's votes, its share or both, the votes quieter beside it", () => {
+    board = createPollsBoard(root);
+    const numbers = () =>
+      all(".polls-numbers").map((el) =>
+        [...el.querySelectorAll<HTMLElement>(":scope > span")].map((n) =>
+          n.hidden
+            ? null
+            : [n.textContent, n.classList.contains("polls-quiet")],
+        ),
+      );
+    expect(numbers()).toEqual([]);
+
+    board.show(view(POLL));
+    expect(numbers()[0]).toEqual([null, ["62%", false]]);
+
+    board.show(
+      view({
+        rows: [{ ...POLL.rows[0], share: "", votes: "33" }, POLL.rows[1]],
+      }),
+    );
+    expect(numbers()[0]).toEqual([["33", false], null]);
+
+    board.show(
+      view({ rows: [{ ...POLL.rows[0], votes: "33" }, POLL.rows[1]] }),
+    );
+    expect(numbers()[0]).toEqual([
+      ["33", true],
+      ["62%", false],
+    ]);
+  });
+
+  it("draws an option in its own color", () => {
+    board = createPollsBoard(root);
+    board.show(
+      view({ rows: [{ ...POLL.rows[0], color: "#3b82f6" }, POLL.rows[1]] }),
+    );
+    const [blue, plain] = all(".polls-row");
+
+    expect(blue.classList.contains("polls-colored")).toBe(true);
+    expect(blue.style.getPropertyValue("--polls-option")).toBe("#3b82f6");
+    expect(plain.classList.contains("polls-colored")).toBe(false);
+
+    board.show(view(POLL));
+    expect(blue.classList.contains("polls-colored")).toBe(false);
+    expect(blue.style.getPropertyValue("--polls-option")).toBe("");
+  });
+
+  it("hides the total when the look leaves it out", () => {
+    board = createPollsBoard(root);
+    board.show(view({ total: "" }));
+
+    expect($(".polls-total")!.hidden).toBe(true);
+  });
+
+  it("sets the shape and spacing the look gives", () => {
+    board = createPollsBoard(root);
+    board.show(
+      view(POLL, {
+        radius: 0,
+        borderWidth: 0.1,
+        border: "#ffffff",
+        bar: 2,
+        spacing: "compact",
+      }),
+    );
+
+    expect(root.style.getPropertyValue("--polls-radius")).toBe("0");
+    expect(root.style.getPropertyValue("--polls-border-width")).toBe("0.1em");
+    expect(root.style.getPropertyValue("--polls-border")).toBe("#ffffff");
+    expect(root.style.getPropertyValue("--polls-bar")).toBe("2");
+    expect(root.classList.contains("polls-compact")).toBe(true);
+
+    board.show(view(POLL, { spacing: "roomy" }));
+    expect(root.classList.contains("polls-compact")).toBe(false);
+    expect(root.classList.contains("polls-roomy")).toBe(true);
   });
 
   it("turns an option's gifts one at a time after its label, all in step", () => {

@@ -12,8 +12,11 @@
                                      its gifts while nobody types
        .polls-name                   .polls-label, then a .polls-turn of
                                      its gifts while TikTok is on gifts
-       .polls-percent
+       .polls-numbers                .polls-votes and .polls-percent, the
+                                     look's numbers
        .polls-bar > .polls-fill      scaled to the share
+
+   A row in its option's own color has .polls-colored and --polls-option.
      div.polls-foot                  .polls-help (its words, then a
                                      .polls-turn of the chosen gifts) and
                                      the total
@@ -22,7 +25,9 @@
    marked .polls-on, which board.ts moves on every TURN_MS.
 
    The host sets --polls-base, the type size at 100%; the board sets the look
-   (--polls-size and the colors) on its root. Everything else is in em.
+   on its root: --polls-size, the colors, --polls-radius and --polls-bar
+   (factors, 1 as they come), --polls-border-width, and .polls-compact or
+   .polls-roomy. Everything else is in em.
    Chromium 103 (OBS 30): no color-mix(), nesting or :has(), and one
    transform per node. */
 
@@ -60,7 +65,7 @@
 /* Tokio's readout, as the countdown's clock: Archivo whatever the font */
 .polls-time,
 .polls-chip,
-.polls-percent,
+.polls-numbers,
 .polls-total {
   font-family: "Archivo Variable", sans-serif;
   font-weight: 800;
@@ -72,9 +77,18 @@
   flex: none;
   box-sizing: border-box;
   padding: 0.7em 0.8em 0.6em;
-  border-radius: 0.6em;
+  border: var(--polls-border-width, 0) solid var(--polls-border);
+  border-radius: calc(0.6em * var(--polls-radius, 1));
   background: var(--polls-card);
   animation: polls-in 0.25s ease-out;
+}
+
+.polls-compact .polls-card {
+  padding: 0.5em 0.6em 0.45em;
+}
+
+.polls-roomy .polls-card {
+  padding: 0.95em 1.05em 0.85em;
 }
 
 /* LEAVE_MS in board.ts */
@@ -87,6 +101,14 @@
   align-items: baseline;
   gap: 0.6em;
   margin-bottom: 0.6em;
+}
+
+.polls-compact .polls-head {
+  margin-bottom: 0.4em;
+}
+
+.polls-roomy .polls-head {
+  margin-bottom: 0.85em;
 }
 
 .polls-title {
@@ -117,6 +139,14 @@
   list-style: none;
 }
 
+.polls-compact .polls-rows {
+  gap: 0.3em;
+}
+
+.polls-roomy .polls-rows {
+  gap: 0.9em;
+}
+
 /* The chip spans the label's line and the bar's */
 .polls-row {
   position: relative;
@@ -129,7 +159,10 @@
   align-items: end;
   column-gap: 0.55em;
   row-gap: 0.3em;
-  transition: opacity 0.4s;
+  /* transform: a row the leader passes slides into its place (board.ts) */
+  transition:
+    opacity 0.4s,
+    transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 /* 1.9em of the row's size, its numeral 1.2em */
@@ -142,7 +175,7 @@
   width: 1.58em;
   height: 1.58em;
   border: 0.075em solid var(--polls-accent);
-  border-radius: 0.25em;
+  border-radius: calc(0.25em * var(--polls-radius, 1));
   font-size: 1.2em;
   line-height: 1;
   transition:
@@ -191,16 +224,25 @@
   margin: 0;
 }
 
-.polls-percent {
+.polls-numbers {
   grid-area: percent;
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
   line-height: 1;
+}
+
+/* Votes beside the share step back */
+.polls-votes.polls-quiet {
+  color: var(--polls-muted);
+  font-size: 0.85em;
 }
 
 .polls-bar {
   grid-area: bar;
-  height: 0.5em;
+  height: calc(0.5em * var(--polls-bar, 1));
   overflow: hidden;
-  border-radius: 0.3em;
+  border-radius: calc(0.3em * var(--polls-radius, 1));
   background: var(--polls-track);
 }
 
@@ -219,6 +261,15 @@
   background: var(--polls-accent);
 }
 
+/* Each option in its own color, the bars in the lead or not */
+.polls-colored .polls-chip {
+  border-color: var(--polls-option);
+}
+
+.polls-row.polls-colored .polls-fill {
+  background: var(--polls-option);
+}
+
 .polls-foot {
   display: flex;
   align-items: baseline;
@@ -226,6 +277,14 @@
   gap: 0.8em;
   margin-top: 0.6em;
   font-size: 0.8em;
+}
+
+.polls-compact .polls-foot {
+  margin-top: 0.4em;
+}
+
+.polls-roomy .polls-foot {
+  margin-top: 0.85em;
 }
 
 .polls-help {
@@ -251,6 +310,10 @@
   background: var(--polls-accent);
 }
 
+.polls-ended .polls-lead.polls-colored .polls-chip {
+  background: var(--polls-option);
+}
+
 .polls-decided .polls-row:not(.polls-lead) {
   opacity: 0.4;
 }
@@ -268,6 +331,10 @@
   animation: polls-sweep 1.2s cubic-bezier(0.3, 0.7, 0.2, 1);
 }
 
+.polls-ended .polls-lead.polls-colored::before {
+  background: var(--polls-option);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .polls-ended .polls-lead::before {
     animation-name: polls-pulse;
@@ -275,6 +342,10 @@
 
   .polls-gift.polls-on {
     transition: none;
+  }
+
+  .polls-row {
+    transition: opacity 0.4s;
   }
 }
 

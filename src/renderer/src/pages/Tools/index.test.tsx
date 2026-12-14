@@ -199,9 +199,10 @@ describe("Tools", () => {
       tiktok: "coins",
       tiktokGifts: [],
       options: [
-        { text: "Minecraft", gifts: [], count: 1200 },
-        { text: "Roblox", gifts: [], count: 34 },
+        { text: "Minecraft", gifts: [], color: null, count: 1200 },
+        { text: "Roblox", gifts: [], color: null, count: 34 },
       ],
+      sort: false,
       remaining: ended ? null : 42_000,
       ended,
     });
