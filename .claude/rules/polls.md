@@ -36,7 +36,8 @@ paths:
 
 - A rate's sentence ("Every [100] Bits are worth [1] vote") is `rich()` around two `NumberInput`s, its plural form following the saved numbers. Every form of a `polls.setup.rate.*` text keeps `{every}` before `{votes}`: `rich()` keys its pieces by position, so a swapped translation would remount the field being typed in.
 - **How viewers vote** has a tab per platform of the profile's on top, each with that platform's ways to vote and what its sending adds (the user's call), and no tab row for one platform, as `PermissionsSection` does. TikTok's tab holds the chosen gifts and each option's gifts, so the options list stays text only.
-- The overlay's help line names platforms only when TikTok is on `gifts` and others type (`voteGiftsOrType`, `voteGiftsOrBoth`), since TikTok's viewers can't type then. It shows the chosen gifts' pictures after its words, and each option's gifts after its label.
+- The overlay's instructions are the streamer's own (`help`), the automatic ones while it's empty, or none with `show_help` off (the user's call); who won shows once it ends either way. The automatic ones name platforms only when TikTok is on `gifts` and others type (`voteGiftsOrType`, `voteGiftsOrBoth`), since TikTok's viewers can't type then.
+- Gifts take turns, one at a time, every `TURN_MS` (the user's call: a list of every gift filled the card): the chosen gifts after the instructions, and each option's gifts after its label, or in its chip in place of its number while nobody types (`giftChips`, TikTok on `gifts` alone). Every turn on the board moves in step. Each `.polls-turn` stacks all its pictures and fades one in, so a turn never reloads a picture.
 
 ## The board
 
