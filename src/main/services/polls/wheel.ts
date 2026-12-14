@@ -68,7 +68,7 @@ export class Wheel {
       segments: setup.segments.map((segment, at) => ({
         text:
           segment.text.trim() ||
-          t("main.polls.segment", { number: String(at + 1) }),
+          t("polls.overlay.segment", { number: String(at + 1) }),
         chance: segment.chance,
         color: pollOptionColor(segment.color, at),
       })),

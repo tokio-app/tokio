@@ -94,6 +94,10 @@ const roles = () =>
     .getAllByRole("checkbox")
     .map((box) => box.closest("label")!.textContent);
 
+// The page's own text, not the preview's card, which can say the same
+const onPage = (text: string) =>
+  screen.getAllByText(text).filter((el) => !el.closest(".polls-board"));
+
 describe("Polls' Giveaway tab", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -134,7 +138,7 @@ describe("Polls' Giveaway tab", () => {
     const { user } = renderWithProviders(<Polls />, fakeTimers());
     await polls();
     await user.click(tab("Giveaway"));
-    expect(screen.getByText("Not running")).toBeInTheDocument();
+    expect(onPage("Not running")).toHaveLength(1);
     expect(enabled()).toEqual(["Open entries"]);
     expect(button("Open entries").className).toMatch(/accent/);
 
@@ -151,8 +155,8 @@ describe("Polls' Giveaway tab", () => {
     await polls((d) => {
       d.state.giveaway = run();
     });
-    expect(screen.getByText("Taking entries")).toBeInTheDocument();
-    expect(screen.getByText("12 entered")).toBeInTheDocument();
+    expect(onPage("Taking entries")).toHaveLength(1);
+    expect(onPage("12 entered")).toHaveLength(1);
     expect(screen.getByRole("timer")).toHaveTextContent("0:30");
     await wait(2000);
     expect(screen.getByRole("timer")).toHaveTextContent("0:28");
@@ -168,7 +172,7 @@ describe("Polls' Giveaway tab", () => {
     await polls((d) => {
       d.state.giveaway = run({ phase: "closed", remaining: null });
     });
-    expect(screen.getByText("Entries closed")).toBeInTheDocument();
+    expect(onPage("Entries closed")).toHaveLength(1);
     expect(screen.queryByRole("timer")).toBeNull();
     expect(button("Draw winners").className).toMatch(/accent/);
     expect(button("Open entries").className).not.toMatch(/accent/);
@@ -177,13 +181,13 @@ describe("Polls' Giveaway tab", () => {
     await polls((d) => {
       d.state.giveaway = run({ phase: "drawing", winners: WINNERS });
     });
-    expect(screen.getByText("Drawing")).toBeInTheDocument();
+    expect(onPage("Drawing")).toHaveLength(1);
     expect(button("Redraw Kai")).toBeDisabled();
 
     await polls((d) => {
       d.state.giveaway = run({ phase: "drawn", winners: WINNERS });
     });
-    expect(screen.getByText("Drawn")).toBeInTheDocument();
+    expect(onPage("Drawn")).toHaveLength(1);
     expect(enabled()).toEqual(["Open entries", "Hide"]);
     const drawn = within(screen.getByRole("list", { name: "Winners" }));
     expect(drawn.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
@@ -318,7 +322,7 @@ describe("Polls' Giveaway tab", () => {
       await user.click(tab("Sorteo, en curso"));
 
       expect(screen.getByText("Inscripciones abiertas")).toBeInTheDocument();
-      expect(screen.getByText("1 participante")).toBeInTheDocument();
+      expect(onPage("1 participante")).toHaveLength(1);
       expect(button("Cerrar inscripciones")).toBeEnabled();
       expect(
         section("Configuración").getByRole("group", {

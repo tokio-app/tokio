@@ -216,19 +216,19 @@ describe("Tools", () => {
 
     await polls(null);
     expect(row("Polls and giveaways")).toHaveAccessibleDescription(
-      "Polls your viewers vote in. Nothing running",
+      "Polls, giveaways and a wheel. Nothing running",
     );
     expect(row("Polls and giveaways").className).not.toMatch(/tool_live/);
 
     await polls(poll(false));
     expect(row("Polls and giveaways")).toHaveAccessibleDescription(
-      "Polls your viewers vote in. 1,234 votes so far",
+      "Polls, giveaways and a wheel. 1,234 votes so far",
     );
     expect(row("Polls and giveaways").className).toMatch(/tool_live/);
 
     await polls(poll(true));
     expect(row("Polls and giveaways")).toHaveAccessibleDescription(
-      "Polls your viewers vote in. 1,234 votes, poll ended",
+      "Polls, giveaways and a wheel. 1,234 votes, poll ended",
     );
     expect(row("Polls and giveaways").className).not.toMatch(/tool_live/);
   });
@@ -255,19 +255,19 @@ describe("Tools", () => {
 
     await push(giveaway("open"), wheel);
     expect(polls).toHaveAccessibleDescription(
-      "Polls your viewers vote in. 1,500 entered so far",
+      "Polls, giveaways and a wheel. 1,500 entered so far",
     );
     expect(polls.className).toMatch(/tool_live/);
 
     await push(giveaway("closed"), null);
     expect(polls).toHaveAccessibleDescription(
-      "Polls your viewers vote in. 1,500 entered, entries closed",
+      "Polls, giveaways and a wheel. 1,500 entered, entries closed",
     );
     expect(polls.className).not.toMatch(/tool_live/);
 
     await push(null, wheel);
     expect(polls).toHaveAccessibleDescription(
-      "Polls your viewers vote in. Wheel on stream",
+      "Polls, giveaways and a wheel. Wheel on stream",
     );
     expect(polls.className).toMatch(/tool_live/);
   });

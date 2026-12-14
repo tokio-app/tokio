@@ -67,6 +67,10 @@ const retype = async (user: User, field: Element, value: string) => {
   await user.type(field, value);
 };
 
+// The page's own text, not the preview's card, which can say the same
+const onPage = (text: string) =>
+  screen.getAllByText(text).filter((el) => !el.closest(".polls-board"));
+
 describe("Polls' Wheel tab", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -76,7 +80,7 @@ describe("Polls' Wheel tab", () => {
     const { user } = renderWithProviders(<Polls />);
     await polls();
     await user.click(tab("Wheel"));
-    expect(screen.getByText("Hidden")).toBeInTheDocument();
+    expect(onPage("Hidden")).toHaveLength(1);
     expect(enabled()).toEqual(["Show wheel"]);
     expect(button("Show wheel").className).toMatch(/accent/);
 
@@ -99,18 +103,20 @@ describe("Polls' Wheel tab", () => {
           text: "Sing",
           by: { name: "Sora", picture: "", platform: "tiktok" },
           via: "gift",
+          gift: 5655,
           at: new Date(2026, 11, 13, 20, 5).getTime(),
         },
         {
           text: "Push-ups",
           by: null,
           via: "button",
+          gift: null,
           at: new Date(2026, 11, 13, 20, 1).getTime(),
         },
       ];
     });
-    expect(screen.getByText("On stream")).toBeInTheDocument();
-    expect(screen.getByText("3 waiting")).toBeInTheDocument();
+    expect(onPage("On stream")).toHaveLength(1);
+    expect(onPage("3 waiting")).toHaveLength(1);
     expect(enabled()).toEqual(["Show wheel", "Spin", "Hide"]);
     expect(button("Spin").className).toMatch(/accent/);
     expect(button("Show wheel").className).not.toMatch(/accent/);
