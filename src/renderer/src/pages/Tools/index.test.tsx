@@ -1,10 +1,13 @@
+import { sampleGiveawayRun, sampleWheelRun } from "@/common/polls/view";
 import { PollsSettingsSchema, TestOverlay } from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
   Fan,
+  GiveawayRun,
   PollRun,
   TimerData,
+  WheelRun,
 } from "@/common/types";
 import {
   failure,
@@ -228,6 +231,45 @@ describe("Tools", () => {
       "Polls your viewers vote in. 1,234 votes, poll ended",
     );
     expect(row("Polls and giveaways").className).not.toMatch(/tool_live/);
+  });
+
+  it("shows a giveaway's entrants or the wheel while no poll runs", async () => {
+    await renderApp("/tools");
+    const settings = PollsSettingsSchema.parse({});
+    const push = (giveaway: GiveawayRun | null, wheel: WheelRun | null) =>
+      send(APP_EVENTS_RESPONSE.POLLS, {
+        success: true,
+        data: {
+          settings,
+          state: { poll: null, giveaway, wheel, results: [] },
+          winners: [],
+        },
+      });
+    const giveaway = (phase: GiveawayRun["phase"]): GiveawayRun => ({
+      ...sampleGiveawayRun(settings.giveaway, "en"),
+      phase,
+      entrants: 1500,
+    });
+    const wheel = sampleWheelRun(settings.wheel, "en");
+    const polls = row("Polls and giveaways");
+
+    await push(giveaway("open"), wheel);
+    expect(polls).toHaveAccessibleDescription(
+      "Polls your viewers vote in. 1,500 entered so far",
+    );
+    expect(polls.className).toMatch(/tool_live/);
+
+    await push(giveaway("closed"), null);
+    expect(polls).toHaveAccessibleDescription(
+      "Polls your viewers vote in. 1,500 entered, entries closed",
+    );
+    expect(polls.className).not.toMatch(/tool_live/);
+
+    await push(null, wheel);
+    expect(polls).toHaveAccessibleDescription(
+      "Polls your viewers vote in. Wheel on stream",
+    );
+    expect(polls.className).toMatch(/tool_live/);
   });
 
   it("warms the timer's row only while it runs", async () => {

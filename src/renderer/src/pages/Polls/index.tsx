@@ -26,12 +26,20 @@ import { rich, useT } from "@/ui/i18n";
 import { Link } from "@tanstack/react-router";
 import { produce } from "immer";
 import { useId, useState } from "react";
-import { pollRunning, PollsPush, usePollsPush } from "./helper";
+import {
+  giveawayRunning,
+  pollRunning,
+  PollsPush,
+  usePollsPush,
+  wheelShown,
+} from "./helper";
 import styles from "./polls.module.css";
+import { GiveawayTab } from "./sections/GiveawayTab";
 import { LookTab } from "./sections/LookTab";
 import { PollTab } from "./sections/PollTab";
+import { WheelTab } from "./sections/WheelTab";
 
-type PollsTab = "poll" | "look";
+type PollsTab = "poll" | "giveaway" | "wheel" | "look";
 
 export function Polls() {
   const t = useT();
@@ -98,7 +106,6 @@ function PollsTabs({ polls }: { polls: PollsPush }) {
   );
   const update: Updater<PollsSettings> = (recipe) =>
     setSettings((s) => produce<PollsSettings, PollsSettings>(s, recipe));
-  const running = pollRunning(polls);
 
   useIpcRequest(APP_EVENTS.GET_GIFTS);
   useIpcListener(APP_EVENTS_RESPONSE.GET_GIFTS, (res) => {
@@ -118,26 +125,45 @@ function PollsTabs({ polls }: { polls: PollsPush }) {
         tabs={[
           {
             value: "poll",
-            label: (
-              <>
-                {t("polls.page.tabPoll")}
-                {running && (
-                  <>
-                    <span className={cx(homeStyles.dot, homeStyles.dot_live)} />
-                    <span className={styles.hidden}>
-                      {t("polls.page.tabRunning")}
-                    </span>
-                  </>
-                )}
-              </>
-            ),
+            label: marked(t("polls.page.tabPoll"), pollRunning(polls)),
+          },
+          {
+            value: "giveaway",
+            label: marked(t("polls.page.tabGiveaway"), giveawayRunning(polls)),
+          },
+          {
+            value: "wheel",
+            label: marked(t("polls.page.tabWheel"), wheelShown(polls)),
           },
           { value: "look", label: t("polls.page.tabLook") },
         ]}
       />
       <div {...tabPanel(panelId, tab)}>
-        {tab === "poll" ? <PollTab {...props} /> : <LookTab {...props} />}
+        {tab === "poll" && <PollTab {...props} />}
+        {tab === "giveaway" && <GiveawayTab {...props} />}
+        {tab === "wheel" && <WheelTab {...props} />}
+        {tab === "look" && <LookTab {...props} />}
       </div>
+    </>
+  );
+}
+
+// A tab's name, with a Rose dot while what it runs runs
+function marked(label: string, running: boolean) {
+  return (
+    <>
+      {label}
+      {running && <Running />}
+    </>
+  );
+}
+
+function Running() {
+  const t = useT();
+  return (
+    <>
+      <span className={cx(homeStyles.dot, homeStyles.dot_live)} />
+      <span className={styles.hidden}>{t("polls.page.tabRunning")}</span>
     </>
   );
 }

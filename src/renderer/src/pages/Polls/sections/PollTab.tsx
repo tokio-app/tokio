@@ -15,39 +15,32 @@ import {
   pollOptionColor,
   PollSetup,
 } from "@/common/schemas";
-import { APP_EVENTS, CustomGift, Platform, PLATFORMS } from "@/common/types";
-import { PLATFORM_LABELS } from "@/common/util";
+import { APP_EVENTS, CustomGift, Platform } from "@/common/types";
 import {
   Btn,
   Check,
   Color,
   Field,
-  GiftMultiSelect,
   Input,
   NumberInput,
   RadioGroup,
   Section,
-  tabPanel,
-  Tabs,
 } from "@/components";
 import { usePlatforms } from "@/context/platforms";
-import { cx, PLATFORM_ICONS } from "@/helper";
-import { coinsLabel } from "@/helper/gifts";
 import { flushSettings, scopeUpdater, Updater, useNow } from "@/hooks";
-import homeStyles from "@/pages/Home/home.module.css";
 import { rich, useLanguage, useT } from "@/ui/i18n";
-import { useId, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { useId } from "react";
 import { FiPlay, FiPlus, FiSquare, FiTrash2, FiX } from "react-icons/fi";
 import { BoardPreview } from "../BoardPreview";
-import {
-  pollClock,
-  pollRunning,
-  PollsPush,
-  pollTimeLeft,
-  TabProps,
-} from "../helper";
+import { pollRunning, PollsPush, pollTimeLeft, TabProps } from "../helper";
 import styles from "../polls.module.css";
+import {
+  GiftRows,
+  PlatformTabs,
+  SecondsField,
+  StatusLine,
+  useListFocus,
+} from "./shared";
 
 /** The poll: what runs and its controls, then the next one's setup. */
 export function PollTab(props: TabProps) {
@@ -75,7 +68,7 @@ function LiveSection(props: TabProps) {
       title={t("polls.page.tabPoll")}
       description={t("polls.poll.description")}
     >
-      <BoardPreview {...props} />
+      <BoardPreview card="poll" {...props} />
 
       <div className={styles.bar}>
         <PollStatus polls={props.polls} />
@@ -110,25 +103,7 @@ function PollStatus({ polls }: { polls: PollsPush }) {
   if (running) status = t("polls.poll.running");
   else if (poll) status = t("polls.poll.ended");
 
-  return (
-    <div className={styles.status}>
-      <p className={cx(homeStyles.status, running && homeStyles.status_live)}>
-        <span className={cx(homeStyles.dot, running && homeStyles.dot_live)} />
-        {status}
-      </p>
-      {left !== null && (
-        <p className={styles.left}>
-          {rich(t("polls.poll.left"), {
-            time: (
-              <span role="timer" className={styles.clock}>
-                {pollClock(left)}
-              </span>
-            ),
-          })}
-        </p>
-      )}
-    </div>
-  );
+  return <StatusLine live={running} status={status} left={left} />;
 }
 
 // The ways to vote, the last one TikTok's only. The middle one's hint names
@@ -268,55 +243,21 @@ function GiftVotes({
   gifts: CustomGift[];
   votesLabel: (gift: string) => string;
 }) {
-  const language = useLanguage();
   return (
-    <div className={styles.gift_votes}>
-      <GiftMultiSelect
-        gifts={gifts}
-        value={value.map((g) => g.gift)}
-        // The gifts kept keep their votes, and a new one starts at 1
-        onChange={(picked) =>
-          onChange(
-            picked.map(
-              (gift) =>
-                value.find((g) => g.gift === gift) ?? { gift, votes: 1 },
-            ),
-          )
-        }
-      />
-      {value.length > 0 && (
-        <ul className={styles.gift_list}>
-          {value.map(({ gift, votes }, at) => {
-            const known = gifts.find((g) => g.value === gift);
-            const name = known?.label ?? String(gift);
-            return (
-              <li key={gift} className={styles.gift_row}>
-                {known?.img ? (
-                  <img src={known.img} alt="" className={styles.gift_img} />
-                ) : (
-                  <span />
-                )}
-                <span className={styles.gift_name}>{name}</span>
-                <span className={styles.gift_coins}>
-                  {known && coinsLabel(known.coins, language)}
-                </span>
-                <VotesEach
-                  label={votesLabel(name)}
-                  votes={votes}
-                  onChange={(next) =>
-                    onChange(
-                      value.map((g, i) =>
-                        i === at ? { gift, votes: next } : g,
-                      ),
-                    )
-                  }
-                />
-              </li>
-            );
-          })}
-        </ul>
+    <GiftRows
+      value={value}
+      onChange={onChange}
+      gifts={gifts}
+      // A new gift starts at 1 vote
+      fresh={(gift) => ({ gift, votes: 1 })}
+      amount={({ gift, votes }, name, set) => (
+        <VotesEach
+          label={votesLabel(name)}
+          votes={votes}
+          onChange={(next) => set({ gift, votes: next })}
+        />
       )}
-    </div>
+    />
   );
 }
 
@@ -443,67 +384,36 @@ function Votes({
   gifts: CustomGift[];
 }) {
   const t = useT();
-  const id = useId();
-  const profilePlatforms = usePlatforms();
-  const tabs = PLATFORMS.filter((p) => profilePlatforms.includes(p));
-  // Page state, not saved
-  const [picked, setPicked] = useState<Platform>();
-  const tab = (picked && tabs.includes(picked) ? picked : tabs[0]) ?? "tiktok";
-  const several = tabs.length > 1;
-
-  let panel;
-  if (tab === "tiktok") {
-    panel = <TikTokVotes poll={poll} set={set} gifts={gifts} />;
-  } else {
-    const typed = poll[tab];
-    panel = (
-      <>
-        <ModeChoice
-          platform={tab}
-          value={typed.mode}
-          onChange={(mode) =>
-            set((p) => {
-              if (mode !== "gifts") p[tab].mode = mode;
-            })
-          }
-        />
-        {typed.mode === "both" && (
-          <RateLine
-            unit={RATES[tab]}
-            rate={typed.rate}
-            set={(recipe) => set((p) => recipe(p[tab].rate))}
-          />
-        )}
-      </>
-    );
-  }
-
   return (
-    <div className={styles.voting}>
-      {several && (
-        <Tabs
-          label={t("polls.setup.votes")}
-          tabs={tabs.map((value) => {
-            const Icon = PLATFORM_ICONS[value];
-            return {
-              value,
-              icon: <Icon aria-hidden />,
-              label: PLATFORM_LABELS[value],
-            };
-          })}
-          value={tab}
-          onChange={setPicked}
-          panelId={id}
-        />
-      )}
-      <div
-        key={tab}
-        {...(several ? tabPanel(id, tab) : {})}
-        className={styles.voting_panel}
-      >
-        {panel}
-      </div>
-    </div>
+    <PlatformTabs
+      label={t("polls.setup.votes")}
+      panel={(tab) => {
+        if (tab === "tiktok") {
+          return <TikTokVotes poll={poll} set={set} gifts={gifts} />;
+        }
+        const typed = poll[tab];
+        return (
+          <>
+            <ModeChoice
+              platform={tab}
+              value={typed.mode}
+              onChange={(mode) =>
+                set((p) => {
+                  if (mode !== "gifts") p[tab].mode = mode;
+                })
+              }
+            />
+            {typed.mode === "both" && (
+              <RateLine
+                unit={RATES[tab]}
+                rate={typed.rate}
+                set={(recipe) => set((p) => recipe(p[tab].rate))}
+              />
+            )}
+          </>
+        );
+      }}
+    />
   );
 }
 
@@ -519,46 +429,23 @@ function SetupSection({ settings, update, gifts }: TabProps) {
     language,
     { giftPicture: () => "", platforms },
   ).help;
-  // The time to go back to when "Until I end it" is unchecked
-  const [lastSeconds, setLastSeconds] = useState(poll.seconds || 60);
-  // The same for "Until I hide it"
-  const [lastResult, setLastResult] = useState(poll.result_seconds || 20);
-  const list = useRef<HTMLOListElement>(null);
-  const add = useRef<HTMLButtonElement>(null);
+  const { list, add, added, removed } = useListFocus();
   const full = poll.options.length >= POLL_MAX_OPTIONS;
   const few = poll.options.length <= POLL_MIN_OPTIONS;
 
-  const addOption = () => {
-    flushSync(() =>
+  const addOption = () =>
+    added(() =>
       set((p) => {
         p.options.push({ text: "", gifts: [], color: null });
       }),
     );
-    // Add stays focused, unless the list is full: then the new option
-    if (add.current?.disabled) {
-      list.current?.lastElementChild?.querySelector("input")?.focus();
-    }
-  };
 
-  const removeOption = (at: number) => {
-    flushSync(() =>
+  const removeOption = (at: number) =>
+    removed(at, () =>
       set((p) => {
         p.options.splice(at, 1);
       }),
     );
-    // Rows are kept by place, so the trash pressed is still there unless it
-    // was the last row's, or the list is down to its fewest
-    const active = document.activeElement;
-    if (active !== document.body && active?.isConnected) {
-      if (!active.matches(":disabled")) return;
-    }
-    const rows = list.current?.children ?? [];
-    const row = rows[Math.min(at, rows.length - 1)];
-    (
-      row?.querySelector<HTMLElement>("[data-remove]:not(:disabled)") ??
-      row?.querySelector("input")
-    )?.focus();
-  };
 
   return (
     <Section
@@ -662,65 +549,31 @@ function SetupSection({ settings, update, gifts }: TabProps) {
         </div>
       </Field>
 
-      <Field label={t("polls.setup.time")}>
-        <div className={styles.row}>
-          <NumberInput
-            className={styles.seconds}
-            integer
-            min={1}
-            max={POLL_MAX_SECONDS}
-            disabled={poll.seconds === 0}
-            value={poll.seconds || lastSeconds}
-            onChange={(seconds) => {
-              setLastSeconds(seconds);
-              set((p) => {
-                p.seconds = seconds;
-              });
-            }}
-          />
-          <span className={styles.unit}>{t("polls.setup.seconds")}</span>
-          <Check
-            label={t("polls.setup.untilEnd")}
-            checked={poll.seconds === 0}
-            onChange={(e) => {
-              const seconds = e.target.checked ? 0 : lastSeconds;
-              set((p) => {
-                p.seconds = seconds;
-              });
-            }}
-          />
-        </div>
-      </Field>
+      <SecondsField
+        label={t("polls.setup.time")}
+        until={t("polls.setup.untilEnd")}
+        value={poll.seconds}
+        max={POLL_MAX_SECONDS}
+        fallback={60}
+        onChange={(seconds) =>
+          set((p) => {
+            p.seconds = seconds;
+          })
+        }
+      />
 
-      <Field label={t("polls.setup.result")}>
-        <div className={styles.row}>
-          <NumberInput
-            className={styles.seconds}
-            integer
-            min={1}
-            max={POLL_MAX_RESULT_SECONDS}
-            disabled={poll.result_seconds === 0}
-            value={poll.result_seconds || lastResult}
-            onChange={(seconds) => {
-              setLastResult(seconds);
-              set((p) => {
-                p.result_seconds = seconds;
-              });
-            }}
-          />
-          <span className={styles.unit}>{t("polls.setup.seconds")}</span>
-          <Check
-            label={t("polls.setup.untilHidden")}
-            checked={poll.result_seconds === 0}
-            onChange={(e) => {
-              const seconds = e.target.checked ? 0 : lastResult;
-              set((p) => {
-                p.result_seconds = seconds;
-              });
-            }}
-          />
-        </div>
-      </Field>
+      <SecondsField
+        label={t("polls.setup.result")}
+        until={t("polls.setup.untilHidden")}
+        value={poll.result_seconds}
+        max={POLL_MAX_RESULT_SECONDS}
+        fallback={20}
+        onChange={(seconds) =>
+          set((p) => {
+            p.result_seconds = seconds;
+          })
+        }
+      />
 
       <Field label={t("polls.setup.votes")}>
         <Votes poll={poll} set={set} gifts={gifts} />

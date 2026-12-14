@@ -32,14 +32,35 @@ export function usePollsPush() {
 export const pollRunning = (polls: PollsPush | null) =>
   !!polls?.data.state.poll && !polls.data.state.poll.ended;
 
+/** A giveaway taking entries, closed or drawing, not one drawn. */
+export const giveawayRunning = (polls: PollsPush | null) =>
+  !!polls?.data.state.giveaway && polls.data.state.giveaway.phase !== "drawn";
+
+/** The wheel on stream. */
+export const wheelShown = (polls: PollsPush | null) =>
+  !!polls?.data.state.wheel;
+
+// The ms of `remaining` left at `now`, counted down from the push
+const countdown = (polls: PollsPush, remaining: number | null, now: number) =>
+  remaining === null
+    ? null
+    : Math.max(0, remaining - Math.max(0, now - polls.at));
+
 /**
  * The ms the poll has left at `now` (a performance.now()), counted down
  * from the push. Null without a poll, a time limit, or once it ended.
  */
 export function pollTimeLeft(polls: PollsPush, now: number) {
   const { poll } = polls.data.state;
-  if (!poll || poll.ended || poll.remaining === null) return null;
-  return Math.max(0, poll.remaining - Math.max(0, now - polls.at));
+  return poll && !poll.ended ? countdown(polls, poll.remaining, now) : null;
+}
+
+/** The ms of entries the giveaway has left, null unless open with a time. */
+export function giveawayTimeLeft(polls: PollsPush, now: number) {
+  const { giveaway } = polls.data.state;
+  return giveaway?.phase === "open"
+    ? countdown(polls, giveaway.remaining, now)
+    : null;
 }
 
 /** The time left as the overlay's clock shows it: "0:42", rounded up. */
@@ -47,6 +68,9 @@ export function pollClock(ms: number) {
   const seconds = Math.ceil(ms / 1000);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
+
+// The cards a tab's preview shows
+export type PollsCard = "poll" | "giveaway" | "wheel";
 
 // What every tab gets: main's last push, the settings as edited, and the
 // gift list, for gift votes and their pictures

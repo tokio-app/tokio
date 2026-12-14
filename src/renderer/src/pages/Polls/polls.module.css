@@ -244,6 +244,106 @@
   font-weight: 500;
 }
 
+/* A line under a group of fields, like "None checked: any viewer." */
+.hint {
+  color: var(--font-secondary);
+  font-size: var(--font-sm);
+}
+
+/* GIVEAWAY AND WHEEL */
+
+/* The winners drawn: a row each, its Redraw at the end */
+.people {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: var(--background-tertiary);
+  list-style: none;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+}
+
+.person + .person {
+  border-top: 1px solid var(--border);
+}
+
+.person > :last-child {
+  margin-left: auto;
+}
+
+.person_name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.person_icon {
+  flex-shrink: 0;
+  color: var(--font-secondary);
+}
+
+/* Past winners and the wheel's results: when, who, what */
+.past {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) minmax(0, max-content);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: var(--background-tertiary);
+  list-style: none;
+}
+
+.past_row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 48px;
+  padding: var(--space-2) var(--space-4);
+}
+
+.past_row + .past_row {
+  border-top: 1px solid var(--border);
+}
+
+.when {
+  color: var(--font-secondary);
+  font-size: var(--font-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.via {
+  color: var(--font-secondary);
+  font-size: var(--font-sm);
+  white-space: nowrap;
+}
+
+.prize {
+  overflow: hidden;
+  font-weight: 500;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A segment's chance, a short number */
+.chance {
+  width: 80px;
+  flex-shrink: 0;
+}
+
 /* LOOK */
 
 /* The preview stays in view above the settings, on the page's Ink so they

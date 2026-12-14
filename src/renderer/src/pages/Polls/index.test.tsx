@@ -112,6 +112,8 @@ describe("Polls", () => {
     expect(screen.queryByRole("status", { name: "Loading" })).toBeNull();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
       "Poll",
+      "Giveaway",
+      "Wheel",
       "Look",
     ]);
     expect(tab("Poll")).toHaveAttribute("aria-selected", "true");

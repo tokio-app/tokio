@@ -92,7 +92,7 @@ export function LookTab(props: TabProps) {
     <>
       {/* Sticks above the settings, so every change shows as it's made */}
       <div className={styles.look_preview}>
-        <BoardPreview {...props} />
+        <BoardPreview card="poll" {...props} />
       </div>
 
       <Section
