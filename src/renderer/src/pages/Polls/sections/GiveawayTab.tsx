@@ -68,6 +68,8 @@ function LiveSection(props: TabProps) {
   const { giveaway } = props.polls.data.state;
   const phase = giveaway?.phase;
 
+  const drawNext = phase === "open" || phase === "closed";
+
   return (
     <Section
       title={t("polls.page.tabGiveaway")}
@@ -78,9 +80,10 @@ function LiveSection(props: TabProps) {
       <div className={styles.bar}>
         <GiveawayStatus polls={props.polls} />
         <div className={styles.row}>
-          {/* While one runs, a new one takes its place */}
+          {/* While one runs, a new one takes its place. Taking entries or
+              closed, drawing is the next step. */}
           <Btn
-            variant={phase === "closed" ? undefined : "accent"}
+            variant={drawNext ? undefined : "accent"}
             onClick={() => control("open")}
           >
             <FiPlay size={16} /> {t("polls.giveaway.open")}
@@ -89,8 +92,8 @@ function LiveSection(props: TabProps) {
             <FiLock size={16} /> {t("polls.giveaway.close")}
           </Btn>
           <Btn
-            variant={phase === "closed" ? "accent" : undefined}
-            disabled={phase !== "open" && phase !== "closed"}
+            variant={drawNext ? "accent" : undefined}
+            disabled={!drawNext}
             onClick={() => control("draw")}
           >
             <FiAward size={16} /> {t("polls.giveaway.draw")}

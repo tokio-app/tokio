@@ -157,6 +157,9 @@ describe("Polls' Giveaway tab", () => {
     });
     expect(onPage("Taking entries")).toHaveLength(1);
     expect(onPage("12 entered")).toHaveLength(1);
+    // Taking entries, drawing is the next step
+    expect(button("Draw winners").className).toMatch(/accent/);
+    expect(button("Open entries").className).not.toMatch(/accent/);
     expect(screen.getByRole("timer")).toHaveTextContent("0:30");
     await wait(2000);
     expect(screen.getByRole("timer")).toHaveTextContent("0:28");
