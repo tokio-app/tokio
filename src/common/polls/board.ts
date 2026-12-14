@@ -17,9 +17,13 @@ export const LEAVE_MS = 250;
 const HURRY_MS = 10_000;
 // How long each gift shows before the next takes its turn
 export const TURN_MS = 2000;
-// Full turns a spin makes before it lands, and a giveaway's wheel
+// Full turns a spin makes before it lands, and a giveaway's wheel per 5 s
+// of its draw
 const SPIN_TURNS = 6;
 const DRAW_TURNS = 4;
+// The draw time a roll's steps and the giveaway wheel's turns are set for:
+// a longer draw takes more, at the same pace
+const DRAW_PACE_MS = 5000;
 // Where in its draw a giveaway's wheel lands, so the winner shows a beat
 // before the draw ends
 const DRAW_LANDS = 0.85;
@@ -89,6 +93,20 @@ interface Wheel {
   landing: ReturnType<typeof setTimeout> | null;
 }
 
+// One of a giveaway's newest entrants
+interface Join {
+  el: HTMLElement;
+  face: Face;
+  name: HTMLElement;
+}
+
+// An entrant in an elimination
+interface Tile {
+  el: HTMLLIElement;
+  face: Face;
+  name: HTMLElement;
+}
+
 // A giveaway's winner's place
 interface Slot {
   el: HTMLLIElement;
@@ -101,6 +119,14 @@ interface Giveaway {
   enter: HTMLElement;
   chip: HTMLElement;
   enterText: HTMLElement;
+  joinList: HTMLElement;
+  // By entry, so one already shown keeps its node
+  joins: Map<number, Join>;
+  // An elimination's entrants, made anew for each draw
+  tileList: HTMLOListElement;
+  tiles: Tile[];
+  // The card's total, which an elimination counts down
+  total: HTMLElement;
   wheel: Wheel;
   // Whether the wheel landed on its winner
   landed: boolean;
@@ -238,18 +264,22 @@ function drawRows(card: Card, view: PollCardView, turnAt: number) {
       row.el.style.setProperty("--polls-option", rowView.color);
     else row.el.style.removeProperty("--polls-option");
   });
-  // Each row that moved starts where it was and eases into its place
   for (const [key, top] of was) {
     const el = card.rows.get(key)!.el;
     const by = top - el.offsetTop;
-    if (!by) continue;
-    el.style.transition = "none";
-    el.style.transform = `translateY(${by}px)`;
-    // Laid out there before the transition takes it home
-    void el.offsetTop;
-    el.style.transition = "";
-    el.style.transform = "";
+    if (by) slideFrom(el, `translateY(${by}px)`);
   }
+}
+
+// A node that moved starts where it was and eases into its place (FLIP),
+// as 103 has neither moveBefore nor view transitions
+function slideFrom(el: HTMLElement, transform: string) {
+  el.style.transition = "none";
+  el.style.transform = transform;
+  // Laid out there before the transition takes it home
+  void el.offsetTop;
+  el.style.transition = "";
+  el.style.transform = "";
 }
 
 function createFace(parent: HTMLElement): Face {
@@ -397,6 +427,81 @@ function createSlot(parent: HTMLElement): Slot {
   return { el, place, face, name };
 }
 
+// The newest entrants, newest first. Only a new one is added, so it alone
+// fades in; the others slide along.
+function drawJoins(g: Giveaway, joins: GiveawayCardView["joins"]) {
+  const keys = new Set(joins.map((join) => join.key));
+  for (const [key, join] of g.joins) {
+    if (keys.has(key)) continue;
+    join.el.remove();
+    g.joins.delete(key);
+  }
+  const was = new Map(
+    [...g.joins].map(([key, join]) => [key, join.el.offsetLeft]),
+  );
+  joins.forEach((view, at) => {
+    let join = g.joins.get(view.key);
+    if (!join) {
+      const el = node("span", "join");
+      const face = createFace(el);
+      join = { el, face, name: node("span", "join-name", el) };
+      g.joins.set(view.key, join);
+    }
+    const there = g.joinList.children[at];
+    if (there !== join.el) g.joinList.insertBefore(join.el, there ?? null);
+    setText(join.name, view.name);
+    drawFace(join.face, view.name, view.picture);
+  });
+  for (const [key, left] of was) {
+    const el = g.joins.get(key)!.el;
+    const by = left - el.offsetLeft;
+    if (by) slideFrom(el, `translateX(${by}px)`);
+  }
+}
+
+// An elimination's entrants, once per draw
+function createTiles(g: Giveaway, view: GiveawayCardView) {
+  g.tiles = view.shown.map(({ name, picture }) => {
+    const el = node("li", "tile");
+    const face = createFace(el);
+    const tile = { el, face, name: node("span", "tile-name", el) };
+    setText(tile.name, name);
+    drawFace(face, name, picture);
+    return tile;
+  });
+  g.tileList.replaceChildren(...g.tiles.map((tile) => tile.el));
+}
+
+// When an elimination's last knockout falls, 0 without one
+const lastKnockout = (view: GiveawayCardView) =>
+  Math.max(0, ...view.out.map((knockout) => knockout.at));
+
+// The elimination `t` into its draw: who's out, struck through and left in
+// place as a ghost, and once the last went, the ones left lit
+function drawTiles(g: Giveaway, view: GiveawayCardView, t: number) {
+  const out = new Map(view.out.map(({ at, index }) => [index, at]));
+  const done = t >= lastKnockout(view);
+  g.tiles.forEach((tile, i) => {
+    const at = out.get(i);
+    const gone = at !== undefined && at <= t;
+    tile.el.classList.toggle("polls-gone", gone);
+    // Out before the page got it: a ghost already
+    if (gone && at < g.caught) tile.el.classList.add("polls-still");
+    const lit = at === undefined && done;
+    if (lit && !tile.el.classList.contains("polls-lit")) {
+      tile.el.classList.toggle("polls-sweep", lastKnockout(view) > g.caught);
+    }
+    tile.el.classList.toggle("polls-lit", lit);
+  });
+}
+
+// What an elimination's count says `t` into its draw, "" without one
+function leftAt(view: GiveawayCardView, t: number) {
+  let text = "";
+  for (const left of view.left) if (left.at <= t) text = left.text;
+  return text;
+}
+
 // When each place of a draw settles: one after another, the last a beat
 // before the draw ends
 const settleAt = (k: number, places: number, drawMs: number) =>
@@ -404,8 +509,14 @@ const settleAt = (k: number, places: number, drawMs: number) =>
 
 // The name a rolling place shows `t` into its roll: through the names,
 // slowing down, to the one before its winner
-function rollingName(names: string[], winner: string, t: number, k: number) {
-  const steps = 18 + 4 * k;
+function rollingName(
+  names: string[],
+  winner: string,
+  t: number,
+  k: number,
+  drawMs: number,
+) {
+  const steps = Math.round(((18 + 4 * k) * drawMs) / DRAW_PACE_MS);
   const p = Math.min(t, 1);
   const at = Math.floor(steps * (1 - (1 - p) ** 3));
   const end = Math.max(names.indexOf(winner), 0);
@@ -446,15 +557,22 @@ function createCard(kind: PollsCardView["kind"]): Card {
     const enter = node("div", "enter");
     const chip = node("span", "keyword", enter);
     const enterText = node("span", "enter-text", enter);
+    const joinList = node("div", "joins");
+    const tileList = node("ol", "tiles");
     const wheel = createWheel();
     const slots = node("ol", "slots");
-    el.insertBefore(enter, foot);
-    el.insertBefore(wheel.el, foot);
-    el.insertBefore(slots, foot);
+    for (const part of [enter, joinList, tileList, wheel.el, slots]) {
+      el.insertBefore(part, foot);
+    }
     card.giveaway = {
       enter,
       chip,
       enterText,
+      joinList,
+      joins: new Map(),
+      tileList,
+      tiles: [],
+      total,
       wheel,
       landed: false,
       list: slots,
@@ -531,27 +649,33 @@ function drawPlaces(g: Giveaway) {
   if (!view) return;
   const shown = view.phase === "drawing" || view.phase === "drawn";
   const wheel = view.draw === "wheel";
+  const roll = view.draw === "roll";
   const live = view.phase === "drawing";
+  const t = performance.now() - g.start;
   g.wheel.el.hidden = !(shown && wheel);
   if (shown && wheel) drawEntrants(g, view, view.picks[0] ?? -1);
-  // A wheel's winners show once it's drawn
-  g.list.hidden = !shown || (wheel && live);
+  const eliminating = live && view.draw === "eliminations";
+  g.tileList.hidden = !eliminating;
+  if (eliminating) drawTiles(g, view, t);
+  setText(g.total, eliminating ? leftAt(view, t) : view.total);
+  g.total.hidden = !g.total.textContent;
+  // A wheel's and an elimination's winners show once it's drawn
+  g.list.hidden = !shown || (!roll && live);
   const count = Math.max(view.winners.length, ...view.drawn.map((p) => p + 1));
   while (g.slots.length > count) g.slots.pop()!.el.remove();
   while (g.slots.length < count) g.slots.push(createSlot(g.list));
   g.list.classList.toggle("polls-one", count === 1);
-  const t = performance.now() - g.start;
   g.slots.forEach((slot, place) => {
     setText(slot.place, String(place + 1));
     slot.place.hidden = count === 1;
     const winner = view.winners[place];
     const k = view.drawn.indexOf(place);
     const settle = k < 0 ? -1 : settleAt(k, view.drawn.length, view.drawMs);
-    if (live && !wheel && k >= 0 && (t < settle || !winner)) {
+    if (live && roll && k >= 0 && (t < settle || !winner)) {
       const names = view.shown.map((entrant) => entrant.name);
       const name =
         names.length > 0
-          ? rollingName(names, winner?.name ?? "", t / settle, k)
+          ? rollingName(names, winner?.name ?? "", t / settle, k, view.drawMs)
           : "";
       setText(slot.name, name);
       drawFace(slot.face, "", "");
@@ -565,7 +689,7 @@ function drawPlaces(g: Giveaway) {
     if (winner && !g.settled.has(place)) {
       g.settled.add(place);
       // The one accent sweep, for a place that settles while it's watched
-      if (!wheel && settle > g.caught) slot.el.classList.add("polls-sweep");
+      if (roll && settle > g.caught) slot.el.classList.add("polls-sweep");
     }
   });
 }
@@ -646,16 +770,18 @@ export function createPollsBoard(
     );
   };
 
-  // Rolling names change on their own clock while a draw plays
+  // Rolling names change, and entrants go out, on their own clock while a
+  // draw plays
   let roller: ReturnType<typeof setInterval> | null = null;
   const rolling = () => {
     const g = cards.get("giveaway")?.giveaway;
     const view = g?.view;
+    if (!view || view.phase !== "drawing") return false;
+    if (view.draw === "eliminations") {
+      return performance.now() - g.start < lastKnockout(view);
+    }
     return (
-      !!view &&
-      view.phase === "drawing" &&
-      view.draw === "roll" &&
-      view.drawn.some((place) => !g.settled.has(place))
+      view.draw === "roll" && view.drawn.some((place) => !g.settled.has(place))
     );
   };
   const keepRolling = () => {
@@ -684,10 +810,11 @@ export function createPollsBoard(
     setText(g.chip, view.chip);
     g.chip.hidden = !view.chip;
     setText(g.enterText, open ? view.help : "");
+    g.enterText.hidden = !open || !view.help;
+    g.joinList.hidden = view.joins.length === 0;
+    drawJoins(g, view.joins);
     setText(card.help, open ? "" : view.help);
     card.helpLine.hidden = open || !view.help;
-    setText(card.total, view.total);
-    card.total.hidden = !view.total;
     if (!view.drawId) {
       g.drawId = null;
       g.settled.clear();
@@ -699,6 +826,7 @@ export function createPollsBoard(
       g.start = motion ? performance.now() - view.elapsed : -Infinity;
       g.caught = view.phase === "drawing" ? view.elapsed : Infinity;
       for (const place of view.drawn) g.settled.delete(place);
+      if (view.draw === "eliminations") createTiles(g, view);
       if (view.draw === "wheel") {
         g.landed = false;
         turnWheel(
@@ -715,7 +843,11 @@ export function createPollsBoard(
             ink: "",
             share: 1 / view.shown.length,
           })),
-          DRAW_TURNS,
+          // About as fast however long the draw
+          Math.min(
+            Math.max(Math.round((DRAW_TURNS * view.drawMs) / DRAW_PACE_MS), 3),
+            12,
+          ),
           motion,
           () => {
             g.landed = true;
@@ -732,7 +864,7 @@ export function createPollsBoard(
     const w = card.wheel!;
     w.view = view;
     card.el.dataset.id = view.id;
-    drawHead(card, "", null);
+    drawHead(card, view.title, null);
     drawDisc(w.wheel, view.segments);
     const { spin } = view;
     if (!spin) w.landed = false;

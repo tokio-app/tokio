@@ -27,13 +27,23 @@
    The giveaway's card, between its head and foot:
      div.polls-enter                 .polls-keyword (what to type) and
                                      .polls-enter-text, while open
+     div.polls-joins                 a span.polls-join per newest entrant
+                                     (a .polls-face and .polls-join-name),
+                                     newest first, while open
+     ol.polls-tiles > li.polls-tile  an elimination's entrants while it
+                                     plays: a .polls-face and
+                                     .polls-tile-name; .polls-gone once
+                                     knocked out (.polls-still too when it
+                                     went before the page got the draw),
+                                     .polls-lit and .polls-sweep for the
+                                     ones left
      div.polls-wheel-box             its entrants' wheel, as the wheel's
      ol.polls-slots > li.polls-slot  a place each: .polls-place, a
                                      .polls-face and .polls-slot-name;
                                      .polls-lit once settled on its
                                      winner, .polls-sweep as it settles
 
-   The wheel's card:
+   The wheel's card, its title in the head:
      div.polls-wheel-box             .polls-disc (turned by board.ts, a
                                      span.polls-slice per segment), the
                                      .polls-hub and the .polls-pointer
@@ -381,6 +391,119 @@
   font-size: 0.9em;
 }
 
+/* The newest entrants, small and quiet: each comes in once, and the ones
+   before it slide along (board.ts) */
+.polls-joins {
+  display: flex;
+  gap: 0.9em;
+  margin-top: 0.55em;
+  overflow: hidden;
+  color: var(--polls-muted);
+  font-size: 0.75em;
+}
+
+/* A third each: GIVEAWAY_JOINS */
+.polls-join {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  min-width: 0;
+  max-width: calc((100% - 1.8em) / 3);
+  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: polls-join 0.4s ease-out;
+}
+
+.polls-join .polls-face {
+  width: 1.5em;
+  height: 1.5em;
+}
+
+.polls-join-name,
+.polls-tile-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* An elimination: a tile per entrant on screen. A knocked out one stays in
+   its place, so nobody's name moves while viewers look for theirs. */
+.polls-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8em, 1fr));
+  gap: 0.35em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.72em;
+}
+
+/* The strike first, then the sink into a ghost */
+.polls-tile {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  min-width: 0;
+  padding: 0.3em 0.5em 0.3em 0.3em;
+  border-radius: calc(0.35em * var(--polls-radius, 1));
+  background: var(--polls-track);
+  font-weight: 600;
+  transition:
+    opacity 0.5s 0.3s,
+    transform 0.5s 0.3s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.polls-tile .polls-face {
+  width: 1.5em;
+  height: 1.5em;
+  transition: filter 0.5s 0.3s;
+}
+
+/* The knockout's accent sweeps through the tile, then settles into the
+   text's color: the accent is only for now */
+.polls-tile::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0.3em;
+  left: 0.3em;
+  height: 0.14em;
+  margin-top: -0.07em;
+  background: var(--polls-accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s cubic-bezier(0.5, 0, 0.2, 1);
+}
+
+.polls-tile.polls-gone {
+  opacity: 0.4;
+  transform: translateY(0.15em) scale(0.96);
+}
+
+.polls-tile.polls-gone::after {
+  background: var(--polls-text);
+  transform: none;
+  transition:
+    transform 0.3s cubic-bezier(0.5, 0, 0.2, 1),
+    background-color 0.4s 0.5s;
+}
+
+.polls-gone .polls-face {
+  filter: grayscale(1);
+}
+
+.polls-tile.polls-still,
+.polls-tile.polls-still::after,
+.polls-still .polls-face {
+  transition: none;
+}
+
+.polls-tile.polls-lit {
+  box-shadow: inset 0 0 0 0.12em var(--polls-accent);
+}
+
 /* Its winners' places, each settling on its winner */
 .polls-slots {
   display: flex;
@@ -451,6 +574,7 @@
 
 /* As the poll's winners: an accent sweep under the place, once */
 .polls-slot.polls-sweep::before,
+.polls-tile.polls-sweep::before,
 .polls-result::before {
   content: "";
   position: absolute;
@@ -461,6 +585,11 @@
   opacity: 0;
   transform-origin: left;
   animation: polls-sweep 1.2s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.polls-tile.polls-sweep::before {
+  inset: 0;
+  border-radius: inherit;
 }
 
 .polls-face {
@@ -608,8 +737,18 @@
 @media (prefers-reduced-motion: reduce) {
   .polls-ended .polls-lead::before,
   .polls-slot.polls-sweep::before,
+  .polls-tile.polls-sweep::before,
   .polls-result::before {
     animation-name: polls-pulse;
+  }
+
+  .polls-join,
+  .polls-tile,
+  .polls-tile::after,
+  .polls-tile.polls-gone::after,
+  .polls-tile .polls-face {
+    transition: none;
+    animation: none;
   }
 
   .polls-gift.polls-on {
@@ -630,6 +769,13 @@
 @keyframes polls-out {
   to {
     opacity: 0;
+  }
+}
+
+@keyframes polls-join {
+  from {
+    opacity: 0;
+    transform: translateX(-0.6em);
   }
 }
 

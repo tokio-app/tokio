@@ -471,14 +471,22 @@ const GIVEAWAY: GiveawayCardView = {
   total: "128 entered",
   remaining: 30_000,
   phase: "open",
-  names: ["Leo", "Sora", "Ana", "Kai", "Ren"],
+  joins: [],
+  shown: ["Leo", "Sora", "Ana", "Kai", "Ren"].map((name) => ({
+    name,
+    picture: "",
+  })),
+  picks: [],
   winners: [],
   draw: "roll",
   drawId: null,
   drawn: [],
   elapsed: 0,
   drawMs: 5000,
+  out: [],
+  left: [],
 };
+const NAMES = GIVEAWAY.shown.map((entrant) => entrant.name);
 
 // Two places draw: the first settles at 3425 ms, the last at 4600 ms
 const DRAWING: Partial<GiveawayCardView> = {
@@ -489,11 +497,35 @@ const DRAWING: Partial<GiveawayCardView> = {
   winners: [SORA, KAI],
   drawId: "d1",
   drawn: [0, 1],
+  picks: [1, 3],
+};
+
+// Six entrants on screen, knocked out down to Sora by 4 s
+const ELIMINATING: Partial<GiveawayCardView> = {
+  ...DRAWING,
+  help: "Picking a winner",
+  draw: "eliminations",
+  winners: [SORA],
+  drawn: [0],
+  shown: [...GIVEAWAY.shown, { name: "Mia", picture: "" }],
+  picks: [1],
+  out: [
+    { at: 1000, index: 0 },
+    { at: 2000, index: 2 },
+    { at: 3000, index: 3 },
+    { at: 3500, index: 4 },
+    { at: 4000, index: 5 },
+  ],
+  left: [0, 1000, 2000, 3000, 3500, 4000].map((at, k) => ({
+    at,
+    text: `${6 - k} left`,
+  })),
 };
 
 const WHEEL: WheelCardView = {
   kind: "wheel",
   id: "w1",
+  title: "",
   segments: [
     { text: "Push-ups", color: "#f43f5e", ink: "#121212", share: 0.25 },
     { text: "Sing", color: "#3b82f6", ink: "#121212", share: 0.5 },
@@ -714,13 +746,11 @@ describe("createPollsBoard's giveaway", () => {
     const disc = $(".polls-disc")!;
     expect($(".polls-wheel-box")!.hidden).toBe(false);
     expect($(".polls-slots")!.hidden).toBe(true);
-    expect(all(".polls-slice").map((s) => s.textContent)).toEqual(
-      GIVEAWAY.names,
-    );
+    expect(all(".polls-slice").map((s) => s.textContent)).toEqual(NAMES);
     expect(disc.classList.contains("polls-turning")).toBe(true);
     expect(disc.style.transitionDuration).toBe("4250ms");
     expect(disc.style.transitionDelay).toBe("-1000ms");
-    const shares = GIVEAWAY.names.map(() => ({ share: 0.2 }));
+    const shares = NAMES.map(() => ({ share: 0.2 }));
     expect(turned(disc)).toBeCloseTo(landingAngle(0, shares, 1, "d1", 4));
     const sora = all(".polls-slice")[1];
     expect(sora.style.color).toBe("var(--polls-text)");
@@ -742,6 +772,219 @@ describe("createPollsBoard's giveaway", () => {
     expect($(".polls-slots")!.hidden).toBe(false);
     expect(names()).toEqual(["Sora"]);
     expect(lit("polls-sweep")).toEqual([false]);
+  });
+
+  it("takes longer to roll and turn a longer draw, at the same pace", () => {
+    board = createPollsBoard(root);
+    board.show(giveaway({ ...DRAWING, drawMs: 10_000 }));
+    // The first place settles at 6850 ms
+    vi.advanceTimersByTime(6800);
+    expect(lit()).toEqual([false, false]);
+    vi.advanceTimersByTime(100);
+    expect(lit()).toEqual([true, false]);
+
+    board.show(
+      giveaway({
+        ...DRAWING,
+        draw: "wheel",
+        drawId: "d2",
+        drawn: [0],
+        drawMs: 10_000,
+      }),
+    );
+    const shares = NAMES.map(() => ({ share: 0.2 }));
+    // 8 turns for 10 s, as 4 for 5 s
+    expect(turned($(".polls-disc")!)).toBeCloseTo(
+      landingAngle(0, shares, 1, "d2", 8),
+    );
+  });
+
+  it("shows the newest entrants, adding only a new one", () => {
+    const join = (key: number, name: string) => ({ key, name, picture: "" });
+    const joined = () => all(".polls-join-name").map((n) => n.textContent);
+    board = createPollsBoard(root);
+    board.show(giveaway({ joins: [join(2, "Kai"), join(1, "Sora")] }));
+    expect(joined()).toEqual(["Kai", "Sora"]);
+    const kai = all(".polls-join")[0];
+
+    board.show(
+      giveaway({ joins: [join(4, "Ana"), join(3, "Mika"), join(2, "Kai")] }),
+    );
+    expect(joined()).toEqual(["Ana", "Mika", "Kai"]);
+    // Kai keeps its node, so only the new ones come in
+    expect(all(".polls-join")[2]).toBe(kai);
+    expect(all(".polls-join .polls-initial")[0].textContent).toBe("A");
+
+    board.show(giveaway({ phase: "closed", chip: "", joins: [] }));
+    expect($(".polls-joins")!.hidden).toBe(true);
+  });
+
+  it("hides the words beside the keyword when there are none", () => {
+    board = createPollsBoard(root);
+    board.show(giveaway({ help: "" }));
+
+    expect($(".polls-enter-text")!.hidden).toBe(true);
+    expect($(".polls-keyword")!.hidden).toBe(false);
+  });
+
+  describe("elimination", () => {
+    const tiles = (cls: string) =>
+      all(".polls-tile").map((t) => t.classList.contains(cls));
+    const total = () => $(".polls-total")!.textContent;
+
+    it("knocks its entrants out on its own clock, leaving ghosts in place", () => {
+      board = createPollsBoard(root);
+      board.show(giveaway(ELIMINATING));
+
+      expect(all(".polls-tile-name").map((n) => n.textContent)).toEqual([
+        ...NAMES,
+        "Mia",
+      ]);
+      expect($(".polls-slots")!.hidden).toBe(true);
+      expect(tiles("polls-gone")).toEqual(Array(6).fill(false));
+      expect(total()).toBe("6 left");
+      expect($(".polls-help")!.textContent).toBe("Picking a winner");
+
+      vi.advanceTimersByTime(1000);
+      expect(tiles("polls-gone")).toEqual([
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+      ]);
+      expect(tiles("polls-still")).toEqual(Array(6).fill(false));
+      expect(total()).toBe("5 left");
+      expect(tiles("polls-lit")).toEqual(Array(6).fill(false));
+
+      vi.advanceTimersByTime(3000);
+      // Every tile keeps its place
+      expect(all(".polls-tile")).toHaveLength(6);
+      expect(tiles("polls-gone")).toEqual([
+        true,
+        false,
+        true,
+        true,
+        true,
+        true,
+      ]);
+      expect(total()).toBe("1 left");
+      // The last knockout lights who's left, with the one sweep
+      expect(tiles("polls-lit")).toEqual([
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+      ]);
+      expect(tiles("polls-sweep")[1]).toBe(true);
+      // Nothing ticks once the last went
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("gives way to the winners' places once drawn", () => {
+      board = createPollsBoard(root);
+      board.show(giveaway(ELIMINATING));
+      vi.advanceTimersByTime(5000);
+      board.show(
+        giveaway({
+          ...ELIMINATING,
+          phase: "drawn",
+          help: "Sora wins",
+          total: "6 entered",
+        }),
+      );
+
+      expect($(".polls-tiles")!.hidden).toBe(true);
+      expect($(".polls-slots")!.hidden).toBe(false);
+      expect(names()).toEqual(["Sora"]);
+      expect(lit()).toEqual([true]);
+      // It swept in the grid already
+      expect(lit("polls-sweep")).toEqual([false]);
+      expect(total()).toBe("6 entered");
+    });
+
+    it("shows who went before the page opened as ghosts at once", () => {
+      board = createPollsBoard(root);
+      board.show(giveaway({ ...ELIMINATING, elapsed: 2500 }));
+
+      expect(tiles("polls-gone")).toEqual([
+        true,
+        false,
+        true,
+        false,
+        false,
+        false,
+      ]);
+      expect(tiles("polls-still")).toEqual([
+        true,
+        false,
+        true,
+        false,
+        false,
+        false,
+      ]);
+      expect(total()).toBe("4 left");
+      vi.advanceTimersByTime(500);
+      expect(tiles("polls-gone")[3]).toBe(true);
+      expect(tiles("polls-still")[3]).toBe(false);
+      vi.advanceTimersByTime(1000);
+      expect(tiles("polls-sweep")[1]).toBe(true);
+    });
+
+    it("lights who's left without a sweep when they were left before", () => {
+      board = createPollsBoard(root);
+      board.show(giveaway({ ...ELIMINATING, elapsed: 4500 }));
+
+      expect(tiles("polls-lit")[1]).toBe(true);
+      expect(tiles("polls-sweep")[1]).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("shows its end at once without motion", () => {
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: query.includes("reduce"),
+      }));
+      board = createPollsBoard(root);
+      board.show(giveaway(ELIMINATING));
+
+      expect(tiles("polls-gone").filter(Boolean)).toHaveLength(5);
+      expect(tiles("polls-lit")[1]).toBe(true);
+      expect(total()).toBe("1 left");
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("plays a redraw's own elimination", () => {
+      board = createPollsBoard(root);
+      board.show(giveaway(ELIMINATING));
+      vi.advanceTimersByTime(5000);
+      const ana = { name: "Ana", picture: "" };
+      board.show(
+        giveaway({
+          ...ELIMINATING,
+          drawId: "d2",
+          shown: [ana, { name: "Ren", picture: "" }],
+          picks: [0],
+          out: [{ at: 2000, index: 1 }],
+          left: [
+            { at: 0, text: "2 left" },
+            { at: 2000, text: "1 left" },
+          ],
+        }),
+      );
+
+      expect(all(".polls-tile-name").map((n) => n.textContent)).toEqual([
+        "Ana",
+        "Ren",
+      ]);
+      expect(tiles("polls-gone")).toEqual([false, false]);
+      expect(total()).toBe("2 left");
+      vi.advanceTimersByTime(2000);
+      expect(tiles("polls-gone")).toEqual([false, true]);
+      expect(tiles("polls-lit")).toEqual([true, false]);
+    });
   });
 
   it("shows the winners at once without motion", () => {
@@ -788,6 +1031,15 @@ describe("createPollsBoard's wheel", () => {
     root.remove();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("shows its title in the head", () => {
+    board = createPollsBoard(root);
+    board.show(wheel({ title: "Dares" }));
+
+    expect($(".polls-head")!.hidden).toBe(false);
+    expect($(".polls-title")!.textContent).toBe("Dares");
+    expect($(".polls-time")!.hidden).toBe(true);
   });
 
   it("draws its segments as a disc, their labels along their middles", () => {
