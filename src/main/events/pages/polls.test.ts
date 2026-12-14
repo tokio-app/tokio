@@ -167,25 +167,23 @@ describe("polls events", () => {
       ],
       [
         {
-          votes: "both",
-          payments: { tiktok: "gifts" },
+          tiktok: { mode: "gifts" },
           options: [
-            { text: "A", gift: 1 },
-            { text: "B", gift: 1 },
+            { text: "A", gifts: [{ gift: 1 }] },
+            { text: "B", gifts: [{ gift: 2 }, { gift: 1 }] },
           ],
         },
-        "Each option needs its own gift.",
+        "A gift can count for only one option.",
       ],
       [
         {
-          votes: "paid",
-          payments: { tiktok: "gifts" },
-          options: [{ text: "A", gift: 1 }, { text: "B" }],
+          tiktok: { mode: "gifts" },
+          options: [{ text: "A", gifts: [{ gift: 1 }] }, { text: "B" }],
         },
-        "Pick a gift for each option.",
+        "Pick at least one gift for each option.",
       ],
       [
-        { votes: "paid", payments: { tiktok: "chosen" } },
+        { tiktok: { mode: "both", counts: "chosen" } },
         "Choose the gifts that count.",
       ],
     ];
@@ -218,8 +216,7 @@ describe("polls events", () => {
       const { h, pollsService } = setup({
         platforms: ["twitch", "kick"],
         poll: {
-          votes: "paid",
-          payments: { tiktok: "gifts" },
+          tiktok: { mode: "gifts" },
           options: [{ text: "A" }, { text: "B" }],
         },
       });

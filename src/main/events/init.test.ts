@@ -2630,27 +2630,27 @@ describe("init events", () => {
 
     it("takes votes from chat and gifts", async () => {
       const s = await started({
-        votes: "both",
-        payments: { tiktok: "gifts" },
-        options: [
-          { text: "Rose", gift: rose.value },
-          { text: "Lion", gift: lion.value, gift_votes: 3 },
-        ],
+        tiktok: {
+          mode: "both",
+          counts: "chosen",
+          chosen: [{ gift: lion.value, votes: 3 }],
+        },
       });
       const chatted = vi.spyOn(s.pollsService, "chat");
       const event = { user, gift: giftEvent(String(lion.value), "Lion").gift };
 
-      s.conn.emit(TOKIO_EVENTS.CHAT, chat("1"));
+      s.conn.emit(TOKIO_EVENTS.CHAT, chat("2"));
       s.conn.emit(TOKIO_EVENTS.GIFT, event);
 
-      expect(chatted).toHaveBeenCalledExactlyOnceWith(chat("1"));
+      expect(chatted).toHaveBeenCalledExactlyOnceWith(chat("2"));
       expect(s.pollsService.state().poll?.options.map((o) => o.count)).toEqual([
-        1, 3,
+        0, 4,
       ]);
     });
 
     it("takes votes from Bits, Kicks and Super Chats", async () => {
-      const s = await started({ votes: "paid" });
+      const both = { mode: "both" } as const;
+      const s = await started({ twitch: both, youtube: both, kick: both });
       const twitch = { ...user, platform: "twitch" as const };
 
       s.conn.emit(TOKIO_EVENTS.CHEER, { user: twitch, bits: 10, message: "" });
@@ -2666,12 +2666,12 @@ describe("init events", () => {
         sticker: "",
         usd: 1,
       });
-      // The Bits go to what the viewer typed
+      // The Bits go to what the viewer typed, which is a vote too
       s.conn.emit(TOKIO_EVENTS.CHAT, { ...chat("2"), user: twitch });
       s.conn.emit(TOKIO_EVENTS.CHEER, { user: twitch, bits: 5, message: "" });
 
       expect(s.pollsService.state().poll?.options.map((o) => o.count)).toEqual([
-        100, 25,
+        100, 26,
       ]);
     });
 
@@ -2706,11 +2706,10 @@ describe("init events", () => {
 
     it("sends the overlay its cards with the gifts' pictures", async () => {
       const s = await started({
-        votes: "paid",
-        payments: { tiktok: "gifts" },
+        tiktok: { mode: "gifts" },
         options: [
-          { text: "Rose", gift: rose.value },
-          { text: "Lion", gift: lion.value },
+          { text: "Rose", gifts: [{ gift: rose.value }] },
+          { text: "Lion", gifts: [{ gift: lion.value }] },
         ],
       });
       const connected = s.serverService.onConnect.mock.calls.map(
@@ -2722,9 +2721,9 @@ describe("init events", () => {
       await flushPromises();
 
       expect(overlayPushes(s)).toEqual([expected(s)]);
-      expect(expected(s).data.cards[0].rows.map((r) => r.gift)).toEqual([
-        "rose.png",
-        "lion.png",
+      expect(expected(s).data.cards[0].rows.map((r) => r.gifts)).toEqual([
+        ["rose.png"],
+        ["lion.png"],
       ]);
     });
 

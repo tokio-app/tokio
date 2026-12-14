@@ -1,6 +1,7 @@
 import { listOf, type MessageKey, type Params, translate } from "../i18n";
 import type { PollSetup, PollsLook, PollsSettings } from "../schemas/polls";
 import type { Platform } from "../types/connector";
+import { PLATFORM_LABELS } from "../util/platforms";
 import type {
   PollCardView,
   PollRun,
@@ -30,6 +31,16 @@ const shade = (hex: string, alpha: number) =>
   `${hex.slice(0, 7)}${Math.round(alpha * 255)
     .toString(16)
     .padStart(2, "0")}`;
+
+/** How each platform's viewers vote in a setup. */
+export const pollModes = (
+  setup: Pick<PollSetup, Platform>,
+): PollRun["modes"] => ({
+  tiktok: setup.tiktok.mode,
+  twitch: setup.twitch.mode,
+  youtube: setup.youtube.mode,
+  kick: setup.kick.mode,
+});
 
 /** The look the board's stylesheet takes, the quieter colors made here. */
 export function pollsLookView(look: PollsLook): PollsLookView {
@@ -62,42 +73,44 @@ export function pollCardView(
   const total = run.options.reduce((sum, option) => sum + option.count, 0);
   const top = Math.max(0, ...run.options.map((option) => option.count));
   const leads = run.options.filter((option) => top > 0 && option.count === top);
-  const sending = run.votes !== "chat";
-  // An option's gift shows while TikTok counts them: one saved before the
-  // profile dropped TikTok can't vote
-  const tiktok = sending && deps.platforms.includes("tiktok");
-  const gifts = tiktok && run.tiktok === "gifts";
-  const chosen = tiktok && run.tiktok === "chosen" ? run.tiktokGifts : [];
-  // On TikTok alone, the gift picks the option or the help line shows it
-  const alone = deps.platforms.length === 1;
+  // The profile's platforms: a mode saved for one it dropped counts nothing
+  const on = deps.platforms;
+  // On TikTok's "gifts", each option's gifts vote for it and typing doesn't
+  const gifts = on.includes("tiktok") && run.modes.tiktok === "gifts";
+  const typers = on.filter((platform) => run.modes[platform] !== "gifts");
+  const senders = on.filter((platform) => run.modes[platform] === "both");
+  const chosen =
+    senders.includes("tiktok") && run.tiktok === "chosen"
+      ? run.tiktokGifts
+      : [];
   const sent = listOf(
     language,
-    deps.platforms.map((platform) => t(SENT[platform])),
+    senders.map((platform) => t(SENT[platform])),
     { type: "or" },
   );
+  const pictures = (ids: number[]) =>
+    ids.map((id) => deps.giftPicture(id)).filter(Boolean);
   let help: string;
   if (!run.ended) {
-    if (run.votes === "chat") help = t("polls.overlay.vote");
-    else if (gifts && alone)
+    if (gifts && typers.length === 0) help = t("polls.overlay.voteGifts");
+    else if (gifts)
       help = t(
-        run.votes === "both"
-          ? "polls.overlay.voteBothGift"
-          : "polls.overlay.votePaidGift",
+        senders.length > 0
+          ? "polls.overlay.voteGiftsOrBoth"
+          : "polls.overlay.voteGiftsOrType",
+        {
+          platforms: listOf(
+            language,
+            typers.map((platform) => PLATFORM_LABELS[platform]),
+          ),
+          sent,
+        },
       );
-    else if (chosen.length > 0 && alone)
-      help = t(
-        run.votes === "both"
-          ? "polls.overlay.voteBothChosen"
-          : "polls.overlay.votePaidChosen",
-        { count: chosen.length },
-      );
-    else
-      help = t(
-        run.votes === "both"
-          ? "polls.overlay.voteBoth"
-          : "polls.overlay.votePaid",
-        { sent },
-      );
+    else if (senders.length === 0) help = t("polls.overlay.vote");
+    // Only TikTok's chosen gifts add votes: the line points at their pictures
+    else if (chosen.length > 0 && senders.length === 1)
+      help = t("polls.overlay.voteBothChosen", { count: chosen.length });
+    else help = t("polls.overlay.voteBoth", { sent });
   } else if (leads.length === 0) {
     help = t("polls.overlay.noVotes");
   } else if (leads.length > 1) {
@@ -111,16 +124,13 @@ export function pollCardView(
     title: run.question,
     rows: run.options.map((option, at) => ({
       chip: String(at + 1),
-      gift:
-        gifts && option.gift !== null ? deps.giftPicture(option.gift) : null,
+      gifts: gifts ? pictures(option.gifts) : [],
       label: option.text,
       percent: total ? Math.round((option.count / total) * 100) : 0,
       lead: leads.includes(option),
     })),
     help,
-    gifts: run.ended
-      ? []
-      : chosen.map((gift) => deps.giftPicture(gift)).filter(Boolean),
+    gifts: run.ended ? [] : pictures(chosen),
     total: t("polls.overlay.votes", { count: Math.round(total) }),
     remaining: run.ended ? null : run.remaining,
     ended: run.ended,
@@ -151,14 +161,14 @@ export function samplePollRun(setup: PollSetup, language: string): PollRun {
   return {
     id: "sample",
     question: setup.question.trim(),
-    votes: setup.votes,
-    tiktok: setup.payments.tiktok,
-    tiktokGifts: setup.payments.chosen.map((chosen) => chosen.gift),
+    modes: pollModes(setup),
+    tiktok: setup.tiktok.counts,
+    tiktokGifts: setup.tiktok.chosen.map((chosen) => chosen.gift),
     options: setup.options.map((option, at) => ({
       text:
         option.text.trim() ||
         translate(language, "polls.overlay.option", { number: at + 1 }),
-      gift: option.gift,
+      gifts: option.gifts.map((gift) => gift.gift),
       count: SAMPLE_COUNTS[at] ?? 1,
     })),
     remaining: setup.seconds ? setup.seconds * 1000 : null,

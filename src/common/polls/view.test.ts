@@ -10,16 +10,21 @@ const deps = {
   platforms,
 };
 
+const modes = (patch: Partial<PollRun["modes"]>) => ({
+  modes: { ...run().modes, ...patch },
+});
+const only = (...platforms: Platform[]) => ({ ...deps, platforms });
+
 const run = (patch: Partial<PollRun> = {}): PollRun => ({
   id: "r1",
   question: "Which game next?",
-  votes: "chat",
+  modes: { tiktok: "chat", twitch: "chat", youtube: "chat", kick: "chat" },
   tiktok: "coins",
   tiktokGifts: [],
   options: [
-    { text: "Minecraft", gift: 5655, count: 6 },
-    { text: "Roblox", gift: 5827, count: 3 },
-    { text: "Fortnite", gift: null, count: 1 },
+    { text: "Minecraft", gifts: [5655], count: 6 },
+    { text: "Roblox", gifts: [5827, 6369], count: 3 },
+    { text: "Fortnite", gifts: [], count: 1 },
   ],
   remaining: 42_000,
   ended: false,
@@ -35,112 +40,117 @@ describe("pollCardView", () => {
       ["2", 30, false],
       ["3", 10, false],
     ]);
-    expect(card.rows[0].gift).toBeNull();
+    expect(card.rows[0].gifts).toEqual([]);
     expect(card.help).toBe("Type the number to vote");
     expect(card.total).toBe("10 votes");
     expect(card.remaining).toBe(42_000);
   });
 
-  it("shows an option's own gift while TikTok counts a gift per option, naming what the platforms send", () => {
-    const gifts = pollCardView(
-      run({ votes: "both", tiktok: "gifts" }),
+  it("names what's sent where sending adds votes for the number typed", () => {
+    const both = pollCardView(
+      run(modes({ tiktok: "both", twitch: "both" })),
       "en",
       deps,
     );
-
-    expect(gifts.rows.map((row) => [row.chip, row.gift])).toEqual([
-      ["1", "https://gifts/5655.png"],
-      ["2", "https://gifts/5827.png"],
-      ["3", null],
-    ]);
-    expect(gifts.help).toBe(
-      "Type the number, and add votes with gifts or Bits",
-    );
-    // With coins, any gift votes for the typed number: no gift shows
-    const both = pollCardView(run({ votes: "both" }), "en", deps);
-    expect(both.rows.every((row) => row.gift === null)).toBe(true);
     expect(both.help).toBe("Type the number, and add votes with gifts or Bits");
-    expect(pollCardView(run({ votes: "paid" }), "en", deps).help).toBe(
-      "Type the number, then send gifts or Bits",
+    expect(both.rows.every((row) => row.gifts.length === 0)).toBe(true);
+    expect(pollCardView(run(modes({ twitch: "both" })), "en", deps).help).toBe(
+      "Type the number, and add votes with Bits",
     );
-    const kick = { ...deps, platforms: ["kick"] as Platform[] };
-    const noTikTok = pollCardView(
-      run({ votes: "paid", tiktok: "gifts" }),
-      "en",
-      kick,
+    // A mode saved for a platform the profile dropped counts nothing
+    expect(pollCardView(run(modes({ kick: "both" })), "en", deps).help).toBe(
+      "Type the number to vote",
     );
-    expect(noTikTok.help).toBe("Type the number, then send Kicks");
-    // A gift saved while the profile had TikTok can't vote now
-    expect(noTikTok.rows.every((row) => row.gift === null)).toBe(true);
   });
 
-  it("says to send an option's gift on TikTok alone, with a gift per option", () => {
-    const tiktok = { ...deps, platforms: ["tiktok"] as Platform[] };
-    const paid = run({ votes: "paid", tiktok: "gifts" });
+  it("shows each option's gifts while TikTok is on gifts", () => {
+    const gifts = run(modes({ tiktok: "gifts" }));
+    const card = pollCardView(gifts, "en", only("tiktok"));
 
-    expect(pollCardView(paid, "en", tiktok).help).toBe(
-      "Send an option's gift to vote",
-    );
-    expect(pollCardView({ ...paid, votes: "both" }, "en", tiktok).help).toBe(
-      "Type the number, or send its gift",
-    );
-    expect(pollCardView(paid, "es-419", tiktok).help).toBe(
+    expect(card.help).toBe("Send an option's gift to vote");
+    expect(card.rows.map((row) => row.gifts)).toEqual([
+      ["https://gifts/5655.png"],
+      ["https://gifts/5827.png", "https://gifts/6369.png"],
+      [],
+    ]);
+    expect(pollCardView(gifts, "es-419", only("tiktok")).help).toBe(
       "Envía el regalo de una opción para votar",
     );
+    // Other platforms still type, which TikTok's viewers can't
+    expect(pollCardView(gifts, "en", deps).help).toBe(
+      "Send an option's gift on TikTok, or type the number on Twitch",
+    );
+    expect(
+      pollCardView(
+        { ...gifts, ...modes({ tiktok: "gifts", twitch: "both" }) },
+        "en",
+        only("tiktok", "twitch", "kick"),
+      ).help,
+    ).toBe(
+      "Send an option's gift on TikTok, or type the number on Twitch and Kick and add votes with Bits",
+    );
+    // A gift picture the list misses is left out
+    const missing = {
+      ...only("tiktok"),
+      giftPicture: (id: number) =>
+        id === 5827 ? "" : `https://gifts/${id}.png`,
+    };
+    expect(pollCardView(gifts, "en", missing).rows[1].gifts).toEqual([
+      "https://gifts/6369.png",
+    ]);
+    // Without TikTok, its gifts can't vote
+    const kick = pollCardView(gifts, "en", only("kick"));
+    expect(kick.help).toBe("Type the number to vote");
+    expect(kick.rows.every((row) => row.gifts.length === 0)).toBe(true);
   });
 
   it("shows the chosen gifts after the help line while it runs", () => {
     const chosen = run({
-      votes: "paid",
+      ...modes({ tiktok: "both" }),
       tiktok: "chosen",
       tiktokGifts: [5655, 5827],
     });
-    const tiktok = { ...deps, platforms: ["tiktok"] as Platform[] };
+    const pictures = ["https://gifts/5655.png", "https://gifts/5827.png"];
 
-    expect(pollCardView(chosen, "en", tiktok)).toMatchObject({
-      help: "Type the number, then send one of these gifts",
-      gifts: ["https://gifts/5655.png", "https://gifts/5827.png"],
+    expect(pollCardView(chosen, "en", only("tiktok"))).toMatchObject({
+      help: "Type the number, and add votes with these gifts",
+      gifts: pictures,
     });
-    expect(pollCardView({ ...chosen, votes: "both" }, "en", tiktok).help).toBe(
+    // Only TikTok adds votes: Twitch's viewers type
+    expect(pollCardView(chosen, "en", deps).help).toBe(
       "Type the number, and add votes with these gifts",
     );
     const one = { ...chosen, tiktokGifts: [5655] };
-    expect(pollCardView(one, "en", tiktok).help).toBe(
-      "Type the number, then send this gift",
+    expect(pollCardView(one, "en", only("tiktok")).help).toBe(
+      "Type the number, and add votes with this gift",
     );
-    expect(pollCardView(one, "es-419", tiktok).help).toBe(
-      "Escribe el número y envía este regalo",
+    expect(pollCardView(one, "es-419", only("tiktok")).help).toBe(
+      "Escribe el número y suma votos con este regalo",
     );
-    // With more platforms the usual line, the gifts after it, and no option's
-    const several = pollCardView(chosen, "en", deps);
+    // With Bits too the usual line, the gifts after it, and no option's
+    const several = pollCardView(
+      { ...chosen, ...modes({ tiktok: "both", twitch: "both" }) },
+      "en",
+      deps,
+    );
     expect(several).toMatchObject({
-      help: "Type the number, then send gifts or Bits",
-      gifts: ["https://gifts/5655.png", "https://gifts/5827.png"],
+      help: "Type the number, and add votes with gifts or Bits",
+      gifts: pictures,
     });
-    expect(several.rows.every((row) => row.gift === null)).toBe(true);
-    // A picture the gift list misses is left out
-    const missing = {
-      ...deps,
-      giftPicture: (id: number) =>
-        id === 5655 ? "" : `https://gifts/${id}.png`,
-    };
-    expect(pollCardView(chosen, "en", missing).gifts).toEqual([
-      "https://gifts/5827.png",
-    ]);
+    expect(several.rows.every((row) => row.gifts.length === 0)).toBe(true);
     // Once it ended, or without TikTok, none
-    expect(
-      pollCardView({ ...chosen, ended: true }, "en", tiktok).gifts,
-    ).toEqual([]);
-    const kick = { ...deps, platforms: ["kick"] as Platform[] };
-    expect(pollCardView(chosen, "en", kick).gifts).toEqual([]);
+    expect(pollCardView({ ...chosen, ended: true }, "en", deps).gifts).toEqual(
+      [],
+    );
+    expect(pollCardView(chosen, "en", only("kick")).gifts).toEqual([]);
   });
 
   it("shows whole votes when rates make fractions", () => {
     const card = pollCardView(
       run({
         options: [
-          { text: "A", gift: null, count: 1.5 },
-          { text: "B", gift: null, count: 2.25 },
+          { text: "A", gifts: [], count: 1.5 },
+          { text: "B", gifts: [], count: 2.25 },
         ],
       }),
       "en",
@@ -163,8 +173,8 @@ describe("pollCardView", () => {
     const tied = run({
       ended: true,
       options: [
-        { text: "A", gift: null, count: 2 },
-        { text: "B", gift: null, count: 2 },
+        { text: "A", gifts: [], count: 2 },
+        { text: "B", gifts: [], count: 2 },
       ],
     });
     const card = pollCardView(tied, "en", deps);
@@ -173,8 +183,8 @@ describe("pollCardView", () => {
     const none = run({
       ended: true,
       options: [
-        { text: "A", gift: null, count: 0 },
-        { text: "B", gift: null, count: 0 },
+        { text: "A", gifts: [], count: 0 },
+        { text: "B", gifts: [], count: 0 },
       ],
     });
     expect(pollCardView(none, "en", deps)).toMatchObject({
@@ -191,8 +201,17 @@ describe("pollCardView", () => {
 
     expect(card.help).toBe("Gana Minecraft");
     expect(pollCardView(run(), "es-419", deps).total).toBe("10 votos");
-    expect(pollCardView(run({ votes: "paid" }), "es-419", deps).help).toBe(
-      "Escribe el número y envía regalos o Bits",
+    expect(
+      pollCardView(
+        run(modes({ tiktok: "both", twitch: "both" })),
+        "es-419",
+        deps,
+      ).help,
+    ).toBe("Escribe el número y suma votos con regalos o Bits");
+    expect(
+      pollCardView(run(modes({ tiktok: "gifts" })), "es-419", deps).help,
+    ).toBe(
+      "Envía el regalo de una opción en TikTok o escribe el número en Twitch",
     );
   });
 });
@@ -229,20 +248,25 @@ describe("samplePollRun", () => {
     const setup = PollsSettingsSchema.parse({
       poll: {
         question: " Next? ",
-        options: [{ text: "Yes" }, { text: " " }],
+        options: [
+          { text: "Yes", gifts: [{ gift: 5655, votes: 3 }] },
+          { text: " " },
+        ],
         seconds: 30,
+        tiktok: { mode: "both", counts: "chosen", chosen: [{ gift: 6369 }] },
+        kick: { mode: "both" },
       },
     }).poll;
 
     expect(samplePollRun(setup, "en")).toEqual({
       id: "sample",
       question: "Next?",
-      votes: "chat",
-      tiktok: "coins",
-      tiktokGifts: [],
+      modes: { tiktok: "both", twitch: "chat", youtube: "chat", kick: "both" },
+      tiktok: "chosen",
+      tiktokGifts: [6369],
       options: [
-        { text: "Yes", gift: null, count: 62 },
-        { text: "Option 2", gift: null, count: 23 },
+        { text: "Yes", gifts: [5655], count: 62 },
+        { text: "Option 2", gifts: [], count: 23 },
       ],
       remaining: 30_000,
       ended: false,

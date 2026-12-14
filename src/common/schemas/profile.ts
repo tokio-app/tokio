@@ -170,25 +170,6 @@ export const TriggerSchema = z.object({
   platform: z.enum(PLATFORMS).optional().catch(undefined),
 });
 
-// Polls dev builds saved, which wouldn't load: "gift" votes, before sending
-// counted on every platform, read as "paid", and TikTok's one specific gift
-// ("gift", gift_id) as the one chosen gift, at 1 vote
-const withOlderPolls = (polls: unknown): unknown => {
-  if (!isRecord(polls) || !isRecord(polls.poll)) return polls;
-  const poll = { ...polls.poll };
-  if (poll.votes === "gift") poll.votes = "paid";
-  const { payments } = poll;
-  if (isRecord(payments) && payments.tiktok === "gift") {
-    const gift = payments.gift_id;
-    poll.payments = {
-      ...payments,
-      tiktok: "chosen",
-      chosen: typeof gift === "number" ? [{ gift, votes: 1 }] : [],
-    };
-  }
-  return { ...polls, poll };
-};
-
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -660,7 +641,7 @@ export const ProfileSchema = z.object({
   // before it existed start from the defaults.
   timer: TimerProfileSchema.prefault({}),
   // Tools → Polls and giveaways: the overlay's look and each tab's setup
-  polls: z.preprocess(withOlderPolls, PollsSettingsSchema.prefault({})),
+  polls: PollsSettingsSchema.prefault({}),
   // What LIVE events do in Minecraft, on Games, and their overlay's look.
   // Profiles saved before it existed have no actions.
   games: z

@@ -27,14 +27,14 @@ const POLL: PollCardView = {
   rows: [
     {
       chip: "1",
-      gift: null,
+      gifts: [],
       label: "Minecraft",
       percent: 62,
       lead: true,
     },
     {
       chip: "2",
-      gift: null,
+      gifts: [],
       label: "Roblox",
       percent: 38,
       lead: false,
@@ -163,35 +163,33 @@ describe("createPollsBoard", () => {
     ]);
   });
 
-  it("shows an option's own gift after its label, keeping the chip", () => {
+  it("shows an option's gifts after its label, keeping the chip", () => {
     board = createPollsBoard(root);
+    const rose = "https://p.example/rose.png";
+    const lion = "https://p.example/lion.png";
     const shown = () =>
-      all(".polls-name").map((name) => {
-        const img = name.querySelector("img")!;
-        return [name.textContent, img.hidden ? null : img.getAttribute("src")];
-      });
+      all(".polls-name").map((name) => [
+        name.textContent,
+        [...name.querySelectorAll("img")].map((img) => img.getAttribute("src")),
+      ]);
     expect(shown()).toEqual([]);
 
     board.show(
-      view({
-        rows: [
-          { ...POLL.rows[0], gift: "https://p.example/rose.png" },
-          POLL.rows[1],
-        ],
-      }),
+      view({ rows: [{ ...POLL.rows[0], gifts: [rose, lion] }, POLL.rows[1]] }),
     );
     expect(shown()).toEqual([
-      ["Minecraft", "https://p.example/rose.png"],
-      ["Roblox", null],
+      ["Minecraft", [rose, lion]],
+      ["Roblox", []],
     ]);
     expect(all(".polls-chip").map((c) => c.textContent)).toEqual(["1", "2"]);
     expect($("img.polls-gift")).toHaveProperty("alt", "");
 
-    // Nothing when the gift list misses its picture
-    board.show(view({ rows: [{ ...POLL.rows[0], gift: "" }, POLL.rows[1]] }));
+    board.show(
+      view({ rows: [{ ...POLL.rows[0], gifts: [lion] }, POLL.rows[1]] }),
+    );
     expect(shown()).toEqual([
-      ["Minecraft", null],
-      ["Roblox", null],
+      ["Minecraft", [lion]],
+      ["Roblox", []],
     ]);
   });
 

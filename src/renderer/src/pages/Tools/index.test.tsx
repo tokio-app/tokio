@@ -194,12 +194,12 @@ describe("Tools", () => {
     const poll = (ended: boolean): PollRun => ({
       id: "run-1",
       question: "Which game next?",
-      votes: "chat",
+      modes: { tiktok: "chat", twitch: "chat", youtube: "chat", kick: "chat" },
       tiktok: "coins",
       tiktokGifts: [],
       options: [
-        { text: "Minecraft", gift: null, count: 1200 },
-        { text: "Roblox", gift: null, count: 34 },
+        { text: "Minecraft", gifts: [], count: 1200 },
+        { text: "Roblox", gifts: [], count: 34 },
       ],
       remaining: ended ? null : 42_000,
       ended,

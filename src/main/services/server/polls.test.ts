@@ -26,14 +26,14 @@ const VIEW: PollsBoardView = {
       rows: [
         {
           chip: "1",
-          gift: null,
+          gifts: [],
           label: "Minecraft",
           percent: 75,
           lead: true,
         },
         {
           chip: "2",
-          gift: null,
+          gifts: [],
           label: "Roblox",
           percent: 25,
           lead: false,

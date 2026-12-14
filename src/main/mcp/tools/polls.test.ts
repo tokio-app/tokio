@@ -50,11 +50,16 @@ describe("polls MCP tools", () => {
     expect(res.value).toEqual({
       poll: {
         question: "Which game?",
-        votes: "chat",
+        modes: {
+          tiktok: "chat",
+          twitch: "chat",
+          youtube: "chat",
+          kick: "chat",
+        },
         tiktok: "coins",
         options: [
-          { number: 1, text: "Minecraft", gift: null, count: 0 },
-          { number: 2, text: "Roblox", gift: null, count: 0 },
+          { number: 1, text: "Minecraft", gifts: [], count: 0 },
+          { number: 2, text: "Roblox", gifts: [], count: 0 },
         ],
         secondsLeft: null,
         ended: false,
@@ -79,11 +84,19 @@ describe("polls MCP tools", () => {
     const { h, pollsService } = setup();
     pollsService.setSettings(
       PollsSettingsSchema.parse({
-        poll: { votes: "both", options: [{ text: "A" }, { text: "B" }] },
+        poll: {
+          twitch: { mode: "both" },
+          options: [{ text: "A" }, { text: "B" }],
+        },
       }),
     );
     pollsService.startPoll(["tiktok"]);
-    const ana = { username: "ana", handle: "ana", profilePictures: [] };
+    const ana = {
+      username: "ana",
+      handle: "ana",
+      profilePictures: [],
+      platform: "twitch" as const,
+    };
     pollsService.chat({
       user: ana,
       comment: { content: "1", emotes: [], lang: "en" },
@@ -95,7 +108,7 @@ describe("polls MCP tools", () => {
 
     expect(res.value).toMatchObject({
       poll: {
-        votes: "both",
+        modes: { twitch: "both" },
         options: [{ count: 1 }, { count: 100 }],
         ended: true,
       },
@@ -117,14 +130,13 @@ describe("polls MCP tools", () => {
     });
   });
 
-  it("refuses an option without its gift while TikTok counts one per option", async () => {
+  it("refuses an option without gifts while TikTok is on gifts", async () => {
     const { h, pollsService } = setup();
     pollsService.setSettings(
       PollsSettingsSchema.parse({
         poll: {
-          votes: "paid",
-          payments: { tiktok: "gifts" },
-          options: [{ text: "A", gift: 5655 }, { text: "B" }],
+          tiktok: { mode: "gifts" },
+          options: [{ text: "A", gifts: [{ gift: 5655 }] }, { text: "B" }],
         },
       }),
     );
@@ -134,7 +146,7 @@ describe("polls MCP tools", () => {
 
     expect(res).toMatchObject({
       isError: true,
-      text: "Pick a gift for each option.",
+      text: "Pick at least one gift for each option.",
     });
   });
 
@@ -168,14 +180,11 @@ describe("polls MCP tools", () => {
         changes: {
           look: { anchor: "bottom" },
           poll: {
-            votes: "both",
-            payments: {
-              tiktok: "gifts",
-              chosen: [{ gift: 5655, votes: 2 }],
-            },
+            tiktok: { mode: "gifts", chosen: [{ gift: 5655, votes: 2 }] },
+            twitch: { mode: "both", rate: { every: 100, votes: 1 } },
             options: [
-              { text: "A", gift: 5655 },
-              { text: "B", gift: 6369, gift_votes: 10 },
+              { text: "A", gifts: [{ gift: 5655 }] },
+              { text: "B", gifts: [{ gift: 6369, votes: 10 }] },
             ],
           },
         },
@@ -187,14 +196,11 @@ describe("polls MCP tools", () => {
         look: { anchor: "bottom", size: 100 },
         poll: {
           question: "Which game?",
-          votes: "both",
-          payments: {
-            tiktok: "gifts",
-            chosen: [{ gift: 5655, votes: 2 }],
-          },
+          tiktok: { mode: "gifts", chosen: [{ gift: 5655, votes: 2 }] },
+          twitch: { mode: "both", rate: { every: 100, votes: 1 } },
           options: [
-            { text: "A", gift: 5655, gift_votes: 1 },
-            { text: "B", gift: 6369, gift_votes: 10 },
+            { text: "A", gifts: [{ gift: 5655, votes: 1 }] },
+            { text: "B", gifts: [{ gift: 6369, votes: 10 }] },
           ],
         },
       });
@@ -212,8 +218,8 @@ describe("polls MCP tools", () => {
         changes: {
           poll: {
             options: [
-              { text: "A", gift: 5655 },
-              { text: "B", gift: 1 },
+              { text: "A", gifts: [{ gift: 5655 }] },
+              { text: "B", gifts: [{ gift: 1 }] },
             ],
           },
         },
@@ -227,7 +233,7 @@ describe("polls MCP tools", () => {
       const chosen = await call("update_settings", {
         section: "polls",
         changes: {
-          poll: { payments: { tiktok: "chosen", chosen: [{ gift: 2 }] } },
+          poll: { tiktok: { counts: "chosen", chosen: [{ gift: 2 }] } },
         },
       });
       expect(chosen.isError).toBe(true);
@@ -235,7 +241,7 @@ describe("polls MCP tools", () => {
       expect(storeManagerService.updateProfileData).not.toHaveBeenCalled();
     });
 
-    it("refuses a gift chosen twice", async () => {
+    it("refuses a gift twice in one list, not on two options", async () => {
       const { h, storeManagerService } = setup();
       const { call } = await mcpClient(h.handler);
 
@@ -243,8 +249,7 @@ describe("polls MCP tools", () => {
         section: "polls",
         changes: {
           poll: {
-            payments: {
-              tiktok: "chosen",
+            tiktok: {
               chosen: [
                 { gift: 5655 },
                 { gift: 6369 },
@@ -254,10 +259,36 @@ describe("polls MCP tools", () => {
           },
         },
       });
+      const option = await call("update_settings", {
+        section: "polls",
+        changes: {
+          poll: {
+            options: [
+              { text: "A", gifts: [{ gift: 6369 }, { gift: 6369 }] },
+              { text: "B" },
+            ],
+          },
+        },
+      });
 
       expect(res.isError).toBe(true);
-      expect(res.text).toContain("Chosen twice: 5655.");
+      expect(res.text).toContain("Listed twice: 5655.");
+      expect(option.text).toContain("Listed twice: 6369.");
       expect(storeManagerService.updateProfileData).not.toHaveBeenCalled();
+
+      // On two options it's start that refuses it
+      const shared = await call("update_settings", {
+        section: "polls",
+        changes: {
+          poll: {
+            options: [
+              { text: "A", gifts: [{ gift: 6369 }] },
+              { text: "B", gifts: [{ gift: 6369 }] },
+            ],
+          },
+        },
+      });
+      expect(shared.value).toEqual({ saved: true });
     });
 
     it("refuses an unknown setting and a value out of range", async () => {

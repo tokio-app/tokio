@@ -1,4 +1,4 @@
-import { listOf, MessageKey } from "@/common/i18n";
+import { MessageKey } from "@/common/i18n";
 import {
   POLL_MAX_OPTIONS,
   POLL_MAX_RATE,
@@ -7,8 +7,9 @@ import {
   POLL_OPTION_MAX_LENGTH,
   POLL_QUESTION_MAX_LENGTH,
   PollAction,
-  PollPayments,
-  PollVotes,
+  PollGiftVotes,
+  PollMode,
+  PollSetup,
 } from "@/common/schemas";
 import { APP_EVENTS, CustomGift, Platform, PLATFORMS } from "@/common/types";
 import { PLATFORM_LABELS } from "@/common/util";
@@ -17,7 +18,6 @@ import {
   Check,
   Field,
   GiftMultiSelect,
-  GiftSelect,
   Input,
   NumberInput,
   RadioGroup,
@@ -126,8 +126,9 @@ function PollStatus({ polls }: { polls: PollsPush }) {
   );
 }
 
-// The hints of the two that count what viewers send name it, as {sent}
-const VOTES: { value: PollVotes; label: MessageKey; hint: MessageKey }[] = [
+// The ways to vote, the last one TikTok's only. The middle one's hint names
+// what the platform's viewers send, as {sent}.
+const MODES: { value: PollMode; label: MessageKey; hint: MessageKey }[] = [
   {
     value: "chat",
     label: "polls.setup.votesChat",
@@ -139,145 +140,92 @@ const VOTES: { value: PollVotes; label: MessageKey; hint: MessageKey }[] = [
     hint: "polls.setup.votesBothHint",
   },
   {
-    value: "paid",
-    label: "polls.setup.votesPaid",
-    hint: "polls.setup.votesPaidHint",
+    value: "gifts",
+    label: "polls.setup.votesGifts",
+    hint: "polls.setup.votesGiftsHint",
   },
 ];
 
-type RateKey = Exclude<keyof PollPayments, "tiktok" | "chosen">;
+type RateKey = "coin" | "bit" | "dollar" | "kick";
+type Rate = PollSetup["kick"]["rate"];
 
-// What's sent on each platform but TikTok, whose tab has more
-const RATES: Record<Exclude<Platform, "tiktok">, RateKey> = {
+// What each platform's rate counts
+const RATES: Record<Platform, RateKey> = {
+  tiktok: "coin",
   twitch: "bit",
   youtube: "dollar",
   kick: "kick",
 };
 
-/** A tab per platform of the profile's, with what its payments add. */
-function Payments({
-  payments,
-  set,
-  gifts,
+function ModeChoice({
+  platform,
+  value,
+  onChange,
 }: {
-  payments: PollPayments;
-  set: Updater<PollPayments>;
-  gifts: CustomGift[];
+  platform: Platform;
+  value: PollMode;
+  onChange: (mode: PollMode) => void;
 }) {
   const t = useT();
   const id = useId();
-  const profilePlatforms = usePlatforms();
-  const tabs = PLATFORMS.filter((p) => profilePlatforms.includes(p));
-  // Page state, not saved
-  const [picked, setPicked] = useState<Platform>();
-  const tab = (picked && tabs.includes(picked) ? picked : tabs[0]) ?? "tiktok";
-  const several = tabs.length > 1;
-
-  // "Every 100 Bits are worth 1 vote", both numbers fields. Its plural form
-  // follows the amount, and the votes' word their number. Every form keeps
-  // {every} before {votes}, or a field typed in remounts when the form
-  // changes. Keyed, so a field doesn't keep the text typed in the one it
-  // replaced.
-  const rate = (key: RateKey) => {
-    const { every, votes } = payments[key];
-    const field = (part: "every" | "votes", label: string, min: number) => (
-      <NumberInput
-        className={styles.rate}
-        aria-label={label}
-        // The amount must be more than 0, the votes may be 0
-        min={min}
-        max={POLL_MAX_RATE}
-        value={payments[key][part]}
-        onChange={(value) =>
-          set((p) => {
-            p[key][part] = value;
-          })
-        }
-      />
-    );
-    return (
-      <p key={key} className={styles.rate_line}>
-        {rich(t(`polls.setup.rate.${key}`, { count: every }), {
-          every: field("every", t(`polls.setup.amount.${key}`), 0.01),
-          votes: field("votes", t("polls.setup.rateVotes"), 0),
-          voteUnit: t("polls.setup.voteUnit", { count: votes }),
-        })}
-      </p>
-    );
-  };
-
-  let panel;
-  if (tab === "tiktok") {
-    panel = (
-      <>
-        <Field label={t("polls.setup.tiktokCounts")}>
-          <RadioGroup
-            name={`${id}-tiktok`}
-            value={payments.tiktok}
-            options={[
-              {
-                value: "coins",
-                label: t("polls.setup.tiktokCoins"),
-                description: t("polls.setup.tiktokCoinsHint"),
-              },
-              {
-                value: "chosen",
-                label: t("polls.setup.tiktokChosen"),
-                description: t("polls.setup.tiktokChosenHint"),
-              },
-              {
-                value: "gifts",
-                label: t("polls.setup.tiktokGifts"),
-                description: t("polls.setup.tiktokGiftsHint"),
-              },
-            ]}
-            onChange={(tiktok) =>
-              set((p) => {
-                p.tiktok = tiktok;
-              })
-            }
-          />
-        </Field>
-        {payments.tiktok === "coins" && rate("coin")}
-        {payments.tiktok === "chosen" && (
-          <ChosenGifts chosen={payments.chosen} set={set} gifts={gifts} />
-        )}
-      </>
-    );
-  } else {
-    panel = rate(RATES[tab]);
-  }
-
+  const sent = t(`polls.overlay.sent.${platform}`);
   return (
-    <div className={styles.payments}>
-      {several && (
-        <Tabs
-          label={t("polls.setup.payments")}
-          tabs={tabs.map((value) => {
-            const Icon = PLATFORM_ICONS[value];
-            return {
-              value,
-              icon: <Icon aria-hidden />,
-              label: PLATFORM_LABELS[value],
-            };
-          })}
-          value={tab}
-          onChange={setPicked}
-          panelId={id}
-        />
+    <RadioGroup
+      name={`${id}-mode`}
+      value={value}
+      options={(platform === "tiktok" ? MODES : MODES.slice(0, 2)).map(
+        ({ value, label, hint }) => ({
+          value,
+          label: t(label),
+          description: t(hint, { sent }),
+        }),
       )}
-      <div
-        key={tab}
-        {...(several ? tabPanel(id, tab) : {})}
-        className={styles.payments_panel}
-      >
-        {panel}
-      </div>
-    </div>
+      onChange={onChange}
+    />
   );
 }
 
-// "[5] votes each" after a gift's field, its form following the number
+// "Every 100 Bits are worth 1 vote", both numbers fields. Its plural form
+// follows the amount, and the votes' word their number. Every form keeps
+// {every} before {votes}, or a field typed in remounts when the form
+// changes.
+function RateLine({
+  unit,
+  rate,
+  set,
+}: {
+  unit: RateKey;
+  rate: Rate;
+  set: Updater<Rate>;
+}) {
+  const t = useT();
+  const field = (part: keyof Rate, label: string, min: number) => (
+    <NumberInput
+      className={styles.rate}
+      aria-label={label}
+      // The amount must be more than 0, the votes may be 0
+      min={min}
+      max={POLL_MAX_RATE}
+      value={rate[part]}
+      onChange={(value) =>
+        set((r) => {
+          r[part] = value;
+        })
+      }
+    />
+  );
+  return (
+    <p className={styles.rate_line}>
+      {rich(t(`polls.setup.rate.${unit}`, { count: rate.every }), {
+        every: field("every", t(`polls.setup.amount.${unit}`), 0.01),
+        votes: field("votes", t("polls.setup.rateVotes"), 0),
+        voteUnit: t("polls.setup.voteUnit", { count: rate.votes }),
+      })}
+    </p>
+  );
+}
+
+// "[5] votes each" after a gift, its form following the number
 function VotesEach({
   label,
   votes,
@@ -303,56 +251,59 @@ function VotesEach({
   );
 }
 
-/** TikTok's chosen gifts, each with the votes it adds. */
-function ChosenGifts({
-  chosen,
-  set,
+/** Gifts picked in one picker, then a row each with the votes it adds. */
+function GiftVotes({
+  value,
+  onChange,
   gifts,
+  votesLabel,
 }: {
-  chosen: PollPayments["chosen"];
-  set: Updater<PollPayments>;
+  value: PollGiftVotes[];
+  onChange: (value: PollGiftVotes[]) => void;
   gifts: CustomGift[];
+  votesLabel: (gift: string) => string;
 }) {
-  const t = useT();
   const language = useLanguage();
   return (
-    <Field label={t("polls.setup.chosen")}>
+    <div className={styles.gift_votes}>
       <GiftMultiSelect
         gifts={gifts}
-        value={chosen.map((c) => c.gift)}
+        value={value.map((g) => g.gift)}
         // The gifts kept keep their votes, and a new one starts at 1
         onChange={(picked) =>
-          set((p) => {
-            p.chosen = picked.map(
+          onChange(
+            picked.map(
               (gift) =>
-                p.chosen.find((c) => c.gift === gift) ?? { gift, votes: 1 },
-            );
-          })
+                value.find((g) => g.gift === gift) ?? { gift, votes: 1 },
+            ),
+          )
         }
       />
-      {chosen.length > 0 && (
-        <ul className={styles.chosen}>
-          {chosen.map(({ gift, votes }, at) => {
+      {value.length > 0 && (
+        <ul className={styles.gift_list}>
+          {value.map(({ gift, votes }, at) => {
             const known = gifts.find((g) => g.value === gift);
             const name = known?.label ?? String(gift);
             return (
-              <li key={gift} className={styles.chosen_gift}>
+              <li key={gift} className={styles.gift_row}>
                 {known?.img ? (
-                  <img src={known.img} alt="" className={styles.chosen_img} />
+                  <img src={known.img} alt="" className={styles.gift_img} />
                 ) : (
                   <span />
                 )}
-                <span className={styles.chosen_name}>{name}</span>
-                <span className={styles.chosen_coins}>
+                <span className={styles.gift_name}>{name}</span>
+                <span className={styles.gift_coins}>
                   {known && coinsLabel(known.coins, language)}
                 </span>
                 <VotesEach
-                  label={t("polls.setup.chosenVotes", { gift: name })}
+                  label={votesLabel(name)}
                   votes={votes}
-                  onChange={(value) =>
-                    set((p) => {
-                      p.chosen[at].votes = value;
-                    })
+                  onChange={(next) =>
+                    onChange(
+                      value.map((g, i) =>
+                        i === at ? { gift, votes: next } : g,
+                      ),
+                    )
                   }
                 />
               </li>
@@ -360,25 +311,200 @@ function ChosenGifts({
           })}
         </ul>
       )}
-    </Field>
+    </div>
+  );
+}
+
+/** TikTok's way to vote, and what its gifts add. */
+function TikTokVotes({
+  poll,
+  set,
+  gifts,
+}: {
+  poll: PollSetup;
+  set: Updater<PollSetup>;
+  gifts: CustomGift[];
+}) {
+  const t = useT();
+  const id = useId();
+  const { tiktok } = poll;
+  return (
+    <>
+      <ModeChoice
+        platform="tiktok"
+        value={tiktok.mode}
+        onChange={(mode) =>
+          set((p) => {
+            p.tiktok.mode = mode;
+          })
+        }
+      />
+      {tiktok.mode === "both" && (
+        <Field label={t("polls.setup.tiktokCounts")}>
+          <RadioGroup
+            name={`${id}-counts`}
+            value={tiktok.counts}
+            options={[
+              {
+                value: "coins",
+                label: t("polls.setup.tiktokCoins"),
+                description: t("polls.setup.tiktokCoinsHint"),
+              },
+              {
+                value: "chosen",
+                label: t("polls.setup.tiktokChosen"),
+                description: t("polls.setup.tiktokChosenHint"),
+              },
+            ]}
+            onChange={(counts) =>
+              set((p) => {
+                p.tiktok.counts = counts;
+              })
+            }
+          />
+        </Field>
+      )}
+      {tiktok.mode === "both" && tiktok.counts === "coins" && (
+        <RateLine
+          unit="coin"
+          rate={tiktok.rate}
+          set={(recipe) => set((p) => recipe(p.tiktok.rate))}
+        />
+      )}
+      {tiktok.mode === "both" && tiktok.counts === "chosen" && (
+        <Field label={t("polls.setup.chosen")}>
+          <GiftVotes
+            value={tiktok.chosen}
+            gifts={gifts}
+            votesLabel={(gift) => t("polls.setup.chosenVotes", { gift })}
+            onChange={(chosen) =>
+              set((p) => {
+                p.tiktok.chosen = chosen;
+              })
+            }
+          />
+        </Field>
+      )}
+      {tiktok.mode === "gifts" && (
+        <Field label={t("polls.setup.optionGifts")}>
+          <ol className={styles.option_gifts}>
+            {poll.options.map((option, at) => {
+              const number = String(at + 1);
+              const name =
+                option.text.trim() || t("polls.overlay.option", { number });
+              return (
+                // By place, as the options are
+                <li key={at} className={styles.option_gift}>
+                  <span className={styles.number} aria-hidden>
+                    {number}
+                  </span>
+                  <div
+                    role="group"
+                    aria-label={name}
+                    className={styles.option_gift_body}
+                  >
+                    <span className={styles.option_name}>{name}</span>
+                    <GiftVotes
+                      value={option.gifts}
+                      gifts={gifts}
+                      votesLabel={(gift) =>
+                        t("polls.setup.optionGiftVotes", { gift, number })
+                      }
+                      onChange={(list) =>
+                        set((p) => {
+                          p.options[at].gifts = list;
+                        })
+                      }
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </Field>
+      )}
+    </>
+  );
+}
+
+/** A tab per platform of the profile's, each with how its viewers vote. */
+function Votes({
+  poll,
+  set,
+  gifts,
+}: {
+  poll: PollSetup;
+  set: Updater<PollSetup>;
+  gifts: CustomGift[];
+}) {
+  const t = useT();
+  const id = useId();
+  const profilePlatforms = usePlatforms();
+  const tabs = PLATFORMS.filter((p) => profilePlatforms.includes(p));
+  // Page state, not saved
+  const [picked, setPicked] = useState<Platform>();
+  const tab = (picked && tabs.includes(picked) ? picked : tabs[0]) ?? "tiktok";
+  const several = tabs.length > 1;
+
+  let panel;
+  if (tab === "tiktok") {
+    panel = <TikTokVotes poll={poll} set={set} gifts={gifts} />;
+  } else {
+    const typed = poll[tab];
+    panel = (
+      <>
+        <ModeChoice
+          platform={tab}
+          value={typed.mode}
+          onChange={(mode) =>
+            set((p) => {
+              if (mode !== "gifts") p[tab].mode = mode;
+            })
+          }
+        />
+        {typed.mode === "both" && (
+          <RateLine
+            unit={RATES[tab]}
+            rate={typed.rate}
+            set={(recipe) => set((p) => recipe(p[tab].rate))}
+          />
+        )}
+      </>
+    );
+  }
+
+  return (
+    <div className={styles.voting}>
+      {several && (
+        <Tabs
+          label={t("polls.setup.votes")}
+          tabs={tabs.map((value) => {
+            const Icon = PLATFORM_ICONS[value];
+            return {
+              value,
+              icon: <Icon aria-hidden />,
+              label: PLATFORM_LABELS[value],
+            };
+          })}
+          value={tab}
+          onChange={setPicked}
+          panelId={id}
+        />
+      )}
+      <div
+        key={tab}
+        {...(several ? tabPanel(id, tab) : {})}
+        className={styles.voting_panel}
+      >
+        {panel}
+      </div>
+    </div>
   );
 }
 
 function SetupSection({ settings, update, gifts }: TabProps) {
   const t = useT();
-  const language = useLanguage();
-  const platforms = usePlatforms();
-  const id = useId();
   const { poll } = settings;
-  const sending = poll.votes !== "chat";
-  // Then each option needs its gift: main refuses Start without
-  const gifted =
-    sending && poll.payments.tiktok === "gifts" && platforms.includes("tiktok");
-  const sent = listOf(
-    language,
-    platforms.map((platform) => t(`polls.overlay.sent.${platform}`)),
-    { type: "or" },
-  );
   const set = scopeUpdater(update, "poll");
   // The time to go back to when "Until I end it" is unchecked
   const [lastSeconds, setLastSeconds] = useState(poll.seconds || 60);
@@ -390,7 +516,7 @@ function SetupSection({ settings, update, gifts }: TabProps) {
   const addOption = () => {
     flushSync(() =>
       set((p) => {
-        p.options.push({ text: "", gift: null, gift_votes: 1 });
+        p.options.push({ text: "", gifts: [] });
       }),
     );
     // Add stays focused, unless the list is full: then the new option
@@ -439,10 +565,7 @@ function SetupSection({ settings, update, gifts }: TabProps) {
       </Field>
 
       <Field label={t("polls.setup.options")}>
-        <ol
-          ref={list}
-          className={cx(styles.options, gifted && styles.options_gifted)}
-        >
+        <ol ref={list} className={styles.options}>
           {poll.options.map((option, at) => {
             const number = String(at + 1);
             const name = t("polls.overlay.option", { number });
@@ -465,48 +588,8 @@ function SetupSection({ settings, update, gifts }: TabProps) {
                     });
                   }}
                 />
-                {gifted && (
-                  <div className={styles.option_gift}>
-                    <div className={styles.gift}>
-                      <GiftSelect
-                        gifts={gifts}
-                        placeholder={t("polls.setup.giftPlaceholder")}
-                        value={option.gift ?? undefined}
-                        onChange={(gift) =>
-                          set((p) => {
-                            p.options[at].gift = gift;
-                          })
-                        }
-                      />
-                      {option.gift !== null && (
-                        <Btn
-                          variant="icon"
-                          title={t("polls.setup.clearGift", { number })}
-                          aria-label={t("polls.setup.clearGift", { number })}
-                          onClick={() =>
-                            set((p) => {
-                              p.options[at].gift = null;
-                            })
-                          }
-                        >
-                          <FiX size={16} />
-                        </Btn>
-                      )}
-                    </div>
-                    <VotesEach
-                      label={t("polls.setup.giftVotes", { number })}
-                      votes={option.gift_votes}
-                      onChange={(votes) =>
-                        set((p) => {
-                          p.options[at].gift_votes = votes;
-                        })
-                      }
-                    />
-                  </div>
-                )}
                 <Btn
                   variant="icon"
-                  className={styles.remove}
                   data-remove
                   disabled={few}
                   title={t("polls.setup.removeOption", { number })}
@@ -527,30 +610,6 @@ function SetupSection({ settings, update, gifts }: TabProps) {
         >
           <FiPlus size={16} /> {t("polls.setup.addOption")}
         </Btn>
-      </Field>
-
-      <Field label={t("polls.setup.votes")}>
-        <RadioGroup
-          name={`${id}-votes`}
-          value={poll.votes}
-          options={VOTES.map(({ value, label, hint }) => ({
-            value,
-            label: t(label),
-            description: t(hint, { sent }),
-          }))}
-          onChange={(votes) =>
-            set((p) => {
-              p.votes = votes;
-            })
-          }
-        />
-        {sending && (
-          <Payments
-            payments={poll.payments}
-            set={scopeUpdater(set, "payments")}
-            gifts={gifts}
-          />
-        )}
       </Field>
 
       <Field label={t("polls.setup.time")}>
@@ -581,6 +640,10 @@ function SetupSection({ settings, update, gifts }: TabProps) {
             }}
           />
         </div>
+      </Field>
+
+      <Field label={t("polls.setup.votes")}>
+        <Votes poll={poll} set={set} gifts={gifts} />
       </Field>
     </Section>
   );

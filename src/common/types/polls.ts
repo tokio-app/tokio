@@ -1,9 +1,10 @@
 import type {
+  PollMode,
   PollsAnchor,
   PollsSettings,
   PollTikTok,
-  PollVotes,
 } from "../schemas/polls";
+import type { Platform } from "./connector";
 
 // The overlay page's one message, private to it like tokio:timer: the cards
 // to show, null for none
@@ -14,16 +15,17 @@ export interface PollRun {
   // New for each start, so the overlay tells a new poll from an update
   id: string;
   question: string;
-  votes: PollVotes;
-  // What counts on TikTok while sending counts: any gift's coins, the chosen
-  // gifts, or each option's own gift
+  // How each platform's viewers vote, of which the view takes the profile's
+  modes: Record<Platform, PollMode>;
+  // What adds votes for the number typed on TikTok while it's on "both"
   tiktok: PollTikTok;
-  // The gifts that count while TikTok is on "chosen", else none
+  // The gifts that count then while it's on "chosen", else none
   tiktokGifts: number[];
-  // Each option's text and gift, and its votes: one per viewer who typed its
-  // number (their last counts) unless only sending counts, plus what viewers
-  // sent for it at the rates the setup gives, so a count may be a fraction
-  options: { text: string; gift: number | null; count: number }[];
+  // Each option's text, the TikTok gifts that vote for it while TikTok is on
+  // "gifts", and its votes: one per viewer who typed its number (their last
+  // counts) where typing counts, plus what viewers sent for it at the rates
+  // and votes the setup gives, so a count may be a fraction
+  options: { text: string; gifts: number[]; count: number }[];
   // Milliseconds left when it was sent, null without a time limit or once
   // ended. Pages count down on their own clock: OBS may run on another PC.
   remaining: number | null;
@@ -63,9 +65,9 @@ export interface PollsLookView {
 export interface PollRowView {
   // What to type for it ("1")
   chip: string;
-  // The picture of its own gift while TikTok counts a gift per option (""
-  // when the gift list misses it), else null
-  gift: string | null;
+  // The pictures of its gifts while TikTok is on "gifts", without the ones
+  // the gift list misses
+  gifts: string[];
   label: string;
   // Its share of the votes, 0 to 100, whole
   percent: number;

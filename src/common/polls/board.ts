@@ -1,6 +1,5 @@
 import type {
   PollCardView,
-  PollRowView,
   PollsBoard,
   PollsBoardOptions,
   PollsBoardView,
@@ -39,9 +38,10 @@ interface Row {
   el: HTMLLIElement;
   // What to type for it
   chip: HTMLElement;
+  name: HTMLElement;
   label: HTMLElement;
-  // Its own gift's picture, after the label, while sending counts
-  gift: HTMLImageElement;
+  // Its gifts' pictures, after the label, while TikTok is on "gifts"
+  gifts: HTMLImageElement[];
   percent: HTMLElement;
   fill: HTMLElement;
 }
@@ -71,21 +71,28 @@ function createRow(list: HTMLOListElement): Row {
   // The label and its gift flow as one text, the picture after the last word
   const name = node("span", "name", el);
   const label = node("span", "label", name);
-  const gift = node("img", "gift", name);
-  gift.alt = "";
-  gift.hidden = true;
   const percent = node("span", "percent", el);
   const bar = node("span", "bar", el);
   const fill = node("span", "fill", bar);
-  return { el, chip, label, gift, percent, fill };
+  return { el, chip, name, label, gifts: [], percent, fill };
 }
 
-// Nothing without a gift, or when the gift list misses its picture
-function setGift(row: Row, view: PollRowView) {
-  row.gift.hidden = !view.gift;
-  if (view.gift && row.gift.getAttribute("src") !== view.gift) {
-    row.gift.src = view.gift;
+// One picture per gift at the end of parent, kept by place, so a picture
+// already drawn doesn't load again
+function drawPictures(
+  parent: HTMLElement,
+  imgs: HTMLImageElement[],
+  pictures: string[],
+) {
+  while (imgs.length > pictures.length) imgs.pop()!.remove();
+  while (imgs.length < pictures.length) {
+    const img = node("img", "gift", parent);
+    img.alt = "";
+    imgs.push(img);
   }
+  pictures.forEach((picture, at) => {
+    if (imgs[at].getAttribute("src") !== picture) imgs[at].src = picture;
+  });
 }
 
 function drawRows(card: Card, view: PollCardView) {
@@ -97,26 +104,11 @@ function drawRows(card: Card, view: PollCardView) {
     const row = card.rows[at];
     setText(row.chip, rowView.chip);
     setText(row.label, rowView.label);
-    setGift(row, rowView);
+    drawPictures(row.name, row.gifts, rowView.gifts);
     setText(row.percent, `${rowView.percent}%`);
     // A new row has no style to ease from, so it's drawn at once
     row.fill.style.transform = `scaleX(${rowView.percent / 100})`;
     row.el.classList.toggle("polls-lead", rowView.lead);
-  });
-}
-
-// One picture per gift, kept by place, so a picture already drawn doesn't
-// load again
-function drawHelpGifts(card: Card, pictures: string[]) {
-  const imgs = card.helpGifts;
-  while (imgs.length > pictures.length) imgs.pop()!.remove();
-  while (imgs.length < pictures.length) {
-    const img = node("img", "gift", card.helpLine);
-    img.alt = "";
-    imgs.push(img);
-  }
-  pictures.forEach((picture, at) => {
-    if (imgs[at].getAttribute("src") !== picture) imgs[at].src = picture;
   });
 }
 
@@ -191,7 +183,7 @@ export function createPollsBoard(
     if (view.remaining !== null) drawTime(card, view.remaining);
     drawRows(card, view);
     setText(card.help, view.help);
-    drawHelpGifts(card, view.gifts);
+    drawPictures(card.helpLine, card.helpGifts, view.gifts);
     setText(card.total, view.total);
     card.el.classList.toggle("polls-ended", view.ended);
     // Once it ended with a winner, or a tie, the other rows dim

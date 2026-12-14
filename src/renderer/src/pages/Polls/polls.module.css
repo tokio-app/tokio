@@ -85,14 +85,8 @@
   list-style: none;
 }
 
-/* Two lines an option, so a wider gap keeps each one together */
-.options_gifted {
-  gap: var(--space-4);
-}
-
 .option {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
   gap: var(--space-2);
 }
@@ -109,95 +103,32 @@
 }
 
 .option_text {
-  width: 100%;
+  flex: 1;
   min-width: 0;
 }
 
-/* Under its text while each option has its own gift, so the trash buttons
-   stay on the first line */
-.option_gift {
-  display: flex;
-  flex-wrap: wrap;
-  grid-row: 2;
-  grid-column: 2 / -1;
-  align-items: center;
-  gap: var(--space-4);
+.add {
+  align-self: flex-start;
 }
 
-.remove {
-  grid-row: 1;
-  grid-column: 3;
-}
-
-/* Its gift and, once picked, the button that clears it, in one width so
-   the votes fields line up */
-.gift {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  width: 280px;
-  flex-shrink: 0;
-}
-
-/* "[5] votes each" */
-.votes_each {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--font-secondary);
-  font-size: var(--font-md);
-  white-space: nowrap;
-}
-
-.votes {
+.seconds {
   width: 96px;
 }
 
-/* The chosen gifts, one row each, their columns lined up */
-.chosen {
-  display: grid;
-  grid-template-columns: auto minmax(0, max-content) auto auto;
-  justify-content: start;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin-top: var(--space-3);
-  list-style: none;
-}
-
-.chosen_gift {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  align-items: center;
-}
-
-.chosen_img {
-  width: 24px;
-  height: 24px;
-  object-fit: contain;
-}
-
-.chosen_name {
-  overflow: hidden;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chosen_coins {
+.unit {
+  margin-right: var(--space-4);
   color: var(--font-secondary);
-  font-size: var(--font-sm);
+  font-size: var(--font-md);
 }
 
-/* What sending adds, a tab per platform under the ways to vote */
-.payments {
+/* How viewers vote: a tab per platform on top, then its ways to vote */
+.voting {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  margin-top: var(--space-2);
 }
 
-.payments_panel {
+.voting_panel {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -217,18 +148,89 @@
   width: 96px;
 }
 
-.add {
-  align-self: flex-start;
+/* Gifts picked in one picker, then a row each, their columns lined up */
+.gift_votes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
-.seconds {
+/* Wide enough for most names and prices, so each option's list lines up
+   with the next */
+.gift_list {
+  display: grid;
+  grid-template-columns:
+    auto minmax(8em, max-content) minmax(7em, max-content)
+    auto;
+  justify-content: start;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  list-style: none;
+}
+
+.gift_row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.gift_img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.gift_name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gift_coins {
+  color: var(--font-secondary);
+  font-size: var(--font-sm);
+}
+
+/* "[5] votes each" */
+.votes_each {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--font-secondary);
+  font-size: var(--font-md);
+  white-space: nowrap;
+}
+
+.votes {
   width: 96px;
 }
 
-.unit {
-  margin-right: var(--space-4);
-  color: var(--font-secondary);
-  font-size: var(--font-md);
+/* Each option's gifts on TikTok: its number, then its name and gifts */
+.option_gifts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  list-style: none;
+}
+
+.option_gift {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.option_gift_body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.option_name {
+  font-weight: 500;
 }
 
 /* LOOK */

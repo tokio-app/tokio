@@ -4,15 +4,15 @@ import { ColorSchema, FONT_MAX_LENGTH } from "./timer";
 // Where the overlay's stack of cards grows from
 const POLLS_ANCHORS = ["top", "bottom"] as const;
 
-// How viewers vote in a poll (the user's call): typing an option's number
-// in any platform's chat, one vote each; that and sending, what they send
-// adding votes (payments); or sending only
-const POLL_VOTES = ["chat", "both", "paid"] as const;
+// How a platform's viewers vote, set per platform (the user's call): typing
+// an option's number, one vote each; that, with what they send adding votes
+// for the number typed; or, on TikTok only, sending each option's gifts
+const POLL_MODES = ["chat", "both", "gifts"] as const;
+const POLL_TYPED_MODES = ["chat", "both"] as const;
 
-// What counts on TikTok while sending counts (the user's call): any gift's
-// coins, or the chosen gifts, for the option the viewer typed; or each
-// option's own gift. A chosen or an option's gift adds its own votes.
-const POLL_TIKTOK = ["coins", "chosen", "gifts"] as const;
+// What adds votes for the number typed on TikTok: any gift's coins at the
+// rate, or the chosen gifts at their own votes
+const POLL_TIKTOK = ["coins", "chosen"] as const;
 
 // The most a rate's numbers or a gift's votes take, above TikTok's priciest
 // gift (44,999 coins), so any gift can be worth one vote
@@ -41,16 +41,17 @@ const PollsLookSchema = z.object({
   accent_color: ColorSchema.default("#f43f5e"),
 });
 
-// The votes each of a gift adds, a chosen gift or an option's (the user's
-// call: each starts at 1)
-const giftVotes = () => z.number().min(0).max(POLL_MAX_RATE).default(1);
+// A gift and the votes each of it adds (the user's call: each starts at 1)
+const GiftVotesSchema = z.object({
+  gift: z.number().int(),
+  votes: z.number().min(0).max(POLL_MAX_RATE).default(1),
+});
 
 const PollOptionSchema = z.object({
   // Not trimmed: main's echo of a save would drop a space being typed
   text: z.string().max(POLL_OPTION_MAX_LENGTH).default(""),
-  // The TikTok gift that votes for it while TikTok counts a gift per option
-  gift: z.number().int().nullable().default(null),
-  gift_votes: giftVotes(),
+  // The TikTok gifts that vote for it while TikTok is on "gifts"
+  gifts: z.array(GiftVotesSchema).default([]),
 });
 
 // Every `every` sent are worth `votes` (the user's call: "100 Bits will be
@@ -63,20 +64,25 @@ const rate = (every: number, votes: number) =>
     })
     .prefault({});
 
-// What a payment adds while sending counts, set per platform (the user's
-// call), starting at about a cent a vote
-const PollPaymentsSchema = z.object({
-  tiktok: z.enum(POLL_TIKTOK).default("coins"),
-  // The gifts that count while TikTok is on "chosen", in the page's order
-  chosen: z
-    .array(z.object({ gift: z.number().int(), votes: giftVotes() }))
-    .default([]),
-  // TikTok coins, Twitch Bits, Kick's Kicks and Super Chat dollars
-  coin: rate(1, 1),
-  bit: rate(1, 1),
-  kick: rate(1, 1),
-  dollar: rate(1, 100),
+const PollTikTokSchema = z.object({
+  mode: z.enum(POLL_MODES).default("chat"),
+  // What adds votes for the number typed while it's on "both"
+  counts: z.enum(POLL_TIKTOK).default("coins"),
+  // Coins
+  rate: rate(1, 1),
+  // In the page's order
+  chosen: z.array(GiftVotesSchema).default([]),
 });
+
+// Twitch's Bits, YouTube's Super Chat dollars or Kick's Kicks, starting at
+// about a cent a vote
+const typed = (every: number, votes: number) =>
+  z
+    .object({
+      mode: z.enum(POLL_TYPED_MODES).default("chat"),
+      rate: rate(every, votes),
+    })
+    .prefault({});
 
 // The poll the Poll tab sets up, which Start copies
 const PollSetupSchema = z.object({
@@ -86,10 +92,13 @@ const PollSetupSchema = z.object({
     .min(POLL_MIN_OPTIONS)
     .max(POLL_MAX_OPTIONS)
     .default(() => [PollOptionSchema.parse({}), PollOptionSchema.parse({})]),
-  votes: z.enum(POLL_VOTES).default("chat"),
-  payments: PollPaymentsSchema.prefault({}),
   // Seconds it runs on its own, 0 until it's ended
   seconds: z.number().int().min(0).max(POLL_MAX_SECONDS).default(60),
+  // How each platform's viewers vote
+  tiktok: PollTikTokSchema.prefault({}),
+  twitch: typed(1, 1),
+  youtube: typed(1, 100),
+  kick: typed(1, 1),
 });
 
 // A profile's polls and giveaways: how their overlay looks and what each
@@ -100,9 +109,9 @@ export const PollsSettingsSchema = z.object({
 });
 
 export type PollsAnchor = (typeof POLLS_ANCHORS)[number];
-export type PollVotes = (typeof POLL_VOTES)[number];
+export type PollMode = (typeof POLL_MODES)[number];
 export type PollTikTok = (typeof POLL_TIKTOK)[number];
-export type PollPayments = z.infer<typeof PollPaymentsSchema>;
+export type PollGiftVotes = z.infer<typeof GiftVotesSchema>;
 export type PollAction = (typeof POLL_ACTIONS)[number];
 export type PollsLook = z.infer<typeof PollsLookSchema>;
 export type PollSetup = z.infer<typeof PollSetupSchema>;

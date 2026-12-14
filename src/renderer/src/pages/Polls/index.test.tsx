@@ -27,12 +27,12 @@ const polls = (recipe?: (data: PollsData) => void) => {
 const run = (overrides: Partial<PollRun> = {}): PollRun => ({
   id: "run-1",
   question: "Which game next?",
-  votes: "chat",
+  modes: { tiktok: "chat", twitch: "chat", youtube: "chat", kick: "chat" },
   tiktok: "coins",
   tiktokGifts: [],
   options: [
-    { text: "Minecraft", gift: null, count: 12 },
-    { text: "Roblox", gift: null, count: 5 },
+    { text: "Minecraft", gifts: [], count: 12 },
+    { text: "Roblox", gifts: [], count: 5 },
   ],
   remaining: 42_000,
   ended: false,
@@ -66,6 +66,20 @@ const votesFor = (unit: string) =>
 const rate = (unit: string) =>
   [amount(unit), votesFor(unit)].map((field) => Number(field.value));
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+const votes = () =>
+  within(section("Setup").getByRole("group", { name: "How viewers vote" }));
+const ALL: Platform[] = ["tiktok", "twitch", "youtube", "kick"];
+// Picks gifts in the picker a field opens, then Done
+const pickGifts = async (
+  user: ReturnType<typeof renderWithProviders>["user"],
+  field: HTMLElement,
+  ...names: string[]
+) => {
+  await user.click(field);
+  const picker = within(screen.getByRole("dialog"));
+  for (const name of names) await user.click(picker.getByTitle(name));
+  await user.click(picker.getByRole("button", { name: "Done" }));
+};
 const fakeTimers = () => ({
   user: { advanceTimers: (ms: number) => vi.advanceTimersByTime(ms) },
 });
@@ -131,117 +145,55 @@ describe("Polls", () => {
     expect(saved.options[0].text).toBe("Yes");
   });
 
-  it("saves each way to vote", async () => {
+  it("saves each platform's way to vote, in a tab each", async () => {
     vi.useFakeTimers();
     const { user } = renderWithProviders(<Polls />, fakeTimers());
     await polls();
-    const votes = within(
-      section("Setup").getByRole("group", { name: "How viewers vote" }),
-    );
-    const saved = () =>
-      sent(APP_EVENTS.SET_POLLS_SETTINGS).at(-1)!.settings.poll.votes;
-    expect(
-      votes.getByRole("radio", { name: /Typing its number/ }),
-    ).toBeChecked();
-
-    await user.click(votes.getByRole("radio", { name: /Typing and sending/ }));
-    await wait(1000);
-    expect(saved()).toBe("both");
-
-    await user.click(votes.getByRole("radio", { name: /Sending only/ }));
-    await wait(1000);
-    expect(saved()).toBe("paid");
-
-    // Main's echo, then back
-    await polls((d) => {
-      d.settings.poll.votes = "paid";
-    });
-    await user.click(votes.getByRole("radio", { name: /Typing its number/ }));
-    await wait(1000);
-    expect(saved()).toBe("chat");
-  });
-
-  it("names what the profile's platforms send", async () => {
-    renderWithProviders(<Polls />);
-    await polls((d) => {
-      d.settings.poll.votes = "paid";
-    });
-    const votes = section("Setup").getByRole("group", {
-      name: "How viewers vote",
-    });
-    const help = () => document.querySelector(".polls-help")!.textContent;
-
-    expect(votes).toHaveTextContent("One vote each, in any platform's chat");
-    expect(votes).toHaveTextContent("Sending gifts adds votes");
-    expect(votes).toHaveTextContent("Only gifts count");
-    expect(help()).toBe("Type the number, then send gifts");
-
-    await profile(["tiktok", "twitch", "youtube", "kick"]);
-    expect(votes).toHaveTextContent(
-      "Only gifts, Bits, Super Chats, or Kicks count",
-    );
-    expect(help()).toBe(
-      "Type the number, then send gifts, Bits, Super Chats, or Kicks",
-    );
-
-    await profile(["youtube"]);
-    expect(votes).toHaveTextContent("Sending Super Chats adds votes");
-  });
-
-  it("shows a tab per platform of the profile's while sending counts", async () => {
-    const { user } = renderWithProviders(<Polls />);
-    await polls();
     await profile(["kick", "tiktok", "youtube"]);
     const tabs = () =>
-      section("Setup")
+      votes()
         .queryAllByRole("tab")
         .map((t) => t.textContent);
+    const radio = (name: RegExp) => votes().queryByRole("radio", { name });
 
-    // Typing alone adds nothing to set
-    expect(tabs()).toEqual([]);
-    expect(
-      section("Setup").queryByRole("spinbutton", { name: "Votes" }),
-    ).toBeNull();
-
-    await user.click(
-      section("Setup").getByRole("radio", { name: /Typing and sending/ }),
-    );
     // In PLATFORMS order, TikTok's first
     expect(tabs()).toEqual(["TikTok", "YouTube", "Kick"]);
-    expect(
-      section("Setup").getByRole("tab", { name: "TikTok" }),
-    ).toHaveAttribute("aria-selected", "true");
-    expect(rate("Coins")).toEqual([1, 1]);
-    expect(sentence("Coins")).toHaveTextContent("Every coin is worth vote");
+    expect(votes().getByRole("tab", { name: "TikTok" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(radio(/Typing its number/)).toBeChecked();
+    expect(votes().getByRole("tabpanel")).toHaveTextContent(
+      "Sending gifts adds votes",
+    );
+    // Sending only is TikTok's
+    expect(radio(/Sending only/)).toBeInTheDocument();
+    await user.click(radio(/Typing and sending/)!);
 
-    await user.click(section("Setup").getByRole("tab", { name: "YouTube" }));
-    expect(section("Setup").getByRole("tabpanel")).toHaveAccessibleName(
-      "YouTube",
+    await user.click(votes().getByRole("tab", { name: "Kick" }));
+    expect(votes().getByRole("tabpanel")).toHaveAccessibleName("Kick");
+    expect(radio(/Sending only/)).toBeNull();
+    expect(radio(/Typing its number/)).toBeChecked();
+    expect(votes().getByRole("tabpanel")).toHaveTextContent(
+      "Sending Kicks adds votes",
     );
-    expect(rate("Super Chat dollars")).toEqual([1, 100]);
-    expect(sentence("Super Chat dollars")).toHaveTextContent(
-      "Every Super Chat dollar is worth votes",
-    );
-    expect(
-      section("Setup").queryByRole("spinbutton", { name: "Coins" }),
-    ).toBeNull();
+    await user.click(radio(/Typing and sending/)!);
+    await wait(1000);
+    expect(saved()).toMatchObject({
+      tiktok: { mode: "both" },
+      youtube: { mode: "chat" },
+      kick: { mode: "both" },
+    });
 
     // A platform the profile drops takes its tab, and the picked one, along
-    await profile(["twitch", "kick"]);
-    expect(tabs()).toEqual(["Twitch", "Kick"]);
-    expect(rate("Bits")).toEqual([1, 1]);
+    await profile(["twitch", "tiktok"]);
+    expect(tabs()).toEqual(["TikTok", "Twitch"]);
+    expect(votes().getByRole("tabpanel")).toHaveAccessibleName("TikTok");
 
     // Alone, a platform needs no tab
-    await profile(["kick"]);
+    await profile(["youtube"]);
     expect(tabs()).toEqual([]);
-    expect(rate("Kicks")).toEqual([1, 1]);
-
-    await user.click(
-      section("Setup").getByRole("radio", { name: /Typing its number/ }),
-    );
-    expect(
-      section("Setup").queryByRole("spinbutton", { name: "Kicks" }),
-    ).toBeNull();
+    expect(votes().getByText("Sending Super Chats adds votes")).toBeVisible();
   });
 
   it("asks viewers to type when only typing counts", async () => {
@@ -253,13 +205,27 @@ describe("Polls", () => {
     );
   });
 
-  it("saves what each platform's payments add", async () => {
+  it("tells viewers where to send gifts and where to type", async () => {
+    renderWithProviders(<Polls />);
+    await polls((d) => {
+      d.settings.poll.tiktok.mode = "gifts";
+    });
+    const help = () => document.querySelector(".polls-help")!.textContent;
+    expect(help()).toBe("Send an option's gift to vote");
+
+    await profile(["tiktok", "twitch"]);
+    expect(help()).toBe(
+      "Send an option's gift on TikTok, or type the number on Twitch",
+    );
+  });
+
+  it("saves what each platform's sending adds", async () => {
     vi.useFakeTimers();
     const { user } = renderWithProviders(<Polls />, fakeTimers());
     await polls((d) => {
-      d.settings.poll.votes = "both";
+      for (const platform of ALL) d.settings.poll[platform].mode = "both";
     });
-    await profile(["tiktok", "twitch", "youtube", "kick"]);
+    await profile(ALL);
     const type = async (unit: string, every: string, votes: string) => {
       for (const [field, value] of [
         [amount(unit), every],
@@ -281,11 +247,11 @@ describe("Polls", () => {
     await type("Kicks", "2.5", "0");
     await wait(1000);
 
-    expect(saved().payments).toMatchObject({
-      coin: { every: 10, votes: 2 },
-      bit: { every: 100, votes: 1 },
-      dollar: { every: 1, votes: 0.5 },
-      kick: { every: 2.5, votes: 0 },
+    expect(saved()).toMatchObject({
+      tiktok: { rate: { every: 10, votes: 2 } },
+      twitch: { rate: { every: 100, votes: 1 } },
+      youtube: { rate: { every: 1, votes: 0.5 } },
+      kick: { rate: { every: 2.5, votes: 0 } },
     });
 
     // An amount must be more than 0
@@ -293,41 +259,52 @@ describe("Polls", () => {
     await user.type(amount("Kicks"), "0");
     expect(amount("Kicks")).toHaveAttribute("aria-invalid", "true");
     await wait(1000);
-    expect(saved().payments.kick.every).toBe(2.5);
+    expect(saved().kick.rate.every).toBe(2.5);
   });
 
-  it("saves what counts on TikTok, the coin rate only for coins", async () => {
+  it("starts each rate at about a cent a vote, shown only while sending adds", async () => {
+    const { user } = renderWithProviders(<Polls />);
+    await polls();
+    await profile(["youtube"]);
+    expect(
+      section("Setup").queryByRole("spinbutton", {
+        name: "Super Chat dollars",
+      }),
+    ).toBeNull();
+
+    await user.click(
+      votes().getByRole("radio", { name: /Typing and sending/ }),
+    );
+
+    expect(rate("Super Chat dollars")).toEqual([1, 100]);
+    expect(sentence("Super Chat dollars")).toHaveTextContent(
+      "Every Super Chat dollar is worth votes",
+    );
+  });
+
+  it("saves what adds votes on TikTok, the coin rate only for coins", async () => {
     vi.useFakeTimers();
     const { user } = renderWithProviders(<Polls />, fakeTimers());
     await polls((d) => {
-      d.settings.poll.votes = "paid";
+      d.settings.poll.tiktok.mode = "both";
     });
-    const setup = section("Setup");
-    const coins = () => setup.queryByRole("spinbutton", { name: "Coins" });
+    const coins = () =>
+      section("Setup").queryByRole("spinbutton", { name: "Coins" });
     const chosen = () =>
-      setup.queryByRole("group", { name: "The gifts that count" });
-    expect(setup.getByRole("radio", { name: /Coins/ })).toBeChecked();
-    expect(coins()).toBeInTheDocument();
+      section("Setup").queryByRole("group", { name: "The gifts that count" });
+    expect(votes().getByRole("radio", { name: /^Coins/ })).toBeChecked();
+    expect(rate("Coins")).toEqual([1, 1]);
+    expect(sentence("Coins")).toHaveTextContent("Every coin is worth vote");
     expect(chosen()).toBeNull();
 
-    await user.click(setup.getByRole("radio", { name: /A gift per option/ }));
+    await user.click(votes().getByRole("radio", { name: /Chosen gifts/ }));
     await wait(1000);
-    expect(saved().payments.tiktok).toBe("gifts");
-    expect(coins()).toBeNull();
-    expect(chosen()).toBeNull();
-
-    await user.click(setup.getByRole("radio", { name: /Chosen gifts/ }));
-    await wait(1000);
-    expect(saved().payments.tiktok).toBe("chosen");
+    expect(saved().tiktok.counts).toBe("chosen");
     expect(coins()).toBeNull();
     expect(chosen()).toBeInTheDocument();
-    // Their gifts are chosen once, not per option
-    expect(setup.queryAllByRole("button", { name: "Pick its gift" })).toEqual(
-      [],
-    );
 
     // Back to the setup main holds, which needs no save
-    await user.click(setup.getByRole("radio", { name: /Coins/ }));
+    await user.click(votes().getByRole("radio", { name: /^Coins/ }));
     expect(coins()).toBeInTheDocument();
     expect(chosen()).toBeNull();
   });
@@ -336,8 +313,8 @@ describe("Polls", () => {
     vi.useFakeTimers();
     const { user } = renderWithProviders(<Polls />, fakeTimers());
     await polls((d) => {
-      d.settings.poll.votes = "paid";
-      d.settings.poll.payments.tiktok = "chosen";
+      d.settings.poll.tiktok.mode = "both";
+      d.settings.poll.tiktok.counts = "chosen";
     });
     // The tabs ask for the gifts once main sent the polls
     await send(APP_EVENTS_RESPONSE.GET_GIFTS, {
@@ -347,71 +324,102 @@ describe("Polls", () => {
       within(
         section("Setup").getByRole("group", { name: "The gifts that count" }),
       );
-    const picker = () => within(screen.getByRole("dialog"));
-    const pick = async (...names: string[]) => {
-      await user.click(
-        // "Select gifts...", then what's chosen ("2 gifts")
-        group().getByRole("button"),
-      );
-      for (const name of names) await user.click(picker().getByTitle(name));
-      await user.click(picker().getByRole("button", { name: "Done" }));
-    };
-    const votes = (name: string) =>
+    // "Select gifts...", then what's chosen ("2 gifts")
+    const field = () => group().getByRole("button");
+    const votesFor = (name: string) =>
       group().getByRole<HTMLInputElement>("spinbutton", {
         name: `Votes for each ${name}`,
       });
 
-    await pick("Rose", "Galaxy");
+    await pickGifts(user, field(), "Rose", "Galaxy");
     await wait(1000);
-    expect(saved().payments.chosen).toEqual([
+    expect(saved().tiktok.chosen).toEqual([
       { gift: 1, votes: 1 },
       { gift: 500, votes: 1 },
     ]);
     expect(group().getByText("Galaxy")).toBeVisible();
     expect(group().getByText("500 coins")).toBeVisible();
-    expect(votes("Galaxy").parentElement).toHaveTextContent("vote each");
+    expect(votesFor("Galaxy").parentElement).toHaveTextContent("vote each");
 
-    await user.clear(votes("Galaxy"));
-    await user.type(votes("Galaxy"), "100");
+    await user.clear(votesFor("Galaxy"));
+    await user.type(votesFor("Galaxy"), "100");
     await wait(1000);
-    expect(saved().payments.chosen[1]).toEqual({ gift: 500, votes: 100 });
-    expect(votes("Galaxy").parentElement).toHaveTextContent("votes each");
+    expect(saved().tiktok.chosen[1]).toEqual({ gift: 500, votes: 100 });
+    expect(votesFor("Galaxy").parentElement).toHaveTextContent("votes each");
 
     // A gift taken off leaves the others' votes alone
-    await pick("Rose");
+    await pickGifts(user, field(), "Rose");
     await wait(1000);
-    expect(saved().payments.chosen).toEqual([{ gift: 500, votes: 100 }]);
+    expect(saved().tiktok.chosen).toEqual([{ gift: 500, votes: 100 }]);
     expect(group().queryByText("Rose")).toBeNull();
   });
 
-  it("names the payments in Spanish", async () => {
+  it("gives each option its gifts while TikTok sends only", async () => {
+    vi.useFakeTimers();
+    const { user } = renderWithProviders(<Polls />, fakeTimers());
+    await polls((d) => {
+      d.settings.poll.tiktok.mode = "gifts";
+      d.settings.poll.options[0].text = "Minecraft";
+    });
+    await send(APP_EVENTS_RESPONSE.GET_GIFTS, {
+      data: [gift(1, "Rose"), gift(500, "Galaxy")],
+    });
+    // Each by its name, a blank one as "Option 2"
+    const option = (name: string) =>
+      within(section("Setup").getByRole("group", { name }));
+
+    expect(option("Option 2").getByRole("button")).toHaveTextContent(
+      "Select gifts...",
+    );
+    await pickGifts(
+      user,
+      option("Minecraft").getByRole("button"),
+      "Rose",
+      "Galaxy",
+    );
+    const galaxy = option("Minecraft").getByRole("spinbutton", {
+      name: "Votes for each Galaxy for option 1",
+    });
+    await user.clear(galaxy);
+    await user.type(galaxy, "50");
+    await wait(1000);
+    expect(saved().options[0].gifts).toEqual([
+      { gift: 1, votes: 1 },
+      { gift: 500, votes: 50 },
+    ]);
+
+    // Typing and sending adds to the number typed instead
+    await user.click(
+      votes().getByRole("radio", { name: /Typing and sending/ }),
+    );
+    expect(
+      section("Setup").queryByRole("group", { name: "Each option's gifts" }),
+    ).toBeNull();
+  });
+
+  it("names the ways to vote in Spanish", async () => {
     history.replaceState(null, "", "?lang=es-419");
     try {
       renderWithProviders(<Polls />);
       await polls((d) => {
-        d.settings.poll.votes = "both";
-        d.settings.poll.payments.tiktok = "gifts";
-        d.settings.poll.options[0].gift_votes = 2;
+        d.settings.poll.tiktok.mode = "gifts";
+        d.settings.poll.options[0].gifts = [{ gift: 5655, votes: 2 }];
       });
+      await send(APP_EVENTS_RESPONSE.GET_GIFTS, { data: [gift(5655, "Rose")] });
       const setup = section("Configuración");
 
+      expect(setup.getByRole("radio", { name: /Solo enviando/ })).toBeChecked();
       expect(
-        setup.getByRole("radio", { name: /Un regalo por opción/ }),
-      ).toBeChecked();
-      expect(
-        setup.getByText("El regalo de cada opción vota por ella"),
+        setup.getByText("Los regalos de cada opción votan por ella"),
       ).toBeVisible();
       expect(
-        setup.getAllByRole("button", { name: "Elige su regalo" }),
-      ).toHaveLength(2);
-      const votes = (number: number) =>
-        setup.getByRole("spinbutton", {
-          name: `Votos por regalo para la opción ${number}`,
-        });
-      expect(votes(1)).toHaveValue(2);
-      expect(votes(1).parentElement).toHaveTextContent("votos cada uno");
-      expect(votes(2)).toHaveValue(1);
-      expect(votes(2).parentElement).toHaveTextContent("voto cada uno");
+        setup.getByRole("group", { name: "Los regalos de cada opción" }),
+      ).toBeVisible();
+      const votes = setup.getByRole("spinbutton", {
+        name: "Votos por cada Rose para la opción 1",
+      });
+      expect(votes).toHaveValue(2);
+      expect(votes.parentElement).toHaveTextContent("votos cada uno");
     } finally {
       history.replaceState(null, "", "/");
     }
@@ -435,54 +443,6 @@ describe("Polls", () => {
     expect(options()).toHaveLength(5);
     expect(add).toBeEnabled();
     expect(button("Remove option 5")).toHaveFocus();
-  });
-
-  it("offers each option its gift while TikTok counts a gift per option", async () => {
-    vi.useFakeTimers();
-    const { user } = renderWithProviders(<Polls />, fakeTimers());
-    const pickers = () =>
-      section("Setup").queryAllByRole("button", { name: "Pick its gift" });
-    await polls((d) => {
-      d.settings.poll.payments.tiktok = "gifts";
-    });
-    // Only while sending counts
-    expect(pickers()).toEqual([]);
-
-    await polls((d) => {
-      d.settings.poll.votes = "both";
-      d.settings.poll.options[1].gift = 5655;
-    });
-    // TikTok counts any gift's coins
-    expect(pickers()).toEqual([]);
-
-    await polls((d) => {
-      d.settings.poll.votes = "both";
-      d.settings.poll.payments.tiktok = "gifts";
-      d.settings.poll.options[1].gift = 5655;
-    });
-    // The second has one, which it can clear
-    expect(pickers()).toHaveLength(1);
-    expect(
-      screen.queryByRole("button", { name: "Clear option 1's gift" }),
-    ).toBeNull();
-    await user.click(button("Clear option 2's gift"));
-    await wait(1000);
-    expect(saved().options[1].gift).toBeNull();
-    expect(pickers()).toHaveLength(2);
-
-    // Each with the votes its gift adds, 1 to start
-    const votes = section("Setup").getByRole("spinbutton", {
-      name: "Votes per gift for option 2",
-    });
-    expect(votes).toHaveValue(1);
-    await user.clear(votes);
-    await user.type(votes, "25");
-    await wait(1000);
-    expect(saved().options[1].gift_votes).toBe(25);
-
-    // Only TikTok has gifts of its own
-    await profile(["twitch", "youtube"]);
-    expect(pickers()).toEqual([]);
   });
 
   it("runs until it's ended with its time checked off", async () => {
