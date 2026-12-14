@@ -1,7 +1,7 @@
 <div align="center">
   <img src="resources/icon.png" alt="Tokio logo" width="96" />
   <h1>Tokio</h1>
-  <p>Make your TikTok, Twitch, YouTube or Kick LIVE react to chat, gifts, subs, Super Chats and more: text-to-speech, music requests, alerts, Minecraft actions, a countdown and overlays.</p>
+  <p>Make your TikTok, Twitch, YouTube or Kick LIVE react to chat, gifts, subs, Super Chats and more: text-to-speech, music requests, alerts, Minecraft actions, a countdown, polls and overlays.</p>
   <p>
     <a href="https://tokio.ialfaro.com/download/">Download</a>&emsp;
     <a href="https://tokio.ialfaro.com/docs/">Docs</a>&emsp;
@@ -50,6 +50,7 @@ Tokio is a desktop app for Windows, macOS and Linux. It connects to one platform
 </table>
 
 - [Music](https://tokio.ialfaro.com/docs/features/music-requests/): viewers request songs from chat, played on YouTube or Spotify.
+- [Polls](https://tokio.ialfaro.com/docs/features/polls/): viewers vote by typing an option's number or by sending gifts, Bits, Super Chats or Kicks, on an overlay you can style.
 - [Chat translation](https://tokio.ialfaro.com/docs/features/chat-translation/): TikTok chat in other languages translated into yours, on Home, in TTS, alerts and overlays.
 - [Live controls](https://tokio.ialfaro.com/docs/features/live-controls/): skip a song, stop TTS, replay an alert or pause everything with a shortcut from any app, or from your phone.
 - [MCP](https://tokio.ialfaro.com/docs/developers/mcp/): AI assistants like Claude Code can set up Tokio and drive it for you.
