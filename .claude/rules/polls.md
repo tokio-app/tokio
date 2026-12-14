@@ -76,7 +76,7 @@ paths:
 - The joins row only ever inserts new nodes ahead of the old ones: moving a node with `insertBefore` restarts its CSS animation. The roll's steps and the giveaway wheel's turns scale with `drawMs`, so a longer draw keeps the pace it had at 5 s.
 - A giveaway's draw and a wheel's spin play once per id (`drawId`, `spin.id`). A page that opens mid-draw starts at `now - elapsed` (the wheel with a negative `transition-delay`), and a draw already "drawn" for a new id shows still; only a place that settles while watched gets the sweep.
 - A spin lands at `landingAngle`: inside the target wedge, at a spot hashed from the spin id, so every page agrees where it stops. It turns from where it rests (mod 360). The turn is a CSS transition (`.polls-turning`), the roll a 50 ms interval that runs only while a place rolls, and leaving or `destroy` clears their timers. Without motion (`matchMedia`'s reduced) the draw settles and the wheel lands at once.
-- A wheel label on the left half gets `.polls-flip`, so none reads upside down at rest. A segment's ink is picked in the view by luminance (`inkOn`), since 103 has no `contrast-color()`. The wheel's help names only the profile's platforms: gifts need TikTok, the reward Twitch.
+- A wheel label on the left half gets `.polls-flip`, so none reads upside down at rest. A disc of one segment rests at any angle, so its name goes in `.polls-whole`, outside the disc. A segment's ink is picked in the view by luminance (`inkOn`), since 103 has no `contrast-color()`. The wheel's help names only the profile's platforms: gifts need TikTok, the reward Twitch.
 
 ## MCP
 
