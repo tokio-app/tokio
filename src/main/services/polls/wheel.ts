@@ -4,9 +4,7 @@ import {
   type PollsViewer,
   type RedeemEvent,
   type UserData,
-  WHEEL_RESULT_MS,
   WHEEL_RESULTS,
-  WHEEL_SPIN_MS,
   type WheelResult,
   type WheelRun,
   type WheelSpin,
@@ -149,11 +147,13 @@ export class Wheel {
     const { spin } = run;
     return {
       id: run.id,
+      title: run.setup.title.trim(),
       segments: run.segments,
       command: run.command,
       gifts: run.setup.tiktok.map((g) => g.gift),
       sends: run.sends,
       reward: run.reward,
+      help: null,
       spin: spin && {
         id: spin.id,
         at: spin.at,
@@ -163,6 +163,9 @@ export class Wheel {
         elapsed: Math.round(performance.now() - spin.startedAt),
       },
       waiting: run.waiting.length,
+      spinMs: run.setup.spin_seconds * 1000,
+      resultMs: run.setup.result_seconds * 1000,
+      away: false,
     };
   }
 
@@ -229,8 +232,8 @@ export class Wheel {
       this._timeout = setTimeout(() => {
         this._timeout = null;
         this._next(run);
-      }, WHEEL_RESULT_MS);
-    }, WHEEL_SPIN_MS);
+      }, run.setup.result_seconds * 1000);
+    }, run.setup.spin_seconds * 1000);
   }
 
   private _clearTimeout() {

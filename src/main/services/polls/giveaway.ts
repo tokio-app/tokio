@@ -1,7 +1,6 @@
 import type { GiveawaySetup } from "@/common/schemas";
 import {
   type ChatEvent,
-  GIVEAWAY_DRAW_MS,
   GIVEAWAY_SHOWN_NAMES,
   type GiveawayPhase,
   type GiveawayRun,
@@ -42,7 +41,7 @@ interface Running {
   entries: GiveawayWinner[];
   // Everyone who won it, the ones a redraw replaced too
   won: Set<string>;
-  names: string[];
+  shown: PollsViewer[];
   drawId: string | null;
   drawn: number[];
   drawAt: number;
@@ -83,7 +82,7 @@ export class Giveaway {
       places: [],
       entries: [],
       won: new Set(),
-      names: [],
+      shown: [],
       drawId: null,
       drawn: [],
       drawAt: 0,
@@ -178,7 +177,14 @@ export class Giveaway {
       keyword: run.setup.keyword,
       phase: run.phase,
       entrants: run.entrants.size,
-      names: run.names,
+      help: null,
+      joins: [],
+      shown: run.shown,
+      picks: run.drawn.map((place) =>
+        run.shown.findIndex((s) => s.name === run.places[place]?.name),
+      ),
+      out: [],
+      pool: run.entrants.size,
       winners: run.places.map(({ name, picture, platform }) => ({
         name,
         picture,
@@ -188,6 +194,7 @@ export class Giveaway {
       drawId: run.drawId,
       drawn: run.drawn,
       elapsed: run.drawId ? Math.round(now - run.drawAt) : 0,
+      drawMs: run.setup.draw_seconds * 1000,
       remaining:
         run.endsAt === null ? null : Math.max(0, Math.round(run.endsAt - now)),
     };
@@ -208,7 +215,9 @@ export class Giveaway {
       ...run.places,
       ...sample(others, GIVEAWAY_SHOWN_NAMES - run.places.length),
     ];
-    run.names = sample(shown, shown.length).map((entrant) => entrant.name);
+    run.shown = sample(shown, shown.length).map(
+      ({ name, picture, platform }) => ({ name, picture, platform }),
+    );
     run.phase = "drawing";
     run.drawId = randomUUID();
     run.drawn = drawn;
@@ -218,7 +227,7 @@ export class Giveaway {
       this._timeout = null;
       run.phase = "drawn";
       this._emit();
-    }, GIVEAWAY_DRAW_MS);
+    }, run.setup.draw_seconds * 1000);
     this._emit();
   }
 

@@ -502,10 +502,10 @@ function stopCard(card: Card) {
 // The giveaway's wheel: its entrants as equal wedges, the winner it landed
 // on in the accent
 function drawEntrants(g: Giveaway, view: GiveawayCardView, target: number) {
-  const n = view.names.length;
+  const n = view.shown.length;
   drawDisc(
     g.wheel,
-    view.names.map((text, i) => {
+    view.shown.map(({ name: text }, i) => {
       const lit = g.landed && i === target;
       // An odd count's last wedge would meet the first in its shade
       const shade =
@@ -533,10 +533,7 @@ function drawPlaces(g: Giveaway) {
   const wheel = view.draw === "wheel";
   const live = view.phase === "drawing";
   g.wheel.el.hidden = !(shown && wheel);
-  if (shown && wheel) {
-    const first = view.winners[view.drawn[0] ?? 0];
-    drawEntrants(g, view, first ? view.names.indexOf(first.name) : -1);
-  }
+  if (shown && wheel) drawEntrants(g, view, view.picks[0] ?? -1);
   // A wheel's winners show once it's drawn
   g.list.hidden = !shown || (wheel && live);
   const count = Math.max(view.winners.length, ...view.drawn.map((p) => p + 1));
@@ -551,9 +548,10 @@ function drawPlaces(g: Giveaway) {
     const k = view.drawn.indexOf(place);
     const settle = k < 0 ? -1 : settleAt(k, view.drawn.length, view.drawMs);
     if (live && !wheel && k >= 0 && (t < settle || !winner)) {
+      const names = view.shown.map((entrant) => entrant.name);
       const name =
-        view.names.length > 0
-          ? rollingName(view.names, winner?.name ?? "", t / settle, k)
+        names.length > 0
+          ? rollingName(names, winner?.name ?? "", t / settle, k)
           : "";
       setText(slot.name, name);
       drawFace(slot.face, "", "");
@@ -703,20 +701,19 @@ export function createPollsBoard(
       for (const place of view.drawn) g.settled.delete(place);
       if (view.draw === "wheel") {
         g.landed = false;
-        const first = view.winners[view.drawn[0] ?? 0];
         turnWheel(
           g.wheel,
           {
             id: view.drawId,
-            at: Math.max(first ? view.names.indexOf(first.name) : 0, 0),
+            at: Math.max(view.picks[0] ?? 0, 0),
             elapsed: view.elapsed,
             ms: view.drawMs * DRAW_LANDS,
           },
-          view.names.map(() => ({
+          view.shown.map(() => ({
             text: "",
             color: "",
             ink: "",
-            share: 1 / view.names.length,
+            share: 1 / view.shown.length,
           })),
           DRAW_TURNS,
           motion,

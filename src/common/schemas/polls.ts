@@ -73,10 +73,20 @@ export const WHEEL_MAX_CHANCE = 100;
 export const WHEEL_MAX_SPINS = 100;
 // Twitch's own limit for a reward's title
 export const WHEEL_REWARD_MAX_LENGTH = 45;
+export const WHEEL_TITLE_MAX_LENGTH = 60;
+// How long a giveaway's draw plays, a wheel's spin turns and its result
+// shows, in seconds
+export const GIVEAWAY_MIN_DRAW_SECONDS = 3;
+export const GIVEAWAY_MAX_DRAW_SECONDS = 60;
+export const WHEEL_MIN_SPIN_SECONDS = 3;
+export const WHEEL_MAX_SPIN_SECONDS = 30;
+export const WHEEL_MIN_RESULT_SECONDS = 1;
+export const WHEEL_MAX_RESULT_SECONDS = 60;
 
 // How a giveaway's winners are drawn on stream, picked per giveaway (the
-// user's call): their names roll and settle, or a wheel of the entrants
-const GIVEAWAY_DRAWS = ["roll", "wheel"] as const;
+// user's call): their names roll and settle, a wheel of the entrants, or
+// entrants knocked out one by one until the winners are left
+const GIVEAWAY_DRAWS = ["roll", "wheel", "eliminations"] as const;
 
 // Who may take part: any viewer while empty, else one with any of the roles
 // (follower on TikTok, superfan for subscribers, members and Super Fans,
@@ -106,10 +116,13 @@ const PollsLookSchema = z.object({
   // Percent of the bars' height
   bar_size: z.number().int().min(50).max(300).default(100),
   spacing: z.enum(POLLS_SPACINGS).default("normal"),
-  // The question, the time left and the total
+  // Every card's title (the poll's question, the prize, the wheel's), the
+  // time left (a poll's, a giveaway's entries'), and the totals (votes,
+  // entrants and those left in an elimination)
   show_title: z.boolean().default(true),
   show_time: z.boolean().default(true),
   show_total: z.boolean().default(true),
+  // What each of a poll's options shows
   numbers: z.enum(POLLS_NUMBERS).default("percent"),
 });
 
@@ -198,8 +211,34 @@ const GiveawaySetupSchema = z.object({
   roles: RolesSchema,
   // Seconds entries stay open on their own, 0 until they're closed
   seconds: z.number().int().min(0).max(POLL_MAX_SECONDS).default(0),
+  // Entries that close on time draw at once
+  auto_draw: z.boolean().default(false),
+  // Viewers in the profile's past winners can't join
+  skip_winners: z.boolean().default(false),
   winners: z.number().int().min(1).max(GIVEAWAY_MAX_WINNERS).default(1),
   draw: z.enum(GIVEAWAY_DRAWS).default("roll"),
+  // How long the draw plays on stream, whichever it is
+  draw_seconds: z
+    .number()
+    .int()
+    .min(GIVEAWAY_MIN_DRAW_SECONDS)
+    .max(GIVEAWAY_MAX_DRAW_SECONDS)
+    .default(10),
+  // Seconds the winners stay once drawn, 0 until it's hidden
+  result_seconds: z
+    .number()
+    .int()
+    .min(0)
+    .max(POLL_MAX_RESULT_SECONDS)
+    .default(0),
+  // What shows beside the keyword while entries are open, as a poll's
+  // instructions: the streamer's own, "to enter" while empty, none with
+  // show_help off
+  help: z.string().max(POLL_HELP_MAX_LENGTH).default(""),
+  show_help: z.boolean().default(true),
+  // The newest entrants under the keyword while open: Tokio can't answer
+  // in chat, so the overlay shows that an entry counted
+  show_joins: z.boolean().default(true),
 });
 
 const WheelSegmentSchema = z.object({
@@ -231,6 +270,8 @@ const spinRate = (every: number) =>
 // The wheel the Wheel tab sets up. Spins count only while it's shown, and
 // wait their turn.
 const WheelSetupSchema = z.object({
+  // Over the wheel, "" for none
+  title: z.string().max(WHEEL_TITLE_MAX_LENGTH).default(""),
   segments: z
     .array(WheelSegmentSchema)
     .min(WHEEL_MIN_SEGMENTS)
@@ -241,6 +282,29 @@ const WheelSetupSchema = z.object({
       WheelSegmentSchema.parse({}),
       WheelSegmentSchema.parse({}),
     ]),
+  // A segment it lands on leaves the wheel once its result showed, while
+  // two or more are left
+  remove: z.boolean().default(false),
+  // How long a spin turns, and how long its result shows before the next
+  spin_seconds: z
+    .number()
+    .int()
+    .min(WHEEL_MIN_SPIN_SECONDS)
+    .max(WHEEL_MAX_SPIN_SECONDS)
+    .default(6),
+  result_seconds: z
+    .number()
+    .int()
+    .min(WHEEL_MIN_RESULT_SECONDS)
+    .max(WHEEL_MAX_RESULT_SECONDS)
+    .default(4),
+  // Off the overlay between spins: it shows when a spin starts and leaves
+  // once its result showed
+  only_spinning: z.boolean().default(false),
+  // How to spin it, as a poll's instructions: the streamer's own, the
+  // automatic ones while empty, none with show_help off
+  help: z.string().max(POLL_HELP_MAX_LENGTH).default(""),
+  show_help: z.boolean().default(true),
   // A chat command on any platform, alone in the message, in any case
   command: z
     .object({

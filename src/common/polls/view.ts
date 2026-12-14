@@ -11,7 +11,6 @@ import type { Platform } from "../types/connector";
 import { formatStat } from "../util/format";
 import { PLATFORM_LABELS } from "../util/platforms";
 import {
-  GIVEAWAY_DRAW_MS,
   type GiveawayCardView,
   type GiveawayRun,
   type PollCardView,
@@ -20,8 +19,6 @@ import {
   type PollsCardView,
   type PollsLookView,
   type PollsState,
-  WHEEL_RESULT_MS,
-  WHEEL_SPIN_MS,
   type WheelCardView,
   type WheelRun,
 } from "../types/polls";
@@ -251,16 +248,20 @@ export function giveawayCardView(
     title: run.prize,
     chip: open ? run.keyword : "",
     help,
+    joins: [],
     total: t("polls.overlay.giveaway.entered", { count: run.entrants }),
     remaining: open ? run.remaining : null,
     phase: run.phase,
-    names: run.names,
+    shown: run.shown.map(({ name, picture }) => ({ name, picture })),
+    picks: run.picks,
     winners: run.winners,
     draw: run.draw,
     drawId: run.drawId,
     drawn: run.drawn,
     elapsed: run.elapsed,
-    drawMs: GIVEAWAY_DRAW_MS,
+    drawMs: run.drawMs,
+    out: [],
+    left: [],
   };
 }
 
@@ -326,6 +327,7 @@ export function wheelCardView(
   return {
     kind: "wheel",
     id: run.id,
+    title: "",
     segments: run.segments.map((segment) => ({
       text: segment.text,
       color: segment.color,
@@ -336,11 +338,11 @@ export function wheelCardView(
       id: spin.id,
       at: spin.at,
       elapsed: spin.elapsed,
-      spinMs: WHEEL_SPIN_MS,
-      resultMs: WHEEL_RESULT_MS,
+      spinMs: run.spinMs,
+      resultMs: run.resultMs,
     },
     result:
-      spin && spin.elapsed >= WHEEL_SPIN_MS
+      spin && spin.elapsed >= run.spinMs
         ? (run.segments[spin.at]?.text ?? "")
         : "",
     by: spin?.by?.name ?? "",
@@ -368,12 +370,18 @@ export function sampleGiveawayRun(
     keyword: setup.keyword.trim(),
     phase: "open",
     entrants: 128,
-    names: [],
+    help: null,
+    joins: [],
+    shown: [],
+    picks: [],
+    out: [],
+    pool: 0,
     winners: [],
     draw: setup.draw,
     drawId: null,
     drawn: [],
     elapsed: 0,
+    drawMs: setup.draw_seconds * 1000,
     remaining: setup.seconds ? setup.seconds * 1000 : null,
   };
 }
@@ -385,6 +393,7 @@ export function sampleGiveawayRun(
 export function sampleWheelRun(setup: WheelSetup, language: string): WheelRun {
   return {
     id: "sample",
+    title: setup.title.trim(),
     segments: setup.segments.map((segment, at) => ({
       text:
         segment.text.trim() ||
@@ -398,8 +407,12 @@ export function sampleWheelRun(setup: WheelSetup, language: string): WheelRun {
       (platform) => setup[platform].on,
     ),
     reward: setup.reward.trim(),
+    help: null,
     spin: null,
     waiting: 0,
+    spinMs: setup.spin_seconds * 1000,
+    resultMs: setup.result_seconds * 1000,
+    away: false,
   };
 }
 
