@@ -16,10 +16,12 @@ import {
 import { CustomGift, EMOTE_TRIGGER, TOKIO_EVENTS } from "@/common/types";
 import {
   idPlatform,
+  isAlertEmbed,
   mediaKind,
   reactsToEvents,
   studioEventVariables,
   studioNumbersFor,
+  whenOf,
 } from "@/common/util";
 import {
   Btn,
@@ -88,6 +90,12 @@ const NO_VIEWER: StudioTrigger["type"][] = [
 const SOUND_WHENS: { value: StudioWhen; label: MessageKey }[] = [
   { value: "always", label: "studio.when.soundAlways" },
   { value: "event", label: "studio.when.soundEvent" },
+];
+
+// What an embedded alert offers: it shows with its alert, not on events
+const ALERT_WHENS: { value: StudioWhen; label: MessageKey }[] = [
+  { value: "always", label: "studio.when.always" },
+  { value: "event", label: "studio.when.alertEvent" },
 ];
 
 const ALIGNS: { value: StudioAlign; label: MessageKey }[] = [
@@ -164,6 +172,8 @@ export function ElementSettings({
   const aligns = useOptions(ALIGNS);
   const allWhens = useOptions(WHENS);
   const soundWhens = useOptions(SOUND_WHENS);
+  const alertWhens = useOptions(ALERT_WHENS);
+  const alert = isAlertEmbed(element);
   const allTriggers = useOptions(STUDIO_TRIGGERS);
   const giftPictures = useOptions(GIFT_PICTURES);
   const emotePictures = useOptions(EMOTE_PICTURES);
@@ -189,10 +199,12 @@ export function ElementSettings({
   // shows or on its event, a message only on its event.
   const whens =
     element.kind === "viewer" || sends
-      ? allWhens.filter((w) => reactsToEvents({ when: w.value }))
+      ? allWhens.filter((w) => reactsToEvents({ ...element, when: w.value }))
       : element.kind === "sound"
         ? soundWhens.filter((w) => w.value === "event" || !message)
-        : allWhens;
+        : alert
+          ? alertWhens
+          : allWhens;
   // What the event sends shows: on that event alone, never always or in a
   // loop
   const onSent = <E extends StudioElement>(
@@ -209,14 +221,17 @@ export function ElementSettings({
     !!element.file &&
     mediaKind(element.file) === "video";
   // On an event, a video without loop stays until it ends, not for seconds,
-  // and so does a sound but a looped library one
+  // and so does a sound but a looped library one, and an embedded alert
+  // until its alert's media goes
   const untilEnd: MessageKey | undefined =
     video && element.kind === "media" && !element.loop
       ? "studio.fields.untilEnd"
       : element.kind === "sound" &&
           !(element.sound && !element.tts && element.loop)
         ? "studio.fields.untilSoundEnds"
-        : undefined;
+        : alert
+          ? "studio.fields.untilAlertEnds"
+          : undefined;
 
   const platforms = usePlatforms();
   const eventVariables = useVariables(studioEventVariables(element, platforms));
@@ -594,12 +609,14 @@ export function ElementSettings({
         </Field>
         {/* Right under the name: it decides what the text's variables are */}
         <ReactionFields
-          value={element}
+          // An embedded alert saved moving shows always
+          value={alert ? { ...element, when: whenOf(element) } : element}
           whens={whens}
           triggers={triggers}
           untilEnd={untilEnd}
           // A sound shows nothing on stream to come in or leave
           moves={element.kind !== "sound"}
+          ownTrigger={!alert}
           gifts={gifts}
           emotes={emotes}
           counters={counters}

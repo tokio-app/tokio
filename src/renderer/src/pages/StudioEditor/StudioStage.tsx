@@ -148,8 +148,8 @@ type Props = {
   onCropStart: (id: string) => void;
   // A crop kept, as its element's new box and crop, or canceled (null)
   onCrop: (id: string, kept: (Box & { crop: StudioCrop }) | null) => void;
-  // An embed's preview, portaled into its slot
-  embed: (element: EmbedView) => ReactNode;
+  // An embed's preview, portaled into its slot, and whether Canvas sound is on
+  embed: (element: EmbedView, sound: boolean) => ReactNode;
   // The bar under the canvas, beside its zoom: its size, or the switch
   // between its views
   children?: ReactNode;
@@ -448,11 +448,13 @@ export function StudioStage({
   const elements = view.layers.flatMap((layer) =>
     layer.elements.map((element) => ({ element, layer: layer.id })),
   );
-  // What plays sound on the canvas: videos, and sounds with something to play
+  // What plays sound on the canvas: videos, sounds with something to play,
+  // and embedded alerts, whose Test can show a video
   const audible = elements.some(
     ({ element }) =>
       (element.kind === "media" && element.video) ||
-      (element.kind === "sound" && (!!element.src || !!element.speech)),
+      (element.kind === "sound" && (!!element.src || !!element.speech)) ||
+      (element.kind === "overlay" && element.source?.type === "alert"),
   );
 
   // While cropping, its element drawn whole and unrounded, where all of its
@@ -1588,7 +1590,9 @@ export function StudioStage({
           {elements.map(({ element }) => {
             if (element.kind !== "overlay") return null;
             const slot = slots.get(element.id);
-            return slot ? createPortal(embed(element), slot, element.id) : null;
+            return slot
+              ? createPortal(embed(element, sound), slot, element.id)
+              : null;
           })}
         </div>
       </div>

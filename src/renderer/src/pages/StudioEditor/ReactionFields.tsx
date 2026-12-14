@@ -97,6 +97,8 @@ type Props<R extends Reaction> = {
   untilEnd?: MessageKey;
   // Whether it has an entrance and an exit: a sound element shows nothing
   moves?: boolean;
+  // Whether it has triggers and a delay: an embedded alert follows its alert
+  ownTrigger?: boolean;
   gifts: CustomGift[];
   emotes: EmoteOption[];
   // The overlay's, which a goal can watch
@@ -121,6 +123,7 @@ export function ReactionFields<R extends Reaction>({
   triggers,
   untilEnd,
   moves = true,
+  ownTrigger = true,
   gifts,
   emotes,
   counters,
@@ -283,7 +286,7 @@ export function ReactionFields<R extends Reaction>({
 
       {when === "event" && (
         <>
-          {triggerFields}
+          {ownTrigger && triggerFields}
           {moves && (
             <div className={styles.pair}>
               <Field label={t("studio.fields.entrance")}>
@@ -325,7 +328,7 @@ export function ReactionFields<R extends Reaction>({
                 />
               )}
             </Field>
-            {delayField}
+            {ownTrigger && delayField}
           </div>
         </>
       )}

@@ -38,6 +38,7 @@ Motion runs on movers, an element's `.studio-body` or a group's `.studio-group`,
 - A video without loop keeps an element on screen past its seconds, not a group. On stream, a group that hides it meanwhile sends it back to waiting (`playback`), or the group's next event would bring it back too. `enter` sets a mover's timer before its videos play, so a shown mover with no timer is only ever one its video holds.
 - Keyframes take their class's name, since spin and flip are in several lists. Only `transform` moves things: Chromium 103 has no `translate`, `rotate` or `scale` properties and no `animation-composition`, so a group's motion and its elements' combine only because they're on different nodes.
 - In the editor, a react plays the entrance, the seconds and the exit, and the mover comes back as it waits; loops play.
+- A react's `seconds` (an embedded alert's: its media's duration) holds an element for that entrance in place of its own seconds.
 
 ## Video and sound
 
@@ -56,6 +57,7 @@ Motion runs on movers, an element's `.studio-body` or a group's `.studio-group`,
 ## The page
 
 - A sound element's `speech` reaches both views' pages; one whose view hides the sound has no node for it and stays silent.
+- A react's `media` (an embedded alert's Test) goes to that embed's iframe by `postMessage`, to `location.origin` only: an alert embed's `src` is the relative `/alerts/<id>/`, so it's same-origin. The alert page shows it (`.claude/rules/alerts.md`), so the alert's own overlay never does. In the editor the stage leaves it to the slot's preview.
 - `?view=portrait` or `?view=landscape` draws `other` when it's on that canvas (by its width and height), else `view`: the plain URL, an unknown value and a one-view overlay get the first view, and a page from before views, still open in OBS, reads `view` as before.
 
 - `?preview` (MCP's preview, `helper/studioPreview.ts`) connects no socket: the page draws with `editing: true`, its root takes `studio-preview` (which holds every mover's animation, so a loop isn't caught mid-swing), and `window.TokioPreview(view)` resolves, with how many failed or took past 5 s, once its fonts, pictures, videos and embeds (each plus 0.5 s for its socket to draw it) have loaded and two frames were painted. Main builds that view with `studioSampleView`: Test's samples on the profile's platforms, no camera.

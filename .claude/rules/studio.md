@@ -50,7 +50,7 @@ paths:
 
 ## Reactions
 
-- Each element and group reacts on its own. Its `when` is `always`, `event` (hidden until its trigger, then `seconds` with its `entrance`, then its `exit`), `animate` (shown, plays its `animation` on each trigger) or `loop` (shown, plays its `idle` forever, no trigger). `reactsToEvents` is the one check for a trigger, so a loop never counts as reacting.
+- Each element and group reacts on its own. Its `when` is `always`, `event` (hidden until its trigger, then `seconds` with its `entrance`, then its `exit`), `animate` (shown, plays its `animation` on each trigger) or `loop` (shown, plays its `idle` forever, no trigger). `reactsToEvents` is the one check for a trigger, so a loop never counts as reacting, nor does an embedded alert, which follows its alert (see Embeds).
 - `StudioService.handle` runs `streakOf` once per event, counts the counters, then `matchesTrigger` per reacting group and element, each group just before its elements, as alerts do (`.claude/rules/triggers.md`). An item reacts when any of `triggersOf(item)` matches; it matches a row's `platform` as alerts do. The first that matches wins; a goal never matches an event. A group's react carries only its id (`StudioReact.element` names either) and keeps nothing.
 - On Like an element reacts each time the likes from every viewer pass another `likes_every`, the rest carried over, at most once per event, counted per element of each overlay, as game actions count them (the user's call). That counting applies only when the trigger that matched is a Like, the only kind that can match `LIKE`; a Like offers no viewer or count variables (`countedVariables`, `.claude/rules/triggers.md`).
 - A viewer's picture offers only the triggers a viewer sends (not Envelope, Super Fan Box or Music change) and the event Whens (the user's call).
@@ -99,6 +99,8 @@ paths:
 - A games embed's `column` (1 to `GAMES_OVERLAY_MAX_COLUMNS`) places one column on its own, `null` all of them.
 - `StudioSource` has one union member per `type`, so a chain of `if`s on `type` narrows to the last.
 - An overlay embedded twice, in one studio overlay or two, shares its settings and saved state, as two browser sources of it do.
+- An embedded alert shows its alert's image or video whenever the alert plays, whether the streamer uses the alert's own overlay or not: main sends an alert's media to every page connected with its id. A Studio Test, the whole overlay's or the embed's own, whatever its When, shows the media in that Studio overlay alone, without the alert's sound, which plays only when the alert itself fires (the user's call: Studio sounds are Sound elements). Main builds it with `mediaShow` (the checks an alert's turn uses) from the active profile's alert (`setAlertMedia`, `init.ts`) and sends it in the react's `media`.
+- An embedded alert has no trigger of its own (the user's call): its When is always or event, which shows it as its alert's media shows. `AlertsService.showMedia` tells `init.ts` when the media goes out (`onMediaShow`), and `alertPlayed` reacts each embed of that alert set to event with `{ element, seconds }`, the media's `duration`, which the stage holds it for in place of its own seconds. Its triggers, goals and delay are ignored, a Test plays it at once too, and one saved moving or looping before shows always (`whenOf`, in the view and the editor), with nothing rewritten.
 
 ## Library sweep
 

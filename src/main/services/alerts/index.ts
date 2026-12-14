@@ -1,5 +1,6 @@
 import {
   Alert,
+  AlertMedia,
   AlertSound,
   AlertTts,
   MediaFile,
@@ -9,6 +10,7 @@ import {
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
+  AlertMediaShow,
   AppEvents,
   AppEventsMap,
   AppEventsResponseMap,
@@ -62,6 +64,40 @@ const CLEAR_MEDIA = "tokio:alert:clear";
 const MAX_SECONDS = 24 * 60 * 60;
 
 const clamp = (value: number, max: number) => Math.min(Math.max(value, 0), max);
+
+/**
+ * What an alert's overlay page shows for an image or video, or null when it
+ * can't be shown: a file outside the media folder, one that's neither an
+ * image nor a video, or a number that isn't one. Overlay Studio's Test shows
+ * an embedded alert's with it too.
+ */
+export function mediaShow({
+  file,
+  duration,
+  volume,
+  start,
+  end,
+}: Pick<
+  AlertMedia,
+  "file" | "duration" | "volume" | "start" | "end"
+>): AlertMediaShow | null {
+  const kind = mediaKind(file);
+  if (
+    basename(file) !== file ||
+    !kind ||
+    ![duration, volume, start, end ?? 0].every(Number.isFinite)
+  ) {
+    return null;
+  }
+  return {
+    src: alertMediaPath(file),
+    kind,
+    duration: clamp(duration, MAX_SECONDS),
+    volume: clamp(volume, 100),
+    start: clamp(start, MAX_SECONDS),
+    end: end === null ? null : clamp(end, MAX_SECONDS),
+  };
+}
 
 // Bytes of sounds kept in memory. Bigger sounds are refused, and ones saved
 // before that are read from disk.
@@ -137,6 +173,7 @@ export class AlertsService extends Service {
   private _shows = new Set<NodeJS.Timeout>();
   // Alerts whose overlay showed media since the last clear
   private _shown = new Set<string>();
+  private _onMedia?: (alertId: string, media: AlertMediaShow) => void;
   // Keyed by sound file name, in least recently used order
   private _cache = new Map<string, Uint8Array>();
   private _cacheBytes = 0;
@@ -164,6 +201,14 @@ export class AlertsService extends Service {
 
   public setServer(server: Server): void {
     this._server = server;
+  }
+
+  // One listener, init.ts: Overlay Studio's embeds of the alert come in
+  // with its media
+  public onMediaShow(
+    listener: (alertId: string, media: AlertMediaShow) => void,
+  ): void {
+    this._onMedia = listener;
   }
 
   /**
@@ -360,12 +405,8 @@ export class AlertsService extends Service {
     start,
     end,
   }: AppEventsMap[APP_EVENTS.SHOW_ALERT_MEDIA]) {
-    const kind = mediaKind(file);
-    if (
-      basename(file) !== file ||
-      !kind ||
-      ![delay, duration, volume, start, end ?? 0].every(Number.isFinite)
-    ) {
+    const data = mediaShow({ file, duration, volume, start, end });
+    if (!data || !Number.isFinite(delay)) {
       Logger.warn(
         `<Alerts> Refused to show "${file}" on the overlay of alert ${id}.`,
         this._logFile,
@@ -378,16 +419,10 @@ export class AlertsService extends Service {
         this._shows.delete(timer);
         const sent = this._server?.sendToClient(id, {
           type: SHOW_MEDIA,
-          data: {
-            src: alertMediaPath(file),
-            kind,
-            duration: clamp(duration, MAX_SECONDS),
-            volume: clamp(volume, 100),
-            start: clamp(start, MAX_SECONDS),
-            end: end === null ? null : clamp(end, MAX_SECONDS),
-          },
+          data,
         });
         if (sent) this._shown.add(id);
+        this._onMedia?.(id, data);
       },
       clamp(delay, MAX_SECONDS) * 1000,
     );

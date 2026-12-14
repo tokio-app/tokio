@@ -870,6 +870,28 @@
   font-weight: 600;
 }
 
+/* An embedded alert's media while a Test shows it, as its overlay page
+   draws it (alert.html) */
+.alert_media {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .alert_media {
+    animation: alert_show 0.3s ease-out;
+  }
+}
+
+@keyframes alert_show {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
 /* SETTINGS */
 
 .settings {

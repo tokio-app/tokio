@@ -5,6 +5,7 @@ import {
   StudioElement,
   StudioElementOf,
   StudioElementSchema,
+  StudioGroup,
   StudioGroupSchema,
   StudioItem,
   StudioListSource,
@@ -23,6 +24,7 @@ import {
   fillStudioText,
   goalValue,
   inView,
+  isAlertEmbed,
   layoutOther,
   listInUsd,
   listRow,
@@ -47,6 +49,7 @@ import {
   testedItems,
   testPlays,
   usesNumbers,
+  whenOf,
 } from "./studio";
 import { formatStat } from "./format";
 import { generateEventSample } from "./samples";
@@ -164,9 +167,9 @@ describe("usesNumbers and studioEventVariables", () => {
 
     expect(reactsToEvents(text)).toBe(false);
     expect(studioEventVariables(text)).toEqual([]);
-    expect(reactsToEvents({ when: "event" })).toBe(true);
-    expect(reactsToEvents({ when: "animate" })).toBe(true);
-    expect(reactsToEvents({ when: "always" })).toBe(false);
+    expect(reactsToEvents({ ...text, when: "event" })).toBe(true);
+    expect(reactsToEvents({ ...text, when: "animate" })).toBe(true);
+    expect(reactsToEvents({ ...text, when: "always" })).toBe(false);
   });
 
   it("gives a Like no viewer or count, its likes coming from every viewer", () => {
@@ -241,6 +244,24 @@ describe("studioView", () => {
     guides: { x: [], y: [], locked: false },
     counters: [],
     items: [StudioGroupSchema.parse({ kind: "group", id: "l", elements })],
+  });
+
+  it("shows an embedded alert saved moving always, as the editor does", () => {
+    const view = (when: string) =>
+      studioView(
+        overlay([
+          element("a", {
+            kind: "overlay",
+            source: { type: "alert", id: "gifts" },
+            when,
+          }),
+        ]),
+        deps(),
+      )?.layers[0].elements[0].when;
+
+    expect(view("loop")).toBe("always");
+    expect(view("animate")).toBe("always");
+    expect(view("event")).toBe("event");
   });
 
   it("resolves each kind, back to front", () => {
@@ -1198,5 +1219,60 @@ describe("testedItems and testable", () => {
     expect(testPlays(boom, "s")).toBe(true);
     expect(testPlays(shape, "c")).toBe(false);
     expect(testPlays({ ...shape, when: "event" })).toBe(true);
+  });
+
+  it("tests and plays an embedded alert whatever its When, other embeds as they react", () => {
+    const alert = element("a", {
+      kind: "overlay",
+      source: { type: "alert", id: "gifts" },
+      when: "always",
+    });
+    const timer = element("t", {
+      kind: "overlay",
+      source: { type: "timer" },
+      when: "always",
+    });
+    const group = (elements: StudioElement[]): StudioGroup => ({
+      ...groupOf(overlay("event")),
+      when: "always",
+      elements,
+    });
+
+    expect(isAlertEmbed(alert)).toBe(true);
+    expect(isAlertEmbed(timer)).toBe(false);
+    expect(testable(alert)).toBe(true);
+    expect(testable({ ...alert, when: "loop" })).toBe(true);
+    expect(testable({ ...alert, hidden: true })).toBe(false);
+    expect(testable(timer)).toBe(false);
+    // A group whose only shown element is an embedded alert
+    expect(testable(group([alert]))).toBe(true);
+    expect(testable(group([{ ...alert, hidden: true }]))).toBe(false);
+    // The header's Test, a group's and its own
+    expect(testPlays(alert)).toBe(true);
+    expect(testPlays(alert, "g")).toBe(true);
+    expect(testPlays(alert, "a")).toBe(true);
+    expect(testPlays(timer)).toBe(false);
+  });
+
+  it("lets an embedded alert follow its alert, never its own triggers, and shows one saved moving always", () => {
+    const alert = element("a", {
+      kind: "overlay",
+      source: { type: "alert", id: "gifts" },
+      when: "event",
+    });
+    const timer = element("t", {
+      kind: "overlay",
+      source: { type: "timer" },
+      when: "animate",
+    });
+
+    expect(reactsToEvents(alert)).toBe(false);
+    expect(reactsToEvents({ ...alert, when: "animate" })).toBe(false);
+    expect(whenOf(alert)).toBe("event");
+    expect(whenOf({ ...alert, when: "animate" })).toBe("always");
+    expect(whenOf({ ...alert, when: "loop" })).toBe("always");
+    // Other embeds keep their own
+    expect(reactsToEvents(timer)).toBe(true);
+    expect(whenOf({ ...timer, when: "loop" })).toBe("loop");
   });
 });

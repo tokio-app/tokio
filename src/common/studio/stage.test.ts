@@ -10,6 +10,7 @@ import {
 } from "vitest";
 import type { StudioMotion } from "../schemas/studio";
 import type {
+  AlertMediaShow,
   StudioElementView,
   StudioLayerView,
   StudioView,
@@ -1045,6 +1046,62 @@ describe("cropped and rounded pictures", () => {
     expect(root.querySelector("iframe")).toBe(frame);
     expect(frame.classList).not.toContain("studio-cut");
     expect(frame.hasAttribute("style")).toBe(false);
+  });
+
+  // An embedded alert, and what a Test shows in it
+  const alertEmbed = (
+    fields: Partial<Extract<StudioElementView, { kind: "overlay" }>> = {},
+  ) =>
+    embed({
+      source: { type: "alert", id: "gifts" },
+      src: "/alerts/gifts/",
+      label: "Gifts",
+      ...fields,
+    });
+  const media: AlertMediaShow = {
+    src: "/alerts/media/clip.mp4",
+    kind: "video",
+    duration: 5,
+    volume: 80,
+    start: 0,
+    end: null,
+  };
+
+  it("hands an embedded alert's Test media to its page, on stream", () => {
+    draw(view(alertEmbed()));
+    const frame = root.querySelector("iframe")!;
+    const post = vi.spyOn(frame.contentWindow!, "postMessage");
+
+    stage.react({ element: "jar", media });
+    expect(post).toHaveBeenCalledExactlyOnceWith(
+      { type: "tokio:alert:media", data: media },
+      location.origin,
+    );
+
+    // A react without media hands nothing
+    stage.react({ element: "jar" });
+    expect(post).toHaveBeenCalledOnce();
+  });
+
+  it("keeps an embedded alert in for its react's seconds, its alert's media's, not its own", () => {
+    vi.useFakeTimers();
+    draw(view(alertEmbed({ when: "event", seconds: 2, exit: "fade" })));
+    expect(body("jar").classList).toContain("studio-hidden");
+
+    stage.react({ element: "jar", seconds: 5 });
+    vi.advanceTimersByTime(4999);
+    expect(body("jar").className).toBe("studio-body studio-enter-pop");
+    vi.advanceTimersByTime(1);
+    expect(body("jar").className).toBe("studio-body studio-exit-fade");
+  });
+
+  it("leaves an embedded alert's media to the editor's own preview", () => {
+    stage = createStage(root, { slots: true, editing: true });
+    draw(view(alertEmbed()));
+
+    expect(() => stage.react({ element: "jar", media })).not.toThrow();
+    expect(root.querySelector("iframe")).toBeNull();
+    expect(stage.slot("jar")?.childElementCount).toBe(0);
   });
 
   it("lays an editor's slot out the same, and answers an embed's whole before any picture inside it", () => {

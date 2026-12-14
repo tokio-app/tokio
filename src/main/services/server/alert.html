@@ -112,6 +112,21 @@
         socket.onclose = () => setTimeout(connect, 2000);
       };
       connect();
+
+      // A Test of the Overlay Studio overlay this page is embedded in shows
+      // the media here alone, never on the alert's own overlay. Only from
+      // that page: a page on its own is its own parent.
+      window.addEventListener("message", (event) => {
+        if (
+          window.parent === window ||
+          event.source !== window.parent ||
+          event.origin !== location.origin
+        ) {
+          return;
+        }
+        const { type, data } = event.data || {};
+        if (type === "tokio:alert:media") show(data);
+      });
     </script>
   </body>
 </html>

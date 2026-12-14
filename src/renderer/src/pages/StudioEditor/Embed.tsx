@@ -1,13 +1,88 @@
-import { GamesOverlay } from "@/common/schemas";
+import { AlertMedia, GamesOverlay } from "@/common/schemas";
 import { GameOverlayRow, OverlayApp } from "@/common/types";
+import { getMediaPreviewURL, mediaKind } from "@/common/util";
 import { Iframe } from "@/components";
+import { useVideoURL } from "@/components/MediaPicker";
+import { releaseOnUnmount } from "@/helper/media";
 import { TimerPush } from "@/pages/CountdownTimer/helper";
 import { TimerPreview } from "@/pages/CountdownTimer/sections/TimerPreview";
 import { OverlayPreview } from "@/pages/Games/sections/OverlayPreview";
 import { useT } from "@/ui/i18n";
-import { ReactNode, useLayoutEffect, useRef } from "react";
+import {
+  ReactNode,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import styles from "./studioeditor.module.css";
 import { EmbedView } from "./StudioStage";
+
+// An embedded alert's media while a Test shows it; key starts it over
+export type AlertTest = { media: AlertMedia; key: number };
+
+/**
+ * An embedded alert's image or video while a Test shows it, as its overlay
+ * page does (alert.html): a video plays its cut, at its volume while Canvas
+ * sound is on, and stops at the cut's end or once it has played its
+ * duration; an image, or a video that doesn't play, leaves after the
+ * duration.
+ */
+function AlertMediaPreview({
+  media,
+  sound,
+  onEnd,
+}: {
+  media: AlertMedia;
+  sound: boolean;
+  onEnd: () => void;
+}) {
+  const { file, start, end, duration, volume } = media;
+  const video = mediaKind(file) === "video";
+  const videoURL = useVideoURL(file);
+  const player = useRef<HTMLVideoElement | null>(null);
+  const ended = useEffectEvent(onEnd);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (!player.current || player.current.paused) ended();
+    }, duration * 1000);
+    return () => clearTimeout(timer);
+  }, [duration]);
+
+  useEffect(() => {
+    if (player.current) player.current.volume = volume / 100;
+  }, [volume]);
+
+  if (!video) {
+    return (
+      <img
+        className={styles.alert_media}
+        src={getMediaPreviewURL(file)}
+        alt=""
+      />
+    );
+  }
+  const stop = Math.min(end ?? Infinity, start + duration);
+  return (
+    <video
+      ref={(el) => {
+        player.current = el;
+        if (el) el.volume = volume / 100;
+        return releaseOnUnmount(el);
+      }}
+      className={styles.alert_media}
+      src={start > 0 ? `${videoURL}#t=${start}` : videoURL}
+      autoPlay
+      muted={!sound}
+      onTimeUpdate={(e) => {
+        if (stop - e.currentTarget.currentTime <= 0.02) ended();
+      }}
+      onEnded={() => ended()}
+      onError={() => ended()}
+    />
+  );
+}
 
 /**
  * Scales its content's own size to fit the box, centered, as a browser
@@ -61,14 +136,27 @@ type Props = {
   installed: OverlayApp[];
   timer: TimerPush | null;
   games: { look: GamesOverlay; rows: GameOverlayRow[] } | null;
+  // An embedded alert's media while a Test shows it, and Canvas sound
+  test?: AlertTest | null;
+  sound?: boolean;
+  onTestEnd?: (key: number) => void;
 };
 
 /**
  * An embed as the editor shows it: an installed overlay from disk with its
  * own sample data, the timer's and games' previews scaled to the box, and an
- * alert's name, since its overlay shows media only while it plays.
+ * alert's name, since its overlay shows media only while it plays, or its
+ * media while a Test shows it.
  */
-export function Embed({ element, installed, timer, games }: Props) {
+export function Embed({
+  element,
+  installed,
+  timer,
+  games,
+  test = null,
+  sound = false,
+  onTestEnd,
+}: Props) {
   const t = useT();
   const { source } = element;
   let content: ReactNode;
@@ -83,7 +171,14 @@ export function Embed({ element, installed, timer, games }: Props) {
       <Placeholder text={t("studio.embed.removed")} />
     );
   } else if (source.type === "alert") {
-    content = (
+    content = test ? (
+      <AlertMediaPreview
+        key={test.key}
+        media={test.media}
+        sound={sound}
+        onEnd={() => onTestEnd?.(test.key)}
+      />
+    ) : (
       <Placeholder title={element.label} text={t("studio.embed.alertPlays")} />
     );
   } else if (source.type === "timer") {

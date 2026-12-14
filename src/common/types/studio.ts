@@ -221,10 +221,23 @@ export type StudioMessage = {
   other: StudioView | null;
 };
 
+// An alert's image or video as its overlay page shows it (alert.html): the
+// file's path on the overlay server, how long it shows, and a video's volume
+// and cut
+export type AlertMediaShow = {
+  src: string;
+  kind: "image" | "video";
+  duration: number;
+  volume: number;
+  start: number;
+  end: number | null;
+};
+
 // tokio:studio:react: an element's or a group's trigger fired. The text (a
 // text's) and the picture and name (a viewer's) replace what it shows; a
 // group's has none. speech is a sound element's spoken message, its audio
-// file's bytes in base64.
+// file's bytes in base64. An embedded alert's has the seconds its alert's
+// media shows, which it stays for, and on a Test that media, to show in it.
 export type StudioReact = {
   // An element's id or a group's: ids are unique across both
   element: string;
@@ -232,6 +245,8 @@ export type StudioReact = {
   picture?: string;
   name?: string;
   speech?: string;
+  seconds?: number;
+  media?: AlertMediaShow;
 };
 
 // A camera main wants the window to capture, while pages show it: its id

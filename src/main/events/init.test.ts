@@ -44,6 +44,7 @@ import {
   defaultStoreData,
   formatStat,
   generateEventSample,
+  SAMPLE_NUMBERS,
   timerTriggers,
 } from "@/common/util";
 import config from "@/config";
@@ -366,6 +367,9 @@ function setup() {
     setMediaFolder: vi.fn(),
     setSpeaker: vi.fn(),
     setServer: vi.fn(),
+    onMediaShow: vi.fn(
+      (..._args: Parameters<AlertsService["onMediaShow"]>) => {},
+    ),
     handle: vi.fn(async (..._args: Parameters<AlertsService["handle"]>) => {}),
     skip: vi.fn((..._args: Parameters<AlertsService["skip"]>) => {}),
     clear: vi.fn(),
@@ -1459,6 +1463,77 @@ describe("init events", () => {
       expect(studioSent(s, "tokio:studio:react")).toEqual([
         { element: "e" },
         { element: "m" },
+      ]);
+    });
+
+    it("shows an embedded alert's media from the active profile's alert on Test", async () => {
+      const s = await live();
+      withOverlay(s, [
+        element("a", {
+          kind: "overlay",
+          source: { type: "alert", id: "gifts" },
+          when: "always",
+        }),
+      ]);
+      const withMedia = structuredClone(profile);
+      withMedia.alerts.items = [
+        alert({
+          id: "gifts",
+          media: {
+            name: "Clip",
+            file: "clip.mp4",
+            start: 0,
+            end: null,
+            duration: 5,
+            volume: 70,
+          },
+        }),
+      ];
+      s.storeManagerService.getProfileData.mockResolvedValue(withMedia);
+      const overlay = s.studio.find((o) => o.id === ID)!;
+
+      s.studioService.test(overlay, () => SAMPLE_NUMBERS, ["tiktok"]);
+
+      await vi.waitFor(() =>
+        expect(studioSent(s, "tokio:studio:react")).toEqual([
+          {
+            element: "a",
+            seconds: 5,
+            media: {
+              src: "/alerts/media/clip.mp4",
+              kind: "video",
+              duration: 5,
+              volume: 70,
+              start: 0,
+              end: null,
+            },
+          },
+        ]),
+      );
+    });
+
+    it("brings an embedded alert in as its alert's media shows, for as long", async () => {
+      const s = await live();
+      withOverlay(s, [
+        element("a", {
+          kind: "overlay",
+          source: { type: "alert", id: "gifts" },
+          when: "event",
+        }),
+      ]);
+      const [[shown]] = s.alertsService.onMediaShow.mock.calls;
+
+      shown("gifts", {
+        src: "/alerts/media/clip.mp4",
+        kind: "video",
+        duration: 4,
+        volume: 70,
+        start: 0,
+        end: null,
+      });
+
+      expect(studioSent(s, "tokio:studio:react")).toEqual([
+        { element: "a", seconds: 4 },
       ]);
     });
 

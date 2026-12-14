@@ -9,6 +9,7 @@ import {
   Trigger,
 } from "@/common/schemas";
 import {
+  AlertMediaShow,
   AlertTrigger,
   AppEvents,
   Platform,
@@ -158,6 +159,7 @@ export class StudioService extends Service {
   private _saying = new Map<string, Map<string, Saying>>();
   private _speak?: StudioSpeaker;
   private _connected: (overlay: string) => boolean = () => false;
+  private _alertMedia?: (alertId: string) => Promise<AlertMediaShow | null>;
   private _onSpeechError?: (
     overlay: string,
     element: string,
@@ -180,6 +182,16 @@ export class StudioService extends Service {
   ) {
     this._speak = speak;
     this._connected = connected;
+  }
+
+  /**
+   * What an embedded alert's Test shows: the active profile's alert's image
+   * or video, as its overlay page shows it, null when it has none.
+   */
+  public setAlertMedia(
+    media: (alertId: string) => Promise<AlertMediaShow | null>,
+  ) {
+    this._alertMedia = media;
   }
 
   // One listener, init.ts, which warns: a message that couldn't be made
@@ -274,6 +286,30 @@ export class StudioService extends Service {
               ? this._onReact?.(overlay.id, { element: item.id })
               : this._play(overlay, item, this.kept(overlay.id, item), read),
           );
+        }
+      }
+    }
+  }
+
+  /**
+   * An alert's media shows: each embed of that alert that shows with it
+   * comes in, for the seconds the media shows. Its own triggers and delay
+   * play no part (the user's call).
+   */
+  public alertPlayed(
+    alertId: string,
+    seconds: number,
+    overlays: readonly StudioOverlay[],
+  ) {
+    for (const overlay of overlays) {
+      for (const item of studioItems(overlay)) {
+        if (
+          item.kind === "overlay" &&
+          item.source?.type === "alert" &&
+          item.source.id === alertId &&
+          item.when === "event"
+        ) {
+          this._onReact?.(overlay.id, { element: item.id, seconds });
         }
       }
     }
@@ -520,6 +556,29 @@ export class StudioService extends Service {
     samples: Samples,
     numbers: () => StudioNumbers,
   ) {
+    // An embedded alert shows its alert's media, whatever its When, at once
+    // as its alert would: only in this overlay, never on the alert's own
+    // page (the user's call)
+    if (item.kind === "overlay" && item.source?.type === "alert") {
+      const alertId = item.source.id;
+      this._alertMedia?.(alertId)
+        .then((media) => {
+          if (!media) return;
+          this._onReact?.(overlay.id, {
+            element: item.id,
+            seconds: media.duration,
+            media,
+          });
+        })
+        .catch((error: unknown) =>
+          Logger.error(
+            `<Studio> Unable to read alert ${alertId}'s media -- ${formatError(error)}`,
+            this._logFile,
+            error,
+          ),
+        );
+      return;
+    }
     const { trigger } = item;
     if (
       item.kind === "group" ||

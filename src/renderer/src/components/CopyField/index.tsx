@@ -76,7 +76,8 @@ export function CopyButton({
   // Says what it copies
   title: string;
   disabled?: boolean;
-  // Instead of the copy icon, as a link for a URL next to a Duplicate
+  // Instead of the copy icon, as Overlay Studio's canvas and link for a URL
+  // next to a Duplicate
   icon?: ReactNode;
 }) {
   const { copied, copy } = useCopied(value);

@@ -1,6 +1,7 @@
 import { MessageKey } from "@/common/i18n";
 import {
   Alert,
+  AlertMedia,
   AlertSound,
   AlertTts,
   Profile,
@@ -36,6 +37,7 @@ import {
   getSoundPreviewURL,
   getStudioOverlayURL,
   inView,
+  isAlertEmbed,
   mediaKind,
   newStudioElement,
   newStudioGroup,
@@ -82,6 +84,7 @@ import { useTriggerChoices } from "@/pages/Alerts/useTriggerChoices";
 import { capitalize } from "@/helper/format";
 import { useTimerPush } from "@/pages/CountdownTimer/helper";
 import { newOverlayName, sizeText } from "@/pages/Studio/helper";
+import { ViewLinkIcon } from "@/pages/Studio/ViewLinkIcon";
 import toolsStyles from "@/pages/Tools/tools.module.css";
 import { PlatformsContext } from "@/context/platforms";
 import { rich, useLanguage, useT } from "@/ui/i18n";
@@ -95,7 +98,6 @@ import {
   useState,
 } from "react";
 import { IconType } from "react-icons";
-import { FiLink } from "react-icons/fi";
 import {
   LuRectangleHorizontal,
   LuRectangleVertical,
@@ -104,7 +106,7 @@ import {
 } from "react-icons/lu";
 import { PiShootingStarThin } from "react-icons/pi";
 import { ElementSettings } from "./ElementSettings";
-import { Embed } from "./Embed";
+import { AlertTest, Embed } from "./Embed";
 import {
   alignEach,
   alignTo,
@@ -309,6 +311,11 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   const stage = useRef<Stage | null>(null);
   // What each item's last Test still has to play after its delay, by id
   const delayed = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  // The embedded alerts whose media a Test shows now, by element id
+  const [alertTests, setAlertTests] = useState(
+    () => new Map<string, AlertTest>(),
+  );
+  const alertTestKey = useRef(0);
   // A text whose words its settings just changed: the canvas grows its box
   // to them once it has drawn them
   const fitting = useRef<string | null>(null);
@@ -584,7 +591,10 @@ function Editor({ saved }: { saved: StudioOverlay }) {
         name === kind
           ? capitalize(when, language)
           : t("studio.editor.rowMeta", { kind, when });
-      const reacts = reactsToEvents(element);
+      // An embedded alert waits for its alert as others wait for an event
+      const reacts =
+        reactsToEvents(element) ||
+        (isAlertEmbed(element) && element.when === "event");
       return [
         element.id,
         { name, meta, when: reacts ? capitalize(when, language) : null },
@@ -888,12 +898,27 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     }));
   };
 
-  // What the header's Test plays: the elements and the shown groups that react
+  // What the header's Test plays: the elements and the shown groups that
+  // react, and the embedded alerts, which show their media
   const anyReacts =
-    elements.some(reactsToEvents) ||
+    elements.some((e) => reactsToEvents(e) || isAlertEmbed(e)) ||
     overlay.items.some(
       (item) => item.kind === "group" && !item.hidden && reactsToEvents(item),
     );
+
+  // Shows an embedded alert's media in its box; a newer Test's starts over
+  const showAlertTest = (elementId: string, media: AlertMedia) =>
+    setAlertTests((tests) =>
+      new Map(tests).set(elementId, { media, key: ++alertTestKey.current }),
+    );
+  // Only the Test whose media just ended, not a newer one
+  const endAlertTest = (elementId: string, key: number) =>
+    setAlertTests((tests) => {
+      if (tests.get(elementId)?.key !== key) return tests;
+      const next = new Map(tests);
+      next.delete(elementId);
+      return next;
+    });
 
   // Runs one item's play after its delay, as on stream; its next Test
   // clears the wait
@@ -913,8 +938,20 @@ function Editor({ saved }: { saved: StudioOverlay }) {
 
   // Plays one element or group as Test does, after its delay on the stage:
   // an element with its sample, a message once main has spoken it in its
-  // voice (TEST_ALERT, filled with a sample of its first event)
+  // voice (TEST_ALERT, filled with a sample of its first event), an embedded
+  // alert at once with its alert's media in its box, for as long (nothing
+  // when it has none)
   const playTest = (item: StudioItem, used: Samples) => {
+    if (item.kind === "overlay" && item.source?.type === "alert") {
+      const alertId = item.source.id;
+      const media = profile?.alerts.items.find((a) => a.id === alertId)?.media;
+      later(item.id, 0, () => {
+        if (!media) return;
+        stage.current?.react({ element: item.id, seconds: media.duration });
+        showAlertTest(item.id, media);
+      });
+      return;
+    }
     if (item.kind === "sound" && item.tts) {
       const id = `${TEST_SPEECH}${item.id}`;
       const request = ++requests;
@@ -1050,7 +1087,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
               title={t(
                 stored.both_views ? COPY_VIEW_URL[showing] : "studio.copyUrl",
               )}
-              icon={<FiLink size={18} />}
+              icon={<ViewLinkIcon size={showing} />}
             />
           </>
         }
@@ -1145,12 +1182,15 @@ function Editor({ saved }: { saved: StudioOverlay }) {
                     : e,
                 );
               }}
-              embed={(embed) => (
+              embed={(embed, sound) => (
                 <Embed
                   element={embed}
                   installed={installed}
                   timer={timer}
                   games={gamesPreview ?? null}
+                  test={alertTests.get(embed.id) ?? null}
+                  sound={sound}
+                  onTestEnd={(key) => endAlertTest(embed.id, key)}
                 />
               )}
             >
