@@ -83,6 +83,8 @@ interface Face {
 interface Wheel {
   el: HTMLElement;
   disc: HTMLElement;
+  // The one segment's name, upright: a whole disc rests at any angle
+  whole: HTMLElement;
   // The segments drawn, so an update that changes nothing redraws nothing
   drawn: string;
   // Degrees the disc is turned to, clockwise
@@ -316,9 +318,11 @@ function drawFace(face: Face, name: string, picture: string) {
 function createWheel(): Wheel {
   const el = node("div", "wheel-box");
   const disc = node("div", "disc", el);
+  const whole = node("span", "whole", el);
+  whole.hidden = true;
   node("span", "hub", el);
   node("span", "pointer", el);
-  return { el, disc, drawn: "", angle: 0, for: null, landing: null };
+  return { el, disc, whole, drawn: "", angle: 0, for: null, landing: null };
 }
 
 // The disc from its segments, each as big as its share from the top,
@@ -327,11 +331,20 @@ function drawDisc(wheel: Wheel, segments: WheelSegmentView[]) {
   const drawn = JSON.stringify(segments);
   if (wheel.drawn === drawn) return;
   wheel.drawn = drawn;
-  const { disc } = wheel;
+  const { disc, whole } = wheel;
   disc.replaceChildren();
+  // One left (remove took the rest, or one entrant): its name doesn't turn
+  const one = segments.length === 1;
+  whole.hidden = !one;
+  whole.textContent = one ? segments[0].text : "";
+  whole.style.color = one ? segments[0].ink : "";
   let from = 0;
   const stops = segments.map((segment) => {
     const to = from + segment.share * 360;
+    if (one) {
+      from = to;
+      return `${segment.color} 0deg 360deg`;
+    }
     const label = node("span", "slice", disc);
     label.textContent = segment.text;
     label.style.color = segment.ink;

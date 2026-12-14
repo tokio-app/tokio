@@ -46,7 +46,8 @@
    The wheel's card, its title in the head:
      div.polls-wheel-box             .polls-disc (turned by board.ts, a
                                      span.polls-slice per segment), the
-                                     .polls-hub and the .polls-pointer
+                                     .polls-whole (the name of one left),
+                                     the .polls-hub and the .polls-pointer
      div.polls-result                a .polls-face, then .polls-result-text
                                      and .polls-by
 
@@ -672,6 +673,23 @@
   padding: 0 1.5em 0 0.6em;
   text-align: left;
   transform-origin: 100% 50%;
+}
+
+/* A disc down to one segment: its name under the hub, upright however the
+   disc came to rest */
+.polls-whole {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  display: block;
+  margin-top: 1em;
+  padding: 0 1.5em;
+  overflow: hidden;
+  font-weight: 700;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .polls-hub {

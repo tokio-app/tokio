@@ -1069,6 +1069,27 @@ describe("createPollsBoard's wheel", () => {
     expect($(".polls-total")!.hidden).toBe(true);
   });
 
+  it("names a wheel down to one segment upright, off the disc", () => {
+    board = createPollsBoard(root);
+    board.show(wheel());
+    expect($(".polls-whole")!.hidden).toBe(true);
+
+    board.show(
+      wheel({
+        segments: [
+          { text: "Sora", color: "#f43f5e", ink: "#121212", share: 1 },
+        ],
+      }),
+    );
+
+    expect(all(".polls-slice")).toHaveLength(0);
+    expect($(".polls-whole")!.hidden).toBe(false);
+    expect($(".polls-whole")!.textContent).toBe("Sora");
+    expect($(".polls-whole")!.style.color).toBe("rgb(18, 18, 18)");
+    // Outside the disc, so the turn doesn't take it along
+    expect($(".polls-disc")!.contains($(".polls-whole"))).toBe(false);
+  });
+
   it("turns to the spin's segment, then says what it landed on and who spun it", () => {
     board = createPollsBoard(root);
     board.show(wheel());
