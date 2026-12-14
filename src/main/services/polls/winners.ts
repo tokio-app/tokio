@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { JSONManagerService } from "../json";
 
 // The newest a profile keeps
-export const MAX_WINNERS = 500;
+const MAX_WINNERS = 500;
 
 const WinnerSchema: z.ZodType<GiveawayWinner> = z.object({
   name: z.string(),
