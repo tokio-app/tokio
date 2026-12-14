@@ -1341,7 +1341,8 @@ export class StoreManagerService extends Service {
 
   /**
    * Deletes a profile with what it collects outside its file: its fans
-   * (fans/<file>) and its LIVE history (history/<file without .json>/). null
+   * (fans/<file>), its giveaway winners (winners/<file>) and its LIVE history
+   * (history/<file without .json>/). null
    * when it isn't listed or it's the active one, which the only profile always
    * is. "unsaved" when the store couldn't be saved: it stays listed and
    * nothing is deleted. "leftovers" when it's unlisted but some of its files
@@ -1369,7 +1370,7 @@ export class StoreManagerService extends Service {
       return "unsaved";
     }
 
-    const { fansFolder, historyFolder, profilesFolder } =
+    const { fansFolder, historyFolder, profilesFolder, winnersFolder } =
       this._pathManagerService.folders;
     const { name } = parse(file);
     // clear()'s leftovers too
@@ -1377,9 +1378,12 @@ export class StoreManagerService extends Service {
       .filter((entry) => isCleared(name, entry))
       .map((entry) => join(historyFolder, entry));
     const gone = await Promise.all(
-      [join(fansFolder, file), join(historyFolder, name), ...cleared].map(
-        (path) => this._remove(path),
-      ),
+      [
+        join(fansFolder, file),
+        join(winnersFolder, file),
+        join(historyFolder, name),
+        ...cleared,
+      ].map((path) => this._remove(path)),
     );
     // While the profile's file is there, its name's file stays taken, so a
     // new profile can't get the fans and LIVEs left behind.

@@ -755,6 +755,7 @@ describe("settings events", () => {
       historySaved = true,
       fansLoaded = true,
       historyLoaded = true,
+      winnersLoaded = true,
       // The switched-to profile's: TikTok asks for its gifts
       platforms = ["twitch"] as Platform[],
     } = {}) => {
@@ -786,7 +787,10 @@ describe("settings events", () => {
         save: vi.fn(async () => timerSaved),
         load: vi.fn(),
       };
-      const pollsService = { load: vi.fn() };
+      const pollsService = {
+        load: vi.fn(),
+        loadWinners: vi.fn(async (_file: string) => winnersLoaded),
+      };
       const fansService = {
         save: vi.fn(async () => fansSaved),
         load: vi.fn(async (_file: string) => fansLoaded),
@@ -983,8 +987,11 @@ describe("settings events", () => {
         // The profile's platforms
         ["twitch"],
       );
-      // Which cancels a poll that runs
+      // Which cancels a poll, a giveaway and a wheel that run
       expect(pollsService.load).toHaveBeenCalledExactlyOnceWith(polls);
+      expect(pollsService.loadWinners).toHaveBeenCalledExactlyOnceWith(
+        "stream.json",
+      );
       expect(fansService.load).toHaveBeenCalledExactlyOnceWith("stream.json");
       expect(log).toEqual([
         [
@@ -1020,13 +1027,23 @@ describe("settings events", () => {
       ]);
     });
 
-    it("switches but warns when the new profile's fans or history don't load", async () => {
-      const { h } = setup({ fansLoaded: false, historyLoaded: false });
+    it("switches but warns when the new profile's winners, fans or history don't load", async () => {
+      const { h } = setup({
+        fansLoaded: false,
+        historyLoaded: false,
+        winnersLoaded: false,
+      });
 
       await h.invoke(settings, APP_EVENTS.SET_PROFILE, { file: "stream.json" });
 
       expect(h.replies(APP_EVENTS_RESPONSE.GET_PROFILE)).toHaveLength(1);
       expect(h.notices).toEqual([
+        expect.objectContaining({
+          level: "warning",
+          code: FEEDBACK_CODES.WINNERS_LOAD_FAILED,
+          message:
+            "Tokio couldn't load this profile's giveaway winners, so it won't save new ones until you restart Tokio or pick another profile.",
+        }),
         expect.objectContaining({
           level: "warning",
           code: FEEDBACK_CODES.FANS_LOAD_FAILED,

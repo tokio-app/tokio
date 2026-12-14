@@ -133,6 +133,8 @@ export enum FEEDBACK_CODES {
   // POLLS AND GIVEAWAYS
   POLLS_FAILED = "polls_failed",
   POLL_START_FAILED = "poll_start_failed",
+  GIVEAWAY_FAILED = "giveaway_failed",
+  WINNERS_LOAD_FAILED = "winners_load_failed",
 
   // OVERLAY STUDIO
   STUDIO_OVERLAY_ADDED = "studio_overlay_added",

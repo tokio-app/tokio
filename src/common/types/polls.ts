@@ -138,6 +138,8 @@ export interface WheelResult {
   text: string;
   by: PollsViewer | null;
   via: WheelVia;
+  // The gift that spun it, else null
+  gift: number | null;
   // Epoch ms
   at: number;
 }

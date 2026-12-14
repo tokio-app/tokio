@@ -1,0 +1,235 @@
+import type { GiveawaySetup } from "@/common/schemas";
+import {
+  type ChatEvent,
+  GIVEAWAY_DRAW_MS,
+  GIVEAWAY_SHOWN_NAMES,
+  type GiveawayPhase,
+  type GiveawayRun,
+  type GiveawayWinner,
+  type PollsViewer,
+} from "@/common/types";
+import Logger from "@/logger";
+import { randomInt, randomUUID } from "node:crypto";
+import { hasRole, isKeyword, pollsViewer, sample, viewerKey } from "./common";
+import type { WinnersList } from "./winners";
+
+// Why an action failed: a blank keyword; nobody entered; nobody left to
+// redraw; or the winners list couldn't be saved (the draw still stands)
+export type GiveawayError = "keyword" | "entrants" | "left" | "unsaved";
+
+export type GiveawayResult =
+  | { success: true }
+  | {
+      success: false;
+      error: GiveawayError;
+    };
+
+interface Entrant extends PollsViewer {
+  key: string;
+  handle: string;
+}
+
+interface Running {
+  id: string;
+  setup: GiveawaySetup;
+  phase: GiveawayPhase;
+  // By viewer key, in the order they entered
+  entrants: Map<string, Entrant>;
+  // On performance.now()'s clock, while open with a time
+  endsAt: number | null;
+  // The winners in their places, and their entries in the winners list
+  places: Entrant[];
+  entries: GiveawayWinner[];
+  // Everyone who won it, the ones a redraw replaced too
+  won: Set<string>;
+  names: string[];
+  drawId: string | null;
+  drawn: number[];
+  drawAt: number;
+}
+
+/**
+ * A giveaway from Open until it's taken off: free entries by its keyword in
+ * chat (the user's call: a paid chance at a prize is a lottery), then a fair
+ * draw, and redraws for winners who don't answer.
+ */
+export class Giveaway {
+  private _run: Running | null = null;
+  // Closes timed entries, then ends a draw
+  private _timeout: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(
+    private readonly _winners: WinnersList,
+    private readonly _emit: () => void,
+    private readonly _log: () => string,
+  ) {}
+
+  /** Opens the saved setup's entries, replacing a giveaway that runs. */
+  public open(saved: GiveawaySetup): GiveawayResult {
+    const setup = {
+      ...structuredClone(saved),
+      prize: saved.prize.trim(),
+      keyword: saved.keyword.trim(),
+    };
+    if (!setup.keyword) return { success: false, error: "keyword" };
+    this.cancel(false);
+    const ms = setup.seconds * 1000;
+    this._run = {
+      id: randomUUID(),
+      setup,
+      phase: "open",
+      entrants: new Map(),
+      endsAt: ms > 0 ? performance.now() + ms : null,
+      places: [],
+      entries: [],
+      won: new Set(),
+      names: [],
+      drawId: null,
+      drawn: [],
+      drawAt: 0,
+    };
+    if (ms > 0) this._timeout = setTimeout(() => this.close(), ms);
+    Logger.debug(`<Polls> A giveaway opened`, this._log());
+    this._emit();
+    return { success: true };
+  }
+
+  /** Stops taking entries. */
+  public close() {
+    const run = this._run;
+    if (run?.phase !== "open") return;
+    this._clearTimeout();
+    run.phase = "closed";
+    run.endsAt = null;
+    this._emit();
+  }
+
+  /**
+   * Draws the setup's winners, or every entrant when fewer entered, and
+   * plays the draw. Entries close.
+   */
+  public async draw(): Promise<GiveawayResult> {
+    const run = this._run;
+    if (!run || (run.phase !== "open" && run.phase !== "closed")) {
+      return { success: true };
+    }
+    if (run.entrants.size === 0) return { success: false, error: "entrants" };
+    this._clearTimeout();
+    run.endsAt = null;
+    run.places = sample([...run.entrants.values()], run.setup.winners);
+    run.entries = run.places.map((place) => this._entry(run, place));
+    for (const place of run.places) run.won.add(place.key);
+    this._play(
+      run,
+      run.places.map((_, at) => at),
+    );
+    Logger.debug(
+      `<Polls> A giveaway drew ${run.places.length} of ${run.entrants.size} entrants`,
+      this._log(),
+    );
+    return this._saved(this._winners.add(run.entries));
+  }
+
+  /**
+   * Replaces the winner in a place with an entrant who hasn't won this
+   * giveaway, once drawn.
+   */
+  public async redraw(place: number): Promise<GiveawayResult> {
+    const run = this._run;
+    if (run?.phase !== "drawn" || !run.places[place]) return { success: true };
+    const left = [...run.entrants.values()].filter((e) => !run.won.has(e.key));
+    if (left.length === 0) return { success: false, error: "left" };
+    const next = left[randomInt(left.length)];
+    run.won.add(next.key);
+    run.places[place] = next;
+    const old = run.entries[place];
+    run.entries[place] = this._entry(run, next);
+    this._play(run, [place]);
+    return this._saved(this._winners.replace(old, run.entries[place]));
+  }
+
+  /** Takes it off. */
+  public cancel(emit = true) {
+    if (!this._run) return;
+    this._clearTimeout();
+    this._run = null;
+    if (emit) this._emit();
+  }
+
+  /** The keyword alone enters a viewer with a role it asks for, once. */
+  public chat({ user, comment }: ChatEvent) {
+    const run = this._run;
+    if (run?.phase !== "open") return;
+    if (!isKeyword(comment.content, run.setup.keyword)) return;
+    if (!hasRole(user, run.setup.roles)) return;
+    const key = viewerKey(user);
+    if (run.entrants.has(key)) return;
+    run.entrants.set(key, { ...pollsViewer(user), key, handle: user.handle });
+    this._emit();
+  }
+
+  public state(): GiveawayRun | null {
+    const run = this._run;
+    if (!run) return null;
+    const now = performance.now();
+    return {
+      id: run.id,
+      prize: run.setup.prize,
+      keyword: run.setup.keyword,
+      phase: run.phase,
+      entrants: run.entrants.size,
+      names: run.names,
+      winners: run.places.map(({ name, picture, platform }) => ({
+        name,
+        picture,
+        platform,
+      })),
+      draw: run.setup.draw,
+      drawId: run.drawId,
+      drawn: run.drawn,
+      elapsed: run.drawId ? Math.round(now - run.drawAt) : 0,
+      remaining:
+        run.endsAt === null ? null : Math.max(0, Math.round(run.endsAt - now)),
+    };
+  }
+
+  private _entry(run: Running, entrant: Entrant): GiveawayWinner {
+    const { name, handle, picture, platform } = entrant;
+    const { prize } = run.setup;
+    return { name, handle, picture, platform, prize, at: Date.now() };
+  }
+
+  // Plays a draw of the places given on stream, then shows the winners. The
+  // names it rolls through hold every winner, and other entrants at random.
+  private _play(run: Running, drawn: number[]) {
+    const chosen = new Set(run.places.map((place) => place.key));
+    const others = [...run.entrants.values()].filter((e) => !chosen.has(e.key));
+    const shown = [
+      ...run.places,
+      ...sample(others, GIVEAWAY_SHOWN_NAMES - run.places.length),
+    ];
+    run.names = sample(shown, shown.length).map((entrant) => entrant.name);
+    run.phase = "drawing";
+    run.drawId = randomUUID();
+    run.drawn = drawn;
+    run.drawAt = performance.now();
+    this._clearTimeout();
+    this._timeout = setTimeout(() => {
+      this._timeout = null;
+      run.phase = "drawn";
+      this._emit();
+    }, GIVEAWAY_DRAW_MS);
+    this._emit();
+  }
+
+  private async _saved(saving: Promise<boolean>): Promise<GiveawayResult> {
+    return (await saving)
+      ? { success: true }
+      : { success: false, error: "unsaved" };
+  }
+
+  private _clearTimeout() {
+    if (this._timeout) clearTimeout(this._timeout);
+    this._timeout = null;
+  }
+}

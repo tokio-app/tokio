@@ -32,6 +32,7 @@ describe("PathManagerService", () => {
     expect(service.folders.mediaFolder).toBe(join(home, ".tokio", "media"));
     expect(service.folders.fansFolder).toBe(join(home, ".tokio", "fans"));
     expect(service.folders.historyFolder).toBe(join(home, ".tokio", "history"));
+    expect(service.folders.winnersFolder).toBe(join(home, ".tokio", "winners"));
     expect(callback).toHaveBeenCalledWith({
       files: service.files,
       folders: service.folders,

@@ -1,4 +1,10 @@
-import { POLL_ACTIONS, PollsSettingsSchema } from "@/common/schemas";
+import {
+  GIVEAWAY_ACTIONS,
+  GIVEAWAY_MAX_WINNERS,
+  POLL_ACTIONS,
+  PollsSettingsSchema,
+  WHEEL_ACTIONS,
+} from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
@@ -7,7 +13,7 @@ import {
 import { createStack, replyFailure } from "@/helper/events";
 import { AppFailure, saveFailure } from "@/helper/feedback";
 import { t } from "@/helper/i18n";
-import type { PollStartError } from "@/services/polls";
+import type { GiveawayError, PollStartError } from "@/services/polls";
 import type { AppHandlerVariables, ReplyEvent } from "@/types";
 import { z } from "zod";
 
@@ -31,15 +37,28 @@ const START_ERRORS = {
   chosen: "main.polls.noChosen",
 } as const satisfies Record<PollStartError, string>;
 
+const GIVEAWAY_ERRORS = {
+  keyword: "main.polls.noKeyword",
+  entrants: "main.polls.noEntrants",
+  left: "main.polls.nobodyLeft",
+} as const satisfies Record<Exclude<GiveawayError, "unsaved">, string>;
+
 const replyPolls = ({ pollsService }: AppHandlerVariables, e: ReplyEvent) =>
   e.reply(APP_EVENTS_RESPONSE.POLLS, {
     success: true,
     data: {
       settings: pollsService.settings(),
       state: pollsService.state(),
-      winners: [],
+      winners: pollsService.winners(),
     },
   });
+
+// A redraw's place, from 0
+const PlaceSchema = z
+  .number()
+  .int()
+  .min(0)
+  .max(GIVEAWAY_MAX_WINNERS - 1);
 
 events.push(
   APP_EVENTS.GET_POLLS,
@@ -72,14 +91,74 @@ events.push(
   pollsOptions,
 );
 
-// Placeholders until the giveaway and the wheel land in PollsService
-for (const event of [
+events.push(
   APP_EVENTS.GIVEAWAY_CONTROL,
+  async ({ pollsService }, _e, data) => {
+    const action = z.enum(GIVEAWAY_ACTIONS).parse(data.action);
+    let res;
+    switch (action) {
+      case "open":
+        res = pollsService.openGiveaway();
+        break;
+      case "close":
+        return pollsService.closeGiveaway();
+      case "draw":
+        res = await pollsService.drawGiveaway();
+        break;
+      case "redraw":
+        res = await pollsService.redrawGiveaway(PlaceSchema.parse(data.winner));
+        break;
+      case "cancel":
+        return pollsService.cancelGiveaway();
+    }
+    if (res.success) return;
+    // The draw stands; only its winners list didn't save
+    if (res.error === "unsaved") throw saveFailure();
+    throw new AppFailure(
+      FEEDBACK_CODES.GIVEAWAY_FAILED,
+      t(GIVEAWAY_ERRORS[res.error]),
+      { level: "warning" },
+    );
+  },
+  {
+    ...pollsOptions,
+    failure: {
+      code: FEEDBACK_CODES.POLLS_FAILED,
+      message: "main.failure.giveaway",
+    },
+  },
+);
+
+events.push(
   APP_EVENTS.WHEEL_CONTROL,
+  async ({ pollsService }, _e, data) => {
+    const action = z.enum(WHEEL_ACTIONS).parse(data.action);
+    if (action === "show") pollsService.showWheel();
+    else if (action === "spin") pollsService.spinWheel();
+    else pollsService.hideWheel();
+  },
+  {
+    ...pollsOptions,
+    failure: {
+      code: FEEDBACK_CODES.POLLS_FAILED,
+      message: "main.failure.wheel",
+    },
+  },
+);
+
+events.push(
   APP_EVENTS.CLEAR_WINNERS,
-] as const) {
-  events.push(event, async () => {}, pollsOptions);
-}
+  async ({ pollsService }) => {
+    if (!(await pollsService.clearWinners())) throw saveFailure();
+  },
+  {
+    ...pollsOptions,
+    failure: {
+      code: FEEDBACK_CODES.POLLS_FAILED,
+      message: "main.failure.clearWinners",
+    },
+  },
+);
 
 events.push(
   APP_EVENTS.POLL_CONTROL,

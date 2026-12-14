@@ -9,10 +9,12 @@ import type {
   ChatEvent,
   CheerEvent,
   GiftEvent,
+  GiveawayWinner,
   KicksEvent,
   Platform,
   PollRun,
   PollsState,
+  RedeemEvent,
   SuperChatEvent,
   UserData,
 } from "@/common/types";
@@ -20,7 +22,14 @@ import { GIFT_CURRENCY, platformOf } from "@/common/util";
 import { GiftStreaks } from "@/helper/streaks";
 import Logger from "@/logger";
 import { randomUUID } from "node:crypto";
+import type { JSONManagerService } from "../json";
 import { Service, ServiceResult } from "../shared";
+import { viewerKey } from "./common";
+import { Giveaway, type GiveawayResult } from "./giveaway";
+import { Wheel } from "./wheel";
+import { WinnersList } from "./winners";
+
+export type { GiveawayError, GiveawayResult } from "./giveaway";
 
 // Why a start failed: fewer than two options with text; while TikTok is on
 // "gifts", an option without gifts or a gift on two options; or while it
@@ -54,16 +63,12 @@ const named = (message: string, options: number) => {
   return undefined;
 };
 
-// Handles repeat across platforms, ids don't (other platforms' are prefixed),
-// as the countdown keys its chat cooldowns
-const viewerKey = (user: UserData) =>
-  user.userId || `${user.platform ?? "tiktok"}:${user.handle || user.username}`;
-
 /**
- * The active profile's polls and giveaways: its settings, and the poll that
- * runs, in memory only. Votes come from chat, and what viewers send (TikTok's
- * gifts, Bits, Kicks, Super Chats), while it's open; an ended poll's result
- * stays the setup's result_seconds.
+ * The active profile's polls and giveaways: its settings, and the poll, the
+ * giveaway and the wheel that run, in memory only, and its past giveaways'
+ * winners, in their own file. Votes come from chat, and what viewers send
+ * (TikTok's gifts, Bits, Kicks, Super Chats), while it's open; an ended
+ * poll's result stays the setup's result_seconds.
  */
 export class PollsService extends Service {
   private _settings = PollsSettingsSchema.parse({});
@@ -72,12 +77,58 @@ export class PollsService extends Service {
   private _timeout: ReturnType<typeof setTimeout> | null = null;
   private _streaks = new GiftStreaks();
   private _listeners: (() => void)[] = [];
+  private _winners = new WinnersList(() => this._logFile);
+  private _giveaway = new Giveaway(
+    this._winners,
+    () => this._emit(),
+    () => this._logFile,
+  );
+  private _wheel = new Wheel(
+    () => this._emit(),
+    () => this._logFile,
+  );
 
-  /** Takes a profile's settings: a profile switch, which cancels a poll. */
+  public initialize(deps: {
+    json: Pick<JSONManagerService, "loadOr" | "saveFile">;
+    folder: string;
+  }) {
+    this._winners.initialize(deps);
+  }
+
+  /**
+   * Takes a profile's settings: a profile switch, which cancels the poll,
+   * the giveaway and the wheel. Its winners load with loadWinners.
+   */
   public load(settings: PollsSettings) {
     this._settings = settings;
     this._clear();
+    this._giveaway.cancel(false);
+    this._wheel.reset();
     this._emit();
+  }
+
+  /**
+   * Takes a profile's past winners, by its file's name: false when its file
+   * doesn't load, and then none are saved until another load.
+   */
+  public async loadWinners(profileFile: string): Promise<boolean> {
+    const had = this._winners.list().length > 0;
+    const loaded = await this._winners.load(profileFile);
+    // Pushed only when the list shown changes
+    if (had || this._winners.list().length > 0) this._emit();
+    return loaded;
+  }
+
+  /** Past giveaways' winners, newest first. */
+  public winners(): GiveawayWinner[] {
+    return this._winners.list();
+  }
+
+  /** Forgets them: false when that couldn't be saved. */
+  public async clearWinners(): Promise<boolean> {
+    const saving = this._winners.clear();
+    this._emit();
+    return saving;
   }
 
   public settings(): PollsSettings {
@@ -177,11 +228,54 @@ export class PollsService extends Service {
     this._emit();
   }
 
+  /** Opens the Giveaway tab's saved setup, replacing one that runs. */
+  public openGiveaway(): GiveawayResult {
+    return this._giveaway.open(this._settings.giveaway);
+  }
+
+  public closeGiveaway() {
+    this._giveaway.close();
+  }
+
+  /** Draws its winners; "unsaved" when the winners list couldn't save. */
+  public drawGiveaway(): Promise<GiveawayResult> {
+    return this._giveaway.draw();
+  }
+
+  /** Replaces the winner in a place, from 0, once drawn. */
+  public redrawGiveaway(place: number): Promise<GiveawayResult> {
+    return this._giveaway.redraw(place);
+  }
+
+  public cancelGiveaway() {
+    this._giveaway.cancel();
+  }
+
+  /** Shows the Wheel tab's saved setup, replacing a wheel that's shown. */
+  public showWheel() {
+    this._wheel.show(this._settings.wheel);
+  }
+
+  public spinWheel() {
+    this._wheel.spin();
+  }
+
+  public hideWheel() {
+    this._wheel.hide();
+  }
+
   /**
    * A message that's only an option's number picks it where typing counts:
-   * the viewer's vote, their last one, and where what they send goes.
+   * the viewer's vote, their last one, and where what they send goes. The
+   * giveaway's keyword enters it, and the wheel's command spins it.
    */
-  public chat({ user, comment }: ChatEvent) {
+  public chat(event: ChatEvent) {
+    this._giveaway.chat(event);
+    this._wheel.chat(event);
+    this._vote(event);
+  }
+
+  private _vote({ user, comment }: ChatEvent) {
     const poll = this._open();
     const text = comment.content.trim();
     if (!poll || !/^\d{1,2}$/.test(text)) return;
@@ -197,7 +291,8 @@ export class PollsService extends Service {
   /**
    * A TikTok gift, each of a streak once. On "both", its coins at the rate,
    * or a chosen gift's votes, for the option the viewer typed last; on
-   * "gifts", its votes for the option it's on. Other gifts count nothing.
+   * "gifts", its votes for the option it's on. Other gifts count nothing. The
+   * wheel's chosen gifts spin it.
    */
   public gift(event: GiftEvent) {
     // Through the streaks even while closed, so a streak begun before the
@@ -205,6 +300,7 @@ export class PollsService extends Service {
     const { added } = this._streaks.add(event);
     // Only TikTok's gifts have a price: YouTube's add nothing
     if (!GIFT_CURRENCY[platformOf(event.user)]) return;
+    this._wheel.gift(event.user, Number(event.gift.id), added);
     const poll = this._open();
     if (!poll) return;
     const { tiktok, options } = poll.setup;
@@ -223,19 +319,28 @@ export class PollsService extends Service {
     }
   }
 
-  /** Twitch's Bits, at its rate. */
+  /** Twitch's Bits, at its rates. */
   public cheer({ user, bits, message }: CheerEvent) {
     this._pay(user, bits, message);
+    this._wheel.pay(user, "twitch", bits, "bits");
   }
 
-  /** Kick's Kicks, at its rate. */
+  /** Kick's Kicks, at its rates. */
   public kicks({ user, kicks, message }: KicksEvent) {
     this._pay(user, kicks, message);
+    this._wheel.pay(user, "kick", kicks, "kicks");
   }
 
-  /** A Super Chat's dollars, at YouTube's rate; none when they're unknown. */
+  /** A Super Chat's dollars, at YouTube's rates; none when they're unknown. */
   public superchat({ user, usd, message }: SuperChatEvent) {
-    if (typeof usd === "number") this._pay(user, usd, message);
+    if (typeof usd !== "number") return;
+    this._pay(user, usd, message);
+    this._wheel.pay(user, "youtube", usd, "superchat");
+  }
+
+  /** A Twitch channel points reward: the wheel's spins it. */
+  public redeem(event: RedeemEvent) {
+    this._wheel.redeem(event);
   }
 
   /** Gift streaks' ends may be missed once the LIVE drops. */
@@ -244,8 +349,17 @@ export class PollsService extends Service {
   }
 
   public state(): PollsState {
+    return {
+      poll: this._pollRun(),
+      giveaway: this._giveaway.state(),
+      wheel: this._wheel.state(),
+      results: this._wheel.results(),
+    };
+  }
+
+  private _pollRun(): PollRun | null {
     const poll = this._poll;
-    if (!poll) return { poll: null, giveaway: null, wheel: null, results: [] };
+    if (!poll) return null;
     const counts = [...poll.paid];
     for (const at of poll.voters.values()) counts[at]++;
     const { tiktok, options } = poll.setup;
@@ -272,10 +386,13 @@ export class PollsService extends Service {
           : Math.max(0, Math.round(poll.endsAt - performance.now())),
       ended: poll.ended,
     };
-    return { poll: run, giveaway: null, wheel: null, results: [] };
+    return run;
   }
 
-  /** The listener runs on every change: settings, a start, a vote, the end. */
+  /**
+   * The listener runs on every change: settings, a start, a vote, the end,
+   * an entry, a draw, a spin, the winners.
+   */
   public onChange(listener: () => void) {
     this._listeners.push(listener);
   }
