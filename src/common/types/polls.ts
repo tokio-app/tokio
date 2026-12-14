@@ -68,7 +68,7 @@ export interface GiveawayJoin extends PollsViewer {
 }
 
 // open: taking entries; closed: not taking them, not drawn; drawing: its
-// draw plays on stream for GIVEAWAY_DRAW_MS; drawn: its winners show
+// draw plays on stream for the run's drawMs; drawn: its winners show
 export type GiveawayPhase = "open" | "closed" | "drawing" | "drawn";
 
 // A giveaway from Open until it's taken off, as main holds it
