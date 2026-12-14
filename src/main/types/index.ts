@@ -25,6 +25,7 @@ import { ServerService } from "@/services/server";
 import { StoreManagerService } from "@/services/store";
 import { StudioService } from "@/services/studio";
 import { TimerService } from "@/services/timer";
+import { PollsService } from "@/services/polls";
 import { TranslationService } from "@/services/translation";
 import { TrayService } from "@/services/tray";
 import { TTSService } from "@/services/tts";
@@ -67,6 +68,7 @@ export interface AppServices {
   readonly updaterService: UpdaterService;
   readonly liveService: LiveService;
   readonly timerService: TimerService;
+  readonly pollsService: PollsService;
   readonly fansService: FansService;
   readonly historyService: HistoryService;
   readonly gamesService: GamesService;

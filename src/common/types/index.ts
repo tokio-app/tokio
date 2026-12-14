@@ -8,6 +8,7 @@ export * from "./games";
 export * from "./live";
 export * from "./music";
 export * from "./overlay";
+export * from "./polls";
 export * from "./server";
 export * from "./store";
 export * from "./studio";

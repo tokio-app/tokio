@@ -848,6 +848,18 @@
   transform: scale(var(--fit, 1));
 }
 
+/* The polls page sizes its cards from the browser source's width (vw) */
+.polls {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.polls_board {
+  --polls-base: 4.6cqw;
+}
+
 .placeholder {
   display: flex;
   flex-direction: column;

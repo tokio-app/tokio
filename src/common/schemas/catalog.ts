@@ -4,6 +4,7 @@ import {
   ALERTS_PATH,
   GAMES_PATH,
   MCP_PATH,
+  POLLS_PATH,
   REMOTE_PATH,
   STUDIO_PATH,
   TIMER_PATH,
@@ -15,6 +16,7 @@ import { knownPlatforms } from "./profile";
 const RESERVED_IDS = [
   ALERTS_PATH,
   TIMER_PATH,
+  POLLS_PATH,
   GAMES_PATH,
   STUDIO_PATH,
   REMOTE_PATH,

@@ -28,6 +28,10 @@ export const getAlertOverlayURL = (id: string) =>
 // connects with this id, and browser sources point at it.
 export const TIMER_PATH = "timer";
 
+// NOTE: DO NOT CHANGE. The polls and giveaways overlay is served at
+// /polls/, connects with this id, and browser sources point at it.
+export const POLLS_PATH = "polls";
+
 // NOTE: DO NOT CHANGE. The phone remote is served at /remote/ and its API
 // under /remote/api/, which Stream Deck setups call.
 export const REMOTE_PATH = "remote";

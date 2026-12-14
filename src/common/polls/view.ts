@@ -1,0 +1,232 @@
+import { listOf, type MessageKey, type Params, translate } from "../i18n";
+import {
+  pollOptionColor,
+  type PollSetup,
+  type PollsLook,
+  type PollsSettings,
+} from "../schemas/polls";
+import type { Platform } from "../types/connector";
+import { formatStat } from "../util/format";
+import { PLATFORM_LABELS } from "../util/platforms";
+import type {
+  PollCardView,
+  PollRun,
+  PollsBoardView,
+  PollsLookView,
+  PollsState,
+} from "../types/polls";
+
+// What the view needs that only its caller has
+export interface PollsViewDeps {
+  // A TikTok gift's picture, "" when the gift list doesn't have it
+  giftPicture: (id: number) => string;
+  // The profile's platforms, whose payments the help line names
+  platforms: readonly Platform[];
+}
+
+// What each platform's viewers send that votes, as the help line names it
+const SENT: Record<Platform, MessageKey> = {
+  tiktok: "polls.overlay.sent.tiktok",
+  twitch: "polls.overlay.sent.twitch",
+  youtube: "polls.overlay.sent.youtube",
+  kick: "polls.overlay.sent.kick",
+};
+
+// The color's hex at an alpha: Chromium 103, OBS 30's, has no color-mix()
+const shade = (hex: string, alpha: number) =>
+  `${hex.slice(0, 7)}${Math.round(alpha * 255)
+    .toString(16)
+    .padStart(2, "0")}`;
+
+/** How each platform's viewers vote in a setup. */
+export const pollModes = (
+  setup: Pick<PollSetup, Platform>,
+): PollRun["modes"] => ({
+  tiktok: setup.tiktok.mode,
+  twitch: setup.twitch.mode,
+  youtube: setup.youtube.mode,
+  kick: setup.kick.mode,
+});
+
+/** The instructions a setup asks for: see PollRun's help. */
+export const pollHelp = (setup: Pick<PollSetup, "help" | "show_help">) =>
+  setup.show_help ? setup.help.trim() || null : "";
+
+/** The look the board's stylesheet takes, the quieter colors made here. */
+export function pollsLookView(look: PollsLook): PollsLookView {
+  return {
+    anchor: look.anchor,
+    size: look.size / 100,
+    font: look.font,
+    card: look.card_color,
+    text: look.text_color,
+    muted: shade(look.text_color, 0.62),
+    accent: look.accent_color,
+    track: look.track_color,
+    fill: look.bar_color,
+    border: look.border_color,
+    borderWidth: look.border / 40,
+    radius: look.corners / 50,
+    bar: look.bar_size / 100,
+    spacing: look.spacing,
+  };
+}
+
+// What the look shows on a card, all of it unless it says otherwise
+type Shows = Pick<
+  PollsLook,
+  "show_title" | "show_time" | "show_total" | "numbers"
+>;
+const SHOW_ALL: Shows = {
+  show_title: true,
+  show_time: true,
+  show_total: true,
+  numbers: "percent",
+};
+
+/**
+ * A poll's card: its options with their shares, the ones in the lead, how
+ * to vote while it runs and who won once it ended.
+ */
+export function pollCardView(
+  run: PollRun,
+  language: string,
+  deps: PollsViewDeps,
+  look: Shows = SHOW_ALL,
+): PollCardView {
+  const t = (key: MessageKey, params?: Params) =>
+    translate(language, key, params);
+  // Rates can make fractions of a vote: the total shows whole
+  const total = run.options.reduce((sum, option) => sum + option.count, 0);
+  const top = Math.max(0, ...run.options.map((option) => option.count));
+  const leads = run.options.filter((option) => top > 0 && option.count === top);
+  // The profile's platforms: a mode saved for one it dropped counts nothing
+  const on = deps.platforms;
+  // On TikTok's "gifts", each option's gifts vote for it and typing doesn't
+  const gifts = on.includes("tiktok") && run.modes.tiktok === "gifts";
+  const typers = on.filter((platform) => run.modes[platform] !== "gifts");
+  const senders = on.filter((platform) => run.modes[platform] === "both");
+  const chosen =
+    senders.includes("tiktok") && run.tiktok === "chosen"
+      ? run.tiktokGifts
+      : [];
+  const sent = listOf(
+    language,
+    senders.map((platform) => t(SENT[platform])),
+    { type: "or" },
+  );
+  const pictures = (ids: number[]) =>
+    ids.map((id) => deps.giftPicture(id)).filter(Boolean);
+  let help: string;
+  if (!run.ended && run.help !== null) help = run.help;
+  else if (!run.ended) {
+    if (gifts && typers.length === 0) help = t("polls.overlay.voteGifts");
+    else if (gifts)
+      help = t(
+        senders.length > 0
+          ? "polls.overlay.voteGiftsOrBoth"
+          : "polls.overlay.voteGiftsOrType",
+        {
+          platforms: listOf(
+            language,
+            typers.map((platform) => PLATFORM_LABELS[platform]),
+          ),
+          sent,
+        },
+      );
+    else if (senders.length === 0) help = t("polls.overlay.vote");
+    // Only TikTok's chosen gifts add votes: the line points at their pictures
+    else if (chosen.length > 0 && senders.length === 1)
+      help = t("polls.overlay.voteBothChosen", { count: chosen.length });
+    else help = t("polls.overlay.voteBoth", { sent });
+  } else if (leads.length === 0) {
+    help = t("polls.overlay.noVotes");
+  } else if (leads.length > 1) {
+    help = t("polls.overlay.tie");
+  } else {
+    help = t("polls.overlay.wins", { option: leads[0].text });
+  }
+  const rows = run.options.map((option, at) => {
+    const percent = total ? Math.round((option.count / total) * 100) : 0;
+    return {
+      key: at,
+      chip: String(at + 1),
+      gifts: gifts ? pictures(option.gifts) : [],
+      label: option.text,
+      percent,
+      share: look.numbers === "votes" ? "" : `${percent}%`,
+      votes:
+        look.numbers === "percent"
+          ? ""
+          : formatStat(Math.round(option.count), language).short,
+      color: option.color,
+      lead: leads.includes(option),
+    };
+  });
+  // The most votes first; a tie keeps the options' order
+  if (run.sort) {
+    rows.sort((a, b) => {
+      const by = run.options[b.key].count - run.options[a.key].count;
+      return by || a.key - b.key;
+    });
+  }
+  return {
+    kind: "poll",
+    id: run.id,
+    title: look.show_title ? run.question : "",
+    rows,
+    help,
+    giftChips: gifts && typers.length === 0,
+    // They point at the instructions' "these gifts"
+    gifts: run.ended || run.help === "" ? [] : pictures(chosen),
+    total: look.show_total
+      ? t("polls.overlay.votes", { count: Math.round(total) })
+      : "",
+    remaining: run.ended || !look.show_time ? null : run.remaining,
+    ended: run.ended,
+  };
+}
+
+/** Everything the overlay shows now, in the order the cards stack. */
+export function pollsView(
+  state: PollsState,
+  settings: PollsSettings,
+  language: string,
+  deps: PollsViewDeps,
+): PollsBoardView {
+  return {
+    look: pollsLookView(settings.look),
+    cards: state.poll
+      ? [pollCardView(state.poll, language, deps, settings.look)]
+      : [],
+  };
+}
+
+// A share per place, so a preview's bars show their look
+const SAMPLE_COUNTS = [62, 23, 15, 9, 6, 4];
+
+/**
+ * The poll a tab sets up, with sample votes, for previews before it runs.
+ * A blank option shows as "Option 2".
+ */
+export function samplePollRun(setup: PollSetup, language: string): PollRun {
+  return {
+    id: "sample",
+    question: setup.question.trim(),
+    modes: pollModes(setup),
+    help: pollHelp(setup),
+    tiktok: setup.tiktok.counts,
+    tiktokGifts: setup.tiktok.chosen.map((chosen) => chosen.gift),
+    options: setup.options.map((option, at) => ({
+      text:
+        option.text.trim() ||
+        translate(language, "polls.overlay.option", { number: at + 1 }),
+      gifts: option.gifts.map((gift) => gift.gift),
+      color: setup.option_colors ? pollOptionColor(option.color, at) : null,
+      count: SAMPLE_COUNTS[at] ?? 1,
+    })),
+    sort: setup.sort,
+    remaining: setup.seconds ? setup.seconds * 1000 : null,
+    ended: false,
+  };
+}

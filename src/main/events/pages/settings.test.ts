@@ -1,5 +1,9 @@
 import { EVENT_SPRITES } from "@/common/games/sprites";
-import { Profile, TimerProfileSchema } from "@/common/schemas";
+import {
+  PollsSettingsSchema,
+  Profile,
+  TimerProfileSchema,
+} from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
@@ -739,6 +743,9 @@ describe("settings events", () => {
       status: "paused",
       remaining: 90_000,
     });
+    const polls = PollsSettingsSchema.parse({
+      poll: { question: "Which game next?" },
+    });
     const setup = ({
       connected = false,
       missing = false,
@@ -763,7 +770,13 @@ describe("settings events", () => {
         getProfileData: vi.fn(async () =>
           missing
             ? null
-            : { name: active.name, timer, platforms, ...gamesOf(active) },
+            : {
+                name: active.name,
+                timer,
+                polls,
+                platforms,
+                ...gamesOf(active),
+              },
         ),
         getProfiles: () => profiles,
         getSettings: () => ({ activeProfile: active }),
@@ -773,6 +786,7 @@ describe("settings events", () => {
         save: vi.fn(async () => timerSaved),
         load: vi.fn(),
       };
+      const pollsService = { load: vi.fn() };
       const fansService = {
         save: vi.fn(async () => fansSaved),
         load: vi.fn(async (_file: string) => fansLoaded),
@@ -793,6 +807,7 @@ describe("settings events", () => {
         storeManagerService,
         connectorService,
         timerService,
+        pollsService,
         fansService,
         historyService,
         serverService,
@@ -806,6 +821,7 @@ describe("settings events", () => {
         h,
         storeManagerService,
         timerService,
+        pollsService,
         fansService,
         historyService,
         serverService,
@@ -936,6 +952,7 @@ describe("settings events", () => {
         h,
         storeManagerService,
         timerService,
+        pollsService,
         fansService,
         historyService,
       } = setup();
@@ -966,6 +983,8 @@ describe("settings events", () => {
         // The profile's platforms
         ["twitch"],
       );
+      // Which cancels a poll that runs
+      expect(pollsService.load).toHaveBeenCalledExactlyOnceWith(polls);
       expect(fansService.load).toHaveBeenCalledExactlyOnceWith("stream.json");
       expect(log).toEqual([
         [
@@ -975,6 +994,7 @@ describe("settings events", () => {
             profile: {
               name: "Stream",
               timer,
+              polls,
               platforms: ["twitch"],
               ...gamesOf(streamProfile),
             },
@@ -1065,6 +1085,7 @@ describe("settings events", () => {
         .mockResolvedValueOnce({
           name: "Stream",
           timer,
+          polls,
           platforms: ["twitch"],
           ...gamesOf(streamProfile),
         })

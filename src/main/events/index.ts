@@ -9,6 +9,7 @@ import lives from "./pages/lives";
 import mcp from "./pages/mcp";
 import music from "./pages/music";
 import overlays from "./pages/overlays";
+import polls from "./pages/polls";
 import settings from "./pages/settings";
 import studio from "./pages/studio";
 import tools from "./pages/tools";
@@ -26,6 +27,7 @@ export default mergeStacks(
   alerts,
   games,
   tools,
+  polls,
   studio,
   about,
   updates,

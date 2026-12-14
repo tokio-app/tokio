@@ -150,6 +150,7 @@ describe("sendStudioOverlays", () => {
         }),
         element("a", { kind: "overlay", source: { type: "alert", id: "a/1" } }),
         element("t", { kind: "overlay", source: { type: "timer" } }),
+        element("p", { kind: "overlay", source: { type: "polls" } }),
         element("k", {
           kind: "overlay",
           source: { type: "games", column: null },
@@ -174,6 +175,7 @@ describe("sendStudioOverlays", () => {
       null,
       "/alerts/a%2F1/",
       "/timer/",
+      "/polls/",
       "/games/minecraft/",
       // One column's page
       "/games/minecraft/2/",

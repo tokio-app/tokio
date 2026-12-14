@@ -11,6 +11,8 @@ import {
   Profile,
   Shortcuts,
   StudioOverlay,
+  PollAction,
+  PollsSettings,
   TimerAction,
   TimerSettings,
 } from "../../schemas";
@@ -139,6 +141,9 @@ export enum APP_EVENTS {
   SET_TIMER_SETTINGS = "app:tools:timer:set",
   TIMER_CONTROL = "app:tools:timer:control",
   ADJUST_TIMER = "app:tools:timer:adjust",
+  GET_POLLS = "app:tools:polls:get",
+  SET_POLLS_SETTINGS = "app:tools:polls:set",
+  POLL_CONTROL = "app:tools:polls:poll",
   GET_FANS = "app:tools:fans:get",
 
   // OVERLAY STUDIO
@@ -456,6 +461,11 @@ export interface AppEventsMap {
   [APP_EVENTS.TIMER_CONTROL]: { action: TimerAction };
   // Adds the seconds to the clock, or removes them when negative
   [APP_EVENTS.ADJUST_TIMER]: { seconds: number };
+  // Polls and giveaways' requests are answered by its POLLS push
+  [APP_EVENTS.GET_POLLS]: void;
+  [APP_EVENTS.SET_POLLS_SETTINGS]: { settings: PollsSettings };
+  // Start runs the Poll tab's saved setup
+  [APP_EVENTS.POLL_CONTROL]: { action: PollAction };
   [APP_EVENTS.GET_FANS]: void;
 
   // OVERLAY STUDIO

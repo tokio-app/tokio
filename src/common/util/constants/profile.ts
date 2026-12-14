@@ -1,6 +1,7 @@
 import {
   GamesOverlaySchema,
   PlatformPermissions,
+  PollsSettingsSchema,
   Profile,
   TimerProfileSchema,
 } from "../../schemas";
@@ -120,6 +121,7 @@ export const defaultProfile: Profile = {
   },
   emotes: [],
   timer: TimerProfileSchema.parse({}),
+  polls: PollsSettingsSchema.parse({}),
   games: {
     actions: [],
     overlay: GamesOverlaySchema.parse({}),

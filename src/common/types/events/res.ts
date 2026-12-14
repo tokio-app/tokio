@@ -31,6 +31,7 @@ import {
   LiveSummary,
   RankedGifter,
 } from "../live";
+import { PollsData } from "../polls";
 import { OverlayApp } from "../server";
 import { VoiceData, VoiceEngine, VoiceSample } from "../store";
 import { CameraCapture } from "../studio";
@@ -139,6 +140,7 @@ export enum APP_EVENTS_RESPONSE {
   GET_TEST_OVERLAYS = "app:tools:res:overlays:get",
   SEND_TEST_EVENTS = "app:tools:res:overlays:test",
   TIMER = "app:tools:res:timer",
+  POLLS = "app:tools:res:polls",
   FANS = "app:tools:res:fans:get",
 
   // OVERLAY STUDIO
@@ -471,6 +473,11 @@ export interface AppEventsResponseMap {
   // every change
   [APP_EVENTS_RESPONSE.TIMER]: Reply<{
     data?: TimerData;
+  }>;
+  // The active profile's polls settings and what runs: GET_POLLS's reply,
+  // and pushed on every change
+  [APP_EVENTS_RESPONSE.POLLS]: Reply<{
+    data?: PollsData;
   }>;
   // Every fan the active profile keeps, the highest levels first, then the
   // most recently seen. Not pushed: the Fans page asks again on a switch.

@@ -6,6 +6,7 @@ import {
   TOKIO_EVENTS,
 } from "../types/connector";
 import { defaultAlertName, mediaKind } from "../util/alerts";
+import { PollsSettingsSchema } from "./polls";
 import { ColorSchema, FONT_MAX_LENGTH, TimerProfileSchema } from "./timer";
 
 // A z.preprocess step that leaves out what a newer Tokio saved for a platform
@@ -639,6 +640,8 @@ export const ProfileSchema = z.object({
   // The countdown timer in Tools, its settings and clock. Profiles saved
   // before it existed start from the defaults.
   timer: TimerProfileSchema.prefault({}),
+  // Tools → Polls and giveaways: the overlay's look and each tab's setup
+  polls: PollsSettingsSchema.prefault({}),
   // What LIVE events do in Minecraft, on Games, and their overlay's look.
   // Profiles saved before it existed have no actions.
   games: z

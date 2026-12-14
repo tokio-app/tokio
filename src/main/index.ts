@@ -30,6 +30,7 @@ import { ServerService } from "@/services/server";
 import { StoreManagerService } from "@/services/store";
 import { StudioService } from "@/services/studio";
 import { TimerService } from "@/services/timer";
+import { PollsService } from "@/services/polls";
 import { TranslationService } from "@/services/translation";
 import { TrayService } from "@/services/tray";
 import { TTSService } from "@/services/tts";
@@ -111,6 +112,7 @@ const services: AppServices = {
   updaterService: new UpdaterService(),
   liveService: new LiveService(),
   timerService: new TimerService(),
+  pollsService: new PollsService(),
   fansService: new FansService(),
   historyService: new HistoryService(),
   // TOKIO_ROBLOX=dev talks to the dev relay and the games' dev places

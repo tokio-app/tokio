@@ -9,6 +9,7 @@ export * from "./Library";
 export * from "./Music";
 export * from "./OfficialOverlays";
 export * from "./Overlays";
+export * from "./Polls";
 export * from "./Settings";
 export * from "./Studio";
 export * from "./StudioEditor";

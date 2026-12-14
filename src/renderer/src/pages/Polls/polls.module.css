@@ -1,0 +1,272 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* HEADER: the tabs' line under it stands in for the section's divider */
+
+.header {
+  margin-bottom: var(--space-6);
+}
+
+.tabs {
+  margin-bottom: var(--space-8);
+}
+
+/* PREVIEW: the cards on a vertical stream's width, over a rose wash that
+   stands in for the stream: a Panel card would vanish on a Panel. Solid
+   stops mixed into the Ink, so the wash shows no rings. */
+
+.preview {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-6) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+    160deg,
+    color-mix(in oklab, var(--accent-primary) 26%, var(--background-primary)),
+    var(--background-primary) 72%
+  );
+}
+
+/* Two classes: the board's own .polls-board, loaded later, sets width: 100% */
+.preview > .board {
+  width: min(100%, 420px);
+}
+
+/* The status on the left, the controls on the right */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.left {
+  color: var(--font-secondary);
+  font-size: var(--font-sm);
+  font-weight: 500;
+}
+
+/* The readout, as the countdown's */
+.clock {
+  color: var(--font-primary);
+  font-size: var(--font-xl);
+  font-stretch: var(--stretch-readout);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* SETUP */
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* What viewers type, in the readout, so the rows read as the card's */
+.number {
+  min-width: 2ch;
+  color: var(--font-secondary);
+  font-size: var(--font-lg);
+  font-stretch: var(--stretch-readout);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.option_text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The swatch alone, as wide as a control is tall */
+.option_color {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.add {
+  align-self: flex-start;
+}
+
+.seconds {
+  width: 96px;
+}
+
+.instructions {
+  flex: 1;
+  min-width: 0;
+}
+
+.unit {
+  margin-right: var(--space-4);
+  color: var(--font-secondary);
+  font-size: var(--font-md);
+}
+
+/* How viewers vote: a tab per platform on top, then its ways to vote */
+.voting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.voting_panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* A sentence with two number fields in it */
+.rate_line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--font-secondary);
+  font-size: var(--font-md);
+}
+
+.rate {
+  width: 96px;
+}
+
+/* Gifts picked in one picker, then a row each, their columns lined up */
+.gift_votes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Wide enough for most names and prices, so each option's list lines up
+   with the next */
+.gift_list {
+  display: grid;
+  grid-template-columns:
+    auto minmax(8em, max-content) minmax(7em, max-content)
+    auto;
+  justify-content: start;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  list-style: none;
+}
+
+.gift_row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.gift_img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.gift_name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gift_coins {
+  color: var(--font-secondary);
+  font-size: var(--font-sm);
+}
+
+/* "[5] votes each" */
+.votes_each {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--font-secondary);
+  font-size: var(--font-md);
+  white-space: nowrap;
+}
+
+.votes {
+  width: 96px;
+}
+
+/* Each option's gifts on TikTok: its number, then its name and gifts */
+.option_gifts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  list-style: none;
+}
+
+.option_gift {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.option_gift_body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.option_name {
+  font-weight: 500;
+}
+
+/* LOOK */
+
+/* The preview stays in view above the settings, on the page's Ink so they
+   pass under it. It sticks past Layout's .content padding (--space-8, which
+   it follows), or the settings would show in that band above it. */
+.look_preview {
+  position: sticky;
+  top: calc(-1 * var(--space-8));
+  z-index: 2;
+  margin-top: calc(-1 * var(--space-8));
+  padding: var(--space-8) 0 var(--space-6);
+  background: var(--background-primary);
+}
+
+.colors {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+.note {
+  grid-column: 1 / -1;
+  margin-top: calc(-1 * var(--space-3));
+  color: var(--font-secondary);
+  font-size: var(--font-sm);
+}

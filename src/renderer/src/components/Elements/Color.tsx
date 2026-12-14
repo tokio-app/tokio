@@ -10,13 +10,15 @@ type Props = {
   // A color like #ff000080
   value: string;
   onChange: (color: string) => void;
+  // Names the swatch where several sit together
+  label?: string;
 };
 
 // The field also takes #rgb and #rgba, the settings want 6 or 8 digits
 const fullHex = (color: string) =>
   color.length > 5 ? color : color.replace(/\w/g, "$&$&");
 
-export function Color({ value, onChange }: Props) {
+export function Color({ value, onChange, label }: Props) {
   const t = useT();
   const { open, toggle, close, position, anchorRef, popoverRef } =
     usePopover(8);
@@ -58,7 +60,7 @@ export function Color({ value, onChange }: Props) {
         className={styles.color_swatch}
         style={{ backgroundColor: value }}
         onClick={toggle}
-        aria-label={t("components.color.choose")}
+        aria-label={label ?? t("components.color.choose")}
         aria-expanded={open}
       />
 

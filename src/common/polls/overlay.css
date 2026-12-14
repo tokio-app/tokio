@@ -1,0 +1,387 @@
+/* The polls board's stylesheet: the overlay page (polls.html) inlines it, and
+   the app loads it globally for its previews, so every class takes the
+   polls- prefix.
+
+   The board (board.ts) draws into its root, .polls-board, a column of cards
+   that fills its width:
+
+   section.polls-card.polls-<kind>   one per kind, .polls-ended once it ended
+     div.polls-head                  the title and the time left
+     ol.polls-rows > li.polls-row    one per option, .polls-lead in the lead
+       .polls-chip                   what to type, or a .polls-turn of
+                                     its gifts while nobody types
+       .polls-name                   .polls-label, then a .polls-turn of
+                                     its gifts while TikTok is on gifts
+       .polls-numbers                .polls-votes and .polls-percent, the
+                                     look's numbers
+       .polls-bar > .polls-fill      scaled to the share
+
+   A row in its option's own color has .polls-colored and --polls-option.
+     div.polls-foot                  .polls-help (its words, then a
+                                     .polls-turn of the chosen gifts) and
+                                     the total
+
+   A .polls-turn stacks an img.polls-gift per gift and shows the one
+   marked .polls-on, which board.ts moves on every TURN_MS.
+
+   The host sets --polls-base, the type size at 100%; the board sets the look
+   on its root: --polls-size, the colors, --polls-radius and --polls-bar
+   (factors, 1 as they come), --polls-border-width, and .polls-compact or
+   .polls-roomy. Everything else is in em.
+   Chromium 103 (OBS 30): no color-mix(), nesting or :has(), and one
+   transform per node. */
+
+.polls-board {
+  --polls-card: #18181b;
+  --polls-text: #f1f5f9;
+  --polls-muted: #f1f5f99e;
+  --polls-accent: #f43f5e;
+  --polls-track: #f1f5f91a;
+  --polls-fill: #f1f5f93d;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.4em;
+  width: 100%;
+  height: 100%;
+  font-family: "Archivo Variable", sans-serif;
+  font-size: calc(var(--polls-base, 16px) * var(--polls-size, 1));
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--polls-text);
+}
+
+/* The display below would beat the browser's own [hidden] */
+.polls-board [hidden] {
+  display: none;
+}
+
+/* The stack grows from the bottom, in the same order */
+.polls-board.polls-bottom {
+  justify-content: flex-end;
+}
+
+/* Tokio's readout, as the countdown's clock: Archivo whatever the font */
+.polls-time,
+.polls-chip,
+.polls-numbers,
+.polls-total {
+  font-family: "Archivo Variable", sans-serif;
+  font-weight: 800;
+  font-stretch: 75%;
+  font-variant-numeric: tabular-nums;
+}
+
+.polls-card {
+  flex: none;
+  box-sizing: border-box;
+  padding: 0.7em 0.8em 0.6em;
+  border: var(--polls-border-width, 0) solid var(--polls-border);
+  border-radius: calc(0.6em * var(--polls-radius, 1));
+  background: var(--polls-card);
+  animation: polls-in 0.25s ease-out;
+}
+
+.polls-compact .polls-card {
+  padding: 0.5em 0.6em 0.45em;
+}
+
+.polls-roomy .polls-card {
+  padding: 0.95em 1.05em 0.85em;
+}
+
+/* LEAVE_MS in board.ts */
+.polls-card.polls-leaving {
+  animation: polls-out 0.25s ease-in forwards;
+}
+
+.polls-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  margin-bottom: 0.6em;
+}
+
+.polls-compact .polls-head {
+  margin-bottom: 0.4em;
+}
+
+.polls-roomy .polls-head {
+  margin-bottom: 0.85em;
+}
+
+.polls-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.polls-time {
+  flex: none;
+  margin-left: auto;
+  font-size: 1.1em;
+  line-height: 1;
+  transition: color 0.3s;
+}
+
+.polls-time.polls-hurry {
+  color: var(--polls-accent);
+}
+
+.polls-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.polls-compact .polls-rows {
+  gap: 0.3em;
+}
+
+.polls-roomy .polls-rows {
+  gap: 0.9em;
+}
+
+/* The chip spans the label's line and the bar's */
+.polls-row {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "chip name percent"
+    "chip bar bar";
+  align-items: end;
+  column-gap: 0.55em;
+  row-gap: 0.3em;
+  /* transform: a row the leader passes slides into its place (board.ts) */
+  transition:
+    opacity 0.4s,
+    transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* 1.9em of the row's size, its numeral 1.2em */
+.polls-chip {
+  grid-area: chip;
+  align-self: center;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 1.58em;
+  height: 1.58em;
+  border: 0.075em solid var(--polls-accent);
+  border-radius: calc(0.25em * var(--polls-radius, 1));
+  font-size: 1.2em;
+  line-height: 1;
+  transition:
+    background-color 0.3s,
+    color 0.3s;
+}
+
+.polls-name {
+  grid-area: name;
+  min-width: 0;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+/* As tall as the label's line, so it sits in the text like a word */
+.polls-turn {
+  position: relative;
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  margin-left: 0.3em;
+  vertical-align: top;
+}
+
+/* One gift at a time: the last goes at once and the next fades in, as two
+   pictures crossfading showed through each other */
+.polls-gift {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+}
+
+.polls-gift.polls-on {
+  opacity: 1;
+  transition: opacity 0.3s;
+}
+
+/* In the numeral's place */
+.polls-chip .polls-turn {
+  width: 1.05em;
+  height: 1.05em;
+  margin: 0;
+}
+
+.polls-numbers {
+  grid-area: percent;
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+  line-height: 1;
+}
+
+/* Votes beside the share step back */
+.polls-votes.polls-quiet {
+  color: var(--polls-muted);
+  font-size: 0.85em;
+}
+
+.polls-bar {
+  grid-area: bar;
+  height: calc(0.5em * var(--polls-bar, 1));
+  overflow: hidden;
+  border-radius: calc(0.3em * var(--polls-radius, 1));
+  background: var(--polls-track);
+}
+
+/* A flat rectangle scaled to the share, its far end cut round by the bar */
+.polls-fill {
+  display: block;
+  height: 100%;
+  background: var(--polls-fill);
+  transform-origin: left;
+  transition:
+    transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 0.3s;
+}
+
+.polls-lead .polls-fill {
+  background: var(--polls-accent);
+}
+
+/* Each option in its own color, the bars in the lead or not */
+.polls-colored .polls-chip {
+  border-color: var(--polls-option);
+}
+
+.polls-row.polls-colored .polls-fill {
+  background: var(--polls-option);
+}
+
+.polls-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.8em;
+  margin-top: 0.6em;
+  font-size: 0.8em;
+}
+
+.polls-compact .polls-foot {
+  margin-top: 0.4em;
+}
+
+.polls-roomy .polls-foot {
+  margin-top: 0.85em;
+}
+
+.polls-help {
+  min-width: 0;
+  color: var(--polls-muted);
+  overflow-wrap: anywhere;
+}
+
+/* At the end even when the instructions are hidden */
+.polls-total {
+  flex: none;
+  margin-left: auto;
+  font-size: 1.1em;
+}
+
+/* Ended: who won says so, the winners' chips light, the rest dim */
+.polls-ended .polls-help {
+  font-weight: 600;
+  color: var(--polls-text);
+}
+
+.polls-ended .polls-lead .polls-chip {
+  background: var(--polls-accent);
+}
+
+.polls-ended .polls-lead.polls-colored .polls-chip {
+  background: var(--polls-option);
+}
+
+.polls-decided .polls-row:not(.polls-lead) {
+  opacity: 0.4;
+}
+
+/* The one reveal: an accent sweep under each winner, once */
+.polls-ended .polls-lead::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -0.25em -0.4em;
+  border-radius: 0.3em;
+  background: var(--polls-accent);
+  opacity: 0;
+  transform-origin: left;
+  animation: polls-sweep 1.2s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.polls-ended .polls-lead.polls-colored::before {
+  background: var(--polls-option);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .polls-ended .polls-lead::before {
+    animation-name: polls-pulse;
+  }
+
+  .polls-gift.polls-on {
+    transition: none;
+  }
+
+  .polls-row {
+    transition: opacity 0.4s;
+  }
+}
+
+@keyframes polls-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes polls-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes polls-sweep {
+  from {
+    opacity: 0.35;
+    transform: scaleX(0);
+  }
+  50% {
+    opacity: 0.35;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+@keyframes polls-pulse {
+  from,
+  to {
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.3;
+  }
+}

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Tokio polls</title>
+    <style>
+      /* Inlined by ServerService, so every streaming app gets it */
+      @font-face {
+        font-family: "Archivo Variable";
+        font-style: normal;
+        font-display: block;
+        font-weight: 100 900;
+        font-stretch: 62% 125%;
+        src: url(__ARCHIVO__) format("woff2-variations");
+      }
+
+      html,
+      body,
+      #board {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+      }
+
+      /* The cards fill the browser source's width: resize it to resize them */
+      #board {
+        --polls-base: 4.6vw;
+      }
+
+      /* __STYLES__ */
+    </style>
+  </head>
+  <body>
+    <div id="board"></div>
+    <script>
+      /* __BOARD__ */
+    </script>
+    <script>
+      // The polls and giveaways overlay, at /polls/. Main sends the cards to
+      // show on connect and on every change (tokio:polls), null for none.
+      const board = TokioBoard.createPollsBoard(
+        document.getElementById("board"),
+      );
+
+      const connect = () => {
+        const socket = new WebSocket(`ws://${location.host}/?id=polls`);
+        // Every overlay gets the LIVE's events too, this one ignores them.
+        socket.onmessage = (event) => {
+          const { type, data } = JSON.parse(event.data);
+          if (type === "tokio:polls") board.show(data);
+        };
+        socket.onclose = () => setTimeout(connect, 2000);
+      };
+      connect();
+    </script>
+  </body>
+</html>

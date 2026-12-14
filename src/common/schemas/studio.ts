@@ -467,8 +467,8 @@ export const StudioElementSchema = z.discriminatedUnion("kind", [
     loop: z.boolean().default(false),
     volume: z.number().min(0).max(100).default(100),
   }),
-  // An installed overlay, an alert's overlay, the countdown timer or the
-  // games overlay, framed at its own path
+  // An installed overlay, an alert's overlay, the countdown timer, the polls
+  // overlay or the games overlay, framed at its own path
   z.object({
     ...ELEMENT,
     ...PICTURE,
@@ -479,6 +479,7 @@ export const StudioElementSchema = z.discriminatedUnion("kind", [
         z.object({ type: z.literal("installed"), id: z.string().min(1) }),
         z.object({ type: z.literal("alert"), id: z.string().min(1) }),
         z.object({ type: z.literal("timer") }),
+        z.object({ type: z.literal("polls") }),
         z.object({
           type: z.literal("games"),
           // One column of the games overlay (a row when it's horizontal),

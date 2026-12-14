@@ -26,6 +26,7 @@ import { ServerService } from "@/services/server";
 import { StoreManagerService } from "@/services/store";
 import { StudioService } from "@/services/studio";
 import { TimerService } from "@/services/timer";
+import { PollsService } from "@/services/polls";
 import { TranslationService } from "@/services/translation";
 import { TrayService } from "@/services/tray";
 import { TTSService } from "@/services/tts";
@@ -78,6 +79,7 @@ export class AppHandler implements AppHandlerDeps {
   public readonly updaterService: UpdaterService;
   public readonly liveService: LiveService;
   public readonly timerService: TimerService;
+  public readonly pollsService: PollsService;
   public readonly fansService: FansService;
   public readonly historyService: HistoryService;
   public readonly gamesService: GamesService;

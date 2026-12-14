@@ -1,5 +1,12 @@
+import { createPollsBoard } from "@/common/polls/board";
+import "@/common/polls/overlay.css";
 import { AlertMedia, GamesOverlay } from "@/common/schemas";
-import { GameOverlayRow, OverlayApp } from "@/common/types";
+import {
+  GameOverlayRow,
+  OverlayApp,
+  PollsBoard,
+  PollsBoardView,
+} from "@/common/types";
 import { getMediaPreviewURL, mediaKind } from "@/common/util";
 import { Iframe } from "@/components";
 import { useVideoURL } from "@/components/MediaPicker";
@@ -121,6 +128,30 @@ function FitBox({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * The polls overlay's real board, sized from the box's width as the page is
+ * from the browser source's, so it shows as on stream. Its time holds still.
+ */
+function PollsPreview({ view }: { view: PollsBoardView }) {
+  const root = useRef<HTMLDivElement>(null);
+  const board = useRef<PollsBoard | null>(null);
+
+  useLayoutEffect(() => {
+    board.current = createPollsBoard(root.current!, { still: true });
+    return () => board.current?.destroy();
+  }, []);
+
+  useLayoutEffect(() => {
+    board.current?.show(view);
+  }, [view]);
+
+  return (
+    <div className={styles.polls}>
+      <div ref={root} className={styles.polls_board} />
+    </div>
+  );
+}
+
 // A quiet box for what the editor can't draw
 function Placeholder({ title, text }: { title?: string; text: string }) {
   return (
@@ -136,6 +167,8 @@ type Props = {
   installed: OverlayApp[];
   timer: TimerPush | null;
   games: { look: GamesOverlay; rows: GameOverlayRow[] } | null;
+  // The polls overlay with its tab's poll and sample votes
+  polls?: PollsBoardView | null;
   // An embedded alert's media while a Test shows it, and Canvas sound
   test?: AlertTest | null;
   sound?: boolean;
@@ -144,15 +177,16 @@ type Props = {
 
 /**
  * An embed as the editor shows it: an installed overlay from disk with its
- * own sample data, the timer's and games' previews scaled to the box, and an
- * alert's name, since its overlay shows media only while it plays, or its
- * media while a Test shows it.
+ * own sample data, the timer's and games' previews scaled to the box, the
+ * polls board as on stream, and an alert's name, since its overlay shows
+ * media only while it plays, or its media while a Test shows it.
  */
 export function Embed({
   element,
   installed,
   timer,
   games,
+  polls = null,
   test = null,
   sound = false,
   onTestEnd,
@@ -181,6 +215,8 @@ export function Embed({
     ) : (
       <Placeholder title={element.label} text={t("studio.embed.alertPlays")} />
     );
+  } else if (source.type === "polls") {
+    content = polls && <PollsPreview view={polls} />;
   } else if (source.type === "timer") {
     content = timer && (
       <FitBox>

@@ -71,6 +71,34 @@ describe("ProfileSchema", () => {
     );
   });
 
+  it("loads a poll dev builds saved, without what it dropped, and a profile without polls with their defaults", () => {
+    const saved: Partial<Profile> = structuredClone(defaultProfile);
+    const poll = {
+      ...defaultProfile.polls.poll,
+      votes: "gift",
+      payments: { tiktok: "gift", gift_id: 5655, gift_counts: "gift" },
+      options: [
+        { text: "A", gift: 5655, gift_votes: 2 },
+        { text: "B", gift: null },
+      ],
+    };
+
+    const { polls } = ProfileSchema.parse({
+      ...saved,
+      polls: { ...defaultProfile.polls, poll },
+    });
+
+    expect(polls.poll).toEqual({
+      ...defaultProfile.polls.poll,
+      options: [
+        { text: "A", gifts: [], color: null },
+        { text: "B", gifts: [], color: null },
+      ],
+    });
+    delete saved.polls;
+    expect(ProfileSchema.parse(saved).polls).toEqual(defaultProfile.polls);
+  });
+
   it("loads a Kick gift row, saved while Kicks were gifts, as a Kicks row", () => {
     const saved = structuredClone(defaultProfile);
     const kickGift = {
