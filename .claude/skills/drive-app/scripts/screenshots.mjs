@@ -61,6 +61,7 @@ const TYPED = {
     "{likes} likes": "{likes} me gusta",
     "My voice": "Mi voz",
     "my-voice.wav": "mi-voz.wav",
+    "Which game next?": "¿Qué juego sigue?",
   },
 };
 
@@ -199,7 +200,9 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
   // (x#one and x#other count as x). A text with {params}, or whose keys
   // translate differently, names its key.
   const tr = (text, key, params = {}) => {
-    if (english) return text;
+    const fill = (found) =>
+      found.replace(/\{(\w+)\}/g, (m, name) => params[name] ?? m);
+    if (english) return fill(text);
     const keys = key
       ? [key]
       : Object.keys(en)
@@ -209,7 +212,7 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
     if (found.size !== 1 || found.has(undefined)) {
       throw new Error(`No one ${lang} text for "${text}"`);
     }
-    return [...found][0].replace(/\{(\w+)\}/g, (m, name) => params[name] ?? m);
+    return fill([...found][0]);
   };
   // What someone typed, in the run's language
   const say = (text) => TYPED[base]?.[text] ?? text;
@@ -487,7 +490,7 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
     if (alert.speak) {
       await picker.getByRole("tab", { name: tr("Text-to-speech") }).click();
       await picker
-        .getByPlaceholder(tr("Type what the alert says..."))
+        .getByPlaceholder(tr("Type what to say..."))
         .fill(say(alert.speak));
       await picker
         .getByRole("button", { name: tr("Use text-to-speech") })
@@ -868,6 +871,148 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
     }),
   );
   await crop("timer-look", body(tr("Look")));
+
+  // Polls and giveaways, on a profile with TikTok and Twitch for the
+  // platform tabs: TikTok's gifts per option and Twitch's Bits, then the
+  // poll running with the votes main would send, and its look
+  const profileFile = () => join(saved, readdirSync(saved)[0]);
+  const { platforms } = JSON.parse(readFileSync(profileFile(), "utf8"));
+  await page.evaluate(() =>
+    window.api.emit("app:home:set:platforms", {
+      platforms: ["tiktok", "twitch"],
+    }),
+  );
+  await tool(tr("Polls and giveaways", "polls.page.title"));
+  const startsWith = (text) =>
+    new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, (c) => `\\${c}`)}`);
+  await page
+    .getByPlaceholder(tr("Which game next?", "polls.setup.questionPlaceholder"))
+    .fill(say("Which game next?"));
+  const pollOptions = ["Minecraft", "Roblox", "Fortnite"];
+  for (const [at, text] of pollOptions.entries()) {
+    if (at >= 2) {
+      await page
+        .getByRole("button", {
+          name: tr("Add an option", "polls.setup.addOption"),
+        })
+        .click();
+    }
+    await page
+      .getByRole("textbox", {
+        name: tr("Option {number}", "polls.overlay.option", { number: at + 1 }),
+        exact: true,
+      })
+      .fill(text);
+  }
+  const voting = page.getByRole("group", {
+    name: tr("How viewers vote", "polls.setup.votes"),
+    exact: true,
+  });
+  await voting
+    .getByRole("radio", {
+      name: startsWith(tr("Sending only", "polls.setup.votesGifts")),
+    })
+    .check();
+  const optionGifts = async (option, names) => {
+    await voting
+      .getByRole("group", { name: option, exact: true })
+      .getByRole("button")
+      .first()
+      .click();
+    for (const name of names) {
+      await dialog
+        .getByPlaceholder(
+          tr("Search gifts...", "components.gifts.searchPlaceholder"),
+        )
+        .fill(name);
+      await dialog.getByTitle(name, { exact: true }).first().click();
+    }
+    await dialog
+      .getByRole("button", { name: tr("Done", "common.done") })
+      .click();
+  };
+  await optionGifts("Minecraft", ["Rose", "Finger Heart"]);
+  await optionGifts("Roblox", ["Lion"]);
+  await optionGifts("Fortnite", ["Ice Cream Cone"]);
+  const giftVotes = (gift, number) =>
+    voting.getByRole("spinbutton", {
+      name: tr(
+        "Votes for each {gift} for option {number}",
+        "polls.setup.optionGiftVotes",
+        { gift, number },
+      ),
+    });
+  await giftVotes("Finger Heart", 1).fill("5");
+  await giftVotes("Lion", 2).fill("100");
+  await crop("polls-tiktok", voting);
+  await voting.getByRole("tab", { name: "Twitch", exact: true }).click();
+  await voting
+    .getByRole("radio", {
+      name: startsWith(tr("Typing and sending", "polls.setup.votesBoth")),
+    })
+    .check();
+  await voting
+    .getByRole("spinbutton", { name: tr("Bits", "polls.setup.amount.bit") })
+    .fill("100");
+  await crop("polls-twitch", voting);
+  // From the options, so the result's time fits in the window
+  await crop("polls-setup", [
+    page.getByRole("group", {
+      name: tr("Options", "polls.setup.options"),
+      exact: true,
+    }),
+    page.getByRole("group", {
+      name: tr("Result", "polls.setup.result"),
+      exact: true,
+    }),
+  ]);
+  // The page autosaves 300 ms after a change
+  await page.waitForTimeout(1000);
+  const polls = JSON.parse(readFileSync(profileFile(), "utf8")).polls;
+  const votesSoFar = [18, 34, 9];
+  await push("app:tools:res:polls", {
+    success: true,
+    data: {
+      settings: polls,
+      state: {
+        poll: {
+          id: "screenshots",
+          question: polls.poll.question,
+          modes: Object.fromEntries(
+            ["tiktok", "twitch", "youtube", "kick"].map((p) => [
+              p,
+              polls.poll[p].mode,
+            ]),
+          ),
+          help: null,
+          tiktok: polls.poll.tiktok.counts,
+          tiktokGifts: [],
+          options: polls.poll.options.map((option, at) => ({
+            text: option.text,
+            gifts: option.gifts.map((g) => g.gift),
+            color: null,
+            count: votesSoFar[at],
+          })),
+          sort: false,
+          remaining: 42_000,
+          ended: false,
+        },
+      },
+    },
+  });
+  await crop("polls-running", body(tr("Poll", "polls.page.tabPoll")));
+  await page
+    .getByRole("tab", { name: tr("Look", "polls.page.tabLook"), exact: true })
+    .click();
+  // The preview's box, not its sticky wrapper, which reaches up to the tabs
+  await crop("polls-look", [
+    page.locator('[class*="look_preview"] > div').first(),
+    section(tr("Colors", "polls.look.colors")),
+  ]);
+  await page.evaluate(
+    (platforms) => window.api.emit("app:home:set:platforms", { platforms }),
+    platforms,
+  );
 
   // Overlay Studio: a likes banner and a follow alert, each a group, and the
   // logo the alerts' Media tab browsed
