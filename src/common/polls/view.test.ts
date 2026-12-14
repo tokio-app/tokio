@@ -1,13 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { PollsSettingsSchema } from "../schemas/polls";
 import type { Platform } from "../types/connector";
-import type { PollRun } from "../types/polls";
 import {
+  GIVEAWAY_DRAW_MS,
+  type GiveawayRun,
+  type PollRun,
+  WHEEL_RESULT_MS,
+  WHEEL_SPIN_MS,
+  type WheelRun,
+} from "../types/polls";
+import {
+  giveawayCardView,
+  inkOn,
   pollCardView,
   pollHelp,
   pollsLookView,
   pollsView,
+  sampleGiveawayRun,
   samplePollRun,
+  sampleWheelRun,
+  wheelCardView,
 } from "./view";
 
 const platforms: Platform[] = ["tiktok", "twitch"];
@@ -439,5 +451,263 @@ describe("samplePollRun", () => {
       remaining: 30_000,
       ended: false,
     });
+  });
+});
+
+const sora = {
+  name: "Sora",
+  picture: "https://pics/sora.png",
+  platform: "tiktok" as const,
+};
+const kai = { name: "Kai", picture: "", platform: "twitch" as const };
+
+const giveaway = (patch: Partial<GiveawayRun> = {}): GiveawayRun => ({
+  id: "g1",
+  prize: "Signed jersey",
+  keyword: "!join",
+  phase: "open",
+  entrants: 128,
+  names: ["Sora", "Kai", "Leo"],
+  winners: [],
+  draw: "roll",
+  drawId: null,
+  drawn: [],
+  elapsed: 0,
+  remaining: 30_000,
+  ...patch,
+});
+
+describe("giveawayCardView", () => {
+  it("says what to type while it's open, and how many entered", () => {
+    const card = giveawayCardView(giveaway(), "en", deps);
+
+    expect(card).toMatchObject({
+      kind: "giveaway",
+      title: "Signed jersey",
+      chip: "!join",
+      help: "to enter",
+      total: "128 entered",
+      remaining: 30_000,
+      drawMs: GIVEAWAY_DRAW_MS,
+    });
+    expect(giveawayCardView(giveaway({ entrants: 1 }), "es-419").total).toBe(
+      "1 participante",
+    );
+  });
+
+  it("closes, draws and names its winners", () => {
+    const closed = giveawayCardView(giveaway({ phase: "closed" }), "en");
+    expect([closed.chip, closed.help, closed.remaining]).toEqual([
+      "",
+      "Entries closed",
+      null,
+    ]);
+
+    const drawing = giveaway({
+      phase: "drawing",
+      winners: [sora, kai, sora],
+      drawId: "d1",
+      drawn: [0, 1, 2],
+      elapsed: 1200,
+    });
+    expect(giveawayCardView(drawing, "en")).toMatchObject({
+      help: "Picking 3 winners",
+      drawId: "d1",
+      drawn: [0, 1, 2],
+      elapsed: 1200,
+    });
+    // A redraw picks one place again
+    expect(giveawayCardView({ ...drawing, drawn: [1] }, "en").help).toBe(
+      "Picking a winner",
+    );
+
+    const one = giveaway({ phase: "drawn", winners: [sora] });
+    expect(giveawayCardView(one, "en").help).toBe("Sora wins");
+    const two = giveaway({ phase: "drawn", winners: [sora, kai] });
+    expect(giveawayCardView(two, "en").help).toBe("Sora and Kai win");
+    expect(giveawayCardView(two, "es-419").help).toBe("Ganan Sora y Kai");
+    expect(giveawayCardView(one, "es-419").help).toBe("Gana Sora");
+  });
+});
+
+describe("inkOn", () => {
+  it("picks Paper or Ink by the color's luminance", () => {
+    expect(inkOn("#121212")).toBe("#f1f5f9");
+    expect(inkOn("#7f1d1d")).toBe("#f1f5f9");
+    expect(inkOn("#ffffff")).toBe("#121212");
+    expect(inkOn("#f43f5e")).toBe("#121212");
+    // An alpha doesn't count
+    expect(inkOn("#000000ff")).toBe("#f1f5f9");
+  });
+});
+
+const wheel = (patch: Partial<WheelRun> = {}): WheelRun => ({
+  id: "w1",
+  segments: [
+    { text: "Push-ups", chance: 1, color: "#121212" },
+    { text: "Sing", chance: 2, color: "#ffffff" },
+    { text: "Nothing", chance: 1, color: "#3b82f6" },
+  ],
+  command: "!spin",
+  gifts: [],
+  sends: [],
+  reward: "",
+  spin: null,
+  waiting: 0,
+  ...patch,
+});
+
+describe("wheelCardView", () => {
+  it("draws each segment as big as its chance, its words in the ink that reads", () => {
+    const card = wheelCardView(wheel(), "en", deps);
+
+    expect(card.segments.map((s) => [s.share, s.ink])).toEqual([
+      [0.25, "#f1f5f9"],
+      [0.5, "#121212"],
+      [0.25, "#121212"],
+    ]);
+    expect([card.spin, card.result, card.by, card.waiting]).toEqual([
+      null,
+      "",
+      "",
+      "",
+    ]);
+  });
+
+  it("names what it landed on once the spin's turn is over", () => {
+    const spin = {
+      id: "s1",
+      at: 1,
+      by: sora,
+      via: "command" as const,
+      gift: null,
+      elapsed: 1000,
+    };
+    const turning = wheelCardView(wheel({ spin, waiting: 3 }), "en", deps);
+    expect(turning.spin).toEqual({
+      id: "s1",
+      at: 1,
+      elapsed: 1000,
+      spinMs: WHEEL_SPIN_MS,
+      resultMs: WHEEL_RESULT_MS,
+    });
+    expect(turning.result).toBe("");
+    expect(turning.by).toBe("Sora");
+    expect(turning.picture).toBe("https://pics/sora.png");
+    expect(turning.waiting).toBe("3 waiting");
+
+    const landed = { ...spin, elapsed: WHEEL_SPIN_MS };
+    expect(wheelCardView(wheel({ spin: landed }), "en", deps).result).toBe(
+      "Sing",
+    );
+    // A gift shows its own picture; the streamer's spin names nobody
+    const gift = { ...spin, via: "gift" as const, gift: 5655 };
+    expect(wheelCardView(wheel({ spin: gift }), "en", deps).picture).toBe(
+      "https://gifts/5655.png",
+    );
+    const button = { ...spin, by: null, via: "button" as const };
+    const mine = wheelCardView(wheel({ spin: button }), "en", deps);
+    expect([mine.by, mine.picture]).toEqual(["", ""]);
+  });
+
+  it("says how viewers spin it on the profile's platforms", () => {
+    const help = (patch: Partial<WheelRun>, d = deps, language = "en") =>
+      wheelCardView(wheel(patch), language, d).help;
+
+    expect(help({})).toBe("Type !spin to spin");
+    expect(help({ command: null })).toBe("");
+    expect(help({ command: null, sends: ["twitch"] })).toBe(
+      "Send Bits to spin",
+    );
+    expect(help({ gifts: [5655], sends: ["twitch"] })).toBe(
+      "Type !spin or send gifts or Bits to spin",
+    );
+    expect(help({ command: null, reward: "Spin it" })).toBe(
+      "Redeem Spin it to spin",
+    );
+    expect(help({ gifts: [5655], sends: ["twitch"], reward: "Spin it" })).toBe(
+      "Type !spin, send gifts or Bits, or redeem Spin it to spin",
+    );
+    // A platform the profile doesn't have spins nothing
+    expect(help({ sends: ["kick"], reward: "Spin it" }, only("tiktok"))).toBe(
+      "Type !spin to spin",
+    );
+    expect(help({ gifts: [5655], sends: ["twitch"] }, deps, "es-419")).toBe(
+      "Escribe !spin o envía regalos o Bits para girar",
+    );
+  });
+
+  it("points at TikTok's chosen gifts when they're all that's sent", () => {
+    const card = wheelCardView(wheel({ gifts: [5655, 5827] }), "en", deps);
+
+    expect(card.help).toBe("Type !spin or send these gifts to spin");
+    expect(card.gifts).toEqual([
+      "https://gifts/5655.png",
+      "https://gifts/5827.png",
+    ]);
+    expect(
+      wheelCardView(wheel({ command: null, gifts: [5655] }), "en", deps).help,
+    ).toBe("Send this gift to spin");
+    expect(
+      wheelCardView(wheel({ gifts: [5655] }), "en", only("twitch")).gifts,
+    ).toEqual([]);
+  });
+});
+
+describe("pollsView's giveaway and wheel", () => {
+  it("stacks them after the poll", () => {
+    const settings = PollsSettingsSchema.parse({});
+    const view = pollsView(
+      { poll: run(), giveaway: giveaway(), wheel: wheel(), results: [] },
+      settings,
+      "en",
+      deps,
+    );
+
+    expect(view.cards.map((card) => card.kind)).toEqual([
+      "poll",
+      "giveaway",
+      "wheel",
+    ]);
+  });
+});
+
+describe("sampleGiveawayRun and sampleWheelRun", () => {
+  it("preview a giveaway taking entries and the wheel at rest", () => {
+    const settings = PollsSettingsSchema.parse({
+      giveaway: { prize: " Jersey ", seconds: 60, draw: "wheel" },
+      wheel: {
+        segments: [{ text: " Sing " }, { text: "", color: "#000000" }],
+        command: { on: true },
+        tiktok: [{ gift: 5655 }],
+        twitch: { on: true },
+      },
+    });
+
+    expect(sampleGiveawayRun(settings.giveaway, "en")).toMatchObject({
+      prize: "Jersey",
+      keyword: "!join",
+      phase: "open",
+      entrants: 128,
+      draw: "wheel",
+      remaining: 60_000,
+    });
+    expect(sampleWheelRun(settings.wheel, "en")).toEqual({
+      id: "sample",
+      segments: [
+        { text: "Sing", chance: 1, color: "#f43f5e" },
+        { text: "Segment 2", chance: 1, color: "#000000" },
+      ],
+      command: "!spin",
+      gifts: [5655],
+      sends: ["twitch"],
+      reward: "",
+      spin: null,
+      waiting: 0,
+    });
+    expect(
+      sampleWheelRun(PollsSettingsSchema.parse({}).wheel, "es-419").segments[3]
+        .text,
+    ).toBe("Segmento 4");
   });
 });

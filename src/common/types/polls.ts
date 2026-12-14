@@ -246,7 +246,8 @@ export interface GiveawayCardView {
   title: string;
   // What to type ("!join") while entries are open, else ""
   chip: string;
-  // "to enter", "Entries closed", "Sora wins", "Sora and Kai win"
+  // "to enter" beside the chip, "Entries closed", "Picking a winner",
+  // "Sora wins", "Sora and Kai win"
   help: string;
   // "128 entered"
   total: string;
@@ -290,13 +291,15 @@ export interface WheelCardView {
   } | null;
   // What it landed on, once it stopped, else ""
   result: string;
-  // Who spun it and how ("Sora, with a Rose"), "" for the streamer
+  // Who spun it, "" for the streamer
   by: string;
-  // Their picture, or the gift's, "" for none
+  // The gift's picture when a gift spun it, else theirs, "" for none
   picture: string;
-  // How viewers spin it ("Type !spin, or send a Rose"), "" for the button
-  // alone
+  // How viewers spin it ("Type !spin or send gifts to spin"), "" for the
+  // button alone
   help: string;
+  // TikTok's chosen gifts' pictures, after the help line, one at a time
+  gifts: string[];
   // "3 waiting", "" for none
   waiting: string;
 }

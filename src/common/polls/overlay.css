@@ -24,6 +24,25 @@
    A .polls-turn stacks an img.polls-gift per gift and shows the one
    marked .polls-on, which board.ts moves on every TURN_MS.
 
+   The giveaway's card, between its head and foot:
+     div.polls-enter                 .polls-keyword (what to type) and
+                                     .polls-enter-text, while open
+     div.polls-wheel-box             its entrants' wheel, as the wheel's
+     ol.polls-slots > li.polls-slot  a place each: .polls-place, a
+                                     .polls-face and .polls-slot-name;
+                                     .polls-lit once settled on its
+                                     winner, .polls-sweep as it settles
+
+   The wheel's card:
+     div.polls-wheel-box             .polls-disc (turned by board.ts, a
+                                     span.polls-slice per segment), the
+                                     .polls-hub and the .polls-pointer
+     div.polls-result                a .polls-face, then .polls-result-text
+                                     and .polls-by
+
+   A .polls-face is a circle with .polls-initial behind an
+   img.polls-picture.
+
    The host sets --polls-base, the type size at 100%; the board sets the look
    on its root: --polls-size, the colors, --polls-radius and --polls-bar
    (factors, 1 as they come), --polls-border-width, and .polls-compact or
@@ -66,7 +85,10 @@
 .polls-time,
 .polls-chip,
 .polls-numbers,
-.polls-total {
+.polls-total,
+.polls-keyword,
+.polls-place,
+.polls-initial {
   font-family: "Archivo Variable", sans-serif;
   font-weight: 800;
   font-stretch: 75%;
@@ -335,8 +357,258 @@
   background: var(--polls-option);
 }
 
+/* A giveaway while open: what to type, big, and what it's for */
+.polls-enter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25em 0.5em;
+}
+
+.polls-keyword {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0.12em 0.4em 0.08em;
+  border: 0.05em solid var(--polls-accent);
+  border-radius: calc(0.18em * var(--polls-radius, 1));
+  font-size: 1.9em;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.polls-enter-text {
+  color: var(--polls-muted);
+  font-size: 0.9em;
+}
+
+/* Its winners' places, each settling on its winner */
+.polls-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.polls-compact .polls-slots {
+  gap: 0.3em;
+}
+
+.polls-roomy .polls-slots {
+  gap: 0.7em;
+}
+
+/* Below the wheel that drew them */
+.polls-wheel-box + .polls-slots {
+  margin-top: 0.7em;
+}
+
+.polls-slot {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  min-width: 0;
+}
+
+.polls-place {
+  flex: none;
+  min-width: 1em;
+  color: var(--polls-muted);
+  font-size: 1.1em;
+  text-align: center;
+  transition: color 0.3s;
+}
+
+.polls-slot-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--polls-muted);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.3s;
+}
+
+.polls-lit .polls-place {
+  color: var(--polls-accent);
+}
+
+.polls-lit .polls-slot-name {
+  color: var(--polls-text);
+}
+
+/* One winner: the name is the card */
+.polls-one .polls-slot-name {
+  font-size: 1.5em;
+}
+
+.polls-one .polls-face {
+  font-size: 1.25em;
+}
+
+/* As the poll's winners: an accent sweep under the place, once */
+.polls-slot.polls-sweep::before,
+.polls-result::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -0.25em -0.4em;
+  border-radius: 0.3em;
+  background: var(--polls-accent);
+  opacity: 0;
+  transform-origin: left;
+  animation: polls-sweep 1.2s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.polls-face {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--polls-track);
+}
+
+.polls-initial {
+  font-size: 0.8em;
+  line-height: 1;
+}
+
+.polls-picture {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation: polls-in 0.3s ease-out;
+}
+
+/* The wheel: a disc that turns under a pointer that stays */
+.polls-wheel-box {
+  position: relative;
+  width: 100%;
+  max-width: 14em;
+  aspect-ratio: 1;
+  margin: 0.55em auto 0;
+}
+
+.polls-disc {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+/* board.ts sets the duration and, mid-spin, a negative delay: fast, then a
+   long slowdown into its wedge */
+.polls-disc.polls-turning {
+  transition-property: transform;
+  transition-timing-function: cubic-bezier(0.1, 0.65, 0.12, 1);
+}
+
+/* Along its wedge's middle, from the hub out to the rim */
+.polls-slice {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  box-sizing: border-box;
+  width: 50%;
+  height: 1.4em;
+  margin-top: -0.7em;
+  padding: 0 0.6em 0 1.5em;
+  overflow: hidden;
+  font-weight: 700;
+  line-height: 1.4em;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform-origin: 0 50%;
+}
+
+/* From the rim in to the hub */
+.polls-slice.polls-flip {
+  left: 0;
+  padding: 0 1.5em 0 0.6em;
+  text-align: left;
+  transform-origin: 100% 50%;
+}
+
+.polls-hub {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  width: 1.4em;
+  height: 1.4em;
+  margin: -0.7em 0 0 -0.7em;
+  border-radius: 50%;
+  background: var(--polls-card);
+}
+
+.polls-pointer {
+  position: absolute;
+  top: -0.45em;
+  left: 50%;
+  display: block;
+  width: 1.1em;
+  height: 1.25em;
+  margin-left: -0.55em;
+  background: var(--polls-accent);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+/* What it landed on, and who spun it */
+.polls-result {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  margin-top: 0.7em;
+  animation: polls-in 0.3s ease-out;
+}
+
+.polls-result .polls-face {
+  width: 2em;
+  height: 2em;
+}
+
+.polls-result-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.polls-result-text {
+  font-size: 1.3em;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.polls-by {
+  overflow: hidden;
+  color: var(--polls-muted);
+  font-size: 0.8em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .polls-ended .polls-lead::before {
+  .polls-ended .polls-lead::before,
+  .polls-slot.polls-sweep::before,
+  .polls-result::before {
     animation-name: polls-pulse;
   }
 

@@ -216,22 +216,43 @@ export function pollsView(
 }
 
 /**
- * A giveaway's card. A first cut for the contract: its texts and its draw
- * come with the giveaway's board.
+ * A giveaway's card: what to type to enter while it's open, its draw, then
+ * who won.
  */
 export function giveawayCardView(
   run: GiveawayRun,
-  _language: string,
-  _deps: PollsViewDeps,
+  language: string,
+  _deps?: PollsViewDeps,
 ): GiveawayCardView {
+  const t = (key: MessageKey, params?: Params) =>
+    translate(language, key, params);
+  const open = run.phase === "open";
+  const help = {
+    open: () => t("polls.overlay.giveaway.enter"),
+    closed: () => t("polls.overlay.giveaway.closed"),
+    drawing: () =>
+      t("polls.overlay.giveaway.drawing", {
+        count: Math.max(run.drawn.length, 1),
+      }),
+    drawn: () =>
+      run.winners.length > 0
+        ? t("polls.overlay.giveaway.wins", {
+            count: run.winners.length,
+            names: listOf(
+              language,
+              run.winners.map((winner) => winner.name),
+            ),
+          })
+        : "",
+  }[run.phase]();
   return {
     kind: "giveaway",
     id: run.id,
     title: run.prize,
-    chip: run.phase === "open" ? run.keyword : "",
-    help: "",
-    total: String(run.entrants),
-    remaining: run.phase === "open" ? run.remaining : null,
+    chip: open ? run.keyword : "",
+    help,
+    total: t("polls.overlay.giveaway.entered", { count: run.entrants }),
+    remaining: open ? run.remaining : null,
     phase: run.phase,
     names: run.names,
     winners: run.winners,
@@ -243,44 +264,103 @@ export function giveawayCardView(
   };
 }
 
+// Paper or Ink, whichever reads on the color: WCAG's relative luminance,
+// as Chromium 103 has no contrast-color()
+const PAPER = "#f1f5f9";
+const INK = "#121212";
+export function inkOn(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((at) => {
+    const c = parseInt(hex.slice(at, at + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? INK : PAPER;
+}
+
+// "Type !spin, send gifts or Bits, or redeem Spin the wheel to spin", for
+// the ways the profile's platforms have
+function wheelHelp(run: WheelRun, language: string, deps: PollsViewDeps) {
+  const t = (key: MessageKey, params?: Params) =>
+    translate(language, key, params);
+  const on = deps.platforms;
+  const gifts = on.includes("tiktok") ? run.gifts : [];
+  const sends = run.sends.filter((platform) => on.includes(platform));
+  const reward = on.includes("twitch") ? run.reward : "";
+  const sent = sends.map((platform) => t(SENT[platform]));
+  if (gifts.length > 0) {
+    // The gifts' pictures follow the line: "these gifts" points at them
+    // when nothing comes after
+    sent.unshift(
+      sends.length === 0 && !reward
+        ? t("polls.overlay.wheel.gifts", { count: gifts.length })
+        : t(SENT.tiktok),
+    );
+  }
+  const ways = [
+    run.command !== null &&
+      t("polls.overlay.wheel.type", { command: run.command }),
+    sent.length > 0 &&
+      t("polls.overlay.wheel.send", {
+        sent: listOf(language, sent, { type: "or" }),
+      }),
+    reward && t("polls.overlay.wheel.redeem", { reward }),
+  ].filter((way): way is string => !!way);
+  if (ways.length === 0) return "";
+  const text = t("polls.overlay.wheel.spin", {
+    ways: listOf(language, ways, { type: "or" }),
+  });
+  return text.charAt(0).toLocaleUpperCase(language) + text.slice(1);
+}
+
 /**
- * The wheel's card. A first cut for the contract: its texts, inks and
- * shares come with the wheel's board.
+ * The wheel's card: its segments as big as their chances, the spin turning
+ * it, then what it landed on and who spun it.
  */
 export function wheelCardView(
   run: WheelRun,
-  _language: string,
-  _deps: PollsViewDeps,
+  language: string,
+  deps: PollsViewDeps,
 ): WheelCardView {
   const total = run.segments.reduce((sum, s) => sum + s.chance, 0) || 1;
+  const { spin } = run;
+  const giftPicture = spin?.gift == null ? "" : deps.giftPicture(spin.gift);
   return {
     kind: "wheel",
     id: run.id,
     segments: run.segments.map((segment) => ({
       text: segment.text,
       color: segment.color,
-      ink: "#f1f5f9",
+      ink: inkOn(segment.color),
       share: segment.chance / total,
     })),
-    spin: run.spin && {
-      id: run.spin.id,
-      at: run.spin.at,
-      elapsed: run.spin.elapsed,
+    spin: spin && {
+      id: spin.id,
+      at: spin.at,
+      elapsed: spin.elapsed,
       spinMs: WHEEL_SPIN_MS,
       resultMs: WHEEL_RESULT_MS,
     },
-    result: "",
-    by: "",
-    picture: "",
-    help: "",
-    waiting: "",
+    result:
+      spin && spin.elapsed >= WHEEL_SPIN_MS
+        ? (run.segments[spin.at]?.text ?? "")
+        : "",
+    by: spin?.by?.name ?? "",
+    picture: giftPicture || (spin?.by?.picture ?? ""),
+    help: wheelHelp(run, language, deps),
+    gifts: deps.platforms.includes("tiktok")
+      ? run.gifts.map((id) => deps.giftPicture(id)).filter(Boolean)
+      : [],
+    waiting: run.waiting
+      ? translate(language, "polls.overlay.wheel.waiting", {
+          count: run.waiting,
+        })
+      : "",
   };
 }
 
-/** The giveaway a tab sets up, with sample entrants, for its preview. */
+/** The giveaway a tab sets up, taking entries, for its preview. */
 export function sampleGiveawayRun(
   setup: GiveawaySetup,
-  _language: string,
+  _language?: string,
 ): GiveawayRun {
   return {
     id: "sample",
@@ -298,12 +378,17 @@ export function sampleGiveawayRun(
   };
 }
 
-/** The wheel a tab sets up, for its preview. */
-export function sampleWheelRun(setup: WheelSetup, _language: string): WheelRun {
+/**
+ * The wheel a tab sets up, at rest, for its preview. A blank segment shows
+ * as "Segment 2".
+ */
+export function sampleWheelRun(setup: WheelSetup, language: string): WheelRun {
   return {
     id: "sample",
     segments: setup.segments.map((segment, at) => ({
-      text: segment.text.trim(),
+      text:
+        segment.text.trim() ||
+        translate(language, "polls.overlay.segment", { number: at + 1 }),
       chance: segment.chance,
       color: pollOptionColor(segment.color, at),
     })),
