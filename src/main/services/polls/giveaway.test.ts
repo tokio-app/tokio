@@ -1,9 +1,10 @@
 import { PollsSettingsSchema } from "@/common/schemas";
 import {
-  GIVEAWAY_DRAW_MS,
+  GIVEAWAY_JOINS,
   GIVEAWAY_SHOWN_NAMES,
   type UserData,
 } from "@/common/types";
+import Logger from "@/logger";
 import { JSONManagerService } from "@/services/json";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -31,6 +32,9 @@ const viewer = (handle: string, extra: Partial<UserData> = {}): UserData => ({
 
 const join_ = (polls: PollsService, user: UserData, content = "!join") =>
   polls.chat({ user, comment: { content, emotes: [], lang: "en" } });
+
+// The default draw_seconds
+const DRAW_MS = 10_000;
 
 const enter = (polls: PollsService, count: number) => {
   for (let i = 0; i < count; i++) join_(polls, viewer(`v${i}`));
@@ -88,12 +92,18 @@ describe("giveaways", () => {
       keyword: "!Join",
       phase: "open",
       entrants: 0,
-      names: [],
+      help: null,
+      joins: [],
+      shown: [],
+      picks: [],
+      out: [],
+      pool: 0,
       winners: [],
       draw: "wheel",
       drawId: null,
       drawn: [],
       elapsed: 0,
+      drawMs: DRAW_MS,
       remaining: null,
     });
     expect(changes).toHaveBeenCalledOnce();
@@ -205,17 +215,22 @@ describe("giveaways", () => {
         { name: "v0 name", picture: "https://p16/v0.jpg", platform: "tiktok" },
       ],
     });
-    expect([...(drawing?.names ?? [])].sort()).toEqual([
+    expect(drawing?.shown.map((s) => s.name).sort()).toEqual([
       "ana name",
       "bo",
       "v0 name",
       "v1 name",
     ]);
+    expect(drawing?.shown).toContainEqual({
+      name: "ana name",
+      picture: "https://p16/ana.jpg",
+      platform: "twitch",
+    });
 
-    vi.advanceTimersByTime(GIVEAWAY_DRAW_MS - 1);
+    vi.advanceTimersByTime(DRAW_MS - 1);
     expect(polls.state().giveaway).toMatchObject({
       phase: "drawing",
-      elapsed: GIVEAWAY_DRAW_MS - 1,
+      elapsed: DRAW_MS - 1,
     });
     vi.advanceTimersByTime(1);
     expect(polls.state().giveaway?.phase).toBe("drawn");
@@ -259,10 +274,11 @@ describe("giveaways", () => {
     await polls.drawGiveaway();
 
     const run = polls.state().giveaway;
-    expect(run?.names).toHaveLength(GIVEAWAY_SHOWN_NAMES);
-    expect(new Set(run?.names).size).toBe(GIVEAWAY_SHOWN_NAMES);
+    const names = run?.shown.map((s) => s.name);
+    expect(names).toHaveLength(GIVEAWAY_SHOWN_NAMES);
+    expect(new Set(names).size).toBe(GIVEAWAY_SHOWN_NAMES);
     for (const winner of run?.winners ?? []) {
-      expect(run?.names).toContain(winner.name);
+      expect(names).toContain(winner.name);
     }
   });
 
@@ -308,7 +324,7 @@ describe("giveaways", () => {
     // Not while the draw plays
     expect(await polls.redrawGiveaway(0)).toEqual({ success: true });
     expect(polls.state().giveaway?.winners[0].name).toBe("v0 name");
-    vi.advanceTimersByTime(GIVEAWAY_DRAW_MS);
+    vi.advanceTimersByTime(DRAW_MS);
     const before = polls.state().giveaway;
 
     expect(await polls.redrawGiveaway(0)).toEqual({ success: true });
@@ -317,7 +333,7 @@ describe("giveaways", () => {
     expect(after).toMatchObject({ phase: "drawing", drawn: [0] });
     expect(after?.drawId).not.toBe(before?.drawId);
     expect(after?.winners.map((w) => w.name)).toEqual(["v2 name", "v1 name"]);
-    expect(after?.names).toContain("v2 name");
+    expect(after?.shown.map((s) => s.name)).toContain("v2 name");
     // The new winner takes the replaced one's entry
     expect(polls.winners().map((w) => w.handle)).toEqual(["v2", "v1"]);
     expect((await saved()).map((w: { handle: string }) => w.handle)).toEqual([
@@ -326,10 +342,10 @@ describe("giveaways", () => {
     ]);
 
     // v0 won it too, so only v3 is left, then nobody
-    vi.advanceTimersByTime(GIVEAWAY_DRAW_MS);
+    vi.advanceTimersByTime(DRAW_MS);
     await polls.redrawGiveaway(1);
     expect(polls.state().giveaway?.winners[1].name).toBe("v3 name");
-    vi.advanceTimersByTime(GIVEAWAY_DRAW_MS);
+    vi.advanceTimersByTime(DRAW_MS);
     expect(await polls.redrawGiveaway(0)).toEqual({
       success: false,
       error: "left",
@@ -342,7 +358,7 @@ describe("giveaways", () => {
     polls.openGiveaway();
     enter(polls, 2);
     await polls.drawGiveaway();
-    vi.advanceTimersByTime(GIVEAWAY_DRAW_MS);
+    vi.advanceTimersByTime(DRAW_MS);
     await polls.clearWinners();
 
     await polls.redrawGiveaway(0);
@@ -434,5 +450,249 @@ describe("giveaways", () => {
     polls.load(PollsSettingsSchema.parse({}));
 
     expect(polls.state().giveaway).toBeNull();
+  });
+  // A fair-looking shuffle that repeats
+  const shuffled = () => {
+    let seed = 7;
+    randomInt.mockImplementation((min: number, max?: number) => {
+      seed = (seed * 1103515245 + 12345) % 2 ** 31;
+      return max === undefined ? seed % min : min + (seed % (max - min));
+    });
+  };
+
+  // Every index once, in any order
+  const indexes = (count: number) => Array.from({ length: count }, (_, i) => i);
+  const sorted = (list: number[] = []) => [...list].sort((a, b) => a - b);
+
+  it("shows the winners and others at random, where its winners are and the order they go out", async () => {
+    const { polls } = await setup({ winners: 3 });
+    polls.openGiveaway();
+    enter(polls, 40);
+    shuffled();
+
+    await polls.drawGiveaway();
+
+    const run = polls.state().giveaway!;
+    expect(run.pool).toBe(40);
+    expect(run.shown).toHaveLength(GIVEAWAY_SHOWN_NAMES);
+    expect(new Set(run.shown.map((s) => s.name)).size).toBe(
+      GIVEAWAY_SHOWN_NAMES,
+    );
+    expect(run.picks.map((at) => run.shown[at])).toEqual(run.winners);
+    expect(sorted([...run.picks, ...run.out])).toEqual(
+      indexes(GIVEAWAY_SHOWN_NAMES),
+    );
+    // Shuffled, not the winners first
+    expect(run.picks).not.toEqual([0, 1, 2]);
+  });
+
+  it("points at its winner by who they are, not their name", async () => {
+    const { polls } = await setup();
+    polls.openGiveaway();
+    join_(polls, viewer("a", { username: "Sam" }));
+    join_(polls, viewer("b", { username: "Sam" }));
+    // The second wins, and shows second
+    randomInt.mockImplementation((_min: number, max?: number) =>
+      max === undefined ? 0 : max - 1,
+    );
+
+    await polls.drawGiveaway();
+
+    expect(polls.state().giveaway).toMatchObject({
+      shown: [
+        { name: "Sam", picture: "https://p16/a.jpg" },
+        { name: "Sam", picture: "https://p16/b.jpg" },
+      ],
+      picks: [1],
+      out: [0],
+      winners: [{ picture: "https://p16/b.jpg" }],
+    });
+  });
+
+  it("shows only entrants who never won it in a redraw", async () => {
+    const { polls } = await setup({ winners: 2 });
+    polls.openGiveaway();
+    enter(polls, 10);
+    shuffled();
+    await polls.drawGiveaway();
+    vi.advanceTimersByTime(DRAW_MS);
+    const before = polls.state().giveaway!.winners.map((w) => w.name);
+
+    await polls.redrawGiveaway(0);
+
+    const run = polls.state().giveaway!;
+    const names = run.shown.map((s) => s.name);
+    expect(run.pool).toBe(8);
+    expect(names).toHaveLength(8);
+    // Neither the replaced winner nor the other place's
+    for (const name of before) expect(names).not.toContain(name);
+    expect(run.picks).toHaveLength(1);
+    expect(run.shown[run.picks[0]]).toEqual(run.winners[0]);
+    expect(sorted([...run.picks, ...run.out])).toEqual(indexes(8));
+  });
+
+  it("plays its draw for the setup's draw_seconds", async () => {
+    const { polls } = await setup({ draw_seconds: 3 });
+    polls.openGiveaway();
+    enter(polls, 2);
+
+    await polls.drawGiveaway();
+
+    expect(polls.state().giveaway?.drawMs).toBe(3000);
+    vi.advanceTimersByTime(2999);
+    expect(polls.state().giveaway?.phase).toBe("drawing");
+    vi.advanceTimersByTime(1);
+    expect(polls.state().giveaway?.phase).toBe("drawn");
+  });
+
+  it("draws when its entries' time runs out with auto_draw", async () => {
+    const { polls } = await setup({ seconds: 30, auto_draw: true });
+    polls.openGiveaway();
+    enter(polls, 2);
+
+    vi.advanceTimersByTime(30_000);
+
+    expect(polls.state().giveaway).toMatchObject({
+      phase: "drawing",
+      winners: [{ name: "v0 name" }],
+      remaining: null,
+    });
+    expect(polls.winners().map((w) => w.handle)).toEqual(["v0"]);
+  });
+
+  it("only closes when nobody entered, auto_draw or not", async () => {
+    const { polls } = await setup({ seconds: 30, auto_draw: true });
+    polls.openGiveaway();
+
+    vi.advanceTimersByTime(30_000);
+
+    expect(polls.state().giveaway?.phase).toBe("closed");
+  });
+
+  it("logs a draw on time whose winners didn't save", async () => {
+    const { polls } = await setup({ seconds: 30, auto_draw: true });
+    polls.openGiveaway();
+    enter(polls, 1);
+    vi.spyOn(json, "saveFile").mockResolvedValueOnce(false);
+    const warn = vi.spyOn(Logger, "warn").mockImplementation(() => {});
+
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledOnce());
+    expect(warn.mock.lastCall?.[0]).toContain("didn't save");
+    expect(polls.state().giveaway?.phase).toBe("drawing");
+  });
+
+  it("takes the winners off after the setup's result_seconds", async () => {
+    const { polls, changes } = await setup({ result_seconds: 5 });
+    polls.openGiveaway();
+    enter(polls, 2);
+    await polls.drawGiveaway();
+    vi.advanceTimersByTime(DRAW_MS);
+    expect(polls.state().giveaway?.phase).toBe("drawn");
+
+    vi.advanceTimersByTime(4999);
+    expect(polls.state().giveaway).not.toBeNull();
+    changes.mockClear();
+    vi.advanceTimersByTime(1);
+
+    expect(polls.state().giveaway).toBeNull();
+    expect(changes).toHaveBeenCalledOnce();
+  });
+
+  it("starts the result's time over once a redraw has played", async () => {
+    const { polls } = await setup({ result_seconds: 5 });
+    polls.openGiveaway();
+    enter(polls, 3);
+    await polls.drawGiveaway();
+    vi.advanceTimersByTime(DRAW_MS + 3000);
+
+    await polls.redrawGiveaway(0);
+    vi.advanceTimersByTime(DRAW_MS + 4999);
+    expect(polls.state().giveaway?.phase).toBe("drawn");
+    vi.advanceTimersByTime(1);
+
+    expect(polls.state().giveaway).toBeNull();
+  });
+
+  it("keeps the winners until hidden with result_seconds 0", async () => {
+    const { polls } = await setup({ result_seconds: 0 });
+    polls.openGiveaway();
+    enter(polls, 2);
+    await polls.drawGiveaway();
+
+    vi.advanceTimersByTime(DRAW_MS + 3_600_000);
+
+    expect(polls.state().giveaway?.phase).toBe("drawn");
+  });
+
+  it("keeps the profile's past winners out with skip_winners", async () => {
+    const { polls } = await setup({ skip_winners: true });
+    polls.openGiveaway();
+    join_(polls, viewer("ana"));
+    await polls.drawGiveaway();
+
+    polls.openGiveaway();
+    join_(polls, viewer("ANA"));
+    // Someone else on another platform
+    join_(polls, viewer("ana", { platform: "kick" }));
+    join_(polls, viewer("bo"));
+
+    expect(polls.state().giveaway?.entrants).toBe(2);
+  });
+
+  it("lets past winners join without skip_winners", async () => {
+    const { polls } = await setup();
+    polls.openGiveaway();
+    join_(polls, viewer("ana"));
+    await polls.drawGiveaway();
+
+    polls.openGiveaway();
+    join_(polls, viewer("ana"));
+
+    expect(polls.state().giveaway?.entrants).toBe(1);
+  });
+
+  it.each([
+    [{ help: " Type it to win " }, "Type it to win"],
+    [{ help: "  " }, null],
+    [{ help: "Type it", show_help: false }, ""],
+  ])("gives its help (%o)", async (giveaway, help) => {
+    const { polls } = await setup(giveaway);
+
+    polls.openGiveaway();
+
+    expect(polls.state().giveaway?.help).toBe(help);
+  });
+
+  it("shows the newest entrants, newest first, while open", async () => {
+    const { polls } = await setup();
+    polls.openGiveaway();
+    join_(polls, viewer("ana", { platform: "twitch" }));
+    enter(polls, 4);
+
+    expect(polls.state().giveaway?.joins).toHaveLength(GIVEAWAY_JOINS);
+    expect(polls.state().giveaway?.joins).toEqual([
+      {
+        name: "v3 name",
+        picture: "https://p16/v3.jpg",
+        platform: "tiktok",
+        entry: 5,
+      },
+      expect.objectContaining({ name: "v2 name", entry: 4 }),
+      expect.objectContaining({ name: "v1 name", entry: 3 }),
+    ]);
+
+    polls.closeGiveaway();
+    expect(polls.state().giveaway?.joins).toEqual([]);
+  });
+
+  it("shows no entrants with show_joins off", async () => {
+    const { polls } = await setup({ show_joins: false });
+    polls.openGiveaway();
+
+    enter(polls, 2);
+
+    expect(polls.state().giveaway?.joins).toEqual([]);
   });
 });

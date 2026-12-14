@@ -1,12 +1,17 @@
+import { pollHelp } from "@/common/polls/view";
 import type { GiveawaySetup } from "@/common/schemas";
 import {
   type ChatEvent,
+  GIVEAWAY_JOINS,
   GIVEAWAY_SHOWN_NAMES,
+  type GiveawayJoin,
   type GiveawayPhase,
   type GiveawayRun,
   type GiveawayWinner,
+  type Platform,
   type PollsViewer,
 } from "@/common/types";
+import { platformOf } from "@/common/util";
 import Logger from "@/logger";
 import { randomInt, randomUUID } from "node:crypto";
 import { hasRole, isKeyword, pollsViewer, sample, viewerKey } from "./common";
@@ -28,12 +33,20 @@ interface Entrant extends PollsViewer {
   handle: string;
 }
 
+// A past winner, as skip_winners keeps them out
+const winnerKey = (platform: Platform, handle: string) =>
+  `${platform}:${handle.toLowerCase()}`;
+
 interface Running {
   id: string;
   setup: GiveawaySetup;
   phase: GiveawayPhase;
   // By viewer key, in the order they entered
   entrants: Map<string, Entrant>;
+  // The newest first, at most GIVEAWAY_JOINS
+  joins: GiveawayJoin[];
+  // The profile's past winners when it opened, while skip_winners is on
+  skip: Set<string>;
   // On performance.now()'s clock, while open with a time
   endsAt: number | null;
   // The winners in their places, and their entries in the winners list
@@ -42,6 +55,9 @@ interface Running {
   // Everyone who won it, the ones a redraw replaced too
   won: Set<string>;
   shown: PollsViewer[];
+  picks: number[];
+  out: number[];
+  pool: number;
   drawId: string | null;
   drawn: number[];
   drawAt: number;
@@ -54,7 +70,7 @@ interface Running {
  */
 export class Giveaway {
   private _run: Running | null = null;
-  // Closes timed entries, then ends a draw
+  // Closes timed entries, then ends a draw, then takes the winners off
   private _timeout: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
@@ -78,16 +94,28 @@ export class Giveaway {
       setup,
       phase: "open",
       entrants: new Map(),
+      joins: [],
+      skip: new Set(
+        setup.skip_winners
+          ? this._winners
+              .list()
+              .filter((w) => w.handle)
+              .map((w) => winnerKey(w.platform, w.handle))
+          : [],
+      ),
       endsAt: ms > 0 ? performance.now() + ms : null,
       places: [],
       entries: [],
       won: new Set(),
       shown: [],
+      picks: [],
+      out: [],
+      pool: 0,
       drawId: null,
       drawn: [],
       drawAt: 0,
     };
-    if (ms > 0) this._timeout = setTimeout(() => this.close(), ms);
+    if (ms > 0) this._timeout = setTimeout(() => void this._timeUp(), ms);
     Logger.debug(`<Polls> A giveaway opened`, this._log());
     this._emit();
     return { success: true };
@@ -101,6 +129,21 @@ export class Giveaway {
     run.phase = "closed";
     run.endsAt = null;
     this._emit();
+  }
+
+  // Entries' time ran out: auto_draw draws, if anyone entered
+  private async _timeUp() {
+    this._timeout = null;
+    const run = this._run;
+    if (!run?.setup.auto_draw || run.entrants.size === 0) return this.close();
+    const res = await this.draw();
+    // Nothing notifies from a timer; the file's failure is logged already
+    if (!res.success) {
+      Logger.warn(
+        `<Polls> A giveaway drew on time, but its winners list didn't save`,
+        this._log(),
+      );
+    }
   }
 
   /**
@@ -121,6 +164,7 @@ export class Giveaway {
     this._play(
       run,
       run.places.map((_, at) => at),
+      [...run.entrants.values()],
     );
     Logger.debug(
       `<Polls> A giveaway drew ${run.places.length} of ${run.entrants.size} entrants`,
@@ -143,7 +187,7 @@ export class Giveaway {
     run.places[place] = next;
     const old = run.entries[place];
     run.entries[place] = this._entry(run, next);
-    this._play(run, [place]);
+    this._play(run, [place], left);
     return this._saved(this._winners.replace(old, run.entries[place]));
   }
 
@@ -161,9 +205,15 @@ export class Giveaway {
     if (run?.phase !== "open") return;
     if (!isKeyword(comment.content, run.setup.keyword)) return;
     if (!hasRole(user, run.setup.roles)) return;
+    if (run.skip.has(winnerKey(platformOf(user), user.handle))) return;
     const key = viewerKey(user);
     if (run.entrants.has(key)) return;
-    run.entrants.set(key, { ...pollsViewer(user), key, handle: user.handle });
+    const viewer = pollsViewer(user);
+    run.entrants.set(key, { ...viewer, key, handle: user.handle });
+    run.joins = [{ ...viewer, entry: run.entrants.size }, ...run.joins].slice(
+      0,
+      GIVEAWAY_JOINS,
+    );
     this._emit();
   }
 
@@ -177,14 +227,12 @@ export class Giveaway {
       keyword: run.setup.keyword,
       phase: run.phase,
       entrants: run.entrants.size,
-      help: null,
-      joins: [],
+      help: pollHelp(run.setup),
+      joins: run.phase === "open" && run.setup.show_joins ? run.joins : [],
       shown: run.shown,
-      picks: run.drawn.map((place) =>
-        run.shown.findIndex((s) => s.name === run.places[place]?.name),
-      ),
-      out: [],
-      pool: run.entrants.size,
+      picks: run.picks,
+      out: run.out,
+      pool: run.pool,
       winners: run.places.map(({ name, picture, platform }) => ({
         name,
         picture,
@@ -206,26 +254,35 @@ export class Giveaway {
     return { name, handle, picture, platform, prize, at: Date.now() };
   }
 
-  // Plays a draw of the places given on stream, then shows the winners. The
-  // names it rolls through hold every winner, and other entrants at random.
-  private _play(run: Running, drawn: number[]) {
-    const chosen = new Set(run.places.map((place) => place.key));
-    const others = [...run.entrants.values()].filter((e) => !chosen.has(e.key));
-    const shown = [
-      ...run.places,
-      ...sample(others, GIVEAWAY_SHOWN_NAMES - run.places.length),
-    ];
-    run.shown = sample(shown, shown.length).map(
-      ({ name, picture, platform }) => ({ name, picture, platform }),
+  // Plays a draw of the places given on stream from the pool it picked from,
+  // then shows the winners. Who it shows: those places' winners, and others
+  // of the pool at random, so a redraw shows no one who won it.
+  private _play(run: Running, drawn: number[], pool: Entrant[]) {
+    const winners = drawn.map((place) => run.places[place]);
+    const others = pool.filter((e) => !winners.includes(e));
+    const shown = sample(
+      [...winners, ...sample(others, GIVEAWAY_SHOWN_NAMES - winners.length)],
+      GIVEAWAY_SHOWN_NAMES,
     );
+    run.shown = shown.map(({ name, picture, platform }) => ({
+      name,
+      picture,
+      platform,
+    }));
+    // By identity: two viewers can share a name
+    run.picks = winners.map((winner) => shown.indexOf(winner));
+    const rest = shown.flatMap((_, at) => (run.picks.includes(at) ? [] : [at]));
+    run.out = sample(rest, rest.length);
+    run.pool = pool.length;
     run.phase = "drawing";
     run.drawId = randomUUID();
     run.drawn = drawn;
     run.drawAt = performance.now();
     this._clearTimeout();
     this._timeout = setTimeout(() => {
-      this._timeout = null;
       run.phase = "drawn";
+      const ms = run.setup.result_seconds * 1000;
+      this._timeout = ms > 0 ? setTimeout(() => this.cancel(), ms) : null;
       this._emit();
     }, run.setup.draw_seconds * 1000);
     this._emit();

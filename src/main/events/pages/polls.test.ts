@@ -3,7 +3,6 @@ import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
   FEEDBACK_CODES,
-  GIVEAWAY_DRAW_MS,
   type Platform,
   type UserData,
 } from "@/common/types";
@@ -17,6 +16,9 @@ import polls from "./polls";
 type PollInput = NonNullable<z.input<typeof PollsSettingsSchema>["poll"]>;
 
 type PollsInput = z.input<typeof PollsSettingsSchema>;
+
+// The default draw's
+const DRAW_MS = PollsSettingsSchema.parse({}).giveaway.draw_seconds * 1000;
 
 const settingsWith = (poll: PollInput = {}, rest: PollsInput = {}) =>
   PollsSettingsSchema.parse({
@@ -329,7 +331,7 @@ describe("polls events", () => {
       const [first] = pollsService.state().giveaway!.winners;
       expect(saveFile).toHaveBeenCalledOnce();
 
-      vi.advanceTimersByTime(GIVEAWAY_DRAW_MS);
+      vi.advanceTimersByTime(DRAW_MS);
       await h.invoke(polls, APP_EVENTS.GIVEAWAY_CONTROL, {
         action: "redraw",
         winner: 0,
@@ -386,7 +388,7 @@ describe("polls events", () => {
       pollsService.openGiveaway();
       joined(pollsService, "ana");
       await pollsService.drawGiveaway();
-      vi.advanceTimersByTime(GIVEAWAY_DRAW_MS);
+      vi.advanceTimersByTime(DRAW_MS);
 
       await h.invoke(polls, APP_EVENTS.GIVEAWAY_CONTROL, {
         action: "redraw",
