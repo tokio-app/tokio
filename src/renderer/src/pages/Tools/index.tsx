@@ -9,7 +9,12 @@ import {
   useTimerPush,
 } from "@/pages/CountdownTimer/helper";
 import homeStyles from "@/pages/Home/home.module.css";
-import { pollRunning, PollsPush, usePollsPush } from "@/pages/Polls/helper";
+import {
+  pollRunning,
+  PollsPush,
+  usePollsPush,
+  wheelShown,
+} from "@/pages/Polls/helper";
 import { useLanguage, useT } from "@/ui/i18n";
 import { Link } from "@tanstack/react-router";
 import { ReactNode, useId, useState } from "react";
@@ -139,24 +144,49 @@ function CountdownRow({ timer }: { timer: TimerPush | null }) {
   );
 }
 
-// The poll's votes, live while it runs
+// The poll's votes, live while it runs; else a giveaway's entrants, or the
+// wheel on stream; else the votes of a poll that ended
 function PollsRow({ polls }: { polls: PollsPush | null }) {
   const t = useT();
   const language = useLanguage();
   const poll = polls?.data.state.poll;
+  const giveaway = polls?.data.state.giveaway;
   const running = pollRunning(polls);
   const votes = poll?.options.reduce((sum, option) => sum + option.count, 0);
+  const dot = <span className={cx(homeStyles.dot, homeStyles.dot_live)} />;
 
+  let live = running;
+  let count = votes;
   let label: ReactNode = polls && t("polls.row.idle");
-  if (votes !== undefined) {
-    label = running ? (
+  if (running) {
+    label = (
       <>
-        <span className={cx(homeStyles.dot, homeStyles.dot_live)} />
-        {t("polls.row.running", { count: votes })}
+        {dot}
+        {t("polls.row.running", { count: votes! })}
+      </>
+    );
+  } else if (giveaway) {
+    live = giveaway.phase === "open";
+    count = giveaway.entrants;
+    label = live ? (
+      <>
+        {dot}
+        {t("polls.row.entering", { count })}
       </>
     ) : (
-      t("polls.row.ended", { count: votes })
+      t("polls.row.entered", { count })
     );
+  } else if (wheelShown(polls)) {
+    live = true;
+    count = undefined;
+    label = (
+      <>
+        {dot}
+        {t("polls.row.wheel")}
+      </>
+    );
+  } else if (votes !== undefined) {
+    label = t("polls.row.ended", { count: votes });
   }
 
   return (
@@ -164,8 +194,8 @@ function PollsRow({ polls }: { polls: PollsPush | null }) {
       to="/tools/polls"
       name={t("polls.page.title")}
       description={t("polls.page.description")}
-      live={running}
-      value={votes !== undefined && formatStat(votes, language).full}
+      live={live}
+      value={count !== undefined && formatStat(count, language).full}
       label={label}
     />
   );

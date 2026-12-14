@@ -116,6 +116,7 @@ const folders: Folders = {
   minecraftFolder: "app/games/minecraft",
   fansFolder: "app/fans",
   historyFolder: "app/history",
+  winnersFolder: "app/winners",
 };
 
 const noStats = { likes: 0, viewers: 0, views: 0 };
@@ -397,7 +398,14 @@ function setup() {
   };
   const trayService = { setEnabled: vi.fn() };
   const urlManagerService = { setLogFile: vi.fn() };
-  const jsonManagerService = { setLogFile: vi.fn() };
+  const jsonManagerService = {
+    setLogFile: vi.fn(),
+    // The winners' file, which PollsService reads itself
+    loadOr: vi.fn(
+      async (_path: string, _schema: unknown, empty: unknown) => empty,
+    ),
+    saveFile: vi.fn(async () => true),
+  };
   const licensesService = { setLogFile: vi.fn() };
   const liveService = new LiveService();
   const timer: ReturnType<TimerService["get"]> = {
@@ -2628,6 +2636,62 @@ describe("init events", () => {
       expect(load).toHaveBeenCalledExactlyOnceWith(profile.polls);
     });
 
+    it("loads the active profile's winners at startup, and warns when they don't", async () => {
+      const s = setup();
+      const loadWinners = vi.spyOn(s.pollsService, "loadWinners");
+      s.jsonManagerService.loadOr.mockResolvedValueOnce(null);
+
+      await load(s);
+
+      expect(s.jsonManagerService.loadOr).toHaveBeenCalledWith(
+        expect.stringMatching(/winners[\\/]stream\.json$/),
+        expect.anything(),
+        { winners: [] },
+      );
+      expect(loadWinners).toHaveBeenCalledExactlyOnceWith("stream.json");
+      expect(noticesFor(s, FEEDBACK_CODES.WINNERS_LOAD_FAILED)).toEqual([
+        expect.objectContaining({ level: "warning" }),
+      ]);
+    });
+
+    it("takes giveaway entries from chat and wheel spins from redeems", async () => {
+      const s = await started();
+      s.pollsService.setSettings(
+        PollsSettingsSchema.parse({ wheel: { reward: "Spin" } }),
+      );
+      s.pollsService.openGiveaway();
+      s.pollsService.showWheel();
+
+      s.conn.emit(TOKIO_EVENTS.CHAT, chat("!join"));
+      s.conn.emit(TOKIO_EVENTS.REDEEM, {
+        user: { ...user, platform: "twitch" },
+        reward: { id: "r1", title: "spin", cost: 10 },
+        input: "",
+      });
+
+      expect(s.pollsService.state()).toMatchObject({
+        giveaway: { entrants: 1 },
+        wheel: { spin: { via: "reward" } },
+      });
+    });
+
+    it("pushes the profile's winners with what runs", async () => {
+      const s = await started();
+      await s.pollsService.loadWinners("stream.json");
+      s.pollsService.openGiveaway();
+      s.conn.emit(TOKIO_EVENTS.CHAT, chat("!join"));
+      await s.pollsService.drawGiveaway();
+
+      await vi.advanceTimersByTimeAsync(250);
+      await flushPromises();
+
+      const [last] = windowPushes(s).slice(-1);
+      expect(last).toMatchObject({
+        success: true,
+        data: { winners: [{ handle: user.handle, prize: "" }] },
+      });
+    });
+
     it("takes votes from chat and gifts", async () => {
       const s = await started({
         tiktok: {
@@ -2695,6 +2759,7 @@ describe("init events", () => {
       const data = {
         settings: s.pollsService.settings(),
         state: s.pollsService.state(),
+        winners: [],
       };
       expect(windowPushes(s)).toEqual([
         { success: true, data: expect.anything() },
@@ -2721,7 +2786,8 @@ describe("init events", () => {
       await flushPromises();
 
       expect(overlayPushes(s)).toEqual([expected(s)]);
-      expect(expected(s).data.cards[0].rows.map((r) => r.gifts)).toEqual([
+      const [card] = expected(s).data.cards;
+      expect(card.kind === "poll" && card.rows.map((r) => r.gifts)).toEqual([
         ["rose.png"],
         ["lion.png"],
       ]);
@@ -2756,6 +2822,7 @@ describe("init events", () => {
       TOKIO_EVENTS.CHEER,
       TOKIO_EVENTS.KICKS,
       TOKIO_EVENTS.SUPER_CHAT,
+      TOKIO_EVENTS.REDEEM,
     ])("keeps %s's listeners where Node doesn't warn", async (event) => {
       const s = await live();
 

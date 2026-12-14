@@ -119,6 +119,23 @@ export function ClearHistoryModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+// Every past giveaway winner the profile kept
+export function ClearWinnersModal({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  return (
+    <Modal
+      title={t("polls.winners.clearTitle")}
+      description={t("polls.winners.clearDescription")}
+      confirmText={t("polls.winners.clear")}
+      onClose={onClose}
+      onConfirm={() => {
+        window.api.emit(APP_EVENTS.CLEAR_WINNERS);
+        onClose();
+      }}
+    />
+  );
+}
+
 // An Overlay Studio overlay, by its name as the list shows it
 export function DeleteStudioOverlayModal({
   item,

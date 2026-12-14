@@ -1,19 +1,26 @@
 import { listOf, type MessageKey, type Params, translate } from "../i18n";
 import {
+  type GiveawaySetup,
   pollOptionColor,
   type PollSetup,
   type PollsLook,
   type PollsSettings,
+  type WheelSetup,
 } from "../schemas/polls";
 import type { Platform } from "../types/connector";
 import { formatStat } from "../util/format";
 import { PLATFORM_LABELS } from "../util/platforms";
-import type {
-  PollCardView,
-  PollRun,
-  PollsBoardView,
-  PollsLookView,
-  PollsState,
+import {
+  type GiveawayCardView,
+  type GiveawayRun,
+  type PollCardView,
+  type PollRun,
+  type PollsBoardView,
+  type PollsCardView,
+  type PollsLookView,
+  type PollsState,
+  type WheelCardView,
+  type WheelRun,
 } from "../types/polls";
 
 // What the view needs that only its caller has
@@ -194,11 +201,280 @@ export function pollsView(
   language: string,
   deps: PollsViewDeps,
 ): PollsBoardView {
+  const cards: PollsCardView[] = [];
+  if (state.poll) {
+    cards.push(pollCardView(state.poll, language, deps, settings.look));
+  }
+  if (state.giveaway) {
+    cards.push(giveawayCardView(state.giveaway, language, deps, settings.look));
+  }
+  if (state.wheel && !state.wheel.away) {
+    cards.push(wheelCardView(state.wheel, language, deps, settings.look));
+  }
+  return { look: pollsLookView(settings.look), cards };
+}
+
+// How an elimination's knockouts bunch up: a burst, then slower, the last
+// two most of a second apart at 10 s
+const KNOCKOUT_EASE = 2.4;
+// The steps its count of entrants takes down to the ones on screen
+const COUNT_STEPS = 8;
+
+/**
+ * An elimination's timeline, in ms into its draw: the entrants off screen
+ * counted out first, then the ones on screen knocked out, a burst slowing
+ * down, until the winners are left at 80% of the draw.
+ */
+function eliminations(run: GiveawayRun, language: string, totals: boolean) {
+  if (run.draw !== "eliminations" || !run.drawId) return { out: [], left: [] };
+  const T = run.drawMs;
+  const n = run.shown.length;
+  const m = run.out.length;
+  const counting = run.pool > n;
+  const from = counting ? 0.2 * T : 0.06 * T;
+  const to = 0.8 * T;
+  const out = run.out.map((index, k) => ({
+    at: from + (to - from) * ((k + 1) / m) ** KNOCKOUT_EASE,
+    index,
+  }));
+  if (!totals) return { out, left: [] };
+  const left = (count: number) =>
+    translate(language, "polls.overlay.giveaway.left", { count });
+  const texts: GiveawayCardView["left"] = [];
+  if (counting) {
+    for (let i = 0; i <= COUNT_STEPS; i++) {
+      const p = i / COUNT_STEPS;
+      const count = Math.round(run.pool - (run.pool - n) * (1 - (1 - p) ** 2));
+      // A small gap would repeat a count
+      if (texts.at(-1)?.text !== left(count)) {
+        texts.push({ at: p * from, text: left(count) });
+      }
+    }
+  } else texts.push({ at: 0, text: left(n) });
+  out.forEach(({ at }, k) => texts.push({ at, text: left(n - k - 1) }));
+  return { out, left: texts };
+}
+
+/**
+ * A giveaway's card: what to type to enter while it's open, its draw, then
+ * who won.
+ */
+export function giveawayCardView(
+  run: GiveawayRun,
+  language: string,
+  _deps?: PollsViewDeps,
+  look: Shows = SHOW_ALL,
+): GiveawayCardView {
+  const t = (key: MessageKey, params?: Params) =>
+    translate(language, key, params);
+  const open = run.phase === "open";
+  const help = {
+    open: () => run.help ?? t("polls.overlay.giveaway.enter"),
+    closed: () => t("polls.overlay.giveaway.closed"),
+    drawing: () =>
+      t("polls.overlay.giveaway.drawing", {
+        count: Math.max(run.drawn.length, 1),
+      }),
+    drawn: () =>
+      run.winners.length > 0
+        ? t("polls.overlay.giveaway.wins", {
+            count: run.winners.length,
+            names: listOf(
+              language,
+              run.winners.map((winner) => winner.name),
+            ),
+          })
+        : "",
+  }[run.phase]();
   return {
-    look: pollsLookView(settings.look),
-    cards: state.poll
-      ? [pollCardView(state.poll, language, deps, settings.look)]
+    kind: "giveaway",
+    id: run.id,
+    title: look.show_title ? run.prize : "",
+    chip: open ? run.keyword : "",
+    help,
+    joins: open
+      ? run.joins.map(({ entry, name, picture }) => ({
+          key: entry,
+          name,
+          picture,
+        }))
       : [],
+    total: look.show_total
+      ? t("polls.overlay.giveaway.entered", { count: run.entrants })
+      : "",
+    remaining: open && look.show_time ? run.remaining : null,
+    phase: run.phase,
+    shown: run.shown.map(({ name, picture }) => ({ name, picture })),
+    picks: run.picks,
+    winners: run.winners,
+    draw: run.draw,
+    drawId: run.drawId,
+    drawn: run.drawn,
+    elapsed: run.elapsed,
+    drawMs: run.drawMs,
+    ...eliminations(run, language, look.show_total),
+  };
+}
+
+// Paper or Ink, whichever reads on the color: WCAG's relative luminance,
+// as Chromium 103 has no contrast-color()
+const PAPER = "#f1f5f9";
+const INK = "#121212";
+export function inkOn(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((at) => {
+    const c = parseInt(hex.slice(at, at + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? INK : PAPER;
+}
+
+// "Type !spin, send gifts or Bits, or redeem Spin the wheel to spin", for
+// the ways the profile's platforms have
+function wheelHelp(run: WheelRun, language: string, deps: PollsViewDeps) {
+  const t = (key: MessageKey, params?: Params) =>
+    translate(language, key, params);
+  const on = deps.platforms;
+  const gifts = on.includes("tiktok") ? run.gifts : [];
+  const sends = run.sends.filter((platform) => on.includes(platform));
+  const reward = on.includes("twitch") ? run.reward : "";
+  const sent = sends.map((platform) => t(SENT[platform]));
+  if (gifts.length > 0) {
+    // The gifts' pictures follow the line: "these gifts" points at them
+    // when nothing comes after
+    sent.unshift(
+      sends.length === 0 && !reward
+        ? t("polls.overlay.wheel.gifts", { count: gifts.length })
+        : t(SENT.tiktok),
+    );
+  }
+  const ways = [
+    run.command !== null &&
+      t("polls.overlay.wheel.type", { command: run.command }),
+    sent.length > 0 &&
+      t("polls.overlay.wheel.send", {
+        sent: listOf(language, sent, { type: "or" }),
+      }),
+    reward && t("polls.overlay.wheel.redeem", { reward }),
+  ].filter((way): way is string => !!way);
+  if (ways.length === 0) return "";
+  const text = t("polls.overlay.wheel.spin", {
+    ways: listOf(language, ways, { type: "or" }),
+  });
+  return text.charAt(0).toLocaleUpperCase(language) + text.slice(1);
+}
+
+/**
+ * The wheel's card: its segments as big as their chances, the spin turning
+ * it, then what it landed on and who spun it.
+ */
+export function wheelCardView(
+  run: WheelRun,
+  language: string,
+  deps: PollsViewDeps,
+  look: Shows = SHOW_ALL,
+): WheelCardView {
+  const total = run.segments.reduce((sum, s) => sum + s.chance, 0) || 1;
+  const { spin } = run;
+  const giftPicture = spin?.gift == null ? "" : deps.giftPicture(spin.gift);
+  return {
+    kind: "wheel",
+    id: run.id,
+    title: look.show_title ? run.title : "",
+    segments: run.segments.map((segment) => ({
+      text: segment.text,
+      color: segment.color,
+      ink: inkOn(segment.color),
+      share: segment.chance / total,
+    })),
+    spin: spin && {
+      id: spin.id,
+      at: spin.at,
+      elapsed: spin.elapsed,
+      spinMs: run.spinMs,
+      resultMs: run.resultMs,
+    },
+    result:
+      spin && spin.elapsed >= run.spinMs
+        ? (run.segments[spin.at]?.text ?? "")
+        : "",
+    by: spin?.by?.name ?? "",
+    picture: giftPicture || (spin?.by?.picture ?? ""),
+    help: run.help ?? wheelHelp(run, language, deps),
+    // They follow the instructions, so none go without them
+    gifts:
+      run.help !== "" && deps.platforms.includes("tiktok")
+        ? run.gifts.map((id) => deps.giftPicture(id)).filter(Boolean)
+        : [],
+    waiting: run.waiting
+      ? translate(language, "polls.overlay.wheel.waiting", {
+          count: run.waiting,
+        })
+      : "",
+  };
+}
+
+/** The giveaway a tab sets up, taking entries, for its preview. */
+export function sampleGiveawayRun(
+  setup: GiveawaySetup,
+  _language?: string,
+): GiveawayRun {
+  return {
+    id: "sample",
+    prize: setup.prize.trim(),
+    keyword: setup.keyword.trim(),
+    phase: "open",
+    entrants: 128,
+    help: pollHelp(setup),
+    // So the preview shows what show_joins does
+    joins: setup.show_joins
+      ? ["Sora", "Kai", "Mika"].map((name, at) => ({
+          entry: 128 - at,
+          name,
+          picture: "",
+          platform: "tiktok" as const,
+        }))
+      : [],
+    shown: [],
+    picks: [],
+    out: [],
+    pool: 0,
+    winners: [],
+    draw: setup.draw,
+    drawId: null,
+    drawn: [],
+    elapsed: 0,
+    drawMs: setup.draw_seconds * 1000,
+    remaining: setup.seconds ? setup.seconds * 1000 : null,
+  };
+}
+
+/**
+ * The wheel a tab sets up, at rest, for its preview. A blank segment shows
+ * as "Segment 2".
+ */
+export function sampleWheelRun(setup: WheelSetup, language: string): WheelRun {
+  return {
+    id: "sample",
+    title: setup.title.trim(),
+    segments: setup.segments.map((segment, at) => ({
+      text:
+        segment.text.trim() ||
+        translate(language, "polls.overlay.segment", { number: at + 1 }),
+      chance: segment.chance,
+      color: pollOptionColor(segment.color, at),
+    })),
+    command: setup.command.on ? setup.command.keyword.trim() : null,
+    gifts: setup.tiktok.map((gift) => gift.gift),
+    sends: (["twitch", "youtube", "kick"] as const).filter(
+      (platform) => setup[platform].on,
+    ),
+    reward: setup.reward.trim(),
+    help: pollHelp(setup),
+    spin: null,
+    waiting: 0,
+    spinMs: setup.spin_seconds * 1000,
+    resultMs: setup.result_seconds * 1000,
+    away: false,
   };
 }
 

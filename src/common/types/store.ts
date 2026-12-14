@@ -48,6 +48,8 @@ export interface Folders {
   minecraftFolder: string;
   fansFolder: string;
   historyFolder: string;
+  // Each profile's past giveaway winners, under the profile's file name
+  winnersFolder: string;
 }
 
 export interface Files {

@@ -7,6 +7,7 @@ import {
 } from "../types/connector";
 import { defaultAlertName, mediaKind } from "../util/alerts";
 import { PollsSettingsSchema } from "./polls";
+import { VIEWER_ROLES } from "./roles";
 import { ColorSchema, FONT_MAX_LENGTH, TimerProfileSchema } from "./timer";
 
 // A z.preprocess step that leaves out what a newer Tokio saved for a platform
@@ -130,13 +131,7 @@ export const AlertTtsSchema = z.object({
   pitch: z.number().min(0.5).max(2),
 });
 
-// The flags a viewer has in UserData
-export const VIEWER_ROLES = [
-  "follower",
-  "moderator",
-  "superfan",
-  "vip",
-] as const;
+export { VIEWER_ROLES } from "./roles";
 
 // The most triggers an alert, or a Studio element or group, reacts to, its
 // first included

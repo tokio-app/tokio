@@ -12,6 +12,13 @@ const lion: CustomGift = { value: 6369, label: "Lion", img: "l.png", coins: 9 };
 
 const setup = () => {
   const pollsService = new PollsService();
+  pollsService.initialize({
+    folder: "winners",
+    json: {
+      loadOr: async <T>(_path: string, _schema: unknown, empty: T) => empty,
+      saveFile: async () => true,
+    },
+  });
   pollsService.load(
     PollsSettingsSchema.parse({
       poll: {
@@ -64,6 +71,9 @@ describe("polls MCP tools", () => {
         secondsLeft: null,
         ended: false,
       },
+      giveaway: null,
+      wheel: null,
+      results: [],
     });
   });
 
@@ -77,7 +87,7 @@ describe("polls MCP tools", () => {
     });
     expect(
       (await call("polls", { activity: "poll", action: "cancel" })).value,
-    ).toEqual({ poll: null });
+    ).toEqual({ poll: null, giveaway: null, wheel: null, results: [] });
   });
 
   it("counts what viewers sent in each option's votes", async () => {
@@ -150,13 +160,136 @@ describe("polls MCP tools", () => {
     });
   });
 
-  it("refuses an activity it doesn't run yet", async () => {
+  it("refuses an action of another activity", async () => {
+    const { h, pollsService } = setup();
+    const { call } = await mcpClient(h.handler);
+
+    const wheel = await call("polls", { activity: "wheel", action: "start" });
+    const poll = await call("polls", { action: "draw" });
+
+    expect(wheel).toMatchObject({
+      isError: true,
+      text: "wheel's actions are show, spin, hide, not start.",
+    });
+    expect(poll.isError).toBe(true);
+    expect(pollsService.state().poll).toBeNull();
+  });
+
+  it("opens a giveaway, draws it and redraws a place", async () => {
+    const { h, pollsService } = setup();
+    pollsService.setSettings(
+      PollsSettingsSchema.parse({
+        giveaway: { prize: "A hoodie", winners: 2, draw: "eliminations" },
+      }),
+    );
+    await pollsService.loadWinners("main.json");
+    const { call } = await mcpClient(h.handler);
+
+    const opened = await call("polls", {
+      activity: "giveaway",
+      action: "open",
+    });
+    expect(opened.value).toMatchObject({
+      giveaway: {
+        prize: "A hoodie",
+        keyword: "!join",
+        draw: "eliminations",
+        phase: "open",
+        entrants: 0,
+        winners: [],
+        secondsLeft: null,
+      },
+    });
+    for (const handle of ["ana", "bo", "cy"]) {
+      pollsService.chat({
+        user: { username: handle, handle, profilePictures: [] },
+        comment: { content: "!join", emotes: [], lang: "en" },
+      });
+    }
+
+    const drawn = await call("polls", { activity: "giveaway", action: "draw" });
+    expect(drawn.value).toMatchObject({
+      giveaway: {
+        phase: "drawing",
+        entrants: 3,
+        winners: [
+          { place: 1, platform: "tiktok" },
+          { place: 2, platform: "tiktok" },
+        ],
+      },
+    });
+    expect(pollsService.winners()).toHaveLength(2);
+
+    // Places count from 1 here, from 0 in the request
+    const redraw = vi.spyOn(pollsService, "redrawGiveaway");
+    await call("polls", { activity: "giveaway", action: "redraw", place: 2 });
+    expect(redraw).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it("refuses place anywhere but a redraw, and a redraw without it", async () => {
     const { h } = setup();
     const { call } = await mcpClient(h.handler);
 
-    const res = await call("polls", { activity: "wheel", action: "start" });
+    const draw = await call("polls", {
+      activity: "giveaway",
+      action: "draw",
+      place: 1,
+    });
+    const redraw = await call("polls", {
+      activity: "giveaway",
+      action: "redraw",
+    });
 
-    expect(res.isError).toBe(true);
+    expect(draw.isError).toBe(true);
+    expect(redraw.isError).toBe(true);
+  });
+
+  it("gives the handler's message when a giveaway can't draw", async () => {
+    const { h, pollsService } = setup();
+    pollsService.openGiveaway();
+    const { call } = await mcpClient(h.handler);
+
+    const res = await call("polls", { activity: "giveaway", action: "draw" });
+
+    expect(res).toMatchObject({
+      isError: true,
+      text: "Nobody has joined yet.",
+    });
+  });
+
+  it("shows, spins and hides the wheel", async () => {
+    const { h, pollsService } = setup();
+    pollsService.setSettings(
+      PollsSettingsSchema.parse({
+        wheel: {
+          title: " Workout ",
+          segments: [{ text: "Squats" }, { text: "", chance: 2 }],
+        },
+      }),
+    );
+    const { call } = await mcpClient(h.handler);
+
+    expect(
+      (await call("polls", { activity: "wheel", action: "show" })).value,
+    ).toMatchObject({
+      wheel: {
+        title: "Workout",
+        segments: [
+          { number: 1, text: "Squats", chance: 1 },
+          { number: 2, text: "Segment 2", chance: 2 },
+        ],
+        spin: null,
+        waiting: 0,
+      },
+      results: [],
+    });
+    const spun = await call("polls", { activity: "wheel", action: "spin" });
+    expect(spun.value).toMatchObject({
+      wheel: { spin: { by: null, via: "button" }, waiting: 0 },
+    });
+    expect(
+      (await call("polls", { activity: "wheel", action: "hide" })).value,
+    ).toMatchObject({ wheel: null });
   });
 
   it("sets every annotation", () => {
@@ -207,6 +340,45 @@ describe("polls MCP tools", () => {
       expect(
         (await call("get_settings", { section: "polls" })).value,
       ).toMatchObject({ values: { look: { anchor: "bottom" } } });
+    });
+
+    it("saves and reads the giveaway's and the wheel's options", async () => {
+      const { h, pollsService } = setup();
+      const { call } = await mcpClient(h.handler);
+      const changes = {
+        giveaway: {
+          draw: "eliminations",
+          draw_seconds: 20,
+          result_seconds: 30,
+          auto_draw: true,
+          skip_winners: true,
+          help: "Type it to win",
+          show_joins: false,
+        },
+        wheel: {
+          title: "Workout",
+          remove: true,
+          spin_seconds: 10,
+          result_seconds: 2,
+          only_spinning: true,
+          show_help: false,
+        },
+        look: { show_total: false },
+      };
+
+      const res = await call("update_settings", { section: "polls", changes });
+
+      expect(res.value).toEqual({ saved: true });
+      expect(pollsService.settings()).toMatchObject(changes);
+      expect(
+        (await call("get_settings", { section: "polls" })).value,
+      ).toMatchObject({ values: changes });
+
+      const long = await call("update_settings", {
+        section: "polls",
+        changes: { giveaway: { draw_seconds: 61 } },
+      });
+      expect(long.isError).toBe(true);
     });
 
     it("refuses a gift the picker doesn't offer", async () => {
@@ -289,6 +461,33 @@ describe("polls MCP tools", () => {
         },
       });
       expect(shared.value).toEqual({ saved: true });
+    });
+
+    it("refuses an unknown or repeated gift on the wheel", async () => {
+      const { h, storeManagerService } = setup();
+      const { call } = await mcpClient(h.handler);
+
+      const unknown = await call("update_settings", {
+        section: "polls",
+        changes: { wheel: { tiktok: [{ gift: 3 }] } },
+      });
+      const twice = await call("update_settings", {
+        section: "polls",
+        changes: { wheel: { tiktok: [{ gift: 5655 }, { gift: 5655 }] } },
+      });
+
+      expect(unknown.text).toContain("Unknown gifts: 3.");
+      expect(twice.text).toContain("Listed twice: 5655.");
+      expect(storeManagerService.updateProfileData).not.toHaveBeenCalled();
+
+      const saved = await call("update_settings", {
+        section: "polls",
+        changes: {
+          giveaway: { prize: "A hoodie", roles: ["follower"] },
+          wheel: { tiktok: [{ gift: 6369, spins: 3 }], reward: "Spin" },
+        },
+      });
+      expect(saved.value).toEqual({ saved: true });
     });
 
     it("refuses an unknown setting and a value out of range", async () => {

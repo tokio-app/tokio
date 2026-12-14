@@ -62,6 +62,14 @@ const TYPED = {
     "My voice": "Mi voz",
     "my-voice.wav": "mi-voz.wav",
     "Which game next?": "¿Qué juego sigue?",
+    "Signed jersey": "Camiseta firmada",
+    "Dare wheel": "Ruleta de retos",
+    "Sing a song": "Canta una canción",
+    "10 push-ups": "10 flexiones",
+    "Talk in an accent": "Habla con acento",
+    "Eat a lemon": "Come un limón",
+    "Dance for 30 s": "Baila 30 s",
+    "Jackpot dare": "Reto sorpresa",
   },
 };
 
@@ -874,7 +882,9 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
 
   // Polls and giveaways, on a profile with TikTok and Twitch for the
   // platform tabs: TikTok's gifts per option and Twitch's Bits, then the
-  // poll running with the votes main would send, and its look
+  // poll running with the votes main would send, and its look; a
+  // giveaway's setup and its elimination playing; the wheel's segments,
+  // spins and a result
   const profileFile = () => join(saved, readdirSync(saved)[0]);
   const { platforms } = JSON.parse(readFileSync(profileFile(), "utf8"));
   await page.evaluate(() =>
@@ -997,18 +1007,281 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
           remaining: 42_000,
           ended: false,
         },
+        giveaway: null,
+        wheel: null,
+        results: [],
       },
+      winners: [],
     },
   });
   await crop("polls-running", body(tr("Poll", "polls.page.tabPoll")));
   await page
     .getByRole("tab", { name: tr("Look", "polls.page.tabLook"), exact: true })
     .click();
-  // The preview's box, not its sticky wrapper, which reaches up to the tabs
+  // From the preview's own tabs, not its sticky wrapper, which reaches up to
+  // the page's
   await crop("polls-look", [
-    page.locator('[class*="look_preview"] > div').first(),
+    page.getByRole("tablist", {
+      name: tr("Preview", "polls.look.preview"),
+      exact: true,
+    }),
     section(tr("Colors", "polls.look.colors")),
   ]);
+
+  // A giveaway drawn by eliminations, its setup, then the draw playing as
+  // main would push it, about half its entrants knocked out
+  // The page's own tabs: Look's preview has tabs of the same names
+  const pollsTab = (name, key) =>
+    page
+      .getByRole("tablist", {
+        name: tr("Polls and giveaways", "polls.page.title"),
+        exact: true,
+      })
+      .getByRole("tab", { name: tr(name, key), exact: true })
+      .click();
+  await pollsTab("Giveaway", "polls.page.tabGiveaway");
+  await page
+    .getByRole("group", {
+      name: tr("Prize", "polls.giveaway.prize"),
+      exact: true,
+    })
+    .getByRole("textbox")
+    .fill(say("Signed jersey"));
+  await page
+    .getByRole("group", {
+      name: tr("Winners", "polls.giveaway.winners"),
+      exact: true,
+    })
+    .getByRole("spinbutton")
+    .fill("2");
+  await page
+    .getByRole("checkbox", {
+      name: tr("Past winners can't join", "polls.giveaway.skipWinners"),
+    })
+    .check();
+  await page
+    .getByRole("radio", {
+      name: tr("Eliminations", "polls.giveaway.draws.eliminations"),
+    })
+    .check();
+  await crop("giveaways-setup", body(tr("Setup", "polls.setup.title")));
+  await crop(
+    "giveaways-draw",
+    body(tr("The draw", "polls.giveaway.drawLabel")),
+  );
+  await page.waitForTimeout(1000);
+  const drawSettings = JSON.parse(readFileSync(profileFile(), "utf8")).polls;
+  const entrants = [
+    "Leo",
+    "Maya",
+    "Sunny Fox",
+    "Pixel Panda",
+    "Ana",
+    "Kai",
+    "Noor",
+    "Theo",
+    "Jules",
+    "Mika",
+    "Sora",
+    "Lía",
+    "Bruno",
+    "Valen",
+    "Rafa",
+    "Iker",
+    "Nina",
+    "Zoe",
+    "Hugo",
+    "Emma",
+    "Dani",
+    "Uri",
+    "Vera",
+    "Yuki",
+  ].map((name) => ({ name, picture: "", platform: "tiktok" }));
+  const picks = [4, 17];
+  // A knockout order main would draw, the same every run
+  const knockouts = entrants
+    .map((_, at) => at)
+    .filter((at) => !picks.includes(at))
+    .sort((a, b) => ((a * 7) % 24) - ((b * 7) % 24));
+  await push("app:tools:res:polls", {
+    success: true,
+    data: {
+      settings: drawSettings,
+      state: {
+        poll: null,
+        giveaway: {
+          id: "screenshots",
+          prize: drawSettings.giveaway.prize,
+          keyword: drawSettings.giveaway.keyword,
+          phase: "drawing",
+          entrants: 128,
+          help: null,
+          joins: [],
+          shown: entrants,
+          picks,
+          out: knockouts,
+          pool: 128,
+          winners: picks.map((at) => entrants[at]),
+          draw: "eliminations",
+          drawId: "screenshots",
+          drawn: [0, 1],
+          elapsed: 3000,
+          drawMs: drawSettings.giveaway.draw_seconds * 1000,
+          remaining: null,
+        },
+        wheel: null,
+        results: [],
+      },
+      winners: [],
+    },
+  });
+  await crop(
+    "giveaways-running",
+    body(tr("Giveaway", "polls.page.tabGiveaway")),
+  );
+
+  // The wheel: its segments and spins, then shown with a result in
+  await pollsTab("Wheel", "polls.page.tabWheel");
+  await page
+    .getByRole("group", { name: tr("Title", "polls.wheel.title"), exact: true })
+    .getByRole("textbox")
+    .fill(say("Dare wheel"));
+  const wheelSegments = [
+    ["Sing a song", ""],
+    ["10 push-ups", ""],
+    ["Talk in an accent", "2"],
+    ["Eat a lemon", ""],
+    ["Dance for 30 s", ""],
+    ["Jackpot dare", "0.3"],
+  ];
+  for (const [at, [text, chance]] of wheelSegments.entries()) {
+    if (at >= 4) {
+      await page
+        .getByRole("button", {
+          name: tr("Add a segment", "polls.wheel.addSegment"),
+        })
+        .click();
+    }
+    const number = at + 1;
+    await page
+      .getByRole("textbox", {
+        name: tr("Segment {number}", "polls.wheel.segment", { number }),
+        exact: true,
+      })
+      .fill(say(text));
+    if (chance) {
+      await page
+        .getByRole("spinbutton", {
+          name: tr("Segment {number}'s chance", "polls.wheel.chance", {
+            number,
+          }),
+        })
+        .fill(chance);
+    }
+  }
+  await crop("wheel-segments", body(tr("Segments", "polls.wheel.segments")));
+  await page
+    .getByRole("checkbox", {
+      name: tr("Spin with a chat command", "polls.wheel.commandOn"),
+    })
+    .check();
+  const sends = page.getByRole("group", {
+    name: tr("What viewers send", "polls.wheel.sends"),
+    exact: true,
+  });
+  await sends.getByRole("button").first().click();
+  for (const name of ["Rose", "Doughnut"]) {
+    await dialog
+      .getByPlaceholder(
+        tr("Search gifts...", "components.gifts.searchPlaceholder"),
+      )
+      .fill(name);
+    await dialog.getByTitle(name, { exact: true }).first().click();
+  }
+  await dialog.getByRole("button", { name: tr("Done", "common.done") }).click();
+  await sends
+    .getByRole("spinbutton", {
+      name: tr("Spins for each {gift}", "polls.wheel.giftSpins", {
+        gift: "Doughnut",
+      }),
+    })
+    .fill("3");
+  await crop("wheel-spins", body(tr("Spins", "polls.wheel.spins")));
+  await page.waitForTimeout(1000);
+  const wheelSettings = JSON.parse(readFileSync(profileFile(), "utf8")).polls;
+  // The setup's colors by place, as the app gives them
+  const placeColors = [
+    "#f43f5e",
+    "#3b82f6",
+    "#f59e0b",
+    "#22c55e",
+    "#a855f7",
+    "#06b6d4",
+  ];
+  const segments = wheelSettings.wheel.segments.map((segment, at) => ({
+    text: segment.text,
+    chance: segment.chance,
+    color: segment.color ?? placeColors[at % placeColors.length],
+  }));
+  const maya = { name: "Maya", picture: "", platform: "tiktok" };
+  const doughnut = wheelSettings.wheel.tiktok.at(-1).gift;
+  await push("app:tools:res:polls", {
+    success: true,
+    data: {
+      settings: wheelSettings,
+      state: {
+        poll: null,
+        giveaway: null,
+        wheel: {
+          id: "screenshots",
+          title: wheelSettings.wheel.title,
+          segments,
+          command: wheelSettings.wheel.command.keyword,
+          gifts: wheelSettings.wheel.tiktok.map((g) => g.gift),
+          sends: [],
+          reward: "",
+          help: null,
+          spin: {
+            id: "screenshots",
+            at: 2,
+            by: maya,
+            via: "gift",
+            gift: doughnut,
+            elapsed: 6500,
+          },
+          waiting: 2,
+          spinMs: 6000,
+          resultMs: 4000,
+          away: false,
+        },
+        results: [
+          {
+            text: segments[2].text,
+            by: maya,
+            via: "gift",
+            gift: doughnut,
+            at: evening,
+          },
+          {
+            text: segments[0].text,
+            by: { name: "Kai", picture: "", platform: "twitch" },
+            via: "command",
+            gift: null,
+            at: evening - 40_000,
+          },
+          {
+            text: segments[4].text,
+            by: null,
+            via: "button",
+            gift: null,
+            at: evening - 95_000,
+          },
+        ],
+      },
+      winners: [],
+    },
+  });
+  await crop("wheel-running", body(tr("Wheel", "polls.page.tabWheel")));
   await page.evaluate(
     (platforms) => window.api.emit("app:home:set:platforms", { platforms }),
     platforms,

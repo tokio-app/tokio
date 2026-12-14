@@ -265,8 +265,15 @@ const switchProfile = async (
   const profile = await storeManagerService.getProfileData();
   if (!profile) throw new Error(`Unable to load ${file}.`);
   timerService.load(profile.timer, file, profile.platforms);
-  // A poll that runs ends with its profile
+  // A poll, a giveaway or a wheel that runs ends with its profile
   services.pollsService.load(profile.polls);
+  if (!(await services.pollsService.loadWinners(file))) {
+    notifier.warn(
+      "system",
+      FEEDBACK_CODES.WINNERS_LOAD_FAILED,
+      t("main.polls.winnersLoadFailed"),
+    );
+  }
   // Overlays get the new profile's fans once they load
   if (!(await services.fansService.load(file))) {
     notifier.warn(

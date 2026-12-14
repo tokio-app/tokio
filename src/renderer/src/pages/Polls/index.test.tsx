@@ -18,7 +18,8 @@ import { Polls } from ".";
 const polls = (recipe?: (data: PollsData) => void) => {
   const data: PollsData = {
     settings: PollsSettingsSchema.parse({}),
-    state: { poll: null },
+    state: { poll: null, giveaway: null, wheel: null, results: [] },
+    winners: [],
   };
   recipe?.(data);
   return send(APP_EVENTS_RESPONSE.POLLS, { success: true, data });
@@ -96,7 +97,7 @@ describe("Polls", () => {
 
     expect(sentEvents()).toContain(APP_EVENTS.GET_POLLS);
     const header = section("Polls and giveaways");
-    expect(header.getByText("Polls your viewers vote in.")).toBeVisible();
+    expect(header.getByText("Polls, giveaways and a wheel.")).toBeVisible();
     expect(
       header.getByRole("button", { name: "Back to Tools" }),
     ).toBeInTheDocument();
@@ -111,6 +112,8 @@ describe("Polls", () => {
     expect(screen.queryByRole("status", { name: "Loading" })).toBeNull();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
       "Poll",
+      "Giveaway",
+      "Wheel",
       "Look",
     ]);
     expect(tab("Poll")).toHaveAttribute("aria-selected", "true");
@@ -634,7 +637,7 @@ describe("Polls", () => {
     };
 
     await user.click(tab("Look"));
-    expect(screen.getByRole("tabpanel")).toHaveAccessibleName("Look");
+    expect(screen.getByRole("tabpanel", { name: "Look" })).toBeInTheDocument();
     const colors = section("Colors");
     expect(
       ["Card", "Text", "Accent", "Bars", "Bar background", "Border"].map(
@@ -648,7 +651,7 @@ describe("Polls", () => {
     await type(number(shape, /Bar thickness/), "200");
     await pick(shape, "Spacing", "Roomy");
     const card = section("On the card");
-    await user.click(card.getByRole("checkbox", { name: "The question" }));
+    await user.click(card.getByRole("checkbox", { name: "Titles" }));
     await pick(card, "Each option shows", "Both");
     const place = section("Size and place");
     await user.click(place.getByRole("radio", { name: "The bottom" }));
@@ -674,6 +677,33 @@ describe("Polls", () => {
       true,
     );
     expect(document.querySelector(".polls-board")).toHaveClass("polls-roomy");
+  });
+
+  it("previews any card on the Look tab", async () => {
+    const { user } = renderWithProviders(<Polls />);
+    await polls();
+    await user.click(tab("Look"));
+    const board = (card: string) =>
+      // A card that left stays for its exit
+      document.querySelector(`.polls-board .polls-${card}:not(.polls-leaving)`);
+    const picks = () =>
+      within(screen.getByRole("tablist", { name: "Preview" }));
+
+    // The poll first
+    expect(picks().getByRole("tab", { name: "Poll" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(board("poll")).not.toBeNull();
+    expect(board("giveaway")).toBeNull();
+
+    await user.click(picks().getByRole("tab", { name: "Giveaway" }));
+    expect(board("giveaway")).not.toBeNull();
+    expect(board("poll")).toBeNull();
+
+    await user.click(picks().getByRole("tab", { name: "Wheel" }));
+    expect(board("wheel")).not.toBeNull();
+    expect(board("giveaway")).toBeNull();
   });
 
   it("warns while the overlay server is off", async () => {

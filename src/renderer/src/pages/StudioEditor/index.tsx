@@ -547,7 +547,12 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     () =>
       polls &&
       pollsView(
-        { poll: samplePollRun(polls.poll, language) },
+        {
+          poll: samplePollRun(polls.poll, language),
+          giveaway: null,
+          wheel: null,
+          results: [],
+        },
         polls,
         language,
         {

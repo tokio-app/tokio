@@ -130,6 +130,9 @@ describe("PollsService", () => {
         remaining: null,
         ended: false,
       },
+      giveaway: null,
+      wheel: null,
+      results: [],
     });
     expect(changes).toHaveBeenCalledOnce();
   });
@@ -150,7 +153,12 @@ describe("PollsService", () => {
     });
 
     expect(polls.startPoll(ALL)).toEqual({ success: false, error: "options" });
-    expect(polls.state()).toEqual({ poll: null });
+    expect(polls.state()).toEqual({
+      poll: null,
+      giveaway: null,
+      wheel: null,
+      results: [],
+    });
     expect(changes).not.toHaveBeenCalled();
   });
 
@@ -510,7 +518,12 @@ describe("PollsService", () => {
 
     changes.mockClear();
     vi.advanceTimersByTime(1);
-    expect(polls.state()).toEqual({ poll: null });
+    expect(polls.state()).toEqual({
+      poll: null,
+      giveaway: null,
+      wheel: null,
+      results: [],
+    });
     expect(changes).toHaveBeenCalledOnce();
   });
 
@@ -521,7 +534,12 @@ describe("PollsService", () => {
     vi.advanceTimersByTime(4_999);
     expect(polls.state().poll).toMatchObject({ ended: true });
     vi.advanceTimersByTime(1);
-    expect(polls.state()).toEqual({ poll: null });
+    expect(polls.state()).toEqual({
+      poll: null,
+      giveaway: null,
+      wheel: null,
+      results: [],
+    });
 
     const kept = setup({ result_seconds: 0 });
     kept.polls.startPoll(ALL);
@@ -529,7 +547,12 @@ describe("PollsService", () => {
     vi.advanceTimersByTime(600_000);
     expect(kept.polls.state().poll).toMatchObject({ ended: true });
     kept.polls.cancelPoll();
-    expect(kept.polls.state()).toEqual({ poll: null });
+    expect(kept.polls.state()).toEqual({
+      poll: null,
+      giveaway: null,
+      wheel: null,
+      results: [],
+    });
   });
 
   it("colors the options by place, before the blank ones leave", () => {
@@ -564,7 +587,12 @@ describe("PollsService", () => {
 
     polls.cancelPoll();
 
-    expect(polls.state()).toEqual({ poll: null });
+    expect(polls.state()).toEqual({
+      poll: null,
+      giveaway: null,
+      wheel: null,
+      results: [],
+    });
     expect(changes).toHaveBeenCalledOnce();
     vi.advanceTimersByTime(60_000);
     expect(changes).toHaveBeenCalledOnce();
@@ -591,7 +619,12 @@ describe("PollsService", () => {
 
     polls.load(other);
 
-    expect(polls.state()).toEqual({ poll: null });
+    expect(polls.state()).toEqual({
+      poll: null,
+      giveaway: null,
+      wheel: null,
+      results: [],
+    });
     expect(polls.settings()).toBe(other);
     expect(changes).toHaveBeenCalledOnce();
     vi.advanceTimersByTime(60_000);

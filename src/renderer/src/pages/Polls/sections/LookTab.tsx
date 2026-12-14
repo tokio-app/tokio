@@ -15,12 +15,14 @@ import {
   RadioGroup,
   Section,
   Select,
+  tabPanel,
+  Tabs,
 } from "@/components";
 import { scopeUpdater } from "@/hooks";
 import { useT } from "@/ui/i18n";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { BoardPreview } from "../BoardPreview";
-import { TabProps } from "../helper";
+import { PollsCard, TabProps } from "../helper";
 import styles from "../polls.module.css";
 
 const ANCHORS: { value: PollsAnchor; label: MessageKey }[] = [
@@ -49,6 +51,12 @@ const COLORS = [
   { key: "border_color", label: "polls.look.borderColor" },
 ] as const;
 
+const CARDS: { value: PollsCard; label: MessageKey }[] = [
+  { value: "poll", label: "polls.page.tabPoll" },
+  { value: "giveaway", label: "polls.page.tabGiveaway" },
+  { value: "wheel", label: "polls.page.tabWheel" },
+];
+
 const SHOWS = [
   { key: "show_title", label: "polls.look.showTitle" },
   { key: "show_time", label: "polls.look.showTime" },
@@ -59,6 +67,9 @@ const SHOWS = [
 export function LookTab(props: TabProps) {
   const t = useT();
   const id = useId();
+  const panelId = useId();
+  // Page state, not saved: which card the preview draws
+  const [card, setCard] = useState<PollsCard>("poll");
   const { look } = props.settings;
   const set = scopeUpdater(props.update, "look");
 
@@ -92,7 +103,16 @@ export function LookTab(props: TabProps) {
     <>
       {/* Sticks above the settings, so every change shows as it's made */}
       <div className={styles.look_preview}>
-        <BoardPreview {...props} />
+        <Tabs
+          label={t("polls.look.preview")}
+          panelId={panelId}
+          value={card}
+          onChange={setCard}
+          tabs={CARDS.map(({ value, label }) => ({ value, label: t(label) }))}
+        />
+        <div {...tabPanel(panelId, card)}>
+          <BoardPreview card={card} {...props} />
+        </div>
       </div>
 
       <Section

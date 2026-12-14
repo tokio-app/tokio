@@ -1465,8 +1465,9 @@ describe("StoreManagerService", () => {
     describe("deleteProfile", () => {
       let fansFolder: string;
       let historyFolder: string;
+      let winnersFolder: string;
       beforeEach(() => {
-        ({ fansFolder, historyFolder } = paths.folders);
+        ({ fansFolder, historyFolder, winnersFolder } = paths.folders);
       });
       const exists = (path: string) =>
         readFile(path).then(
@@ -1482,6 +1483,8 @@ describe("StoreManagerService", () => {
         for (const name of ["stream", "default"]) {
           await mkdir(fansFolder, { recursive: true });
           await writeFile(join(fansFolder, `${name}.json`), "{}");
+          await mkdir(winnersFolder, { recursive: true });
+          await writeFile(join(winnersFolder, `${name}.json`), "{}");
           await mkdir(join(historyFolder, name), { recursive: true });
           await writeFile(join(historyFolder, name, "index.json"), "{}");
         }
@@ -1491,7 +1494,7 @@ describe("StoreManagerService", () => {
         return store;
       };
 
-      it("deletes a profile, its fans and its LIVE history", async () => {
+      it("deletes a profile, its fans, its winners and its LIVE history", async () => {
         const store = await withData();
 
         expect(await store.deleteProfile("stream.json")).toBe("deleted");
@@ -1504,6 +1507,7 @@ describe("StoreManagerService", () => {
           "default.json",
         ]);
         expect(await readdir(fansFolder)).toEqual(["default.json"]);
+        expect(await readdir(winnersFolder)).toEqual(["default.json"]);
         expect((await readdir(historyFolder)).sort()).toEqual([
           "default",
           "stream.cleared-123x",

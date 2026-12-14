@@ -2,46 +2,67 @@
 // drift from what's on stream
 import "@/common/polls/overlay.css";
 import { createPollsBoard } from "@/common/polls/board";
-import { pollsView, samplePollRun } from "@/common/polls/view";
-import { PollsBoard } from "@/common/types";
+import {
+  pollsView,
+  sampleGiveawayRun,
+  samplePollRun,
+  sampleWheelRun,
+} from "@/common/polls/view";
+import { PollsBoard, PollsState } from "@/common/types";
 import { usePlatforms } from "@/context/platforms";
 import { useLanguage } from "@/ui/i18n";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { TabProps } from "./helper";
+import { PollsCard, TabProps } from "./helper";
 import styles from "./polls.module.css";
 
 // The overlay's base size, 4.6vw of its browser source
 const BASE = 0.046;
 
 /**
- * The overlay's cards as they show on stream, drawn by the board the
- * overlay page uses, in a box as wide as a vertical stream's source: what
- * runs, else the Poll tab's setup with sample votes, holding still.
+ * A tab's card as it shows on stream, drawn by the board the overlay page
+ * uses, in a box as wide as a vertical stream's source: the one running,
+ * else the tab's setup with sample numbers, holding still.
  */
 export function BoardPreview({
+  card,
   polls,
   settings,
   gifts,
-}: Omit<TabProps, "update">) {
+}: Omit<TabProps, "update"> & { card: PollsCard }) {
   const language = useLanguage();
   const platforms = usePlatforms();
   const root = useRef<HTMLDivElement>(null);
   const board = useRef<PollsBoard | null>(null);
   const { state } = polls.data;
-  const still = !state.poll;
+  const still = !state[card];
 
   // Only when something it shows changes, not on every tick of the page
   const view = useMemo(() => {
     const pictures = new Map(gifts.map((gift) => [gift.value, gift.img]));
-    return pollsView(
-      still
-        ? { ...state, poll: samplePollRun(settings.poll, language) }
-        : state,
-      settings,
-      language,
-      { giftPicture: (id) => pictures.get(id) ?? "", platforms },
-    );
-  }, [state, still, settings, language, gifts, platforms]);
+    // The tab's card alone
+    const shown: PollsState = {
+      poll:
+        card === "poll"
+          ? (state.poll ?? samplePollRun(settings.poll, language))
+          : null,
+      giveaway:
+        card === "giveaway"
+          ? (state.giveaway ?? sampleGiveawayRun(settings.giveaway, language))
+          : null,
+      wheel:
+        card === "wheel"
+          ? // Shown between spins, or the preview would sit empty
+            state.wheel
+            ? { ...state.wheel, away: false }
+            : sampleWheelRun(settings.wheel, language)
+          : null,
+      results: [],
+    };
+    return pollsView(shown, settings, language, {
+      giftPicture: (id) => pictures.get(id) ?? "",
+      platforms,
+    });
+  }, [card, state, settings, language, gifts, platforms]);
 
   // The base follows the box's width, as the page's follows the source's
   useLayoutEffect(() => {

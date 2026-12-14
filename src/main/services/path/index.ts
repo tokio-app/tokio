@@ -29,6 +29,8 @@ export class PathManagerService {
       fansFolder: join(appFolder, "fans"),
       // Each profile's LIVEs, in a folder named after the profile's file
       historyFolder: join(appFolder, "history"),
+      // Each profile's past giveaway winners, under the profile's file name
+      winnersFolder: join(appFolder, "winners"),
     };
 
     this.files = {

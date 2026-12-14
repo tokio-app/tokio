@@ -4,28 +4,51 @@ import {
   APP_EVENTS_RESPONSE,
   FEEDBACK_CODES,
   type Platform,
+  type UserData,
 } from "@/common/types";
 import { setLanguage } from "@/helper/i18n";
 import { PollsService } from "@/services/polls";
 import { createHandler } from "@test/handler";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { z } from "zod";
 import polls from "./polls";
 
 type PollInput = NonNullable<z.input<typeof PollsSettingsSchema>["poll"]>;
 
-const settingsWith = (poll: PollInput = {}) =>
+type PollsInput = z.input<typeof PollsSettingsSchema>;
+
+// The default draw's
+const DRAW_MS = PollsSettingsSchema.parse({}).giveaway.draw_seconds * 1000;
+
+const settingsWith = (poll: PollInput = {}, rest: PollsInput = {}) =>
   PollsSettingsSchema.parse({
     poll: { options: [{ text: "Minecraft" }, { text: "Roblox" }], ...poll },
+    ...rest,
   });
 
 const setup = ({
   saved = true,
+  winnersSaved = true,
   poll = {},
+  rest = {},
   platforms = ["tiktok"],
-}: { saved?: boolean; poll?: PollInput; platforms?: Platform[] } = {}) => {
+}: {
+  saved?: boolean;
+  winnersSaved?: boolean;
+  poll?: PollInput;
+  rest?: PollsInput;
+  platforms?: Platform[];
+} = {}) => {
   const pollsService = new PollsService();
-  pollsService.load(settingsWith(poll));
+  const saveFile = vi.fn(async () => winnersSaved);
+  pollsService.initialize({
+    folder: "winners",
+    json: {
+      loadOr: async <T>(_path: string, _schema: unknown, empty: T) => empty,
+      saveFile,
+    },
+  });
+  pollsService.load(settingsWith(poll, rest));
   let file = "stream.json";
   const storeManagerService = {
     getActiveProfileFile: () => file,
@@ -39,8 +62,17 @@ const setup = ({
     h,
     pollsService,
     storeManagerService,
+    saveFile,
     switchTo: (next: string) => (file = next),
   };
+};
+
+const joined = (pollsService: PollsService, handle: string) => {
+  const user: UserData = { username: handle, handle, profilePictures: [] };
+  pollsService.chat({
+    user,
+    comment: { content: "!join", emotes: [], lang: "en" },
+  });
 };
 
 describe("polls events", () => {
@@ -56,6 +88,7 @@ describe("polls events", () => {
         data: {
           settings: pollsService.settings(),
           state: pollsService.state(),
+          winners: [],
         },
       },
     ]);
@@ -107,7 +140,11 @@ describe("polls events", () => {
       expect(h.replies(APP_EVENTS_RESPONSE.POLLS)).toEqual([
         {
           success: true,
-          data: { settings: before, state: { poll: null } },
+          data: {
+            settings: before,
+            state: { poll: null, giveaway: null, wheel: null, results: [] },
+            winners: [],
+          },
         },
         expect.objectContaining({
           success: false,
@@ -154,7 +191,12 @@ describe("polls events", () => {
       expect(pollsService.state().poll).toMatchObject({ ended: true });
 
       await h.invoke(polls, APP_EVENTS.POLL_CONTROL, { action: "cancel" });
-      expect(pollsService.state()).toEqual({ poll: null });
+      expect(pollsService.state()).toEqual({
+        poll: null,
+        giveaway: null,
+        wheel: null,
+        results: [],
+      });
 
       expect(h.replies(APP_EVENTS_RESPONSE.POLLS)).toEqual([]);
       expect(h.notices).toEqual([]);
@@ -195,7 +237,12 @@ describe("polls events", () => {
 
         await h.invoke(polls, APP_EVENTS.POLL_CONTROL, { action: "start" });
 
-        expect(pollsService.state()).toEqual({ poll: null });
+        expect(pollsService.state()).toEqual({
+          poll: null,
+          giveaway: null,
+          wheel: null,
+          results: [],
+        });
         expect(h.replies(APP_EVENTS_RESPONSE.POLLS)).toEqual([
           {
             success: false,
@@ -244,9 +291,221 @@ describe("polls events", () => {
       const data: any = { action: "pause" };
       await h.invoke(polls, APP_EVENTS.POLL_CONTROL, data);
 
-      expect(pollsService.state()).toEqual({ poll: null });
+      expect(pollsService.state()).toEqual({
+        poll: null,
+        giveaway: null,
+        wheel: null,
+        results: [],
+      });
       expect(h.notices).toEqual([
         expect.objectContaining({ code: FEEDBACK_CODES.POLLS_FAILED }),
+      ]);
+    });
+  });
+
+  describe("GIVEAWAY_CONTROL", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("opens, closes, draws, redraws and cancels the giveaway", async () => {
+      const { h, pollsService, saveFile } = setup({
+        rest: { giveaway: { winners: 1 } },
+      });
+      await pollsService.loadWinners("stream.json");
+
+      await h.invoke(polls, APP_EVENTS.GIVEAWAY_CONTROL, { action: "open" });
+      expect(pollsService.state().giveaway?.phase).toBe("open");
+      joined(pollsService, "ana");
+      joined(pollsService, "bo");
+
+      await h.invoke(polls, APP_EVENTS.GIVEAWAY_CONTROL, { action: "close" });
+      expect(pollsService.state().giveaway?.phase).toBe("closed");
+
+      await h.invoke(polls, APP_EVENTS.GIVEAWAY_CONTROL, { action: "draw" });
+      expect(pollsService.state().giveaway?.phase).toBe("drawing");
+      const [first] = pollsService.state().giveaway!.winners;
+      expect(saveFile).toHaveBeenCalledOnce();
+
+      vi.advanceTimersByTime(DRAW_MS);
+      await h.invoke(polls, APP_EVENTS.GIVEAWAY_CONTROL, {
+        action: "redraw",
+        winner: 0,
+      });
+      expect(pollsService.state().giveaway?.winners[0]).not.toEqual(first);
+      expect(pollsService.winners()).toHaveLength(1);
+
+      await h.invoke(polls, APP_EVENTS.GIVEAWAY_CONTROL, { action: "cancel" });
+      expect(pollsService.state().giveaway).toBeNull();
+
+      // The POLLS push answers them, and the page shows what runs
+      expect(h.replies(APP_EVENTS_RESPONSE.POLLS)).toEqual([]);
+      expect(h.notices).toEqual([]);
+    });
+
+    const cantRun: ["open" | "draw", PollsInput, string][] = [
+      [
+        "open",
+        { giveaway: { keyword: " " } },
+        "Write what viewers type to join.",
+      ],
+      ["draw", {}, "Nobody has joined yet."],
+    ];
+
+    it.each(cantRun)(
+      "warns when it can't %s",
+      async (action, rest, message) => {
+        const { h, pollsService } = setup({ rest });
+        if (action === "draw") pollsService.openGiveaway();
+
+        await h.invoke(polls, APP_EVENTS.GIVEAWAY_CONTROL, {
+          action,
+        });
+
+        expect(h.replies(APP_EVENTS_RESPONSE.POLLS)).toEqual([
+          {
+            success: false,
+            error: { code: FEEDBACK_CODES.GIVEAWAY_FAILED, message },
+          },
+        ]);
+        expect(h.notices).toEqual([
+          expect.objectContaining({
+            level: "warning",
+            code: FEEDBACK_CODES.GIVEAWAY_FAILED,
+            message,
+          }),
+        ]);
+      },
+    );
+
+    it("warns when nobody is left to redraw", async () => {
+      const { h, pollsService } = setup();
+      await pollsService.loadWinners("stream.json");
+      pollsService.openGiveaway();
+      joined(pollsService, "ana");
+      await pollsService.drawGiveaway();
+      vi.advanceTimersByTime(DRAW_MS);
+
+      await h.invoke(polls, APP_EVENTS.GIVEAWAY_CONTROL, {
+        action: "redraw",
+        winner: 0,
+      });
+
+      expect(h.notices).toEqual([
+        expect.objectContaining({
+          level: "warning",
+          message: "Everyone who joined has already won.",
+        }),
+      ]);
+    });
+
+    it("draws but says so when the winners can't be saved", async () => {
+      const { h, pollsService } = setup({ winnersSaved: false });
+      await pollsService.loadWinners("stream.json");
+      pollsService.openGiveaway();
+      joined(pollsService, "ana");
+
+      await h.invoke(polls, APP_EVENTS.GIVEAWAY_CONTROL, { action: "draw" });
+
+      expect(pollsService.state().giveaway?.phase).toBe("drawing");
+      expect(h.notices).toEqual([
+        expect.objectContaining({ code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED }),
+      ]);
+    });
+
+    it("refuses an unknown action and a redraw without its place", async () => {
+      const { h } = setup();
+
+      const pause: any = { action: "pause" };
+      await h.invoke(polls, APP_EVENTS.GIVEAWAY_CONTROL, pause);
+      await h.invoke(polls, APP_EVENTS.GIVEAWAY_CONTROL, { action: "redraw" });
+      await h.invoke(polls, APP_EVENTS.GIVEAWAY_CONTROL, {
+        action: "redraw",
+        winner: 1.5,
+      });
+
+      expect(h.replies(APP_EVENTS_RESPONSE.POLLS)).toEqual(
+        Array(3).fill(expect.objectContaining({ success: false })),
+      );
+      // The same failure again is dropped within the notices' window
+      expect(h.notices).toEqual([
+        expect.objectContaining({
+          code: FEEDBACK_CODES.POLLS_FAILED,
+          message: "Unable to update the giveaway.",
+        }),
+      ]);
+    });
+  });
+
+  describe("WHEEL_CONTROL", () => {
+    it("shows, spins and hides the wheel", async () => {
+      vi.useFakeTimers();
+      const { h, pollsService } = setup();
+
+      await h.invoke(polls, APP_EVENTS.WHEEL_CONTROL, { action: "show" });
+      expect(pollsService.state().wheel).toMatchObject({ spin: null });
+      await h.invoke(polls, APP_EVENTS.WHEEL_CONTROL, { action: "spin" });
+      expect(pollsService.state().wheel?.spin).toMatchObject({ via: "button" });
+      await h.invoke(polls, APP_EVENTS.WHEEL_CONTROL, { action: "hide" });
+      expect(pollsService.state().wheel).toBeNull();
+
+      expect(h.replies(APP_EVENTS_RESPONSE.POLLS)).toEqual([]);
+      expect(h.notices).toEqual([]);
+      vi.useRealTimers();
+    });
+
+    it("refuses an unknown action", async () => {
+      const { h } = setup();
+
+      const data: any = { action: "stop" };
+      await h.invoke(polls, APP_EVENTS.WHEEL_CONTROL, data);
+
+      expect(h.notices).toEqual([
+        expect.objectContaining({
+          code: FEEDBACK_CODES.POLLS_FAILED,
+          message: "Unable to update the wheel.",
+        }),
+      ]);
+    });
+  });
+
+  describe("CLEAR_WINNERS", () => {
+    it("forgets the profile's winners, saved", async () => {
+      const { h, pollsService, saveFile } = setup();
+      await pollsService.loadWinners("stream.json");
+      pollsService.openGiveaway();
+      joined(pollsService, "ana");
+      await pollsService.drawGiveaway();
+      saveFile.mockClear();
+
+      await h.invoke(polls, APP_EVENTS.CLEAR_WINNERS);
+
+      expect(pollsService.winners()).toEqual([]);
+      expect(saveFile).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining("stream.json"),
+        expect.anything(),
+        { winners: [] },
+      );
+      expect(h.notices).toEqual([]);
+    });
+
+    it("says so when that can't be saved", async () => {
+      const { h, pollsService } = setup({ winnersSaved: false });
+      await pollsService.loadWinners("stream.json");
+
+      await h.invoke(polls, APP_EVENTS.CLEAR_WINNERS);
+
+      expect(h.replies(APP_EVENTS_RESPONSE.POLLS)).toEqual([
+        expect.objectContaining({
+          success: false,
+          error: expect.objectContaining({
+            code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
+          }),
+        }),
       ]);
     });
   });
