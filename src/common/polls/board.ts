@@ -7,7 +7,7 @@ import type {
 } from "../types/polls";
 
 // The cards' order in the stack, top to bottom
-const ORDER: PollsCardView["kind"][] = ["poll"];
+const ORDER: PollsCardView["kind"][] = ["poll", "giveaway", "wheel"];
 // A card's fade out, overlay.css's polls-out
 export const LEAVE_MS = 250;
 // The time left takes the accent from here on
@@ -325,7 +325,8 @@ export function createPollsBoard(
         card.leaving = null;
         card.el.classList.remove("polls-leaving");
       }
-      drawPoll(card, cardView);
+      // The giveaway's and the wheel's cards come with their PR
+      if (cardView.kind === "poll") drawPoll(card, cardView);
     }
     const counting = [...cards.values()].some((card) => card.ends !== null);
     if (counting && !ticker) ticker = setInterval(tick, 250);

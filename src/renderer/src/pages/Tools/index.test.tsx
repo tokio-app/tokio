@@ -29,7 +29,11 @@ const timer = (recipe?: (data: TimerData) => void) =>
 const polls = (poll: PollRun | null) =>
   send(APP_EVENTS_RESPONSE.POLLS, {
     success: true,
-    data: { settings: PollsSettingsSchema.parse({}), state: { poll } },
+    data: {
+      settings: PollsSettingsSchema.parse({}),
+      state: { poll, giveaway: null, wheel: null, results: [] },
+      winners: [],
+    },
   });
 const lives = (...data: ReturnType<typeof liveSummary>[]) =>
   send(APP_EVENTS_RESPONSE.LIVES, {

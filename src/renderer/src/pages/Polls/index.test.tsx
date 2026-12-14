@@ -18,7 +18,8 @@ import { Polls } from ".";
 const polls = (recipe?: (data: PollsData) => void) => {
   const data: PollsData = {
     settings: PollsSettingsSchema.parse({}),
-    state: { poll: null },
+    state: { poll: null, giveaway: null, wheel: null, results: [] },
+    winners: [],
   };
   recipe?.(data);
   return send(APP_EVENTS_RESPONSE.POLLS, { success: true, data });

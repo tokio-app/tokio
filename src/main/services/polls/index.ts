@@ -245,7 +245,7 @@ export class PollsService extends Service {
 
   public state(): PollsState {
     const poll = this._poll;
-    if (!poll) return { poll: null };
+    if (!poll) return { poll: null, giveaway: null, wheel: null, results: [] };
     const counts = [...poll.paid];
     for (const at of poll.voters.values()) counts[at]++;
     const { tiktok, options } = poll.setup;
@@ -272,7 +272,7 @@ export class PollsService extends Service {
           : Math.max(0, Math.round(poll.endsAt - performance.now())),
       ended: poll.ended,
     };
-    return { poll: run };
+    return { poll: run, giveaway: null, wheel: null, results: [] };
   }
 
   /** The listener runs on every change: settings, a start, a vote, the end. */

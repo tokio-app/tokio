@@ -34,7 +34,11 @@ const START_ERRORS = {
 const replyPolls = ({ pollsService }: AppHandlerVariables, e: ReplyEvent) =>
   e.reply(APP_EVENTS_RESPONSE.POLLS, {
     success: true,
-    data: { settings: pollsService.settings(), state: pollsService.state() },
+    data: {
+      settings: pollsService.settings(),
+      state: pollsService.state(),
+      winners: [],
+    },
   });
 
 events.push(
@@ -67,6 +71,15 @@ events.push(
   },
   pollsOptions,
 );
+
+// Placeholders until the giveaway and the wheel land in PollsService
+for (const event of [
+  APP_EVENTS.GIVEAWAY_CONTROL,
+  APP_EVENTS.WHEEL_CONTROL,
+  APP_EVENTS.CLEAR_WINNERS,
+] as const) {
+  events.push(event, async () => {}, pollsOptions);
+}
 
 events.push(
   APP_EVENTS.POLL_CONTROL,

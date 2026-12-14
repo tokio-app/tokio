@@ -11,7 +11,9 @@ import {
   Profile,
   Shortcuts,
   StudioOverlay,
+  GiveawayAction,
   PollAction,
+  WheelAction,
   PollsSettings,
   TimerAction,
   TimerSettings,
@@ -144,6 +146,9 @@ export enum APP_EVENTS {
   GET_POLLS = "app:tools:polls:get",
   SET_POLLS_SETTINGS = "app:tools:polls:set",
   POLL_CONTROL = "app:tools:polls:poll",
+  GIVEAWAY_CONTROL = "app:tools:polls:giveaway",
+  WHEEL_CONTROL = "app:tools:polls:wheel",
+  CLEAR_WINNERS = "app:tools:polls:winners:clear",
   GET_FANS = "app:tools:fans:get",
 
   // OVERLAY STUDIO
@@ -466,6 +471,13 @@ export interface AppEventsMap {
   [APP_EVENTS.SET_POLLS_SETTINGS]: { settings: PollsSettings };
   // Start runs the Poll tab's saved setup
   [APP_EVENTS.POLL_CONTROL]: { action: PollAction };
+  // Open runs the Giveaway tab's saved setup. A redraw names the place of
+  // the winner it replaces.
+  [APP_EVENTS.GIVEAWAY_CONTROL]: { action: GiveawayAction; winner?: number };
+  // Show runs the Wheel tab's saved setup; spins count only while shown
+  [APP_EVENTS.WHEEL_CONTROL]: { action: WheelAction };
+  // Forgets the active profile's past winners
+  [APP_EVENTS.CLEAR_WINNERS]: void;
   [APP_EVENTS.GET_FANS]: void;
 
   // OVERLAY STUDIO

@@ -1,4 +1,5 @@
 import type {
+  GiveawayDraw,
   PollMode,
   PollsAnchor,
   PollsSettings,
@@ -44,15 +45,129 @@ export interface PollRun {
   ended: boolean;
 }
 
-// What runs now. Giveaways, the wheel and predictions join it later.
-export interface PollsState {
-  poll: PollRun | null;
+// How long a giveaway's draw plays before its winners show, a wheel's spin
+// turns, and its result shows before the next spin. Main times them; the
+// views carry them to the board, which imports only types.
+export const GIVEAWAY_DRAW_MS = 5000;
+export const WHEEL_SPIN_MS = 6000;
+export const WHEEL_RESULT_MS = 4000;
+// The most entrants a draw rolls through or fills a wheel with
+export const GIVEAWAY_SHOWN_NAMES = 24;
+// The wheel results a run keeps for the page
+export const WHEEL_RESULTS = 20;
+
+// A viewer as giveaways and the wheel show them
+export interface PollsViewer {
+  // Their nickname, else their handle
+  name: string;
+  // "" for none
+  picture: string;
+  platform: Platform;
 }
 
-// The POLLS push: the active profile's settings and what runs
+// open: taking entries; closed: not taking them, not drawn; drawing: its
+// draw plays on stream for GIVEAWAY_DRAW_MS; drawn: its winners show
+export type GiveawayPhase = "open" | "closed" | "drawing" | "drawn";
+
+// A giveaway from Open until it's taken off, as main holds it
+export interface GiveawayRun {
+  // New for each Open
+  id: string;
+  prize: string;
+  keyword: string;
+  phase: GiveawayPhase;
+  entrants: number;
+  // Some entrants' names for the draw to roll through or fill a wheel with,
+  // at most GIVEAWAY_SHOWN_NAMES, every winner's among them once drawn
+  names: string[];
+  // In their places, as many as the setup's winners once drawn
+  winners: PollsViewer[];
+  draw: GiveawayDraw;
+  // New for each draw and redraw, so pages play it once; null before one
+  drawId: string | null;
+  // The places that draw filled: every one for a draw, one for a redraw
+  drawn: number[];
+  // Milliseconds since that draw began, when sent, so a page that opens
+  // mid-draw catches up
+  elapsed: number;
+  // Milliseconds of entries left while open with a time, else null
+  remaining: number | null;
+}
+
+// What spun the wheel
+export type WheelVia =
+  "button" | "command" | "gift" | "bits" | "superchat" | "kicks" | "reward";
+
+export interface WheelSpin {
+  // New for each spin, so pages turn it once
+  id: string;
+  // The segment it stops on, chosen by main by the segments' chances
+  at: number;
+  // Who spun it, null for the streamer
+  by: PollsViewer | null;
+  via: WheelVia;
+  // The gift that spun it, else null
+  gift: number | null;
+  // Milliseconds into its turn when sent: it turns WHEEL_SPIN_MS, then its
+  // result shows WHEEL_RESULT_MS
+  elapsed: number;
+}
+
+// The wheel from Show until Hide, as main holds it
+export interface WheelRun {
+  // New for each Show
+  id: string;
+  // What it spins with, colors and texts resolved (a blank one shows as
+  // "Segment 2"), from the setup when it was shown
+  segments: { text: string; chance: number; color: string }[];
+  // What spins it, for its help line: the command while it's on, else
+  // null; TikTok's chosen gifts; the other platforms whose payments spin
+  // it; the Twitch reward's title, "" for none
+  command: string | null;
+  gifts: number[];
+  sends: Platform[];
+  reward: string;
+  // The spin turning or showing its result, null between spins
+  spin: WheelSpin | null;
+  // Spins waiting their turn
+  waiting: number;
+}
+
+// One of the wheel's last results, for the page
+export interface WheelResult {
+  text: string;
+  by: PollsViewer | null;
+  via: WheelVia;
+  // Epoch ms
+  at: number;
+}
+
+// What runs now. Predictions join it later.
+export interface PollsState {
+  poll: PollRun | null;
+  giveaway: GiveawayRun | null;
+  wheel: WheelRun | null;
+  // The wheel's last results this run, newest first, at most WHEEL_RESULTS
+  results: WheelResult[];
+}
+
+// A past giveaway's winner, kept per profile in its own file
+export interface GiveawayWinner {
+  name: string;
+  handle: string;
+  picture: string;
+  platform: Platform;
+  prize: string;
+  // When they were drawn, epoch ms
+  at: number;
+}
+
+// The POLLS push: the active profile's settings, what runs, and its past
+// giveaways' winners, newest first
 export interface PollsData {
   settings: PollsSettings;
   state: PollsState;
+  winners: GiveawayWinner[];
 }
 
 // The look the board's stylesheet takes: every color a CSS color, the ones
@@ -122,8 +237,72 @@ export interface PollCardView {
   ended: boolean;
 }
 
-// Giveaways, wheels, predictions and tops join the union later
-export type PollsCardView = PollCardView;
+// A giveaway's card: what to type to enter while it's open, its draw, then
+// its winners
+export interface GiveawayCardView {
+  kind: "giveaway";
+  id: string;
+  // The prize, "" for none
+  title: string;
+  // What to type ("!join") while entries are open, else ""
+  chip: string;
+  // "to enter", "Entries closed", "Sora wins", "Sora and Kai win"
+  help: string;
+  // "128 entered"
+  total: string;
+  remaining: number | null;
+  phase: GiveawayPhase;
+  names: string[];
+  winners: PollsViewer[];
+  draw: GiveawayDraw;
+  drawId: string | null;
+  drawn: number[];
+  elapsed: number;
+  // GIVEAWAY_DRAW_MS
+  drawMs: number;
+}
+
+// A wheel segment as the board draws it
+export interface WheelSegmentView {
+  text: string;
+  color: string;
+  // Its text's color on it, Paper or Ink by the color's luminance: Chromium
+  // 103 has no contrast-color()
+  ink: string;
+  // Its share of the turn, 0 to 1, from its chance; the board lays them out
+  // in order from the top
+  share: number;
+}
+
+// The wheel's card: the wheel, then what it landed on and who spun it
+export interface WheelCardView {
+  kind: "wheel";
+  id: string;
+  segments: WheelSegmentView[];
+  // The spin turning or showing its result, with its timing, else null
+  spin: {
+    id: string;
+    at: number;
+    elapsed: number;
+    // WHEEL_SPIN_MS and WHEEL_RESULT_MS
+    spinMs: number;
+    resultMs: number;
+  } | null;
+  // What it landed on, once it stopped, else ""
+  result: string;
+  // Who spun it and how ("Sora, with a Rose"), "" for the streamer
+  by: string;
+  // Their picture, or the gift's, "" for none
+  picture: string;
+  // How viewers spin it ("Type !spin, or send a Rose"), "" for the button
+  // alone
+  help: string;
+  // "3 waiting", "" for none
+  waiting: string;
+}
+
+// Predictions and tops join the union later
+export type PollsCardView = PollCardView | GiveawayCardView | WheelCardView;
 
 // Everything the board draws, its texts in the app's language
 export interface PollsBoardView {

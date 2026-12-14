@@ -1102,7 +1102,11 @@ const registerPolls = ({
     if (!win.isDestroyed()) {
       win.webContents.send(APP_EVENTS_RESPONSE.POLLS, {
         success: true,
-        data: { settings: polls.settings(), state: polls.state() },
+        data: {
+          settings: polls.settings(),
+          state: polls.state(),
+          winners: [],
+        },
       });
     }
     void sendOverlay();

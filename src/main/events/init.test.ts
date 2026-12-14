@@ -2695,6 +2695,7 @@ describe("init events", () => {
       const data = {
         settings: s.pollsService.settings(),
         state: s.pollsService.state(),
+        winners: [],
       };
       expect(windowPushes(s)).toEqual([
         { success: true, data: expect.anything() },
@@ -2721,7 +2722,8 @@ describe("init events", () => {
       await flushPromises();
 
       expect(overlayPushes(s)).toEqual([expected(s)]);
-      expect(expected(s).data.cards[0].rows.map((r) => r.gifts)).toEqual([
+      const [card] = expected(s).data.cards;
+      expect(card.kind === "poll" && card.rows.map((r) => r.gifts)).toEqual([
         ["rose.png"],
         ["lion.png"],
       ]);

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { VIEWER_ROLES } from "./roles";
 import { ColorSchema, FONT_MAX_LENGTH } from "./timer";
 
 // Where the overlay's stack of cards grows from
@@ -39,6 +40,17 @@ export const POLL_MAX_RATE = 100_000;
 
 // A poll's buttons on its tab, and MCP's
 export const POLL_ACTIONS = ["start", "end", "cancel"] as const;
+// A giveaway's: open its entries, close them, draw its winners, take it off
+// (a Redraw names the winner it replaces: GIVEAWAY_CONTROL's `winner`)
+export const GIVEAWAY_ACTIONS = [
+  "open",
+  "close",
+  "draw",
+  "redraw",
+  "cancel",
+] as const;
+// The wheel's: show it on stream (spins count only then), spin it, hide it
+export const WHEEL_ACTIONS = ["show", "spin", "hide"] as const;
 
 export const POLL_MIN_OPTIONS = 2;
 export const POLL_MAX_OPTIONS = 6;
@@ -49,6 +61,27 @@ export const POLL_HELP_MAX_LENGTH = 100;
 export const POLL_MAX_SECONDS = 3600;
 // The longest its result stays on its own: 5 minutes
 export const POLL_MAX_RESULT_SECONDS = 300;
+// A chat keyword: !join, !spin
+export const POLLS_KEYWORD_MAX_LENGTH = 30;
+export const GIVEAWAY_PRIZE_MAX_LENGTH = 60;
+export const GIVEAWAY_MAX_WINNERS = 10;
+export const WHEEL_MIN_SEGMENTS = 2;
+export const WHEEL_MAX_SEGMENTS = 24;
+export const WHEEL_SEGMENT_MAX_LENGTH = 40;
+export const WHEEL_MAX_CHANCE = 100;
+// The most spins one payment or one gift is worth
+export const WHEEL_MAX_SPINS = 100;
+// Twitch's own limit for a reward's title
+export const WHEEL_REWARD_MAX_LENGTH = 45;
+
+// How a giveaway's winners are drawn on stream, picked per giveaway (the
+// user's call): their names roll and settle, or a wheel of the entrants
+const GIVEAWAY_DRAWS = ["roll", "wheel"] as const;
+
+// Who may take part: any viewer while empty, else one with any of the roles
+// (follower on TikTok, superfan for subscribers, members and Super Fans,
+// moderator, vip on Twitch and Kick), as triggers check them
+const RolesSchema = z.array(z.enum(VIEWER_ROLES)).default([]);
 
 // How the overlay shows every card, the colors hex as Color gives them
 const PollsLookSchema = z.object({
@@ -156,11 +189,86 @@ const PollSetupSchema = z.object({
   kick: typed(1, 1),
 });
 
+// The giveaway the Giveaway tab sets up, which Open copies
+const GiveawaySetupSchema = z.object({
+  prize: z.string().max(GIVEAWAY_PRIZE_MAX_LENGTH).default(""),
+  // What viewers type to join, alone in their message, in any case. Joining
+  // stays free (the user's call): a paid chance at a prize is a lottery.
+  keyword: z.string().max(POLLS_KEYWORD_MAX_LENGTH).default("!join"),
+  roles: RolesSchema,
+  // Seconds entries stay open on their own, 0 until they're closed
+  seconds: z.number().int().min(0).max(POLL_MAX_SECONDS).default(0),
+  winners: z.number().int().min(1).max(GIVEAWAY_MAX_WINNERS).default(1),
+  draw: z.enum(GIVEAWAY_DRAWS).default("roll"),
+});
+
+const WheelSegmentSchema = z.object({
+  // Not trimmed, as an option's text
+  text: z.string().max(WHEEL_SEGMENT_MAX_LENGTH).default(""),
+  // How likely against the others (the user's call): 2 is twice as likely
+  chance: z.number().positive().max(WHEEL_MAX_CHANCE).default(1),
+  // Its own color, null for its place's (pollOptionColor)
+  color: ColorSchema.nullable().default(null),
+});
+
+// A TikTok gift that spins the wheel, and how many times each one does
+const GiftSpinsSchema = z.object({
+  gift: z.number().int(),
+  spins: z.number().int().min(1).max(WHEEL_MAX_SPINS).default(1),
+});
+
+// Every `every` Bits, Super Chat dollars or Kicks sent spin it `spins`
+// times while `on`; what's left over waits for the viewer's next payment
+const spinRate = (every: number) =>
+  z
+    .object({
+      on: z.boolean().default(false),
+      every: z.number().positive().max(POLL_MAX_RATE).default(every),
+      spins: z.number().int().min(1).max(WHEEL_MAX_SPINS).default(1),
+    })
+    .prefault({});
+
+// The wheel the Wheel tab sets up. Spins count only while it's shown, and
+// wait their turn.
+const WheelSetupSchema = z.object({
+  segments: z
+    .array(WheelSegmentSchema)
+    .min(WHEEL_MIN_SEGMENTS)
+    .max(WHEEL_MAX_SEGMENTS)
+    .default(() => [
+      WheelSegmentSchema.parse({}),
+      WheelSegmentSchema.parse({}),
+      WheelSegmentSchema.parse({}),
+      WheelSegmentSchema.parse({}),
+    ]),
+  // A chat command on any platform, alone in the message, in any case
+  command: z
+    .object({
+      on: z.boolean().default(false),
+      keyword: z.string().max(POLLS_KEYWORD_MAX_LENGTH).default("!spin"),
+      // Seconds before the same viewer's command spins it again
+      cooldown: z.number().int().min(0).max(POLL_MAX_SECONDS).default(300),
+      roles: RolesSchema,
+    })
+    .prefault({}),
+  // What viewers send: TikTok's chosen gifts, the others at a rate
+  tiktok: z.array(GiftSpinsSchema).default([]),
+  twitch: spinRate(100),
+  youtube: spinRate(1),
+  kick: spinRate(100),
+  // A Twitch channel points reward, matched by its title in any case; ""
+  // for none
+  reward: z.string().max(WHEEL_REWARD_MAX_LENGTH).default(""),
+});
+
 // A profile's polls and giveaways: how their overlay looks and what each
-// tab sets up. What runs lives in memory (PollsService).
+// tab sets up. What runs lives in memory (PollsService); past giveaways'
+// winners are in their own file per profile.
 export const PollsSettingsSchema = z.object({
   look: PollsLookSchema.prefault({}),
   poll: PollSetupSchema.prefault({}),
+  giveaway: GiveawaySetupSchema.prefault({}),
+  wheel: WheelSetupSchema.prefault({}),
 });
 
 export type PollsAnchor = (typeof POLLS_ANCHORS)[number];
@@ -170,6 +278,11 @@ export type PollMode = (typeof POLL_MODES)[number];
 export type PollTikTok = (typeof POLL_TIKTOK)[number];
 export type PollGiftVotes = z.infer<typeof GiftVotesSchema>;
 export type PollAction = (typeof POLL_ACTIONS)[number];
+export type GiveawayAction = (typeof GIVEAWAY_ACTIONS)[number];
+export type WheelAction = (typeof WHEEL_ACTIONS)[number];
+export type GiveawayDraw = (typeof GIVEAWAY_DRAWS)[number];
+export type GiveawaySetup = z.infer<typeof GiveawaySetupSchema>;
+export type WheelSetup = z.infer<typeof WheelSetupSchema>;
 export type PollsLook = z.infer<typeof PollsLookSchema>;
 export type PollSetup = z.infer<typeof PollSetupSchema>;
 export type PollsSettings = z.infer<typeof PollsSettingsSchema>;

@@ -56,6 +56,7 @@ describe("polls events", () => {
         data: {
           settings: pollsService.settings(),
           state: pollsService.state(),
+          winners: [],
         },
       },
     ]);
@@ -107,7 +108,11 @@ describe("polls events", () => {
       expect(h.replies(APP_EVENTS_RESPONSE.POLLS)).toEqual([
         {
           success: true,
-          data: { settings: before, state: { poll: null } },
+          data: {
+            settings: before,
+            state: { poll: null, giveaway: null, wheel: null, results: [] },
+            winners: [],
+          },
         },
         expect.objectContaining({
           success: false,
@@ -154,7 +159,12 @@ describe("polls events", () => {
       expect(pollsService.state().poll).toMatchObject({ ended: true });
 
       await h.invoke(polls, APP_EVENTS.POLL_CONTROL, { action: "cancel" });
-      expect(pollsService.state()).toEqual({ poll: null });
+      expect(pollsService.state()).toEqual({
+        poll: null,
+        giveaway: null,
+        wheel: null,
+        results: [],
+      });
 
       expect(h.replies(APP_EVENTS_RESPONSE.POLLS)).toEqual([]);
       expect(h.notices).toEqual([]);
@@ -195,7 +205,12 @@ describe("polls events", () => {
 
         await h.invoke(polls, APP_EVENTS.POLL_CONTROL, { action: "start" });
 
-        expect(pollsService.state()).toEqual({ poll: null });
+        expect(pollsService.state()).toEqual({
+          poll: null,
+          giveaway: null,
+          wheel: null,
+          results: [],
+        });
         expect(h.replies(APP_EVENTS_RESPONSE.POLLS)).toEqual([
           {
             success: false,
@@ -244,7 +259,12 @@ describe("polls events", () => {
       const data: any = { action: "pause" };
       await h.invoke(polls, APP_EVENTS.POLL_CONTROL, data);
 
-      expect(pollsService.state()).toEqual({ poll: null });
+      expect(pollsService.state()).toEqual({
+        poll: null,
+        giveaway: null,
+        wheel: null,
+        results: [],
+      });
       expect(h.notices).toEqual([
         expect.objectContaining({ code: FEEDBACK_CODES.POLLS_FAILED }),
       ]);

@@ -323,10 +323,22 @@ describe("pollsView", () => {
   it("stacks the running poll's card under the look, none without one", () => {
     const settings = PollsSettingsSchema.parse({});
 
-    expect(pollsView({ poll: run() }, settings, "en", deps).cards).toEqual([
-      pollCardView(run(), "en", deps),
-    ]);
-    expect(pollsView({ poll: null }, settings, "en", deps)).toEqual({
+    expect(
+      pollsView(
+        { poll: run(), giveaway: null, wheel: null, results: [] },
+        settings,
+        "en",
+        deps,
+      ).cards,
+    ).toEqual([pollCardView(run(), "en", deps)]);
+    expect(
+      pollsView(
+        { poll: null, giveaway: null, wheel: null, results: [] },
+        settings,
+        "en",
+        deps,
+      ),
+    ).toEqual({
       look: pollsLookView(settings.look),
       cards: [],
     });
