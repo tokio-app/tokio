@@ -18,6 +18,12 @@ export function AssistantsSection({ remote, serverEnabled }: Props) {
   const t = useT();
   // Hidden until asked, like the remote's key: each setup carries it
   const [shown, setShown] = useState(false);
+  // Hidden again when the remote turns off, as the remote's key is
+  const [enabled, setEnabled] = useState(remote.enabled);
+  if (enabled !== remote.enabled) {
+    setEnabled(remote.enabled);
+    setShown(false);
+  }
   const [name, setName] = useState(ASSISTANTS[0].name);
   const assistant = ASSISTANTS.find((a) => a.name === name) ?? ASSISTANTS[0];
 

@@ -122,7 +122,8 @@ describe("Settings", () => {
       expect(sentEvents()).not.toContain(APP_EVENTS.SET_SERVER);
     });
 
-    it("starts the server once main has set up its hostname", async () => {
+    // Main starts the server once the hostname is set: the page may be gone
+    it("shows the server on once main has set up its hostname", async () => {
       const { user } = await setup();
 
       await user.click(serverBox());
@@ -136,7 +137,7 @@ describe("Settings", () => {
       await send(APP_EVENTS_RESPONSE.REQ_FQDN, { success: true });
 
       expect(serverBox()).toBeChecked();
-      expect(sent(APP_EVENTS.SET_SERVER)).toEqual([{ enabled: true }]);
+      expect(sent(APP_EVENTS.SET_SERVER)).toEqual([]);
     });
 
     it("turns the server back off when the hostname fails", async () => {
@@ -790,6 +791,38 @@ describe("Settings", () => {
       expect(document.body.textContent).not.toContain(key);
       expect(toggle).toHaveTextContent("Show QR code and key");
       expect(toggle).toHaveFocus();
+    });
+
+    // Turning it back on, on stream, mustn't show the key
+    it("hides the key and the assistants' setup again once it turns off", async () => {
+      const { user } = await setup(on);
+      await addresses(["192.168.1.20"]);
+      await user.click(
+        remote().getByRole("button", { name: "Show QR code and key" }),
+      );
+      await user.click(
+        section("AI assistants").getByRole("button", {
+          name: "Show setup and key",
+        }),
+      );
+      expect(document.body.textContent).toContain(key);
+
+      const box = remote().getByRole("checkbox", {
+        name: "Enable remote control",
+      });
+      await user.click(box);
+      await user.click(box);
+
+      expect(box).toBeChecked();
+      expect(document.body.textContent).not.toContain(key);
+      expect(
+        remote().getByRole("button", { name: "Show QR code and key" }),
+      ).toBeVisible();
+      expect(
+        section("AI assistants").getByRole("button", {
+          name: "Show setup and key",
+        }),
+      ).toBeVisible();
     });
 
     it("keeps the AI assistants' setup out of Remote control", async () => {

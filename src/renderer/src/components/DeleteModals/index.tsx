@@ -1,6 +1,12 @@
 import { AlertSound, MediaFile, StudioOverlay } from "@/common/schemas";
-import { APP_EVENTS, LiveSummary, OverlayApp } from "@/common/types";
+import {
+  APP_EVENTS,
+  APP_EVENTS_RESPONSE,
+  LiveSummary,
+  OverlayApp,
+} from "@/common/types";
 import { formatDate } from "@/helper/format";
+import { useIpcListener } from "@/hooks/useIpcListener";
 import { useLanguage, useT } from "@/ui/i18n";
 import { Modal } from "../Modal";
 import { EntityMetadata } from "@/common/schemas";
@@ -102,9 +108,18 @@ export function DeleteLiveModal({
   );
 }
 
+// A clear runs on the active profile, so a switch while the dialog is open
+// (an AI assistant's, say) closes it, or it would clear the other profile
+function useCloseOnProfileSwitch(onClose: () => void) {
+  useIpcListener(APP_EVENTS_RESPONSE.GET_PROFILE, (res) => {
+    if (res?.success) onClose();
+  });
+}
+
 // Every LIVE the profile kept
 export function ClearHistoryModal({ onClose }: { onClose: () => void }) {
   const t = useT();
+  useCloseOnProfileSwitch(onClose);
   return (
     <Modal
       title={t("components.deleteModals.historyTitle")}
@@ -122,6 +137,7 @@ export function ClearHistoryModal({ onClose }: { onClose: () => void }) {
 // Every past giveaway winner the profile kept
 export function ClearWinnersModal({ onClose }: { onClose: () => void }) {
   const t = useT();
+  useCloseOnProfileSwitch(onClose);
   return (
     <Modal
       title={t("polls.winners.clearTitle")}

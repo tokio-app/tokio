@@ -29,9 +29,10 @@ describe("TestOverlays", () => {
   it("asks main for the test overlays and the settings", () => {
     renderWithProviders(<TestOverlays />);
 
+    // The settings first: the server notice's effect runs before the page's
     expect(sentEvents()).toEqual([
-      APP_EVENTS.GET_TEST_OVERLAYS,
       APP_EVENTS.GET_SETTINGS,
+      APP_EVENTS.GET_TEST_OVERLAYS,
     ]);
   });
 

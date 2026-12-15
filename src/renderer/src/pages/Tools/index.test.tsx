@@ -270,6 +270,13 @@ describe("Tools", () => {
       "Polls, giveaways and a wheel. Wheel on stream",
     );
     expect(polls.className).toMatch(/tool_live/);
+
+    // A drawn giveaway stays on stream, but the wheel beside it takes spins
+    await push(giveaway("drawn"), wheel);
+    expect(polls).toHaveAccessibleDescription(
+      "Polls, giveaways and a wheel. Wheel on stream",
+    );
+    expect(polls.className).toMatch(/tool_live/);
   });
 
   it("warms the timer's row only while it runs", async () => {

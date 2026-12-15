@@ -9,11 +9,12 @@ import {
   EmptyState,
   Page,
   Section,
+  ServerOffNotice,
   Spinner,
 } from "@/components";
-import { useIpcListener, useIpcRequest, useServerEnabled } from "@/hooks";
+import { useIpcListener, useIpcRequest } from "@/hooks";
 import toolsStyles from "@/pages/Tools/tools.module.css";
-import { rich, useT } from "@/ui/i18n";
+import { useT } from "@/ui/i18n";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { FiPlus, FiTrash2 } from "react-icons/fi";
@@ -42,7 +43,6 @@ export function Studio() {
   const sent = useRef(new Map<string, string>());
 
   useIpcRequest(APP_EVENTS.GET_STUDIO);
-  const serverEnabled = useServerEnabled();
 
   // Failures still carry what main holds
   useIpcListener(APP_EVENTS_RESPONSE.STUDIO, (res) => {
@@ -169,13 +169,7 @@ export function Studio() {
 
   return (
     <Page>
-      {!serverEnabled && (
-        <p className={toolsStyles.notice}>
-          {rich(t("studio.serverOff"), {
-            link: (text) => <Link to="/settings">{text}</Link>,
-          })}
-        </p>
-      )}
+      <ServerOffNotice message="studio.serverOff" />
 
       <Section
         icon={<BackButton to="/tools" title={t("tools.back")} />}

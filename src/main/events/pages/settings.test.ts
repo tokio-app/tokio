@@ -2580,17 +2580,58 @@ describe("settings events", () => {
   });
 
   describe("REQ_FQDN", () => {
-    it("replies once the overlay address is set up", async () => {
-      const h = createHandler({
-        urlManagerService: { installAppFQDN: async () => true },
-      });
+    // SET_SERVER's handler runs through invoke, its replies pushed
+    const setup = (started: boolean) => {
+      const toggleServer = vi.fn(async () => started);
+      const updateServerSettings = vi.fn(async () => true);
+      const h = createHandler(
+        {
+          urlManagerService: { installAppFQDN: async () => true },
+          serverService: { toggleServer },
+          storeManagerService: { ...profileStore(), updateServerSettings },
+        },
+        { stack: settings },
+      );
+      return { h, toggleServer, updateServerSettings };
+    };
+
+    // The page that asked may be gone: on a Mac or Linux the prompt doesn't
+    // block the window
+    it("starts the server once the overlay address is set up", async () => {
+      const { h, toggleServer, updateServerSettings } = setup(true);
 
       await h.invoke(settings, APP_EVENTS.REQ_FQDN);
 
       expect(h.replies(APP_EVENTS_RESPONSE.REQ_FQDN)).toEqual([
         { success: true },
       ]);
-      expect(h.notices).toEqual([]);
+      expect(toggleServer).toHaveBeenCalledWith(true);
+      expect(updateServerSettings).toHaveBeenCalledWith(true);
+      expect(h.pushed(APP_EVENTS_RESPONSE.SET_SERVER)).toEqual([
+        { success: true },
+      ]);
+      expect(h.notices).toEqual([
+        expect.objectContaining({ code: FEEDBACK_CODES.SERVER_STARTED }),
+      ]);
+    });
+
+    it("leaves a failed start to SET_SERVER's own notice", async () => {
+      const { h, updateServerSettings } = setup(false);
+
+      await h.invoke(settings, APP_EVENTS.REQ_FQDN);
+
+      expect(h.replies(APP_EVENTS_RESPONSE.REQ_FQDN)).toEqual([
+        { success: true },
+      ]);
+      // The settings it pushes turn the switch back off
+      expect(updateServerSettings).toHaveBeenCalledWith(false);
+      expect(h.pushed(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
+      expect(h.notices).toEqual([
+        expect.objectContaining({
+          level: "error",
+          code: FEEDBACK_CODES.SERVER_START_FAILED,
+        }),
+      ]);
     });
 
     it("warns when the address isn't set up, as when the prompt is declined", async () => {

@@ -1,0 +1,10 @@
+/* Above the sections of a page that needs the overlay server */
+.notice {
+  margin-bottom: var(--space-8);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--background-tertiary);
+  color: var(--font-secondary);
+  font-size: var(--font-md);
+}

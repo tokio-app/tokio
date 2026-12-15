@@ -144,8 +144,9 @@ function CountdownRow({ timer }: { timer: TimerPush | null }) {
   );
 }
 
-// The poll's votes, live while it runs; else a giveaway's entrants, or the
-// wheel on stream; else the votes of a poll that ended
+// The poll's votes, live while it runs; else an open giveaway's entrants,
+// the wheel on stream, or a closed or drawn giveaway's entrants (it stays
+// on stream beside a shown wheel); else the votes of a poll that ended
 function PollsRow({ polls }: { polls: PollsPush | null }) {
   const t = useT();
   const language = useLanguage();
@@ -165,16 +166,14 @@ function PollsRow({ polls }: { polls: PollsPush | null }) {
         {t("polls.row.running", { count: votes! })}
       </>
     );
-  } else if (giveaway) {
-    live = giveaway.phase === "open";
+  } else if (giveaway?.phase === "open") {
+    live = true;
     count = giveaway.entrants;
-    label = live ? (
+    label = (
       <>
         {dot}
         {t("polls.row.entering", { count })}
       </>
-    ) : (
-      t("polls.row.entered", { count })
     );
   } else if (wheelShown(polls)) {
     live = true;
@@ -185,6 +184,9 @@ function PollsRow({ polls }: { polls: PollsPush | null }) {
         {t("polls.row.wheel")}
       </>
     );
+  } else if (giveaway) {
+    count = giveaway.entrants;
+    label = t("polls.row.entered", { count });
   } else if (votes !== undefined) {
     label = t("polls.row.ended", { count: votes });
   }

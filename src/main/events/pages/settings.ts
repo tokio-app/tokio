@@ -905,7 +905,7 @@ events.push(
 
 events.push(
   APP_EVENTS.REQ_FQDN,
-  async ({ urlManagerService }, e) => {
+  async ({ urlManagerService, invoke }, e) => {
     const res = await urlManagerService.installAppFQDN();
     // Also false when the administrator prompt is declined. The service
     // logged why.
@@ -919,6 +919,11 @@ events.push(
     e.reply(APP_EVENTS_RESPONSE.REQ_FQDN, {
       success: true,
     });
+    // Main starts the server, not the page that asked: on a Mac or Linux the
+    // prompt doesn't block the window, and the user may have left that page.
+    // SET_SERVER sends its own notice and settings, so a failed start shows
+    // the switch off.
+    await invoke(APP_EVENTS.SET_SERVER, { enabled: true });
   },
   {
     failure: {
