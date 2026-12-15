@@ -8,6 +8,7 @@ import {
   STUDIO_MAX_ELEMENTS,
   STUDIO_MAX_GROUPS,
   STUDIO_SIZES,
+  STUDIO_TEXT_MAX_LENGTH,
   StudioElement,
   StudioElementKind,
   StudioCrop,
@@ -1364,6 +1365,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
           }
           onClear={() => pickSound(soundElement.id, { sound: null, tts: null })}
           onClose={() => setSoundFor(null)}
+          maxLength={STUDIO_TEXT_MAX_LENGTH}
         />
       )}
     </PlatformsContext>

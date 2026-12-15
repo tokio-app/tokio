@@ -1,6 +1,7 @@
 // Overlay Studio's editor: cameras, videos, sounds, shapes, lists, web
 // pages and goal bars
 import {
+  STUDIO_TEXT_MAX_LENGTH,
   StudioElement,
   StudioElementOf,
   TriggerSchema,
@@ -499,6 +500,10 @@ describe("StudioEditor", () => {
       await user.click(page().getByRole("button", { name: "Boom" }));
       await library();
       await user.click(screen.getByRole("tab", { name: "Text-to-speech" }));
+      // Past Studio's cap, main would refuse every save of the overlay
+      expect(
+        screen.getByPlaceholderText("Type what to say..."),
+      ).toHaveAttribute("maxLength", String(STUDIO_TEXT_MAX_LENGTH));
       await user.type(
         screen.getByPlaceholderText("Type what to say..."),
         "Thanks",

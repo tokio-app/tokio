@@ -481,6 +481,23 @@ describe("SoundPicker", () => {
       });
     });
 
+    it("keeps the message to its cap, when it has one", async () => {
+      const { user } = setup(
+        alert({ tts: tts("Thanks ") }, TOKIO_EVENTS.GIFT),
+        {
+          maxLength: 13,
+        },
+      );
+      await user.click(screen.getByRole("tab", { name: "Text-to-speech" }));
+      expect(message()).toHaveAttribute("maxLength", "13");
+
+      // A variable that would pass it stays out
+      await user.click(screen.getByRole("button", { name: "{username}" }));
+      expect(message()).toHaveValue("Thanks ");
+      await user.click(screen.getByRole("button", { name: "{gift}" }));
+      expect(message()).toHaveValue("Thanks {gift}");
+    });
+
     it("shows its test loading", async () => {
       setup(alert({ tts: tts("Hello") }), {
         testing: { id: "alert-1:tts", loading: true },

@@ -51,6 +51,8 @@ type Props = {
   // Takes the sound or message off, the sound stays in the library
   onClear: () => void;
   onClose: () => void;
+  // A message's cap: Overlay Studio's schema refuses a longer one
+  maxLength?: number;
 };
 
 export function SoundPicker({
@@ -67,6 +69,7 @@ export function SoundPicker({
   onSelectTts,
   onClear,
   onClose,
+  maxLength,
 }: Props) {
   const t = useT();
   const tabs = useOptions(TABS);
@@ -181,6 +184,7 @@ export function SoundPicker({
               onChange={setTts}
               testing={testing}
               onTest={onTest}
+              maxLength={maxLength}
             />
           )}
         </div>

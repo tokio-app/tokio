@@ -31,6 +31,8 @@ type Props = {
   onChange: (tts: AlertTts) => void;
   testing: TestState;
   onTest: (req: AlertTestRequest) => void;
+  // The message's cap, if its owner saves one
+  maxLength?: number;
 };
 
 export function TtsTab({
@@ -40,6 +42,7 @@ export function TtsTab({
   onChange,
   testing,
   onTest,
+  maxLength,
 }: Props) {
   const t = useT();
   const messageRef = useRef<HTMLInputElement>(null);
@@ -71,6 +74,7 @@ export function TtsTab({
             ref={messageRef}
             placeholder={t("components.soundPicker.messagePlaceholder")}
             value={value.message}
+            maxLength={maxLength}
             onChange={(e) => onChange({ ...value, message: e.target.value })}
           />
           <PlayButton
@@ -91,6 +95,7 @@ export function TtsTab({
           variables={variables}
           inputRef={messageRef}
           value={value.message}
+          maxLength={maxLength}
           onChange={(message) => onChange({ ...value, message })}
           empty={t("common.noVariables")}
         />
