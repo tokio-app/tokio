@@ -36,6 +36,13 @@ export function RemoteSection({
   const [picked, setPicked] = useState("");
   // Hidden until asked, as OBS hides stream keys: streamers show their screen
   const [shown, setShown] = useState(false);
+  // Hidden again when the remote turns off, so turning it back on on
+  // stream doesn't show the key
+  const [enabled, setEnabled] = useState(remote.enabled);
+  if (enabled !== remote.enabled) {
+    setEnabled(remote.enabled);
+    setShown(false);
+  }
   // A new key cuts off every phone, Stream Deck and assistant, so it asks
   const [asking, setAsking] = useState(false);
 
