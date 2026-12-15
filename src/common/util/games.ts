@@ -230,6 +230,9 @@ export const ROBLOX_STEPS = [
 ] as const satisfies readonly GameStep["type"][];
 export type RobloxStepKind = (typeof ROBLOX_STEPS)[number];
 
+// The most steps the kit takes in one run
+export const ROBLOX_MAX_STEPS = 20;
+
 // The Roblox steps Minecraft has nothing like
 export const ROBLOX_ONLY_STEPS: readonly GameStep["type"][] =
   ROBLOX_STEPS.filter((kind) => kind !== "spawn" && kind !== "give");

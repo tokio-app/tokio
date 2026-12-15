@@ -1302,6 +1302,7 @@
   "games.actions.step": "Paso",
   "games.actions.removeStep": "Quitar paso",
   "games.actions.addStep": "Agregar paso",
+  "games.actions.maxSteps": "Roblox acepta hasta {max} pasos",
   "games.step.mob": "Criatura",
   "games.step.named": "con el nombre",
   "games.step.item": "Objeto",

@@ -24,6 +24,7 @@ import {
   createStep,
   isRobloxGame,
   NETHERITE_ARMOR,
+  ROBLOX_MAX_STEPS,
   rowVariables,
   samplePlatform,
   StepKind,
@@ -324,6 +325,7 @@ function ActionItem({
       : STEP_KINDS[action.edition],
   );
   const { trigger, steps } = action;
+  const full = roblox && steps.length >= ROBLOX_MAX_STEPS;
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<TestResult | null>(null);
   // The Test waiting for its reply
@@ -507,6 +509,12 @@ function ActionItem({
 
       <div className={styles.action_footer}>
         <Btn
+          disabled={full}
+          title={
+            full
+              ? t("games.actions.maxSteps", { max: String(ROBLOX_MAX_STEPS) })
+              : undefined
+          }
           onClick={() =>
             setSteps([
               ...steps,

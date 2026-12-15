@@ -1302,6 +1302,7 @@
   "games.actions.step": "Step",
   "games.actions.removeStep": "Remove step",
   "games.actions.addStep": "Add step",
+  "games.actions.maxSteps": "Roblox takes up to {max} steps",
   "games.step.mob": "Mob",
   "games.step.named": "named",
   "games.step.item": "Item",
