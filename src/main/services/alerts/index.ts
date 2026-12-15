@@ -23,8 +23,10 @@ import {
   AUDIO_EXTENSIONS,
   formatAlertMessage,
   formatError,
+  isWebPageURL,
   MEDIA_EXTENSIONS,
   mediaKind,
+  messageValues,
   TaskQueue,
   triggersOf,
 } from "@/common/util";
@@ -99,9 +101,6 @@ export function mediaShow({
   };
 }
 
-// The longest link downloadMedia takes
-const MAX_LINK_LENGTH = 2048;
-
 // Why a link's file wasn't added, for the user's message
 export type MediaRefusal = "link" | "download" | "format" | "size";
 
@@ -114,10 +113,23 @@ class MediaRefused extends Error {
   }
 }
 
+// ISO media brands that aren't video: AVIF and HEIF images, M4A and M4B audio
+const NOT_VIDEO_BRANDS = new Set([
+  "avif",
+  "avis",
+  "heic",
+  "heix",
+  "hevc",
+  "mif1",
+  "msf1",
+  "M4A ",
+  "M4B ",
+]);
+
 /**
  * The library's extension for an image or video, read from its first bytes:
  * a link's extension or content type can say anything. Anything else (HTML,
- * SVG, scripts) is undefined.
+ * SVG, scripts, AVIF or HEIC photos, M4A audio) is undefined.
  */
 function sniffMedia(data: Uint8Array) {
   // latin1 keeps each byte as one character
@@ -126,7 +138,10 @@ function sniffMedia(data: Uint8Array) {
   if (head.startsWith("\xff\xd8\xff")) return "jpg";
   if (head.startsWith("GIF87a") || head.startsWith("GIF89a")) return "gif";
   if (head.startsWith("RIFF") && head.slice(8, 12) === "WEBP") return "webp";
-  if (head.slice(4, 8) === "ftyp") return "mp4";
+  if (head.slice(4, 8) === "ftyp") {
+    // Saved as .mp4, they'd show nothing
+    return NOT_VIDEO_BRANDS.has(head.slice(8, 12)) ? undefined : "mp4";
+  }
   // EBML, which Matroska shares: Chromium plays what it can of either
   if (head.startsWith("\x1a\x45\xdf\xa3")) return "webm";
   return undefined;
@@ -144,25 +159,13 @@ function linkName(link: URL) {
   return name.replace(/\.[^.]*$/, "").trim() || link.hostname;
 }
 
-// An http or https link without a user or password
+// A link a web page could load: http or https, no user or password
 function mediaLink(url: string) {
-  let link: URL | undefined;
-  try {
-    link = new URL(url.trim());
-  } catch {
-    // Refused below
-  }
-  if (
-    !link ||
-    !["http:", "https:"].includes(link.protocol) ||
-    link.username ||
-    link.password ||
-    url.length > MAX_LINK_LENGTH
-  ) {
+  if (!isWebPageURL(url.trim())) {
     // Not the link itself: one can carry a key
     throw new MediaRefused("link", "Not an http or https link.");
   }
-  return link;
+  return new URL(url.trim());
 }
 
 // Bytes of sounds kept in memory. Bigger sounds are refused, and ones saved
@@ -317,22 +320,11 @@ export class AlertsService extends Service {
       const local = await this.readSound(file, false);
       if (local.success) return local;
 
-      const response = await this._fetch(url);
-      if (!response.ok) {
-        throw new Error(`MyInstants responded with status: ${response.status}`);
-      }
-      // Before the body is read, when MyInstants says how big it is
-      this._checkSize(Number(response.headers.get("content-length")));
-      // Leaving the loop on a sound too big cancels the rest of the download.
-      const chunks: Uint8Array[] = [];
-      let size = 0;
-      for await (const chunk of response.body ?? []) {
-        size += chunk.byteLength;
-        this._checkSize(size);
-        chunks.push(chunk);
-      }
-      if (size === 0) throw new Error("MyInstants sent an empty sound.");
-      const data = new Uint8Array(Buffer.concat(chunks));
+      const data = new Uint8Array(
+        await this._download(url, this.REQUEST_TIMEOUT_MS, (bytes) =>
+          this._checkSize(bytes),
+        ),
+      );
       this._remember(file, data);
       return { success: true, data };
     } catch (error) {
@@ -691,6 +683,14 @@ export class AlertsService extends Service {
   ): string | null {
     const text = formatAlertMessage(tts.message, payload);
     if (!this._speaker) return text;
+    // A comment or translation over Max message length isn't read, as in chat
+    const read = messageValues(payload);
+    const long = ["comment", "translation"].some(
+      (name) =>
+        tts.message.includes(`{${name}}`) &&
+        (read.get(name)?.length ?? 0) > settings.protection.comment_length,
+    );
+    if (long) return null;
     // Like chat TTS, banned words are checked in the event's values only.
     const variables = (tts.message.match(/\{\w+\}/g) ?? []).join("\n");
     const values = formatAlertMessage(variables, payload);
@@ -787,33 +787,50 @@ export class AlertsService extends Service {
     return fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
   }
 
-  // Counts the bytes as they come, so a server that lies about the size
-  // can't fill the memory
+  // The link's whole body. `check` throws on a size too big, first the one
+  // the server says, then the bytes as they come, so a server that lies
+  // about it can't fill the memory.
+  private async _download(
+    url: string,
+    timeoutMs: number,
+    check: (bytes: number) => void,
+  ) {
+    const response = await this._fetch(url, timeoutMs);
+    try {
+      if (!response.ok) {
+        throw new Error(`The link responded with status: ${response.status}`);
+      }
+      check(Number(response.headers.get("content-length")));
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      for await (const chunk of response.body ?? []) {
+        size += chunk.byteLength;
+        check(size);
+        chunks.push(chunk);
+      }
+      if (size === 0) throw new Error("The link sent an empty file.");
+      return Buffer.concat(chunks);
+    } catch (error) {
+      // An open body holds its connection until the timeout
+      response.body?.cancel().catch(() => {});
+      throw error;
+    }
+  }
+
   private async _fetchMedia(url: string) {
     const link = mediaLink(url);
-    const tooBig = (bytes: number) => {
-      if (bytes > MEDIA_MAX_BYTES) {
-        throw new MediaRefused(
-          "size",
-          `The file is over ${MEDIA_MAX_BYTES} bytes.`,
-        );
-      }
-    };
-    const response = await this._fetch(link.href, this.MEDIA_TIMEOUT_MS);
-    if (!response.ok) {
-      throw new Error(`The link responded with status: ${response.status}`);
-    }
-    tooBig(Number(response.headers.get("content-length")));
-    // Leaving the loop on a file too big cancels the rest of the download.
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    for await (const chunk of response.body ?? []) {
-      size += chunk.byteLength;
-      tooBig(size);
-      chunks.push(chunk);
-    }
-    if (size === 0) throw new Error("The link sent an empty file.");
-    const data = Buffer.concat(chunks);
+    const data = await this._download(
+      link.href,
+      this.MEDIA_TIMEOUT_MS,
+      (bytes) => {
+        if (bytes > MEDIA_MAX_BYTES) {
+          throw new MediaRefused(
+            "size",
+            `The file is over ${MEDIA_MAX_BYTES} bytes.`,
+          );
+        }
+      },
+    );
     const ext = sniffMedia(data);
     if (!ext) {
       throw new MediaRefused("format", "The link isn't an image or video.");

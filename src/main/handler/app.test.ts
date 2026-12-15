@@ -305,7 +305,14 @@ describe("AppHandler", () => {
       const [listener] =
         session.defaultSession.webRequest.onHeadersReceived.mock.calls[0];
       const callback = vi.fn();
-      listener({ url, responseHeaders: { "X-Test": ["1"] } }, callback);
+      listener(
+        {
+          url,
+          resourceType: "mainFrame",
+          responseHeaders: { "X-Test": ["1"] },
+        },
+        callback,
+      );
       return callback.mock.calls[0][0];
     };
 
@@ -344,25 +351,28 @@ describe("AppHandler", () => {
       }
     });
 
-    it("leaves frames' pages their own headers", () => {
-      start();
-      const [listener] =
-        session.defaultSession.webRequest.onHeadersReceived.mock.calls[0];
-      const callback = vi.fn();
+    it.each(["subFrame", "script", "other"])(
+      "leaves a %s's response its own headers, as a web page's worker",
+      (resourceType) => {
+        start();
+        const [listener] =
+          session.defaultSession.webRequest.onHeadersReceived.mock.calls[0];
+        const callback = vi.fn();
 
-      listener(
-        {
-          url: "https://example.com/",
-          resourceType: "subFrame",
+        listener(
+          {
+            url: "https://example.com/worker.js",
+            resourceType,
+            responseHeaders: { "X-Frame-Options": ["SAMEORIGIN"] },
+          },
+          callback,
+        );
+
+        expect(callback).toHaveBeenCalledWith({
           responseHeaders: { "X-Frame-Options": ["SAMEORIGIN"] },
-        },
-        callback,
-      );
-
-      expect(callback).toHaveBeenCalledWith({
-        responseHeaders: { "X-Frame-Options": ["SAMEORIGIN"] },
-      });
-    });
+        });
+      },
+    );
 
     it("gives permissions to the app's pages and overlays, not other frames", () => {
       start();

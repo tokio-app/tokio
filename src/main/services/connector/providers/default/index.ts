@@ -509,17 +509,21 @@ export class TikTokLiveConnector extends ConnectorProvider {
     });
 
     // Detailed logs only: every message's type, the first MESSAGES_LOGGED of
-    // each in this connection, so one the library doesn't route shows too
-    const seen = new Map<string, number>();
-    connection.on(WebcastEvent.RAW, ({ method, isHistory }) => {
-      const count = (seen.get(method) ?? 0) + 1;
-      seen.set(method, count);
-      if (count > MESSAGES_LOGGED) return;
-      Logger.debug(
-        `<Connector> Message ${method} #${count}${isHistory ? " (history)" : ""}`,
-        this._logFile,
-      );
-    });
+    // each in this connection, so one the library doesn't route shows too.
+    // Added only when it's on at connect: while anything listens, the
+    // library decodes a part of every message again.
+    if (Logger.isDebug()) {
+      const seen = new Map<string, number>();
+      connection.on(WebcastEvent.RAW, ({ method, isHistory }) => {
+        const count = (seen.get(method) ?? 0) + 1;
+        seen.set(method, count);
+        if (count > MESSAGES_LOGGED) return;
+        Logger.debug(
+          `<Connector> Message ${method} #${count}${isHistory ? " (history)" : ""}`,
+          this._logFile,
+        );
+      });
+    }
 
     // Detailed logs only: each banner's text keys and handle, as every
     // event's line names it. The library tells a Super Fan's join by its

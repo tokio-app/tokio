@@ -719,6 +719,22 @@ describe("alerts MCP tools", () => {
     });
     afterEach(() => rm(dir, { recursive: true, force: true }));
 
+    it("refuses a name for a path, which keeps the file's", async () => {
+      const s = setup();
+      const path = join(dir, "clip.mp3");
+      await writeFile(path, "x");
+      const { call } = await mcpClient(s.h.handler);
+
+      const res = await call("add_to_library", {
+        kind: "sound",
+        path,
+        name: "Hype",
+      });
+
+      expect(res.isError).toBe(true);
+      expect(s.alertsService.importSound).not.toHaveBeenCalled();
+    });
+
     it("adds a sound from a path, then lists it and notifies", async () => {
       const s = setup();
       const path = join(dir, "clip.mp3");
@@ -829,6 +845,10 @@ describe("alerts MCP tools", () => {
       ],
       ["both", { kind: "sound", url: "https://x.y/a.mp3", path: "C:\\a.mp3" }],
       ["neither", { kind: "sound" }],
+      [
+        "a name for media",
+        { kind: "media", url: "https://x.y/a.png", name: "Hype" },
+      ],
     ])("refuses %s", async (_, args) => {
       const s = setup();
       const { call } = await mcpClient(s.h.handler);

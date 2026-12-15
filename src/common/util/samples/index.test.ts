@@ -578,6 +578,29 @@ describe("createFakeLive", () => {
     }
   });
 
+  it("sends TikTok's Super Fan joins from Super Fans, whose chat says so too", () => {
+    const superFans = new Set<string>();
+    for (const event of play("tiktok")) {
+      const viewer = viewerOf(event);
+      if (!viewer) continue;
+      // _v4 is a Super Fan's badge, which no ordinary sample fan wears
+      expect(viewer.fanBadge ?? "").not.toMatch(/_v4\./);
+      if (
+        event.type === TOKIO_EVENTS.SUPER_FAN_JOIN ||
+        event.type === TOKIO_EVENTS.SUPER_FAN
+      ) {
+        expect(viewer.superfan).toBe(true);
+        superFans.add(viewer.handle);
+      } else if (
+        event.type === TOKIO_EVENTS.CHAT &&
+        superFans.has(viewer.handle)
+      ) {
+        expect(viewer.superfan).toBe(true);
+      }
+    }
+    expect(superFans.size).toBeGreaterThan(0);
+  });
+
   it("gives its room's viewers, views only on TikTok, ranked by coins", () => {
     for (const platform of PLATFORMS) {
       const live = createFakeLive(platform);
