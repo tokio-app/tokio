@@ -2706,6 +2706,27 @@ describe("sounds", () => {
       ]);
     });
 
+    it("keeps a sound silent on its own react while its group waits, a message too", async () => {
+      draw(
+        layered(
+          grouped(
+            { when: "event" },
+            sound("s", { when: "event" }),
+            sound("m", { when: "event", src: null, speech: SPEECH }),
+          ),
+        ),
+      );
+      const audio = audioOf("s");
+      loaded(audio, 3);
+
+      stage.react({ element: "s" });
+      stage.react({ element: "m", speech: said("hi") });
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(audio.paused).toBe(true);
+      expect(FakeContext.made[0]?.decoded ?? []).toEqual([]);
+    });
+
     it("says one message at a time, the newest of those that came meanwhile next", async () => {
       draw(view(sound("m", { src: null, speech: SPEECH })));
 
