@@ -32,7 +32,7 @@ Profile sections save through `useEditableSettings`, single fields through `useA
 ## CSP
 
 - The CSP is `config.CSP` (`src/main/config/csp.ts`, which has no imports so `electron.vite.config.ts` can read it).
-- In dev, pages get it as a header from `initSession`, the app's own documents only: overlays (`isOverlayURL`) and every frame's page keep their own headers, so a web page Overlay Studio shows runs as on stream. Built pages load from `file://`, which headers don't reach, so the `tokio:csp` build plugin adds the production policy as a meta tag.
+- In dev, pages get it as a header from `initSession`, the app's own main-frame documents only: overlays (`isOverlayURL`) and every other response, a frame's page or a web page's worker, keep their own headers, so a web page Overlay Studio shows runs as on stream. Built pages load from `file://`, which headers don't reach, so the `tokio:csp` build plugin adds the production policy as a meta tag.
 - That policy loads scripts only from `'self'` and has no `connect-src`: pages can't fetch, and audio reaches `AudioQueue` as bytes over IPC. Media loads from `tokio-media:`, which main serves (see `.claude/rules/alerts.md`). Anything new the renderer loads must fit it.
 - Both builds set `assetsInlineLimit: 0`, because the CSP blocks fonts inlined as `data:` URLs.
 

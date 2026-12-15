@@ -255,9 +255,10 @@ export class AppHandler implements AppHandlerDeps {
       (details, callback) => {
         // Overlays run without a CSP, as in OBS, so they can use inline
         // scripts and load scripts, styles and fonts from the network. The
-        // CSP is for the app's own pages: Tokio has no frames but overlays
-        // and the web pages Overlay Studio shows, which keep their own.
-        if (details.resourceType === "subFrame" || isOverlayURL(details.url)) {
+        // CSP is for the app's own pages, its main frames: Tokio has no
+        // frames but overlays and the web pages Overlay Studio shows, whose
+        // documents and workers keep their own.
+        if (details.resourceType !== "mainFrame" || isOverlayURL(details.url)) {
           callback({ responseHeaders: details.responseHeaders });
           return;
         }
