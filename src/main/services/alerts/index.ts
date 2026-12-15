@@ -524,7 +524,8 @@ export class AlertsService extends Service {
    * Stops the alert messages waiting to be spoken, drops the one being made,
    * the sounds being read and the media waiting for its turn, hides the media
    * on the overlays and forgets the gift streaks, as their ends may be missed.
-   * A pause keeps the streaks, which skip goes on counting.
+   * A pause, or Home's Alerts switch turned off, keeps the streaks, which
+   * skip goes on counting.
    */
   public clear({ streaks = true }: { streaks?: boolean } = {}) {
     this._run++;
@@ -538,8 +539,8 @@ export class AlertsService extends Service {
     this._shown.clear();
   }
 
-  // Counts a live event that a pause holds back, so the gifts of a streak
-  // sent during it don't play once it ends
+  // Counts a live event that a pause or the Alerts switch holds back, so
+  // the gifts of a streak sent meanwhile don't play once alerts are back
   public skip<K extends AppEvents>(type: K, payload: TokioEventMap[K]) {
     streakOf(this._streaks, type, payload);
   }

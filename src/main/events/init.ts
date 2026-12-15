@@ -224,12 +224,11 @@ const registerDispatch = ({
     type: K,
     payload: TokioEventMap[K],
   ) => {
-    if (!store.getActiveFeatures().alerts) return;
     const profile = await store.getProfileData();
     if (!profile) return;
-    // Ignored while paused, and never played later, but counted: a streak's
-    // gifts sent during the pause don't play once it ends
-    if (controls.isPaused()) {
+    // Ignored while paused or Home's Alerts switch is off, and never played
+    // later, but counted: a streak's gifts sent meanwhile don't play after
+    if (controls.isPaused() || !store.getActiveFeatures().alerts) {
       alerts.skip(type, payload);
       return;
     }

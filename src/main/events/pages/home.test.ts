@@ -1289,12 +1289,12 @@ describe("home events", () => {
       expect(h.pushed(APP_EVENTS_RESPONSE.ALERT_CLEAR)).toEqual([]);
     });
 
-    it("stops the alerts when they're turned off", async () => {
+    it("stops the alerts when they're turned off, keeping the streaks", async () => {
       const { h, clearAlerts } = setup();
 
       await h.invoke(home, APP_EVENTS.ACTIVE_FEATURES, { alerts: false });
 
-      expect(clearAlerts).toHaveBeenCalledOnce();
+      expect(clearAlerts).toHaveBeenCalledExactlyOnceWith({ streaks: false });
       expect(h.pushed(APP_EVENTS_RESPONSE.ALERT_CLEAR)).toEqual([undefined]);
     });
 
