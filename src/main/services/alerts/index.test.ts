@@ -23,7 +23,16 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, Mock, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  Mock,
+  type MockInstance,
+  vi,
+} from "vitest";
 import {
   AlertAudio,
   AlertsService,
@@ -1366,6 +1375,176 @@ describe("AlertsService", () => {
 
       expect((await service.deleteMedia("a.png")).success).toBe(true);
       expect(await readdir(media)).toEqual([]);
+    });
+  });
+
+  describe("downloadMedia", () => {
+    let media: string;
+    let logError: MockInstance<typeof Logger.error>;
+
+    beforeEach(async () => {
+      media = join(root, "media");
+      await mkdir(media);
+      service.setMediaFolder(media);
+      logError = vi.spyOn(Logger, "error").mockImplementation(() => {});
+    });
+
+    const tail = [0, 0, 0, 0, 0, 0, 0, 0];
+    const ascii = (text: string) => [...Buffer.from(text, "latin1")];
+    const SAMPLES = [
+      ["png", [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...tail]],
+      ["jpg", [0xff, 0xd8, 0xff, 0xe0, ...tail]],
+      ["gif", [...ascii("GIF87a"), ...tail]],
+      ["gif", [...ascii("GIF89a"), ...tail]],
+      ["webp", [...ascii("RIFF"), 1, 0, 0, 0, ...ascii("WEBPVP8 ")]],
+      ["mp4", [0, 0, 0, 0x18, ...ascii("ftypisom"), ...tail]],
+      ["webm", [0x1a, 0x45, 0xdf, 0xa3, ...ascii("webm"), ...tail]],
+    ] as const;
+    const png = () => bytes(...SAMPLES[0][1]);
+
+    // A response that says it's a page, whatever it holds
+    const respond = (body: BodyInit | null, init: ResponseInit = {}) =>
+      vi.fn(
+        async (_url: string, _init?: RequestInit) =>
+          new Response(body, {
+            headers: { "content-type": "text/html" },
+            ...init,
+          }),
+      );
+
+    it.each(SAMPLES)(
+      "keeps a %s by its bytes, whatever the link says",
+      async (ext, signature) => {
+        vi.stubGlobal("fetch", respond(bytes(...signature)));
+
+        const res = await service.downloadMedia(
+          "https://example.com/files/Party%20Time.txt?x=1",
+        );
+
+        expect(res.data?.name).toBe("Party Time");
+        expect(res.data?.file).toMatch(new RegExp(`^[0-9a-f]{32}\\.${ext}$`));
+        expect(await readdir(media)).toEqual([res.data!.file]);
+      },
+    );
+
+    it("names a file after the host when the link has no file name", async () => {
+      vi.stubGlobal("fetch", respond(png()));
+
+      const res = await service.downloadMedia("http://example.com/");
+
+      expect(res.data?.name).toBe("example.com");
+    });
+
+    it.each([
+      ["an HTML page", "<!doctype html><script>alert(1)</script>"],
+      ["an SVG", '<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>'],
+      ["a script", "alert(document.cookie)"],
+      ["a zip", bytes(0x50, 0x4b, 0x03, 0x04, ...tail)],
+      ["a wav", bytes(...ascii("RIFF"), 1, 0, 0, 0, ...ascii("WAVEfmt "))],
+    ])("refuses %s", async (_, body) => {
+      vi.stubGlobal("fetch", respond(body));
+
+      const res = await service.downloadMedia("https://example.com/a.png");
+
+      expect(res).toMatchObject({ success: false, refused: "format" });
+      expect(logError).toHaveBeenCalledOnce();
+      expect(await readdir(media)).toEqual([]);
+    });
+
+    it.each([
+      "file:///C:/Windows/win.ini",
+      "javascript:alert(1)",
+      "data:image/png;base64,iVBORw0KGgo=",
+      "ftp://example.com/a.png",
+      "https://user:secret@example.com/a.png",
+      "https://user@example.com/a.png",
+      `https://example.com/${"a".repeat(2048)}.png`,
+      "not a link",
+      "",
+    ])("refuses the link %s without fetching it", async (url) => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+
+      const res = await service.downloadMedia(url);
+
+      expect(res).toMatchObject({ success: false, refused: "link" });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("refuses a failed response or an empty body", async () => {
+      for (const fetchMock of [
+        respond(png(), { status: 404 }),
+        respond(null),
+        respond(new Uint8Array(0)),
+      ]) {
+        vi.stubGlobal("fetch", fetchMock);
+        expect(
+          await service.downloadMedia("https://example.com/a.png"),
+        ).toMatchObject({ success: false, refused: "download" });
+      }
+      expect(await readdir(media)).toEqual([]);
+    });
+
+    it("refuses a file that says it's too big before reading it", async () => {
+      const pull = vi.fn();
+      vi.stubGlobal(
+        "fetch",
+        respond(new ReadableStream({ pull }, { highWaterMark: 0 }), {
+          headers: { "content-length": `${MEDIA_MAX_BYTES + 1}` },
+        }),
+      );
+
+      expect(
+        await service.downloadMedia("https://example.com/a.mp4"),
+      ).toMatchObject({ success: false, refused: "size" });
+      expect(pull).not.toHaveBeenCalled();
+    });
+
+    it("stops downloading once the file is over the limit", async () => {
+      const half = MEDIA_MAX_BYTES / 2;
+      let pulled = 0;
+      const cancel = vi.fn();
+      // A stream, so the response doesn't say its size
+      const body = new ReadableStream({
+        pull(controller) {
+          controller.enqueue(new Uint8Array(half + 1));
+          if (++pulled === 4) controller.close();
+        },
+        cancel,
+      });
+      vi.stubGlobal("fetch", respond(body));
+
+      expect(
+        await service.downloadMedia("https://example.com/a.mp4"),
+      ).toMatchObject({ success: false, refused: "size" });
+      expect(cancel).toHaveBeenCalledOnce();
+      expect(pulled).toBeLessThan(4);
+      expect(await readdir(media)).toEqual([]);
+    });
+
+    it("gives up on a link that doesn't answer", async () => {
+      const controller = new AbortController();
+      const timeout = vi
+        .spyOn(AbortSignal, "timeout")
+        .mockReturnValue(controller.signal);
+      vi.stubGlobal(
+        "fetch",
+        (_url: string, init: RequestInit) =>
+          new Promise((_, reject) => {
+            init.signal?.addEventListener("abort", () =>
+              reject(init.signal?.reason),
+            );
+          }),
+      );
+
+      const pending = service.downloadMedia("https://example.com/a.png");
+      controller.abort(new DOMException("timeout", "TimeoutError"));
+
+      expect(await pending).toMatchObject({
+        success: false,
+        refused: "download",
+      });
+      expect(timeout).toHaveBeenCalledWith(120_000);
     });
   });
 

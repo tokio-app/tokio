@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { importFile } from "./library";
+import { importFile, saveLibraryFile } from "./library";
 
 describe("importFile", () => {
   let dir: string;
@@ -60,5 +60,31 @@ describe("importFile", () => {
       importFile(join(dir, "big.png"), library, ["png"], 100),
     ).rejects.toThrow("over 100 bytes");
     expect(await readdir(library)).toEqual([]);
+  });
+});
+
+describe("saveLibraryFile", () => {
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), "tokio-test-"));
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("names the file by its content and writes it once", async () => {
+    const data = new TextEncoder().encode("gif");
+
+    const file = await saveLibraryFile(dir, data, "gif");
+    await writeFile(join(dir, file), "kept");
+    const again = await saveLibraryFile(dir, data, "gif");
+
+    expect(file).toMatch(/^[0-9a-f]{32}\.gif$/);
+    expect(again).toBe(file);
+    // The second save left the file alone
+    expect(await readFile(join(dir, file), "utf8")).toBe("kept");
+    expect(await readdir(dir)).toEqual([file]);
   });
 });

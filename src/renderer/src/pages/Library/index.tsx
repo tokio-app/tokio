@@ -13,8 +13,9 @@ import { formatStat } from "@/helper";
 import { useIpcListener, useIpcRequest } from "@/hooks";
 import { useLanguage, useT } from "@/ui/i18n";
 import { useId, useState } from "react";
-import { FiPlus } from "react-icons/fi";
+import { FiLink, FiPlus } from "react-icons/fi";
 import styles from "./library.module.css";
+import { AddMediaUrlModal } from "./sections/AddMediaUrlModal";
 import { MediaTab } from "./sections/MediaTab";
 import { SoundsTab } from "./sections/SoundsTab";
 
@@ -39,6 +40,7 @@ export function Library() {
   const [media, setMedia] = useState<MediaFile[]>();
   const [soundsFailed, setSoundsFailed] = useState(false);
   const [mediaFailed, setMediaFailed] = useState(false);
+  const [addingUrl, setAddingUrl] = useState(false);
 
   useIpcRequest(APP_EVENTS.GET_SOUNDS);
   useIpcRequest(APP_EVENTS.GET_MEDIA);
@@ -75,6 +77,7 @@ export function Library() {
 
   return (
     <Page>
+      {addingUrl && <AddMediaUrlModal onClose={() => setAddingUrl(false)} />}
       <div className={styles.library}>
         <Section
           icon={<BackButton to="/alerts" title={t("alerts.library.back")} />}
@@ -91,6 +94,14 @@ export function Library() {
                 value={search}
                 onChange={setSearch}
               />
+              {!onSounds && (
+                <Btn
+                  title={t("alerts.library.addMediaUrl")}
+                  onClick={() => setAddingUrl(true)}
+                >
+                  <FiLink size={20} />
+                </Btn>
+              )}
               <Btn
                 title={
                   onSounds

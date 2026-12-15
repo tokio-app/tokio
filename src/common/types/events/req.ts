@@ -195,6 +195,7 @@ export enum APP_EVENTS {
   GET_MEDIA = "app:media:get",
   UPLOAD_MEDIA = "app:media:upload",
   REMOVE_MEDIA = "app:media:remove",
+  ADD_MEDIA_URL = "app:media:add:url",
 
   // ABOUT
   GET_ABOUT = "app:about:get",
@@ -613,6 +614,10 @@ export interface AppEventsMap {
   [APP_EVENTS.UPLOAD_MEDIA]: void;
   [APP_EVENTS.REMOVE_MEDIA]: {
     file: string;
+  };
+  // Downloads an image or video into the library
+  [APP_EVENTS.ADD_MEDIA_URL]: {
+    url: string;
   };
 
   // ABOUT

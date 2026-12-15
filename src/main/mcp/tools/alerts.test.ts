@@ -109,6 +109,16 @@ function setup(items: Alert[] = [alert()]) {
       success: true,
       data: { name, file: "dl.mp3" },
     })),
+    downloadMedia: vi.fn(
+      async (
+        _url: string,
+      ): Promise<{
+        success: boolean;
+        data?: { name: string; file: string };
+        error?: string;
+        refused?: "format";
+      }> => ({ success: true, data: { name: "cat", file: "f00d.gif" } }),
+    ),
     search: vi.fn(async () => ({
       success: true,
       data: {
@@ -772,12 +782,50 @@ describe("alerts MCP tools", () => {
       expect(s.h.pushed(APP_EVENTS_RESPONSE.SET_ALERT_SOUND)).toEqual([]);
     });
 
+    it("downloads media from a url through ADD_MEDIA_URL", async () => {
+      const s = setup();
+      const invoke = vi.spyOn(s.h.handler, "invoke");
+      const { call } = await mcpClient(s.h.handler);
+      const url = "https://example.com/cat.gif";
+
+      const res = await call("add_to_library", { kind: "media", url });
+
+      expect(res.value).toEqual({ id: "f00d.gif", name: "cat" });
+      expect(invoke).toHaveBeenCalledWith(APP_EVENTS.ADD_MEDIA_URL, { url });
+      expect(s.alertsService.downloadMedia).toHaveBeenCalledWith(url);
+      expect(s.h.pushed(APP_EVENTS_RESPONSE.GET_MEDIA)).toEqual([
+        {
+          success: true,
+          data: expect.arrayContaining([{ name: "cat", file: "f00d.gif" }]),
+        },
+      ]);
+      expect(s.h.notices.at(-1)?.code).toBe(FEEDBACK_CODES.MEDIA_ADDED);
+    });
+
+    it("says why a url's media wasn't added", async () => {
+      const s = setup();
+      s.alertsService.downloadMedia.mockResolvedValue({
+        success: false,
+        error: "The link isn't an image or video.",
+        refused: "format",
+      });
+      const { call } = await mcpClient(s.h.handler);
+
+      const res = await call("add_to_library", {
+        kind: "media",
+        url: "https://example.com/page.html",
+      });
+
+      expect(res.isError).toBe(true);
+      expect(res.text).toContain(t("main.alerts.mediaUrlNotMedia"));
+    });
+
     it.each([
       ["a network path", { kind: "sound", path: "\\\\server\\share\\a.mp3" }],
       ["a relative path", { kind: "sound", path: "a.mp3" }],
       [
-        "a url for media",
-        { kind: "media", url: "https://x.y/a.png", name: "a" },
+        "a url for a Minecraft picture",
+        { kind: "minecraft_picture", url: "https://x.y/a.png" },
       ],
       ["both", { kind: "sound", url: "https://x.y/a.mp3", path: "C:\\a.mp3" }],
       ["neither", { kind: "sound" }],
@@ -788,6 +836,7 @@ describe("alerts MCP tools", () => {
       expect((await call("add_to_library", args)).isError).toBe(true);
       expect(s.alertsService.importSound).not.toHaveBeenCalled();
       expect(s.alertsService.downloadSound).not.toHaveBeenCalled();
+      expect(s.alertsService.downloadMedia).not.toHaveBeenCalled();
     });
   });
 
