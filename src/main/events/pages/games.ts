@@ -154,7 +154,13 @@ events.push(
       data: gamesData(services),
     });
     if (!res.ok) {
-      if (res.saveFailed) throw saveFailure();
+      if (res.saveFailed) {
+        // The form shows a code's error; a store that can't be saved needs
+        // the notice too
+        const failure = saveFailure();
+        services.notifier.error("games", failure.code, failure.message);
+        throw failure;
+      }
       throw new AppFailure(FEEDBACK_CODES.ROBLOX_PAIR_FAILED, t(res.key), {
         level: "warning",
       });
@@ -171,6 +177,7 @@ events.push(
     );
   },
   {
+    notify: false,
     failure: {
       code: FEEDBACK_CODES.ROBLOX_PAIR_FAILED,
       message: "main.failure.pairRoblox",
