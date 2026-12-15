@@ -24,7 +24,7 @@ describe("framingAllowed", () => {
     expect(allowed({ "X-Frame-Options": "ALLOWALL" })).toBe(true);
   });
 
-  it("refuses frame-ancestors unless it takes any http or https page", () => {
+  it("refuses frame-ancestors unless it takes any http page", () => {
     const csp = (policy: string) =>
       allowed({ "Content-Security-Policy": policy });
     expect(csp("frame-ancestors 'none'")).toBe(false);
@@ -34,7 +34,9 @@ describe("framingAllowed", () => {
     );
     expect(csp("frame-ancestors")).toBe(false);
     expect(csp("frame-ancestors *")).toBe(true);
-    expect(csp("Frame-Ancestors 'self' HTTPS:")).toBe(true);
+    // Overlay pages are plain http
+    expect(csp("Frame-Ancestors 'self' HTTPS:")).toBe(false);
+    expect(csp("Frame-Ancestors 'self' HTTP:")).toBe(true);
     expect(csp("frame-ancestors 'self' http: https:")).toBe(true);
   });
 
@@ -70,6 +72,22 @@ describe("checkWebPage", () => {
     );
 
     expect(await checkWebPage("https://example.com/")).toBe(false);
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it("can't tell from an error status", async () => {
+    const cancel = vi.fn(async () => {});
+    const response = new Response("blocked", {
+      status: 403,
+      headers: { "X-Frame-Options": "DENY" },
+    });
+    vi.spyOn(response.body!, "cancel").mockImplementation(cancel);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => response),
+    );
+
+    expect(await checkWebPage("https://example.com/")).toBeNull();
     expect(cancel).toHaveBeenCalledOnce();
   });
 
