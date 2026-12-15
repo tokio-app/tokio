@@ -1,8 +1,8 @@
 import { type GiveawayWinner, PLATFORMS } from "@/common/types";
 import Logger from "@/logger";
-import { join } from "node:path";
 import { z } from "zod";
 import type { JSONManagerService } from "../json";
+import { ProfileFile } from "../shared/profileFile";
 
 // The newest a profile keeps
 const MAX_WINNERS = 500;
@@ -25,23 +25,16 @@ type Json = Pick<JSONManagerService, "loadOr" | "saveFile">;
 /**
  * The active profile's past giveaway winners, newest first, in their own
  * file, winners/<profile file>. They change only on draws, so each change is
- * saved at once.
+ * saved at once, and a failed save again before a profile switch.
  */
 export class WinnersList {
-  private _json: Json | null = null;
-  private _folder = "";
-  // The file they came from, null until one loads: nothing is saved then
-  private _file: string | null = null;
-  // The file the latest load reads, so an earlier one that ends later is dropped
-  private _loading = "";
+  private _store = new ProfileFile(WinnersFileSchema, { winners: [] });
   private _winners: GiveawayWinner[] = [];
-  private _saving: Promise<boolean> = Promise.resolve(true);
 
   constructor(private readonly _log: () => string) {}
 
-  public initialize({ json, folder }: { json: Json; folder: string }) {
-    this._json = json;
-    this._folder = folder;
+  public initialize(deps: { json: Json; folder: string }) {
+    this._store.initialize(deps);
   }
 
   /**
@@ -49,22 +42,14 @@ export class WinnersList {
    * is left as it is, and nothing is saved until another load: false then.
    */
   public async load(profileFile: string): Promise<boolean> {
-    const path = join(this._folder, profileFile);
-    this._loading = path;
-    this._file = null;
     this._winners = [];
-    // A save still writing, maybe to this file
-    await this._saving;
-    const data = this._json
-      ? await this._json.loadOr(path, WinnersFileSchema, { winners: [] })
-      : null;
-    if (this._loading !== path) return true;
+    const data = await this._store.load(profileFile);
+    if (data === undefined) return true;
     if (data) {
       this._winners = data.winners.slice(0, MAX_WINNERS);
-      this._file = path;
     } else {
       Logger.warn(
-        `<Polls> Not saving giveaway winners, ${path} didn't load`,
+        `<Polls> Not saving giveaway winners, ${this._store.path} didn't load`,
         this._log(),
       );
     }
@@ -97,14 +82,17 @@ export class WinnersList {
     return this._save();
   }
 
-  // Into the file they came from, taken before any await
+  /**
+   * Saves them again after a failed save. With nothing to save, how the
+   * last save went: true when no file loaded, so a profile whose winners
+   * didn't load never blocks a switch.
+   */
+  public save(): Promise<boolean> {
+    return this._store.save(() => ({ winners: this._winners }));
+  }
+
+  // Into the file they came from: false with none loaded
   private _save(): Promise<boolean> {
-    const json = this._json;
-    const file = this._file;
-    if (!json || file === null) return Promise.resolve(false);
-    this._saving = json.saveFile(file, WinnersFileSchema, {
-      winners: this._winners,
-    });
-    return this._saving;
+    return this._store.write({ winners: this._winners });
   }
 }

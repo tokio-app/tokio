@@ -129,6 +129,14 @@ export class PollsService extends Service {
     return this._winners.list();
   }
 
+  /**
+   * Saves them again after a failed save, before a profile switch: how the
+   * last save went when there's nothing to save.
+   */
+  public saveWinners(): Promise<boolean> {
+    return this._winners.save();
+  }
+
   /** Forgets them: false when that couldn't be saved. */
   public async clearWinners(): Promise<boolean> {
     const saving = this._winners.clear();

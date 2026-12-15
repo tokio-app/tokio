@@ -7,10 +7,10 @@ import {
 } from "@/common/types";
 import { platformOf, topOfEach } from "@/common/util";
 import Logger from "@/logger";
-import { join } from "node:path";
 import { z } from "zod";
 import type { JSONManagerService } from "../json";
 import { Service } from "../shared";
+import { ProfileFile } from "../shared/profileFile";
 
 // The live events whose viewer can carry a fan level, or a subscriber's or
 // member's badge. Room Users' ranks carry no badges.
@@ -85,21 +85,14 @@ type Json = Pick<JSONManagerService, "loadOr" | "saveFile">;
  * fans/<profile file>, which exports and GET_PROFILE leave out.
  */
 export class FansService extends Service {
-  private _json: Json | null = null;
-  private _folder = "";
-  // The file the fans came from, null until one loads: nothing is recorded then
-  private _file: string | null = null;
-  // The file the latest load reads, so an earlier one that ends later is dropped
-  private _loading = "";
+  // Nothing is recorded until it loads
+  private _store = new ProfileFile(FansFileSchema, { fans: [] });
   // By user id, least recently seen first
   private _fans = new Map<string, Fan>();
-  private _unsaved = false;
-  private _saving: Promise<boolean> = Promise.resolve(true);
   private _listeners: (() => void)[] = [];
 
-  public initialize({ json, folder }: { json: Json; folder: string }) {
-    this._json = json;
-    this._folder = folder;
+  public initialize(deps: { json: Json; folder: string }) {
+    this._store.initialize(deps);
   }
 
   /**
@@ -107,24 +100,20 @@ export class FansService extends Service {
    * is left as it is, and nothing is recorded until another load: false then.
    */
   public async load(profileFile: string): Promise<boolean> {
-    const path = join(this._folder, profileFile);
-    this._loading = path;
-    this._file = null;
+    // Before the first await, so record() drops events while it loads
     this._fans.clear();
-    this._unsaved = false;
-    const fans = await this._read(path);
-    if (this._loading !== path) return true;
-    if (fans) {
-      for (const fan of capped(fans)) this._fans.set(fan.userId, fan);
-      this._file = path;
+    const data = await this._store.load(profileFile);
+    if (data === undefined) return true;
+    if (data) {
+      for (const fan of capped(data.fans)) this._fans.set(fan.userId, fan);
     } else {
       Logger.warn(
-        `<Fans> Not recording fans, ${path} didn't load`,
+        `<Fans> Not recording fans, ${this._store.path} didn't load`,
         this._logFile,
       );
     }
     this._emit();
-    return fans !== null;
+    return data !== null;
   }
 
   /**
@@ -132,7 +121,7 @@ export class FansService extends Service {
    * platforms, as the event `type` shows them now. `months` is a sub's.
    */
   public record(user: UserData, type?: FanEvent, months?: number) {
-    if (this._file === null || !user.userId) return;
+    if (!this._store.loaded || !user.userId) return;
     const fan = this._fan(user, user.userId, type, months);
     if (!fan) return;
     // Only a new fan can take its platform past MAX_FANS
@@ -141,7 +130,7 @@ export class FansService extends Service {
     this._fans.delete(fan.userId);
     this._fans.set(fan.userId, fan);
     if (isNew && this._fans.size > MAX_FANS) this._trim(platformOf(fan));
-    this._unsaved = true;
+    this._store.changed();
     this._emit();
   }
 
@@ -172,17 +161,7 @@ export class FansService extends Service {
    * writing.
    */
   public save(): Promise<boolean> {
-    const json = this._json;
-    const file = this._file;
-    if (!json || file === null || !this._unsaved) return this._saving;
-    const data = { fans: [...this._fans.values()] };
-    this._unsaved = false;
-    this._saving = json.saveFile(file, FansFileSchema, data).then((saved) => {
-      // Tried again on the next save, unless another profile loaded since
-      if (!saved && this._file === file) this._unsaved = true;
-      return saved;
-    });
-    return this._saving;
+    return this._store.save(() => ({ fans: [...this._fans.values()] }));
   }
 
   /** The listener runs when the fans change, and after each load. */
@@ -238,13 +217,6 @@ export class FansService extends Service {
       oldest ??= fan.userId;
     }
     if (count > MAX_FANS && oldest !== undefined) this._fans.delete(oldest);
-  }
-
-  // The file's fans, [] without one, null when it's there but doesn't load
-  private async _read(path: string): Promise<Fan[] | null> {
-    if (!this._json) return null;
-    const data = await this._json.loadOr(path, FansFileSchema, { fans: [] });
-    return data && data.fans;
   }
 
   private _emit() {

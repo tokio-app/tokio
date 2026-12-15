@@ -752,6 +752,7 @@ describe("settings events", () => {
       unsaved = false,
       timerSaved = true,
       fansSaved = true,
+      winnersSaved = true,
       historySaved = true,
       fansLoaded = true,
       historyLoaded = true,
@@ -790,6 +791,7 @@ describe("settings events", () => {
       const pollsService = {
         load: vi.fn(),
         loadWinners: vi.fn(async (_file: string) => winnersLoaded),
+        saveWinners: vi.fn(async () => winnersSaved),
       };
       const fansService = {
         save: vi.fn(async () => fansSaved),
@@ -970,7 +972,10 @@ describe("settings events", () => {
       expect(timerService.save).toHaveBeenCalledBefore(
         storeManagerService.updateActiveProfile,
       );
-      expect(fansService.save).toHaveBeenCalledBefore(historyService.save);
+      expect(fansService.save).toHaveBeenCalledBefore(pollsService.saveWinners);
+      expect(pollsService.saveWinners).toHaveBeenCalledBefore(
+        historyService.save,
+      );
       expect(historyService.save).toHaveBeenCalledBefore(
         storeManagerService.updateActiveProfile,
       );
@@ -1178,6 +1183,24 @@ describe("settings events", () => {
 
       expect(storeManagerService.updateActiveProfile).not.toHaveBeenCalled();
       expect(fansService.load).not.toHaveBeenCalled();
+      expect(h.replies(APP_EVENTS_RESPONSE.GET_PROFILE)).toEqual([]);
+      expect(h.notices).toEqual([
+        expect.objectContaining({
+          level: "error",
+          code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
+        }),
+      ]);
+    });
+
+    it("refuses to switch when the giveaway winners can't be saved, so they aren't lost", async () => {
+      const { h, storeManagerService, pollsService } = setup({
+        winnersSaved: false,
+      });
+
+      await h.invoke(settings, APP_EVENTS.SET_PROFILE, { file: "stream.json" });
+
+      expect(storeManagerService.updateActiveProfile).not.toHaveBeenCalled();
+      expect(pollsService.loadWinners).not.toHaveBeenCalled();
       expect(h.replies(APP_EVENTS_RESPONSE.GET_PROFILE)).toEqual([]);
       expect(h.notices).toEqual([
         expect.objectContaining({
