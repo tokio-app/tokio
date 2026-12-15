@@ -71,6 +71,7 @@ import {
   Page,
   Section,
   SelectOption,
+  ServerOffNotice,
   SoundPicker,
   Spinner,
   Tabs,
@@ -81,7 +82,6 @@ import {
   useAutosave,
   useIpcListener,
   useIpcRequest,
-  useServerEnabled,
 } from "@/hooks";
 import { accepts, ttsDefaultsOf } from "@/pages/Alerts/helper";
 import { useTriggerChoices } from "@/pages/Alerts/useTriggerChoices";
@@ -91,8 +91,8 @@ import { newOverlayName, sizeText } from "@/pages/Studio/helper";
 import { ViewLinkIcon } from "@/pages/Studio/ViewLinkIcon";
 import toolsStyles from "@/pages/Tools/tools.module.css";
 import { PlatformsContext } from "@/context/platforms";
-import { rich, useLanguage, useT } from "@/ui/i18n";
-import { Link, useParams } from "@tanstack/react-router";
+import { useLanguage, useT } from "@/ui/i18n";
+import { useParams } from "@tanstack/react-router";
 import {
   SetStateAction,
   useEffect,
@@ -328,7 +328,6 @@ function Editor({ saved }: { saved: StudioOverlay }) {
 
   useIpcRequest(APP_EVENTS.GET_OVERLAYS);
   useIpcRequest(APP_EVENTS.GET_PROFILE);
-  const serverEnabled = useServerEnabled();
   const timer = useTimerPush();
 
   useIpcListener(APP_EVENTS_RESPONSE.GET_OVERLAYS, (res) => {
@@ -1180,13 +1179,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
           />
 
           <div className={styles.canvas_column}>
-            {!serverEnabled && (
-              <p className={toolsStyles.notice}>
-                {rich(t("studio.serverOff"), {
-                  link: (text) => <Link to="/settings">{text}</Link>,
-                })}
-              </p>
-            )}
+            <ServerOffNotice message="studio.serverOff" />
             <StudioStage
               view={view}
               stageRef={stage}

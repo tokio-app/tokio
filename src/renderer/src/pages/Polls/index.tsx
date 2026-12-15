@@ -7,6 +7,7 @@ import {
   Field,
   Page,
   Section,
+  ServerOffNotice,
   Spinner,
   tabPanel,
   Tabs,
@@ -19,12 +20,10 @@ import {
   useIpcListener,
   useIpcRequest,
   useProfilePlatforms,
-  useServerEnabled,
 } from "@/hooks";
 import homeStyles from "@/pages/Home/home.module.css";
 import toolsStyles from "@/pages/Tools/tools.module.css";
-import { rich, useT } from "@/ui/i18n";
-import { Link } from "@tanstack/react-router";
+import { useT } from "@/ui/i18n";
 import { produce } from "immer";
 import { useId, useState } from "react";
 import {
@@ -44,7 +43,6 @@ type PollsTab = "poll" | "giveaway" | "wheel" | "look";
 
 export function Polls() {
   const t = useT();
-  const serverEnabled = useServerEnabled();
   const polls = usePollsPush();
   // The votes' hints and the preview's help line name what they send
   const platforms = useProfilePlatforms();
@@ -52,13 +50,7 @@ export function Polls() {
   return (
     <PlatformsContext value={platforms}>
       <Page width="wide" layout="aside">
-        {!serverEnabled && (
-          <p className={toolsStyles.notice}>
-            {rich(t("polls.page.serverOff"), {
-              link: (text) => <Link to="/settings">{text}</Link>,
-            })}
-          </p>
-        )}
+        <ServerOffNotice message="polls.page.serverOff" />
 
         {/* Its own box, so the tabs' line ends it instead of a divider */}
         <div className={styles.header}>

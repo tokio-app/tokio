@@ -1,14 +1,3 @@
-/* Above the sections of the timer's and the test overlays' pages */
-.notice {
-  margin-bottom: var(--space-8);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--background-tertiary);
-  color: var(--font-secondary);
-  font-size: var(--font-md);
-}
-
 /* Under a tool's header while it loads */
 .loading {
   display: flex;

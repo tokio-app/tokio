@@ -1,15 +1,19 @@
-import { BackButton, Page, Section, Spinner } from "@/components";
+import {
+  BackButton,
+  Page,
+  Section,
+  ServerOffNotice,
+  Spinner,
+} from "@/components";
 import { PlatformsContext } from "@/context/platforms";
-import { useProfilePlatforms, useServerEnabled } from "@/hooks";
+import { useProfilePlatforms } from "@/hooks";
 import toolsStyles from "@/pages/Tools/tools.module.css";
-import { rich, useT } from "@/ui/i18n";
-import { Link } from "@tanstack/react-router";
+import { useT } from "@/ui/i18n";
 import { useTimerPush } from "./helper";
 import { TimerSections } from "./sections/TimerSections";
 
 export function CountdownTimer() {
   const t = useT();
-  const serverEnabled = useServerEnabled();
   const timer = useTimerPush();
   // The rows follow the profile's platforms
   const platforms = useProfilePlatforms();
@@ -17,13 +21,7 @@ export function CountdownTimer() {
   return (
     <PlatformsContext value={platforms}>
       <Page width="wide" layout="aside">
-        {!serverEnabled && (
-          <p className={toolsStyles.notice}>
-            {rich(t("tools.countdown.serverOff"), {
-              link: (text) => <Link to="/settings">{text}</Link>,
-            })}
-          </p>
-        )}
+        <ServerOffNotice message="tools.countdown.serverOff" />
 
         {timer ? (
           <TimerSections timer={timer} />
