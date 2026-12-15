@@ -15,6 +15,16 @@ import { act, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Polls } from "..";
 
+// Counts the past winners' rows drawn: each formats its time
+const { formatDate } = vi.hoisted(() => ({ formatDate: vi.fn() }));
+vi.mock("@/helper/format", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/helper/format")>();
+  formatDate.mockImplementation(actual.formatDate);
+  return { ...actual, formatDate };
+});
+const winnerRowsDrawn = () =>
+  formatDate.mock.calls.filter(([, , style]) => style === "shortTime").length;
+
 const polls = (recipe?: (data: PollsData) => void) => {
   const data: PollsData = {
     settings: PollsSettingsSchema.parse({}),
@@ -406,6 +416,35 @@ describe("Polls' Giveaway tab", () => {
     await user.click(dialog.getByRole("button", { name: "Clear winners" }));
     expect(sent(APP_EVENTS.CLEAR_WINNERS)).toHaveLength(1);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("draws the past winners again only when they change", async () => {
+    const { user } = renderWithProviders(<Polls />);
+    const sora = past("Sora", "tiktok", 1000);
+    const kai = past("Kai", "twitch", 2000);
+    await polls((d) => {
+      d.winners = [sora, kai];
+    });
+    await user.click(tab("Giveaway"));
+    const drawn = winnerRowsDrawn();
+
+    // A push for an entry, the same winners in new objects
+    await polls((d) => {
+      d.state.giveaway = run({ entrants: 13 });
+      d.winners = [{ ...sora }, { ...kai }];
+    });
+    expect(winnerRowsDrawn()).toBe(drawn);
+
+    // A redraw replaces an entry in place
+    await polls((d) => {
+      d.winners = [sora, past("Ren", "kick", 3000)];
+    });
+    expect(winnerRowsDrawn()).toBeGreaterThan(drawn);
+    expect(
+      within(
+        section("Past winners").getByRole("list", { name: "Past winners" }),
+      ).getByText("Ren"),
+    ).toBeInTheDocument();
   });
 
   it("names the giveaway and the wheel in Spanish", async () => {
