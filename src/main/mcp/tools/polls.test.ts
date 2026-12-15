@@ -322,17 +322,16 @@ describe("polls MCP tools", () => {
       ],
     });
 
-    const cleared = await call("polls", {
-      activity: "giveaway",
-      action: "clear_winners",
-    });
+    // Through the tool marked destructive, never the polls tool
+    expect(
+      (await call("polls", { activity: "giveaway", action: "clear_winners" }))
+        .isError,
+    ).toBe(true);
+    expect(pollsService.winners()).toHaveLength(2);
+    const cleared = await call("clear_history", { of: "winners" });
     expect(cleared).toMatchObject({ isError: false, value: "Cleared." });
     expect(pollsService.winners()).toEqual([]);
     pollsService.cancelGiveaway();
-    // Only the giveaway's
-    expect((await call("polls", { action: "clear_winners" })).isError).toBe(
-      true,
-    );
   });
 
   it("refuses place anywhere but a redraw, and a redraw without it", async () => {

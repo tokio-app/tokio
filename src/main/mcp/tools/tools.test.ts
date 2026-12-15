@@ -352,8 +352,13 @@ describe("tools MCP tools", () => {
       const { h, historyService } = setup();
       const { call } = await mcpClient(h.handler);
 
+      // Without of, as before it could clear the winners too
       expect((await call("clear_history")).text).toBe("Cleared.");
       expect(historyService.clear).toHaveBeenCalledOnce();
+      expect((await call("clear_history", { of: "lives" })).text).toBe(
+        "Cleared.",
+      );
+      expect(historyService.clear).toHaveBeenCalledTimes(2);
     });
 
     it("ranks the gifters in some dates", async () => {
