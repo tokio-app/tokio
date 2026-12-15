@@ -372,5 +372,79 @@ describe("Library", () => {
       await media(party, clip);
       expect(screen.queryByText(mediaFailed)).not.toBeInTheDocument();
     });
+
+    describe("from a URL", () => {
+      const url = "https://example.com/party.gif";
+      const dialog = () => screen.getByRole("dialog", { name: "Add from URL" });
+
+      async function openModal() {
+        const app = await openMedia();
+        await app.user.click(
+          screen.getByRole("button", { name: "Add from URL" }),
+        );
+        return app;
+      }
+
+      it("is offered on the images and videos tab only", async () => {
+        const { user } = await setup();
+        expect(
+          screen.queryByRole("button", { name: "Add from URL" }),
+        ).not.toBeInTheDocument();
+
+        await user.click(tab(/^Images and videos/));
+        await user.click(screen.getByRole("button", { name: "Add from URL" }));
+
+        expect(within(dialog()).getByRole("textbox")).toHaveFocus();
+      });
+
+      it("downloads the link, waits, then closes once it's added", async () => {
+        const { user } = await openModal();
+
+        await user.type(within(dialog()).getByRole("textbox"), ` ${url} `);
+        await user.click(within(dialog()).getByRole("button", { name: "Add" }));
+
+        expect(sent(APP_EVENTS.ADD_MEDIA_URL)).toEqual([{ url }]);
+        expect(within(dialog()).getByRole("status")).toBeInTheDocument();
+        // Another link's answer, as from MCP, isn't this one's
+        await send(APP_EVENTS_RESPONSE.ADD_MEDIA_URL, {
+          success: true,
+          url: "https://example.com/other.png",
+        });
+        expect(dialog()).toBeInTheDocument();
+
+        await send(APP_EVENTS_RESPONSE.ADD_MEDIA_URL, {
+          success: true,
+          url,
+          media: party,
+        });
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      });
+
+      it("keeps the link to fix when it's refused", async () => {
+        const { user } = await openModal();
+        const field = within(dialog()).getByRole("textbox");
+
+        await user.type(field, `${url}{Enter}`);
+        // A second Enter while it waits sends nothing more
+        await user.type(field, "{Enter}");
+        expect(sent(APP_EVENTS.ADD_MEDIA_URL)).toEqual([{ url }]);
+
+        await send(APP_EVENTS_RESPONSE.ADD_MEDIA_URL, { ...failure(), url });
+
+        expect(field).toHaveValue(url);
+        expect(within(dialog()).queryByRole("status")).not.toBeInTheDocument();
+        expect(
+          within(dialog()).getByRole("button", { name: "Add" }),
+        ).toBeVisible();
+      });
+
+      it("sends nothing without a link", async () => {
+        const { user } = await openModal();
+
+        await user.click(within(dialog()).getByRole("button", { name: "Add" }));
+
+        expect(sent(APP_EVENTS.ADD_MEDIA_URL)).toEqual([]);
+      });
+    });
   });
 });
