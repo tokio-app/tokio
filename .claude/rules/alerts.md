@@ -88,7 +88,7 @@ The trigger rows, their matching, minimums and roles are in `.claude/rules/trigg
 ## Text-to-speech
 
 - An alert plays `sound` or speaks `tts` (a message with its own voice, speed and pitch); `tts` wins if both are set.
-- `TTSService.prepareText`'s third argument limits an alert message's banned words to the event's values. `AlertsService.speak` caches the audio in the sound LRU under a `tts:` key. Live alerts make their messages on a `TaskQueue` with the TTS page's cooldown and queue length.
+- `TTSService.prepareText`'s third argument limits an alert message's banned words to the event's values. A message that reads `{comment}` or `{translation}` is skipped when that value is over **Max message length** (`protection.comment_length`), as chat TTS skips it; Studio's messages go through the same `speak`. `AlertsService.speak` caches the audio in the sound LRU under a `tts:` key. Live alerts make their messages on a `TaskQueue` with the TTS page's cooldown and queue length.
 - A viewer on the TTS page's block list loses only the message (the user's call), checked with `isBlocked` on `eventUser`. The alert plays its sound, or its media alone; one with only a message plays nothing. Banned words still skip the whole alert. The allow list and the roles stay chat-only.
 - Alert queues are shared, so speed and pitch travel per sound on `ALERT_AUDIO.filters`, overriding the queue's.
 - `{translation}` (Chat and Emote) is the chat's translation, or what the viewer typed without one (`messageValues`); when it's offered: `.claude/rules/translation.md`.

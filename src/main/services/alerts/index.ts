@@ -26,6 +26,7 @@ import {
   isWebPageURL,
   MEDIA_EXTENSIONS,
   mediaKind,
+  messageValues,
   TaskQueue,
   triggersOf,
 } from "@/common/util";
@@ -682,6 +683,14 @@ export class AlertsService extends Service {
   ): string | null {
     const text = formatAlertMessage(tts.message, payload);
     if (!this._speaker) return text;
+    // A comment or translation over Max message length isn't read, as in chat
+    const read = messageValues(payload);
+    const long = ["comment", "translation"].some(
+      (name) =>
+        tts.message.includes(`{${name}}`) &&
+        (read.get(name)?.length ?? 0) > settings.protection.comment_length,
+    );
+    if (long) return null;
     // Like chat TTS, banned words are checked in the event's values only.
     const variables = (tts.message.match(/\{\w+\}/g) ?? []).join("\n");
     const values = formatAlertMessage(variables, payload);

@@ -1008,6 +1008,30 @@ describe("AlertsService", () => {
         expect(sent.map(said)).toEqual(["Thanks Viewer for the follow"]);
       });
 
+      it("skips a comment or translation over Max message length, as chat TTS does", async () => {
+        const { tts } = withTts([]);
+        tts.protection.comment_length = 10;
+        const long = chat("a".repeat(11));
+        const translated: ChatEvent = {
+          ...chat("short"),
+          comment: {
+            ...chat("short").comment,
+            translation: { text: "b".repeat(11), from: "en", to: "es" },
+          },
+        };
+        const say = (message: string, payload: ChatEvent) =>
+          service.speak({ ...speaking(message).tts!, message }, payload, tts);
+
+        expect(await say("{comment}", long)).toMatchObject({ skipped: true });
+        expect(await say("{translation}", translated)).toMatchObject({
+          skipped: true,
+        });
+        // Not read, so its length doesn't count
+        expect((await say("Hi {username}", long)).success).toBe(true);
+        expect((await say("{comment}", translated)).success).toBe(true);
+        expect(generateBuffer).toHaveBeenCalledTimes(2);
+      });
+
       it("reports a message that can't be spoken", async () => {
         generateBuffer.mockResolvedValue({
           success: false,
