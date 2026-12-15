@@ -1,5 +1,5 @@
 import { PollsSettingsSchema } from "@/common/schemas";
-import type { CustomGift } from "@/common/types";
+import { APP_EVENTS, type CustomGift } from "@/common/types";
 import polls from "@/events/pages/polls";
 import { PollsService } from "@/services/polls";
 import { createHandler } from "@test/handler";
@@ -488,6 +488,34 @@ describe("polls MCP tools", () => {
         },
       });
       expect(saved.value).toEqual({ saved: true });
+    });
+
+    it("keeps the page's save still writing", async () => {
+      const { h, pollsService, storeManagerService } = setup();
+      // The file write takes a moment, as on disk
+      storeManagerService.updateProfileData.mockImplementation(
+        () => new Promise<boolean>((resolve) => setTimeout(resolve, 30, true)),
+      );
+      const { call } = await mcpClient(h.handler);
+      const page = PollsSettingsSchema.parse({
+        poll: { question: "From the page" },
+      });
+
+      // The page's autosave, sent as the flush asks
+      const saving = h.invoke(polls, APP_EVENTS.SET_POLLS_SETTINGS, {
+        settings: page,
+      });
+      const res = await call("update_settings", {
+        section: "polls",
+        changes: { look: { size: 150 } },
+      });
+      await saving;
+
+      expect(res.isError).toBe(false);
+      expect(pollsService.settings()).toMatchObject({
+        poll: { question: "From the page" },
+        look: { size: 150 },
+      });
     });
 
     it("refuses an unknown setting and a value out of range", async () => {

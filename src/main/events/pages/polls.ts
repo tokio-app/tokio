@@ -77,15 +77,19 @@ events.push(
   async (services, e, data) => {
     const { storeManagerService: store, pollsService } = services;
     const settings = PollsSettingsSchema.parse(data.settings);
-    // Taken before the write, so a switch meanwhile can't get these settings
+    // Held before the write, as the timer's, so a Start or an MCP read
+    // right after the page's save gets them. A switch waits for the write,
+    // then its load wins.
+    const before = pollsService.settings();
+    pollsService.setSettings(settings);
+    const held = pollsService.settings();
     const file = store.getActiveProfileFile();
     if (!(await store.updateProfileData({ polls: settings }, file))) {
+      // Unless a newer save or a switch replaced them meanwhile
+      if (pollsService.settings() === held) pollsService.setSettings(before);
       // The page takes back what main holds
       replyPolls(services, e);
       throw saveFailure();
-    }
-    if (file === store.getActiveProfileFile()) {
-      pollsService.setSettings(settings);
     }
   },
   pollsOptions,
