@@ -145,6 +145,7 @@ export enum APP_EVENTS_RESPONSE {
 
   // OVERLAY STUDIO
   STUDIO = "app:studio:res:list",
+  CHECK_WEB_PAGE = "app:studio:res:webpage:check",
   CAMERAS = "app:studio:res:cameras",
   CAMERA_KEYFRAME = "app:studio:res:cameras:keyframe",
 
@@ -490,6 +491,13 @@ export interface AppEventsResponseMap {
   [APP_EVENTS_RESPONSE.STUDIO]: Reply<{
     data?: StudioOverlay[];
   }>;
+  // The URL asked about, so the editor drops a late reply for another one,
+  // and whether its headers let other pages frame it: null when main
+  // couldn't tell
+  [APP_EVENTS_RESPONSE.CHECK_WEB_PAGE]: {
+    url: string;
+    embeddable: boolean | null;
+  };
   // The cameras pages show, which the window captures: pushed when they
   // change, and the reply to GET_CAMERAS
   [APP_EVENTS_RESPONSE.CAMERAS]: { captures: CameraCapture[] };

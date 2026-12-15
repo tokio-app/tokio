@@ -1,5 +1,6 @@
 import { createPollsBoard } from "@/common/polls/board";
 import "@/common/polls/overlay.css";
+import { WEB_FRAME_SANDBOX } from "@/common/studio/stage";
 import { AlertMedia, GamesOverlay } from "@/common/schemas";
 import {
   GameOverlayRow,
@@ -152,6 +153,42 @@ function PollsPreview({ view }: { view: PollsBoardView }) {
   );
 }
 
+// React has no credentialless prop, so it goes in as a plain attribute
+const CREDENTIALLESS = { credentialless: "" };
+
+/**
+ * A web page, live, sandboxed as on stream, delegated nothing, in a storage
+ * of its own that forgets it (credentialless: no cookies). Another site, so
+ * it runs in its own process, which no preload reaches. It plays its sound
+ * whatever Canvas sound says: the app's autoplay-policy switch skips a
+ * frame's autoplay policy, and Chromium mutes only a whole window.
+ */
+// A page on the editor's own origin could lift its frame's sandbox and reach
+// the app: in yarn dev that's Vite's server; a packaged editor is a file:
+// page, which no web page shares
+const sameOrigin = (url: string) => {
+  try {
+    return new URL(url).origin === window.location.origin;
+  } catch {
+    return true;
+  }
+};
+
+function WebPagePreview({ url }: { url: string }) {
+  return (
+    <iframe
+      className="studio-embed"
+      src={url}
+      sandbox={WEB_FRAME_SANDBOX}
+      allow=""
+      scrolling="no"
+      tabIndex={-1}
+      aria-hidden
+      {...CREDENTIALLESS}
+    />
+  );
+}
+
 // A quiet box for what the editor can't draw
 function Placeholder({ title, text }: { title?: string; text: string }) {
   return (
@@ -178,8 +215,9 @@ type Props = {
 /**
  * An embed as the editor shows it: an installed overlay from disk with its
  * own sample data, the timer's and games' previews scaled to the box, the
- * polls board as on stream, and an alert's name, since its overlay shows
- * media only while it plays, or its media while a Test shows it.
+ * polls board as on stream, an alert's name, since its overlay shows
+ * media only while it plays, or its media while a Test shows it, and a web
+ * page live.
  */
 export function Embed({
   element,
@@ -214,6 +252,14 @@ export function Embed({
       />
     ) : (
       <Placeholder title={element.label} text={t("studio.embed.alertPlays")} />
+    );
+  } else if (source.type === "url") {
+    content = !element.src ? (
+      <Placeholder text={t("studio.embed.webNone")} />
+    ) : sameOrigin(element.src) ? (
+      <Placeholder text={t("studio.fields.pageUrlInvalid")} />
+    ) : (
+      <WebPagePreview url={element.src} />
     );
   } else if (source.type === "polls") {
     content = polls && <PollsPreview view={polls} />;

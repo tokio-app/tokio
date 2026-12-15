@@ -11,8 +11,8 @@ import styles from "../GiftSelect/giftselect.module.css";
 import { Modal } from "../Modal";
 import fontStyles from "./fontselect.module.css";
 
-// This computer's font families, each once, A to Z. The main window's session
-// has no permission handler, so Electron grants local-fonts.
+// This computer's font families, each once, A to Z. The session grants the
+// app's own pages local-fonts (framePermitted).
 async function listFonts() {
   const fonts = await window.queryLocalFonts();
   return [...new Set(fonts.map((font) => font.family))]

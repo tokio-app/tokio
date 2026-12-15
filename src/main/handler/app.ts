@@ -3,6 +3,7 @@ import config from "@/config";
 import { Notifier } from "@/helper/feedback";
 import { t } from "@/helper/i18n";
 import {
+  framePermitted,
   isOverlayURL,
   logPageErrors,
   openLinksOutside,
@@ -230,6 +231,15 @@ export class AppHandler implements AppHandlerDeps {
 
   private initSession() {
     const csp = this.app.isPackaged ? config.CSP.prod : config.CSP.dev;
+    const { defaultSession } = this.session;
+    // Web pages Overlay Studio frames get no camera, microphone or the rest
+    defaultSession.setPermissionRequestHandler(
+      (_contents, _permission, callback, details) =>
+        callback(framePermitted(details)),
+    );
+    defaultSession.setPermissionCheckHandler(
+      (_contents, _permission, _origin, details) => framePermitted(details),
+    );
     this.session.defaultSession.webRequest.onBeforeRequest(
       config.URL_FILTER,
       (details, callback) => {
@@ -244,8 +254,10 @@ export class AppHandler implements AppHandlerDeps {
     this.session.defaultSession.webRequest.onHeadersReceived(
       (details, callback) => {
         // Overlays run without a CSP, as in OBS, so they can use inline
-        // scripts and load scripts, styles and fonts from the network.
-        if (isOverlayURL(details.url)) {
+        // scripts and load scripts, styles and fonts from the network. The
+        // CSP is for the app's own pages: Tokio has no frames but overlays
+        // and the web pages Overlay Studio shows, which keep their own.
+        if (details.resourceType === "subFrame" || isOverlayURL(details.url)) {
           callback({ responseHeaders: details.responseHeaders });
           return;
         }

@@ -156,6 +156,10 @@ describe("sendStudioOverlays", () => {
           source: { type: "games", column: null },
         }),
         element("2", { kind: "overlay", source: { type: "games", column: 2 } }),
+        element("w", {
+          kind: "overlay",
+          source: { type: "url", url: "https://example.com/a?b=1" },
+        }),
       ]),
       overlay(OTHER, []),
     ]);
@@ -179,6 +183,8 @@ describe("sendStudioOverlays", () => {
       "/games/minecraft/",
       // One column's page
       "/games/minecraft/2/",
+      // A web page at its own URL
+      "https://example.com/a?b=1",
     ]);
     expect(elements?.[0]).toMatchObject({ kind: "media", video: true });
   });

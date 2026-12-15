@@ -483,6 +483,10 @@ function Editor({ saved }: { saved: StudioOverlay }) {
         return t("tools.countdown.title");
       case "polls":
         return t("studio.embed.polls");
+      case "url":
+        return source.url
+          ? t("studio.embed.webPage", { host: new URL(source.url).host })
+          : t("studio.embed.web");
       default: {
         if (source.column === null) return t("studio.embed.games");
         const n = String(source.column);
@@ -514,7 +518,9 @@ function Editor({ saved }: { saved: StudioOverlay }) {
                 ? getOverlayURL(TIMER_PATH)
                 : source.type === "polls"
                   ? getOverlayURL(POLLS_PATH)
-                  : getMinecraftOverlayURL(source.column ?? undefined),
+                  : source.type === "url"
+                    ? source.url
+                    : getMinecraftOverlayURL(source.column ?? undefined),
         // The stage shows it straight from this window (previewCamera), so
         // its src only names the camera and its quality
         camera: (element) =>
@@ -586,6 +592,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
           return { value: sourceValue(source)!, label: label(source) };
         })
       : []),
+    { value: "url", label: t("studio.embed.web") },
     ...(alerts ?? []).flatMap((alert: Alert, index) =>
       alert.media
         ? [

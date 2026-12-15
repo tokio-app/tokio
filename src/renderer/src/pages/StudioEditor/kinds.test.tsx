@@ -1,5 +1,5 @@
-// Overlay Studio's editor: cameras, videos, sounds, shapes, lists and goal
-// bars
+// Overlay Studio's editor: cameras, videos, sounds, shapes, lists, web
+// pages and goal bars
 import {
   StudioElement,
   StudioElementOf,
@@ -868,6 +868,115 @@ describe("StudioEditor", () => {
       await waitFor(() =>
         expect(lastSave()?.items[0]).toMatchObject({ pictures: false }),
       );
+    });
+  });
+
+  describe("web pages", () => {
+    const urlField = () => field("Page URL").getByRole("textbox");
+    const checks = () => sent(APP_EVENTS.CHECK_WEB_PAGE);
+
+    it("saves a typed URL once it's a web page's, in the browser's form", async () => {
+      const { user } = await open(
+        scene(elementOf("overlay", { label: "Embed" })),
+      );
+      await user.click(row(/^Embed/));
+
+      const overlay = field("Overlay");
+      await user.click(overlay.getByText("Pick an overlay"));
+      await user.click(
+        inList(page().getByRole("group", { name: "Overlay" }), "Web page")!,
+      );
+      await waitFor(() =>
+        expect(savedElement()).toMatchObject({
+          source: { type: "url", url: "" },
+        }),
+      );
+      await studio(lastSave()!);
+      expect(checks()).toEqual([]);
+
+      // Not saved: no scheme, then Tokio's own port
+      await user.type(urlField(), "example.com{Enter}");
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Use an http or https URL that isn't Tokio's own.",
+      );
+      expect(urlField()).toHaveAttribute("aria-invalid", "true");
+      await user.clear(urlField());
+      await user.type(urlField(), "http://localhost:37891/studio/x/");
+      await user.tab();
+      expect(screen.getByRole("alert")).toBeVisible();
+      expect(savedElement()).toMatchObject({ source: { url: "" } });
+
+      await user.clear(urlField());
+      expect(screen.queryByRole("alert")).toBeNull();
+      await user.type(urlField(), "https://Example.com{Enter}");
+      await waitFor(() =>
+        expect(savedElement()).toMatchObject({
+          source: { type: "url", url: "https://example.com/" },
+          label: "Embed",
+        }),
+      );
+      expect(urlField()).toHaveValue("https://example.com/");
+      expect(checks()).toEqual([{ url: "https://example.com/" }]);
+    });
+
+    it("warns when the site refuses to be shown, from the reply for its URL only", async () => {
+      const url = "https://example.com/";
+      const element = elementOf("overlay", { source: { type: "url", url } });
+      const { user } = await open(scene(element));
+      await user.click(row(/^Web page: example\.com/));
+      await waitFor(() => expect(checks()).toEqual([{ url }]));
+
+      const refused = "This site doesn't let other pages show it.";
+      await send(APP_EVENTS_RESPONSE.CHECK_WEB_PAGE, {
+        url: "https://other.example/",
+        embeddable: false,
+      });
+      expect(screen.queryByText(refused)).toBeNull();
+      await send(APP_EVENTS_RESPONSE.CHECK_WEB_PAGE, { url, embeddable: null });
+      expect(screen.queryByText(refused)).toBeNull();
+      await send(APP_EVENTS_RESPONSE.CHECK_WEB_PAGE, {
+        url,
+        embeddable: false,
+      });
+      expect(screen.getByText(refused)).toBeVisible();
+      expect(urlField()).toHaveAccessibleDescription(refused);
+    });
+
+    it("previews the page live, sandboxed, delegated nothing, without cookies", async () => {
+      const url = "https://example.com/";
+      const element = elementOf("overlay", { source: { type: "url", url } });
+      await open(scene(element));
+
+      const frame = await waitFor(() => {
+        const found = drawn(element.id).querySelector("iframe");
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      expect(frame).toHaveAttribute("src", url);
+      expect(frame).toHaveAttribute(
+        "sandbox",
+        "allow-scripts allow-same-origin",
+      );
+      expect(frame).toHaveAttribute("allow", "");
+      expect(frame).toHaveAttribute("credentialless", "");
+      expect(frame).toHaveAttribute("scrolling", "no");
+      expect(frame).toHaveAttribute("tabindex", "-1");
+      expect(frame).toHaveAttribute("aria-hidden", "true");
+    });
+
+    it("never frames a page on the editor's own origin, as yarn dev's would be", async () => {
+      const url = `${window.location.origin}/widget/`;
+      const element = elementOf("overlay", { source: { type: "url", url } });
+      await open(scene(element));
+
+      await waitFor(() =>
+        expect(
+          within(drawn(element.id)).getByText(
+            "Use an http or https URL that isn't Tokio's own.",
+          ),
+        ).toBeInTheDocument(),
+      );
+      expect(drawn(element.id).querySelector("iframe")).toBeNull();
     });
   });
 });

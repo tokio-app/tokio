@@ -65,6 +65,7 @@ import { ShapeFields } from "./ShapeFields";
 import { SoundFields } from "./SoundFields";
 import styles from "./studioeditor.module.css";
 import { VideoFields } from "./VideoFields";
+import { WebPageFields } from "./WebPageFields";
 
 // A gift or emote element's picture: what its event sent, or one picked
 type Picture = { value: "sent" | "picked"; label: MessageKey }[];
@@ -565,20 +566,33 @@ export function ElementSettings({
     case "list":
       own = <ListFields element={element} onChange={onChange} />;
       break;
-    case "overlay":
+    case "overlay": {
+      const { source } = element;
       own = (
-        <Field label={t("studio.fields.overlay")}>
-          <Select
-            placeholder={t("studio.fields.pickOverlay")}
-            options={sources}
-            value={sourceValue(element.source)}
-            onChange={(value) =>
-              onChange({ ...element, source: sourceOf(value) })
-            }
-          />
-        </Field>
+        <>
+          <Field label={t("studio.fields.overlay")}>
+            <Select
+              placeholder={t("studio.fields.pickOverlay")}
+              options={sources}
+              value={sourceValue(source)}
+              onChange={(value) =>
+                onChange({ ...element, source: sourceOf(value) })
+              }
+            />
+          </Field>
+          {source?.type === "url" && (
+            <WebPageFields
+              key={element.id}
+              url={source.url}
+              onChange={(url) =>
+                onChange({ ...element, source: { type: "url", url } })
+              }
+            />
+          )}
+        </>
       );
       break;
+    }
   }
 
   return (

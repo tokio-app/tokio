@@ -34,7 +34,7 @@ Tokio is a desktop app for Windows, macOS and Linux. It connects to one platform
     </td>
     <td width="50%" valign="top">
       <img src=".github/screenshots/overlay-studio.png" alt="Overlay Studio's editor: the Elements list, a portrait canvas with a likes banner, a star, the logo, a follow message and a viewer's picture, and the star's settings" />
-      <p><a href="https://tokio.ialfaro.com/docs/features/overlay-studio/"><b>Overlay Studio</b></a>: build your own overlays from text, images, sounds, your cameras and other overlays, in portrait, landscape or both, each piece reacting to your LIVE.</p>
+      <p><a href="https://tokio.ialfaro.com/docs/features/overlay-studio/"><b>Overlay Studio</b></a>: build your own overlays from text, images, sounds, your cameras, other overlays and web pages, in portrait, landscape or both, each piece reacting to your LIVE.</p>
     </td>
   </tr>
   <tr>

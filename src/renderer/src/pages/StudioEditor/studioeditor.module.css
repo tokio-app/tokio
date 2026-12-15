@@ -1286,3 +1286,9 @@
   background-color: var(--accent-soft);
   pointer-events: none;
 }
+
+/* A field's value that can't be saved, under it */
+.field_error {
+  color: var(--danger);
+  font-size: var(--font-sm);
+}

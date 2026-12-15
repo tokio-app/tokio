@@ -1132,6 +1132,34 @@ describe("overlays MCP tools", () => {
         expect(held[0].items.some((i) => i.id === "f")).toBe(false);
       });
 
+      it("saves a web page's URL, and refuses one that isn't a web page's", async () => {
+        const { h, held } = seeded();
+        const page = { type: "url", url: "https://example.com/chat" };
+
+        const res = await edit(h, [
+          { op: "add", item: { kind: "overlay", id: "w", source: page } },
+        ]);
+
+        expect(res.isError).toBe(false);
+        expect(held[0].items.find((i) => i.id === "w")).toMatchObject({
+          source: page,
+        });
+
+        for (const url of [
+          "http://localhost:37891/studio/x/",
+          "javascript:alert(1)",
+        ]) {
+          const bad = await edit(h, [
+            {
+              op: "add",
+              item: { kind: "overlay", id: "x", source: { type: "url", url } },
+            },
+          ]);
+          expect(bad.isError).toBe(true);
+        }
+        expect(held[0].items.some((i) => i.id === "x")).toBe(false);
+      });
+
       it("removes a group with its elements", async () => {
         const { h, held } = seeded();
 

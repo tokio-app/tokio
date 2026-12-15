@@ -344,6 +344,55 @@ describe("AppHandler", () => {
       }
     });
 
+    it("leaves frames' pages their own headers", () => {
+      start();
+      const [listener] =
+        session.defaultSession.webRequest.onHeadersReceived.mock.calls[0];
+      const callback = vi.fn();
+
+      listener(
+        {
+          url: "https://example.com/",
+          resourceType: "subFrame",
+          responseHeaders: { "X-Frame-Options": ["SAMEORIGIN"] },
+        },
+        callback,
+      );
+
+      expect(callback).toHaveBeenCalledWith({
+        responseHeaders: { "X-Frame-Options": ["SAMEORIGIN"] },
+      });
+    });
+
+    it("gives permissions to the app's pages and overlays, not other frames", () => {
+      start();
+      const { setPermissionRequestHandler, setPermissionCheckHandler } =
+        session.defaultSession;
+      const [request] = setPermissionRequestHandler.mock.calls[0];
+      const [check] = setPermissionCheckHandler.mock.calls[0];
+      const asks = (details: {
+        isMainFrame: boolean;
+        requestingUrl: string;
+      }) => {
+        const callback = vi.fn<(granted: boolean) => void>();
+        request(null, "media", callback, details);
+        return [callback.mock.calls[0][0], check(null, "media", "", details)];
+      };
+
+      expect(
+        asks({ isMainFrame: true, requestingUrl: "http://localhost:5173/" }),
+      ).toEqual([true, true]);
+      expect(
+        asks({
+          isMainFrame: false,
+          requestingUrl: "http://localhost:37891/gift-jar/",
+        }),
+      ).toEqual([true, true]);
+      expect(
+        asks({ isMainFrame: false, requestingUrl: "https://example.com/" }),
+      ).toEqual([false, false]);
+    });
+
     it("blocks the pages' websockets to the overlay server", () => {
       start();
       const [filter, listener] =

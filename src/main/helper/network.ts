@@ -103,6 +103,21 @@ export function openLinksOutside(contents: WebContents) {
   });
 }
 
+/**
+ * Whether a frame of the app's session gets the permissions it asks for. Main
+ * frames are always Tokio's own pages (stayOnPage), so they keep the
+ * cameras, the microphone and local fonts; a subframe gets them only when
+ * it's one of Tokio's overlays, never a web page an Overlay Studio element
+ * shows.
+ */
+export const framePermitted = ({
+  isMainFrame,
+  requestingUrl,
+}: {
+  isMainFrame: boolean;
+  requestingUrl?: string;
+}) => isMainFrame || (!!requestingUrl && isOverlayURL(requestingUrl));
+
 // What a music player's pages need: fullscreen videos, copying a link, and
 // the storage access logins ask for
 const ALLOWED_PERMISSIONS = new Set([

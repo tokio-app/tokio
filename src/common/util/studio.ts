@@ -530,7 +530,8 @@ function elementView(
       const { source } = element;
       const loads =
         source !== null &&
-        (source.type !== "installed" || deps.served(source.id));
+        (source.type !== "installed" || deps.served(source.id)) &&
+        (source.type !== "url" || source.url !== "");
       return {
         ...base,
         ...picture(element),

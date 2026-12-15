@@ -301,6 +301,23 @@ describe("StudioElementSchema", () => {
     expect(embed({ type: "page", id: "x" })).toBe(false);
   });
 
+  it("takes a web page's http or https URL, or none yet", () => {
+    const embed = (url: unknown) =>
+      StudioElementSchema.safeParse(
+        element({ kind: "overlay", source: { type: "url", url } }),
+      ).success;
+
+    expect(embed("")).toBe(true);
+    expect(embed("https://example.com/chat")).toBe(true);
+    expect(embed("http://192.168.1.20:8080/")).toBe(true);
+    expect(embed("javascript:alert(1)")).toBe(false);
+    expect(embed("file:///C:/page.html")).toBe(false);
+    expect(embed("https://user:pass@example.com/")).toBe(false);
+    expect(embed("http://example.com:37891/")).toBe(false);
+    expect(embed("example.com")).toBe(false);
+    expect(embed(undefined)).toBe(false);
+  });
+
   it("takes one of the games overlay's columns, or all of them", () => {
     const embed = (source: unknown) =>
       StudioElementSchema.safeParse(element({ kind: "overlay", source }));
