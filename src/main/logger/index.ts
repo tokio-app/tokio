@@ -86,6 +86,10 @@ export default class Logger {
     Logger._debug = on;
   }
 
+  public static isDebug() {
+    return Logger._debug;
+  }
+
   /** Starts a run in every file with what wrote it, printed once. */
   public static run(text: string, logFiles: string[]) {
     const line = Logger.format("info", text);

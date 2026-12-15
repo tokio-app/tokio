@@ -1061,7 +1061,20 @@ describe("TikTokLiveConnector", () => {
       expect(onJoin).toHaveBeenCalledWith({ user: mappedUser });
     });
 
-    it("logs each message type's first 20 messages of a connection at debug", () => {
+    it("listens to every message only with Detailed logs on at connect", async () => {
+      expect(connection().listenerCount("raw")).toBe(0);
+
+      await connector.disconnect();
+      Logger.setDebug(true);
+      await connected();
+
+      expect(connection().listenerCount("raw")).toBe(1);
+    });
+
+    it("logs each message type's first 20 messages of a connection at debug", async () => {
+      await connector.disconnect();
+      Logger.setDebug(true);
+      await connected();
       const debug = vi.spyOn(Logger, "debug");
       const raw = (method: string, isHistory = false) =>
         connection().emit("raw", {
