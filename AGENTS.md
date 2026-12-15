@@ -41,7 +41,7 @@ The `verify` skill picks the checks a change needs, the Linux run in WSL include
 - `test/`: Vitest setup, fakes, helpers and fixtures; `e2e/`: Playwright tests of the built app
 - `scripts/`: repo maintenance scripts (`edge-tts`, `release-notes`)
 - `LICENSES/`, `THIRD_PARTY_NOTICES.md`: third-party license texts and notices, shipped to the app's `resources/licenses`
-- `build/`: the app icons electron-builder uses
+- `build/`: the app icons electron-builder uses, and `logo.svg`, the logo they're rendered from. Its other copies change with it: `resources/icon.png` (the windows' and tray's icon), the windows' `assets/logo.png` and `logo_32.png`, the README's screenshots, the website's icons and the Minecraft mod's `icon.png`
 
 Generated, don't edit: `out/`, `music-out/`, `dist/`.
 
