@@ -43,6 +43,7 @@ export const ACTIVITY_EVENTS = [
   TOKIO_EVENTS.SHARE,
   TOKIO_EVENTS.SUPER_FAN,
   TOKIO_EVENTS.MEMBER_JOIN,
+  TOKIO_EVENTS.SUPER_FAN_JOIN,
   TOKIO_EVENTS.SUBSCRIBE,
   TOKIO_EVENTS.GIFT_SUB,
   TOKIO_EVENTS.CHEER,
@@ -179,6 +180,8 @@ export class LiveService extends Service {
     [TOKIO_EVENTS.SUPER_FAN]: ({ user }) =>
       this._add({ type: "superfan", user: activityUser(user) }),
     [TOKIO_EVENTS.MEMBER_JOIN]: ({ user }) => this._join(activityUser(user)),
+    // TikTok sends a Super Fan's entrance only as this
+    [TOKIO_EVENTS.SUPER_FAN_JOIN]: ({ user }) => this._join(activityUser(user)),
     [TOKIO_EVENTS.SUBSCRIBE]: ({ user, months, message }) =>
       this._add({
         type: "sub",
