@@ -25,6 +25,13 @@ const superChat = {
   },
 };
 
+// A Gift whose text isn't a string, as when YouTube changes its shape
+const unreadable = {
+  addChatItemAction: {
+    item: { giftMessageViewModel: { text: { content: { runs: [] } } } },
+  },
+};
+
 describe("YouTubeConnector", () => {
   let youtube: FakeYouTube;
   let connector: YouTubeConnector;
@@ -350,6 +357,27 @@ describe("YouTubeConnector", () => {
       expect(states).toEqual([]);
       expect(warn).toHaveBeenCalledWith(
         expect.stringContaining("a listener's bug"),
+        expect.anything(),
+      );
+    });
+
+    it("logs and skips an item it can't read, with the rest of the poll", async () => {
+      const warn = vi.spyOn(Logger, "warn");
+      const onChat = capture(TOKIO_EVENTS.CHAT);
+      youtube.state.polls = [
+        // In the history, it doesn't fail the connect
+        { actions: [unreadable] },
+        { actions: [chatAction("before"), unreadable, chatAction("after")] },
+        { actions: [chatAction("next poll")] },
+      ];
+
+      expect((await connector.connect("madeup")).success).toBe(true);
+      await vi.waitFor(() => expect(chats(onChat)).toContain("next poll"));
+      expect(chats(onChat)).toEqual(["before", "after", "next poll"]);
+      expect(states).toEqual([]);
+      // Once, not on every poll
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining("giftMessageViewModel"),
         expect.anything(),
       );
     });

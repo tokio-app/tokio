@@ -292,12 +292,31 @@ export class YouTubeConnector extends ConnectorProvider {
   // names its sender first, so the Gift goes out under their channel id.
   private _events(conn: Connection, actions: ChatAction[]): Mapped[] {
     for (const action of actions) {
-      const sender = fromWidget(action);
+      const sender = this._read(action, fromWidget);
       if (sender) this._remember(conn, sender.handle, sender.userId);
     }
     return actions.flatMap(
-      (action) => this._named(conn, fromAction(action)) ?? [],
+      (action) =>
+        this._read(action, (it) => this._named(conn, fromAction(it))) ?? [],
     );
+  }
+
+  // An action whose shape YouTube changed is logged and skipped, so it
+  // can't drop the rest of the poll or fail a connect
+  private _read<T>(
+    action: ChatAction,
+    read: (action: ChatAction) => T | null,
+  ): T | null {
+    try {
+      return read(action);
+    } catch (err) {
+      const kind = Object.keys(action.addChatItemAction?.item ?? action)[0];
+      this._logOnce(
+        `read:${kind}`,
+        `Couldn't read a ${kind} -- ${formatError(err)}`,
+      );
+      return null;
+    }
   }
 
   /**
