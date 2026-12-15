@@ -1576,7 +1576,7 @@ export class StoreManagerService extends Service {
   }
 
   // An account, its token decrypted. One that couldn't be reads as signed
-  // out or unpaired: every field blank.
+  // out or unpaired, as the defaults are.
   private _account<K extends AccountKind>(
     settings: AppSettings,
     kind: K,
@@ -1584,8 +1584,6 @@ export class StoreManagerService extends Service {
     const saved = settings.accounts[kind];
     const key = this._withKey({ name: kind, key: saved.key }).key;
     if (key) return { ...saved, key };
-    return Object.fromEntries(
-      Object.keys(saved).map((field) => [field, ""]),
-    ) as Accounts[K];
+    return { ...defaultStoreData.settings.accounts[kind] };
   }
 }
