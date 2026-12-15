@@ -6,7 +6,14 @@ import {
   StudioOverlaySchema,
   TriggerSchema,
 } from "@/common/schemas";
-import { AlertTrigger, EMOTE_TRIGGER, TOKIO_EVENTS } from "@/common/types";
+import {
+  AlertTrigger,
+  EMOTE_TRIGGER,
+  GiveawayRun,
+  PollsState,
+  TOKIO_EVENTS,
+  WheelRun,
+} from "@/common/types";
 import { defaultProfile } from "@/common/util";
 import { describe, expect, it } from "vitest";
 import { chatCommands } from "./commands";
@@ -50,15 +57,24 @@ const text = (keyword: string, when: "event" | "always") =>
     trigger: trigger(keyword),
   });
 
+const noPolls: PollsState = {
+  poll: null,
+  giveaway: null,
+  wheel: null,
+  results: [],
+};
+
 const services = (
   profile = structuredClone(defaultProfile),
   studio = [StudioOverlaySchema.parse({ id: crypto.randomUUID() })],
+  polls = noPolls,
 ) => ({
   storeManagerService: {
     getProfileData: async () => profile,
     getStudio: () => studio,
   },
   overlayService: { chatCommands: () => ["!socials"] },
+  pollsService: { state: () => polls },
 });
 
 describe("chatCommands", () => {
@@ -128,6 +144,29 @@ describe("chatCommands", () => {
     expect((await chatCommands(services(profile))).keywords).toEqual([
       "second",
     ]);
+  });
+
+  it("keeps the open giveaway's keyword and the shown wheel's command", async () => {
+    const giveaway = { keyword: "!join", phase: "open" } as GiveawayRun;
+    const wheel = { command: "!spin" } as WheelRun;
+    const polls = { ...noPolls, giveaway, wheel };
+
+    const commands = await chatCommands(services(undefined, undefined, polls));
+
+    expect(commands.commands).toEqual(
+      expect.arrayContaining(["!join", "!spin"]),
+    );
+  });
+
+  it("leaves out a giveaway that's not open and a wheel without a command", async () => {
+    const giveaway = { keyword: "!join", phase: "closed" } as GiveawayRun;
+    const wheel = { command: null } as WheelRun;
+    const polls = { ...noPolls, giveaway, wheel };
+
+    const commands = await chatCommands(services(undefined, undefined, polls));
+
+    expect(commands.commands).not.toContain("!join");
+    expect(commands.commands).not.toContain("!spin");
   });
 
   it("leaves out the timer's keyword while chat adds no time", async () => {

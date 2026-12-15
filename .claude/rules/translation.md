@@ -15,7 +15,7 @@ paths:
 - Google's free endpoint only. DeepL was built and taken out (the user's call): its free API plan is now a one-time 1,000,000 characters, then a paid plan streamers wouldn't pay for.
 - One picker, **Settings → Chat translation** (`settings.translation.language`, `""` is off), for every feature. An English voice may end up reading Spanish.
 - `{comment}` stays as the viewer typed it. `comment.translation` and `{translation}` carry the translation, and the windows offer `{translation}` only while a language is picked and the profile has TikTok (`useVariables`, `shownVariables`). TTS's **Read translations** (`tts.format.translate`), shown only with TikTok, puts the translation in `{comment}`'s place.
-- Commands stay as typed: music controls' (the song name after one too), overlays' (registered in their own files), and the keywords of chat triggers. The TTS trigger stays at the start and the rest is translated, matched and cut by TTS's own `triggerPrefix` and `startsWithTrigger`, since TTS cuts the translation where it cuts the comment.
+- Commands stay as typed: music controls' (the song name after one too), overlays' (registered in their own files), the giveaway's and the wheel's, and the keywords of chat triggers. The TTS trigger stays at the start and the rest is translated, matched and cut by TTS's own `triggerPrefix` and `startsWithTrigger`, since TTS cuts the translation where it cuts the comment.
 - Mentions never reach the engine.
 - A tester in Settings (`TEST_TRANSLATION`).
 
@@ -29,7 +29,7 @@ paths:
 ## What's translated
 
 - Only messages TikTok tagged (`comment.lang` not empty) with another base language than the target's, with a letter, while translation isn't paused. That gate reads nothing else; `chatCommands` (`commands.ts`) is read only past it.
-- `chatCommands`: the active profile's TTS trigger and enabled music commands (`startsWithCommand`), the keywords of the alerts, game actions and Studio elements that are on with a Chat trigger (any row of an alert's or a Studio item's; `matchesTrigger` reads no keyword on Emote), the timer's while chat adds time (`hasKeyword`), and `OverlayService.chatCommands()`.
+- `chatCommands`: the active profile's TTS trigger and enabled music commands (`startsWithCommand`), the keywords of the alerts, game actions and Studio elements that are on with a Chat trigger (any row of an alert's or a Studio item's; `matchesTrigger` reads no keyword on Emote), the timer's while chat adds time (`hasKeyword`), `OverlayService.chatCommands()`, and the open giveaway's keyword and the shown wheel's command (`startsWithCommand`, since `hasKeyword` would also match `!join` inside a sentence).
 - Overlays register commands with `command: true` on an `input` field or table column, and `info.yaml`'s `commands`. `OverlayService` keeps them per overlay, refreshed whenever it reads or writes an overlay's files.
 - Mentions at the ends are cut and put back; middle ones become `<n>` stand-ins, swapped back. A lost stand-in, or typed text that looks like one, drops the translation. A handle confuses detection: Google read `@kenji hi` as Japanese.
 - A translation is dropped when Google detects the target language. Promises are cached by target and text (`CACHE_SIZE`); a failed one leaves the cache.
