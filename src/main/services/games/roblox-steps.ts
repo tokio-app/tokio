@@ -12,7 +12,7 @@ import { SPAWN_GAP_MS } from "./commands";
 // ROBLOX_MAX_STEPS)
 export const ROBLOX_MESSAGE_MAX_BYTES = 1024;
 export const ROBLOX_NAME_MAX_BYTES = 60;
-export const ROBLOX_TEXT_MAX_BYTES = 200;
+const ROBLOX_TEXT_MAX_BYTES = 200;
 
 // The protocol's version Tokio speaks
 export const ROBLOX_PROTOCOL = 1;

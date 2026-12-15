@@ -81,7 +81,7 @@ export const HELLO_MS = 60_000;
 // A read older than this is read again before a run, see settled
 export const FRESH_MS = 3000;
 // Passing failures in a row before Tokio says it can't reach Roblox
-export const MAX_FAILURES = 3;
+const MAX_FAILURES = 3;
 // The relay caches the games' lists for a minute
 const PLACES_FRESH_MS = 60_000;
 // shortcut: a longer retry-after is cut to this; raise it if Roblox asks

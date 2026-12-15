@@ -260,7 +260,7 @@ export const ROBLOX_EFFECT_NAMES: Record<RobloxEffect, MessageKey> = {
 };
 
 // The result codes the kit reports for a step (its PROTOCOL.md)
-export const ROBLOX_RESULT_CODES = [
+const ROBLOX_RESULT_CODES = [
   "unknown_step",
   "unknown_model",
   "unknown_tool",
