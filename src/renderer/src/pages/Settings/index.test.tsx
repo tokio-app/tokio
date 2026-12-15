@@ -122,7 +122,8 @@ describe("Settings", () => {
       expect(sentEvents()).not.toContain(APP_EVENTS.SET_SERVER);
     });
 
-    it("starts the server once main has set up its hostname", async () => {
+    // Main starts the server once the hostname is set: the page may be gone
+    it("shows the server on once main has set up its hostname", async () => {
       const { user } = await setup();
 
       await user.click(serverBox());
@@ -136,7 +137,7 @@ describe("Settings", () => {
       await send(APP_EVENTS_RESPONSE.REQ_FQDN, { success: true });
 
       expect(serverBox()).toBeChecked();
-      expect(sent(APP_EVENTS.SET_SERVER)).toEqual([{ enabled: true }]);
+      expect(sent(APP_EVENTS.SET_SERVER)).toEqual([]);
     });
 
     it("turns the server back off when the hostname fails", async () => {

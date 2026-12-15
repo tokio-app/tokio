@@ -844,10 +844,11 @@ describe("Home", () => {
       expect(overlays).toBeChecked();
       expect(sent(APP_EVENTS.SET_SERVER)).toEqual([]);
 
-      // Once main has set up tokio-app.local
+      // Once main has set up tokio-app.local, it starts the server itself
       await send(APP_EVENTS_RESPONSE.REQ_FQDN, { success: true });
 
-      expect(sent(APP_EVENTS.SET_SERVER)).toEqual([{ enabled: true }]);
+      expect(overlays).toBeChecked();
+      expect(sent(APP_EVENTS.SET_SERVER)).toEqual([]);
       expect(sent(APP_EVENTS.ACTIVE_FEATURES)).toEqual([]);
     });
 
