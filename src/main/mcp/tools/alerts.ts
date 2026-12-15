@@ -594,6 +594,10 @@ export const tools: ToolDef<any>[] = [
       if ((url === undefined) === (path === undefined)) {
         return fail("Give either a path or a url.");
       }
+      // Only a MyInstants sound takes it; anything else keeps its own name
+      if (name !== undefined && (kind !== "sound" || url === undefined)) {
+        return fail("Only a sound's url takes a name.");
+      }
       if (path !== undefined) {
         return (await checkPath(path)) ?? addPath(handler, kind, path);
       }
