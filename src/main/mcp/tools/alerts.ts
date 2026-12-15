@@ -587,7 +587,7 @@ export const tools: ToolDef<any>[] = [
     name: "add_to_library",
     title: "Add to a library",
     description:
-      "Adds a file to a library shared by every profile: a sound (mp3, wav, ogg) for alerts, an image or video (png, jpg, gif, webp, mp4, webm) for alerts' media, or a Minecraft picture (an image) for game actions. Give a `path` to a file on this computer, or for a sound a MyInstants `url` and its `name` from search_sounds. Returns the id to use in an alert or action.",
+      "Adds a file to a library shared by every profile: a sound (mp3, wav, ogg) for alerts, an image or video (png, jpg, gif, webp, mp4, webm) for alerts' media, or a Minecraft picture (an image) for game actions. Give a `path` to a file on this computer, for media a `url` to download an image or video (named after the link), or for a sound a MyInstants `url` and its `name` from search_sounds. Returns the id to use in an alert or action.",
     input: AddInput,
     annotations: { ...WRITE, idempotentHint: true, openWorldHint: true },
     run: async (handler, { kind, url, name, path }) => {
@@ -597,8 +597,21 @@ export const tools: ToolDef<any>[] = [
       if (path !== undefined) {
         return (await checkPath(path)) ?? addPath(handler, kind, path);
       }
+      if (kind === "media") {
+        // Its handler lists it, and the window's libraries get the reply.
+        const { error, data } = await invokeOk(
+          handler,
+          APP_EVENTS.ADD_MEDIA_URL,
+          { url: url! },
+          APP_EVENTS_RESPONSE.ADD_MEDIA_URL,
+        );
+        if (error) return error;
+        return ok({ id: data.media?.file, name: data.media?.name });
+      }
       if (kind !== "sound" || name === undefined) {
-        return fail("Only sounds come from a url, with their name.");
+        return fail(
+          "Only sounds and media come from a url, sounds with their name.",
+        );
       }
       const { error, data } = await invokeOk(
         handler,
