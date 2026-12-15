@@ -130,8 +130,10 @@ describe("giveaways", () => {
     // An id keys them even when the handle changes
     join_(polls, viewer("dee", { userId: "7" }));
     join_(polls, viewer("dee2", { userId: "7" }));
+    // Typed full width, as Japanese and Chinese keyboards do
+    join_(polls, viewer("eri"), "！ｊｏｉｎ");
 
-    expect(polls.state().giveaway?.entrants).toBe(3);
+    expect(polls.state().giveaway?.entrants).toBe(4);
   });
 
   it("takes only the roles it asks for, while that's set", async () => {

@@ -55,9 +55,11 @@ interface Running {
 }
 
 // The first whole number in a payment's message that names an option, as
-// its index ("$1.50 for 2" names 2)
+// its index ("$1.50 for 2" names 2). Full-width digits count (NFKC).
 const named = (message: string, options: number) => {
-  for (const [token] of message.matchAll(/\d+(?:[.,]\d+)*/g)) {
+  for (const [token] of message
+    .normalize("NFKC")
+    .matchAll(/\d+(?:[.,]\d+)*/g)) {
     const at = Number(token) - 1;
     if (/^\d+$/.test(token) && at >= 0 && at < options) return at;
   }
@@ -304,7 +306,8 @@ export class PollsService extends Service {
 
   private _vote({ user, comment }: ChatEvent) {
     const poll = this._open();
-    const text = comment.content.trim();
+    // Full-width digits ("２") as ASCII ones
+    const text = comment.content.normalize("NFKC").trim();
     if (!poll || !/^\d{1,2}$/.test(text)) return;
     if (poll.setup[platformOf(user)].mode === "gifts") return;
     const at = Number(text) - 1;

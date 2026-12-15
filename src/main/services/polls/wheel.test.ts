@@ -217,6 +217,14 @@ describe("the wheel", () => {
     expect(polls.state().wheel).toMatchObject({ waiting: 1 });
   });
 
+  it("takes the command typed full width", () => {
+    const { polls } = setup({ command: { on: true } });
+
+    say(polls, viewer("ana"), "！spin");
+
+    expect(polls.state().wheel?.spin).toMatchObject({ via: "command" });
+  });
+
   it("takes no command while it's off", () => {
     const { polls } = setup({ command: { on: false } });
 

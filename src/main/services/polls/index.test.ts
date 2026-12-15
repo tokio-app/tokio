@@ -218,6 +218,21 @@ describe("PollsService", () => {
     expect(changes).toHaveBeenCalledTimes(6);
   });
 
+  it("takes full-width digits, as Japanese and Chinese keyboards type them", () => {
+    const { polls } = setup({
+      youtube: { mode: "both" },
+      options: [{ text: "A" }, { text: "B" }, { text: "C" }],
+    });
+    polls.startPoll(ALL);
+
+    polls.chat(chat(viewer("ana"), "２"));
+    // A Super Chat's message names an option the same way, $1 at the
+    // default rate
+    polls.superchat(superchat(viewer("bo"), 1, "３ please"));
+
+    expect(counts(polls)).toEqual([0, 1, 100]);
+  });
+
   it("ignores messages that aren't only an option's number", () => {
     const { polls, changes } = setup();
     polls.startPoll(ALL);
