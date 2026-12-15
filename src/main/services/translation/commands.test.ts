@@ -6,15 +6,9 @@ import {
   StudioOverlaySchema,
   TriggerSchema,
 } from "@/common/schemas";
-import {
-  AlertTrigger,
-  EMOTE_TRIGGER,
-  GiveawayRun,
-  PollsState,
-  TOKIO_EVENTS,
-  WheelRun,
-} from "@/common/types";
+import { AlertTrigger, EMOTE_TRIGGER, TOKIO_EVENTS } from "@/common/types";
 import { defaultProfile } from "@/common/util";
+import { PollsService } from "@/services/polls";
 import { describe, expect, it } from "vitest";
 import { chatCommands } from "./commands";
 
@@ -57,24 +51,17 @@ const text = (keyword: string, when: "event" | "always") =>
     trigger: trigger(keyword),
   });
 
-const noPolls: PollsState = {
-  poll: null,
-  giveaway: null,
-  wheel: null,
-  results: [],
-};
-
 const services = (
   profile = structuredClone(defaultProfile),
   studio = [StudioOverlaySchema.parse({ id: crypto.randomUUID() })],
-  polls = noPolls,
+  polls = new PollsService(),
 ) => ({
   storeManagerService: {
     getProfileData: async () => profile,
     getStudio: () => studio,
   },
   overlayService: { chatCommands: () => ["!socials"] },
-  pollsService: { state: () => polls },
+  pollsService: polls,
 });
 
 describe("chatCommands", () => {
@@ -147,9 +134,12 @@ describe("chatCommands", () => {
   });
 
   it("keeps the open giveaway's keyword and the shown wheel's command", async () => {
-    const giveaway = { keyword: "!join", phase: "open" } as GiveawayRun;
-    const wheel = { command: "!spin" } as WheelRun;
-    const polls = { ...noPolls, giveaway, wheel };
+    const polls = new PollsService();
+    const settings = structuredClone(defaultProfile.polls);
+    settings.wheel.command.on = true;
+    polls.load(settings);
+    polls.openGiveaway();
+    polls.showWheel();
 
     const commands = await chatCommands(services(undefined, undefined, polls));
 
@@ -159,12 +149,16 @@ describe("chatCommands", () => {
   });
 
   it("leaves out a giveaway that's not open and a wheel without a command", async () => {
-    const giveaway = { keyword: "!join", phase: "closed" } as GiveawayRun;
-    const wheel = { command: null } as WheelRun;
-    const polls = { ...noPolls, giveaway, wheel };
+    const polls = new PollsService();
+    polls.load(structuredClone(defaultProfile.polls));
+    polls.openGiveaway();
+    polls.closeGiveaway();
+    polls.showWheel();
 
     const commands = await chatCommands(services(undefined, undefined, polls));
 
+    expect(polls.state().giveaway?.phase).toBe("closed");
+    expect(polls.state().wheel).not.toBeNull();
     expect(commands.commands).not.toContain("!join");
     expect(commands.commands).not.toContain("!spin");
   });

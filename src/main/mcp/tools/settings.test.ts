@@ -358,6 +358,14 @@ describe("settings MCP sections", () => {
             getStudio: () => [],
           },
           overlayService: { chatCommands: () => [] },
+          pollsService: {
+            state: () => ({
+              poll: null,
+              giveaway: null,
+              wheel: null,
+              results: [],
+            }),
+          },
           translationService: { test },
         },
         { stack: settingsStack },
