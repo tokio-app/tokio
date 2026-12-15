@@ -597,21 +597,7 @@ export function ElementSettings({
 
   return (
     <>
-      {/* Its Test on the title's row, as Multi has its actions */}
-      <div className={styles.panel_header}>
-        <h3 className={styles.panel_title}>{t(KIND_NAMES[element.kind])}</h3>
-        <div className={styles.panel_actions}>
-          <Btn
-            variant="icon"
-            title={t("common.test")}
-            aria-label={t("common.test")}
-            disabled={!onTest}
-            onClick={onTest ?? undefined}
-          >
-            <PiShootingStarThin size={18} />
-          </Btn>
-        </div>
-      </div>
+      <PanelHeader title={t(KIND_NAMES[element.kind])} onTest={onTest} />
       <div className={styles.settings}>
         <Field label={t("common.name")}>
           <Input
@@ -673,5 +659,35 @@ export function ElementSettings({
         )}
       </div>
     </>
+  );
+}
+
+/**
+ * An element's or a group's settings title, with its Test on the title's
+ * row, as Multi has its actions. No Test (null) leaves the button off.
+ */
+export function PanelHeader({
+  title,
+  onTest,
+}: {
+  title: string;
+  onTest: (() => void) | null;
+}) {
+  const t = useT();
+  return (
+    <div className={styles.panel_header}>
+      <h3 className={styles.panel_title}>{title}</h3>
+      <div className={styles.panel_actions}>
+        <Btn
+          variant="icon"
+          title={t("common.test")}
+          aria-label={t("common.test")}
+          disabled={!onTest}
+          onClick={onTest ?? undefined}
+        >
+          <PiShootingStarThin size={18} />
+        </Btn>
+      </div>
+    </div>
   );
 }
