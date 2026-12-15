@@ -29,7 +29,8 @@ export interface ChatCommands {
   trigger: string;
   // Music controls' and overlays' commands, at the start of a message
   commands: string[];
-  // The keywords of chat triggers that are on, anywhere in a message
+  // The keywords of chat triggers that are on, anywhere in a message, none
+  // blank (chatCommands drops them), since a blank one matches every message
   keywords: string[];
 }
 
@@ -62,8 +63,7 @@ type Parts = {
 function split(content: string, commands: ChatCommands): Parts | null {
   if (commands.commands.some((command) => startsWithCommand(content, command)))
     return null;
-  const keywords = commands.keywords.filter((k) => k.trim());
-  if (hasAnyKeyword(content, keywords)) return null;
+  if (hasAnyKeyword(content, commands.keywords)) return null;
   // Matched and cut as TTS does
   const start = Math.max(startsWithTrigger(content, commands.trigger), 0);
   const rest = content.slice(start);
