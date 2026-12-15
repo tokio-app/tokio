@@ -40,13 +40,26 @@ export async function importFile(
   }
   // A Buffer is a Uint8Array, a copy would double a big video in memory
   const data = await readFile(srcPath);
+  const file = await saveLibraryFile(folder, data, ext);
+  return { data, entry: { name: basename(srcPath, extname(srcPath)), file } };
+}
+
+/**
+ * Saves a file into a library's folder, named by its content, once. Returns
+ * its name.
+ */
+export async function saveLibraryFile(
+  folder: string,
+  data: Uint8Array,
+  ext: string,
+) {
   const file = `${hash(data)}.${ext}`;
   // Whole or not at all: names are hashes, so a half-written file would pass
   // for the file forever
   if (!(await isSaved(join(folder, file)))) {
     await writeFileAtomic(join(folder, file), data);
   }
-  return { data, entry: { name: basename(srcPath, extname(srcPath)), file } };
+  return file;
 }
 
 /**
@@ -57,10 +70,7 @@ export async function importFile(
 export async function upload(
   paths: string[],
   importFile: (path: string) => Promise<ServiceResult<MediaFile>>,
-  library: {
-    list: () => MediaFile[];
-    add: (files: MediaFile[]) => Promise<boolean>;
-  },
+  library: Library,
 ) {
   let failed = 0;
   let error: string | undefined;
@@ -73,6 +83,20 @@ export async function upload(
       error = res.error;
     }
   }
+  const added = await addToLibrary(imported, library);
+  return { failed, added, imported, error };
+}
+
+interface Library {
+  list: () => MediaFile[];
+  add: (files: MediaFile[]) => Promise<boolean>;
+}
+
+/**
+ * Lists files copied into a library with one save, and counts the new ones.
+ * Throws when the library couldn't be saved.
+ */
+export async function addToLibrary(imported: MediaFile[], library: Library) {
   // Files are named by content: one in the library, or picked twice, isn't new.
   const known = new Set(library.list().map((f) => f.file));
   const added = imported.filter((f) => {
@@ -87,7 +111,7 @@ export async function upload(
   if (imported.length > 0 && !(await library.add(imported))) {
     throw saveFailure();
   }
-  return { failed, added, imported, error };
+  return added;
 }
 
 /**
