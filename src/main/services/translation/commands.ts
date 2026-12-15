@@ -7,17 +7,20 @@ import type { ChatCommands } from ".";
 /**
  * What Chat translation leaves as typed, read only for a message it would
  * translate: the active profile's TTS trigger and enabled music commands, the
- * keywords of chat triggers that are on, and the overlays' commands.
+ * keywords of chat triggers that are on, the overlays' commands, the open
+ * giveaway's keyword and the shown wheel's command.
  */
 export async function chatCommands({
   storeManagerService: store,
   overlayService: overlays,
+  pollsService: polls,
 }: {
   storeManagerService: Pick<
     AppServices["storeManagerService"],
     "getProfileData" | "getStudio"
   >;
   overlayService: Pick<AppServices["overlayService"], "chatCommands">;
+  pollsService: Pick<AppServices["pollsService"], "state">;
 }): Promise<ChatCommands> {
   const profile = await store.getProfileData();
   const studio = store
@@ -47,6 +50,7 @@ export async function chatCommands({
   const timer = profile?.timer.settings;
   const timerKeyword =
     timer && timer.seconds.chat > 0 ? timer.chat.keyword : "";
+  const { giveaway, wheel } = polls.state();
   return {
     trigger: trigger ? triggerPrefix(trigger) : "",
     commands: [
@@ -54,6 +58,8 @@ export async function chatCommands({
         .filter((control) => control.enabled)
         .map((control) => control.command),
       ...overlays.chatCommands(),
+      ...(giveaway?.phase === "open" ? [giveaway.keyword] : []),
+      ...(wheel?.command ? [wheel.command] : []),
     ],
     keywords: [...keywords, timerKeyword].filter((k) => k.trim()),
   };

@@ -115,6 +115,10 @@ describe("startsWithCommand", () => {
     // A Turkish dotted capital I lowercases to two characters
     ["!\u0130stek song", "!\u0130stek", true],
     ["!\u0130STEK", "!i\u0307stek", true],
+    // Full width, as Japanese and Chinese keyboards type it
+    ["\uFF01play x", "!play", true],
+    ["\uFF01\uFF30\uFF2C\uFF21\uFF39\u3000x", "!play", true],
+    ["!play x", "\uFF01play", true],
   ])("%j starts with %j: %s", (content, command, expected) => {
     expect(startsWithCommand(content, command)).toBe(expected);
   });
@@ -132,6 +136,10 @@ describe("startsWithTrigger", () => {
     // Cut after the letter typed, not at the prefix's length
     ["\u0130yi geceler", "i\u0307yi", 3],
     ["\u0130yi", "\u0130yi", 3],
+    // Cut after the full-width character typed
+    ["\uFF01tts hi", "!tts", 4],
+    ["\uFF01 hi", "\uFF01", 1],
+    ["! hi", "\uFF01", 1],
   ])("%j after %j: %d", (content, prefix, expected) => {
     expect(startsWithTrigger(content, prefix)).toBe(expected);
   });

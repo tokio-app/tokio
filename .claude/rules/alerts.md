@@ -23,7 +23,7 @@ The trigger rows, their matching, minimums and roles are in `.claude/rules/trigg
 
 - Music change alerts fire once each time a song starts (`MusicService.onSongChange`), not for one that fails to start, is skipped while it loads, or was already playing when a request came. Overlays get every `MUSIC_CHANGE`, queue changes too (songs a lower queue length drops included), but `MusicQueue.clear` sends one only when the queue held songs, since it runs on every chat while music is off.
 - Gift alerts fire once per combo, on `repeatEnd`, or with `every_gift` once per gift, at most `queue_length` times per event.
-- `AlertsService` runs its `GiftStreaks` only while alerts are on, so alerts turned on mid-streak play the whole count so far.
+- While Home's Alerts switch is off, `dispatchAlert` counts each event in `AlertsService`'s `GiftStreaks` (`skip`) and switching off keeps them (`clear({ streaks: false })`), as Pause does (`.claude/rules/controls.md`): alerts turned back on mid-combo play only the gifts sent after.
 - `handle` takes the first row that matches (`triggersOf(alert).find`): it decides `every_gift`'s repeat and the `alerts:<type>` queue, and `onError` gets it, so a notice names the row that fired (an Emote row on a chat still says Emote).
 
 ## Gifts

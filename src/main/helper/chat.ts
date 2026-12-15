@@ -84,18 +84,18 @@ export function hasAnyKeyword(content: string, keywords: string[]): boolean {
 }
 
 /**
- * Where the chat goes on after the prefix it starts with, in any case, or -1.
- * A blank prefix matches none.
+ * Where the chat goes on after the prefix it starts with, in any case and
+ * width (a full-width "！" is a "!"), or -1. A blank prefix matches none.
  */
 export function startsWithTrigger(content: string, prefix: string): number {
   if (!prefix.trim()) return -1;
-  const wanted = prefix.toLowerCase();
+  const wanted = prefix.normalize("NFKC").toLowerCase();
   // Not at prefix.length: some letters lowercase to two, like the Turkish
   // dotted capital I to an i and a combining dot
   let cut = 0;
   for (const char of content) {
     cut += char.length;
-    const start = content.slice(0, cut).toLowerCase();
+    const start = content.slice(0, cut).normalize("NFKC").toLowerCase();
     if (start.length >= wanted.length) return start === wanted ? cut : -1;
   }
   return -1;
@@ -123,6 +123,13 @@ export function sameHandle(a: string, b: string): boolean {
   const handle = bareHandle(a);
   return handle !== "" && handle === bareHandle(b);
 }
+
+/**
+ * A viewer's key across platforms: the id, else the platform and handle, as
+ * handles repeat across platforms and ids don't (other platforms' are prefixed).
+ */
+export const viewerKey = (user: UserData) =>
+  user.userId || `${user.platform ?? "tiktok"}:${user.handle || user.username}`;
 
 /**
  * Whether the viewer is the one named: by handle, with or without the @, or

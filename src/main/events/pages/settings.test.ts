@@ -2473,6 +2473,14 @@ describe("settings events", () => {
           getStudio: () => [],
         },
         overlayService: { chatCommands: () => ["!socials"] },
+        pollsService: {
+          state: () => ({
+            poll: null,
+            giveaway: null,
+            wheel: null,
+            results: [],
+          }),
+        },
         translationService: { test: vi.fn(test) },
       });
 

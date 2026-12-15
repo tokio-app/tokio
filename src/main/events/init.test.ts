@@ -673,18 +673,23 @@ describe("init events", () => {
       expect(events).not.toContain(EMOTE_TRIGGER);
     });
 
-    it("drops live events while the alerts are off", async () => {
+    it("drops live events while the alerts are off, counting their streaks", async () => {
       const s = await live({ alerts: false });
       const first = generateEventSample(TOKIO_EVENTS.FOLLOW).data;
       const second = generateEventSample(TOKIO_EVENTS.SHARE).data;
 
       s.conn.emit(TOKIO_EVENTS.FOLLOW, first);
+      await flushPromises();
       s.features.alerts = true;
       s.conn.emit(TOKIO_EVENTS.SHARE, second);
 
       await vi.waitFor(() => {
         expect(s.alertsService.handle).toHaveBeenCalled();
       });
+      expect(s.alertsService.skip).toHaveBeenCalledExactlyOnceWith(
+        TOKIO_EVENTS.FOLLOW,
+        first,
+      );
       expect(s.alertsService.handle).toHaveBeenCalledOnce();
       expect(s.alertsService.handle.mock.calls[0][0]).toBe(TOKIO_EVENTS.SHARE);
     });

@@ -423,6 +423,15 @@ describe("LiveService", () => {
     ]);
   });
 
+  it("lists Super Fans' entrances with the joins", () => {
+    join(live, "kai");
+    live.record(TOKIO_EVENTS.SUPER_FAN_JOIN, { user: viewer("yui") });
+
+    expect(live.getSession().activity).toEqual([
+      { id: 1, type: "join", users: [shown("kai"), shown("yui")], count: 2 },
+    ]);
+  });
+
   it("starts another join item after other events", () => {
     join(live, "kai");
     live.record(TOKIO_EVENTS.CHAT, chat("kai", "hi"));

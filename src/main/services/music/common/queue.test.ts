@@ -702,12 +702,12 @@ describe("MusicQueue", () => {
     it("removes only the viewer's requests when given one", () => {
       const queue = new MusicQueue();
       queue.addCurrentlyPlaying("a", song("a"), 0, () => {});
-      queue.enqueue("b", song("b (ana)"), () => {}, "ana");
-      queue.enqueue("b", song("b (ben)"), () => {}, "ben");
+      queue.enqueue("b", song("b (ana)"), () => {}, "tiktok:ana");
+      queue.enqueue("b", song("b (ben)"), () => {}, "tiktok:ben");
       queue.addCurrentlyPlaying("b", song("b (player)"), 0, () => {});
 
-      queue.revoke("b", "@Ana");
-      queue.revoke("b", "");
+      queue.revoke("b", "tiktok:ana");
+      queue.revoke("b", "twitch:ben");
 
       expect(titles(queue)).toEqual(["a", "b (ben)", "b (player)"]);
     });

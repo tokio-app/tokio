@@ -470,7 +470,8 @@ events.push(
       win.webContents.send(APP_EVENTS_RESPONSE.TTS_CLEAR, undefined);
     }
     if (data.alerts === false) {
-      alertsService.clear();
+      // As a pause does: the streaks go on counting while off
+      alertsService.clear({ streaks: false });
       win.webContents.send(APP_EVENTS_RESPONSE.ALERT_CLEAR, undefined);
     }
     if (data.music === false) musicService.clearHandler();

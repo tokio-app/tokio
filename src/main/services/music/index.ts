@@ -6,7 +6,12 @@ import {
   TokioEventMap,
 } from "@/common/types";
 import { formatError, TaskQueue } from "@/common/util";
-import { sameHandle, startsWithCommand } from "@/helper/chat";
+import {
+  sameHandle,
+  startsWithCommand,
+  startsWithTrigger,
+  viewerKey,
+} from "@/helper/chat";
 import { hasPermission } from "@/helper/permissions";
 import Logger from "@/logger";
 import { ProviderService } from "@/services/shared";
@@ -20,7 +25,7 @@ import { Spotify, YouTubeMusic } from "./providers";
 
 interface SongRequest {
   query: string;
-  // The viewer's handle
+  // The viewer's viewerKey, or the host's handle for MCP's requests
   by: string;
   // One request per viewer, and no song twice
   unique: boolean;
@@ -200,12 +205,12 @@ export class MusicService extends ProviderService<MusicProvider> {
       return;
     }
     const { handle } = chat.user;
+    const by = viewerKey(chat.user);
     const unique = settings.protection.one_per_viewer;
     if (
       control === controls.play &&
       unique &&
-      handle &&
-      (this._requesting.has(handle) || this._music_queue.waits(handle))
+      (this._requesting.has(by) || this._music_queue.waits(by))
     ) {
       return;
     }
@@ -217,8 +222,7 @@ export class MusicService extends ProviderService<MusicProvider> {
     if (
       limited &&
       (control === controls.last ||
-        (control === controls.next &&
-          !sameHandle(handle, this._music_queue.playing()?.by ?? "")))
+        (control === controls.next && this._music_queue.playing()?.by !== by))
     ) {
       return;
     }
@@ -241,10 +245,10 @@ export class MusicService extends ProviderService<MusicProvider> {
         if (this._lastCommand === taken) this._lastCommand = previous;
       };
       const added = this._queue.enqueue(() =>
-        this._request({ query: args, by: handle, unique, refund }),
+        this._request({ query: args, by, unique, refund }),
       );
       if (!added) refund();
-      else if (handle) this._requesting.add(handle);
+      else this._requesting.add(by);
     } else if (control === controls.next) {
       // With nothing playing, there's nothing this Next was meant for
       const from = this._music_queue.playing();
@@ -253,7 +257,7 @@ export class MusicService extends ProviderService<MusicProvider> {
       this._queue.enqueue(() => this._music_queue.triggerPrevious());
     } else if (control === controls.revoke) {
       this._queue.enqueue(() =>
-        this._music_queue.revoke(args, limited ? handle : undefined),
+        this._music_queue.revoke(args, limited ? by : undefined),
       );
     }
   }
@@ -310,9 +314,10 @@ export class MusicService extends ProviderService<MusicProvider> {
     );
   }
 
-  // The control a chat calls, with its command in any case, alone or followed
-  // by a space and the args. Empty commands call nothing. Null when the
-  // control is off or the viewer may not use it.
+  // The control a chat calls, with its command in any case and width, alone
+  // or followed by a space and the args, cut where the command ends as
+  // typed. Empty commands call nothing. Null when the control is off or the
+  // viewer may not use it.
   private _match(settings: Profile["music"], chat: ChatEvent) {
     const { content } = chat.comment;
     const control = Object.values(settings.controls).find(({ command }) =>
@@ -323,7 +328,9 @@ export class MusicService extends ProviderService<MusicProvider> {
 
     return {
       control,
-      args: content.slice(control.command.trim().length).trim(),
+      args: content
+        .slice(startsWithTrigger(content, control.command.trim()))
+        .trim(),
     };
   }
 }

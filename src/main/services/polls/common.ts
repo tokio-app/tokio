@@ -3,10 +3,7 @@ import type { PollsViewer, UserData } from "@/common/types";
 import { platformOf } from "@/common/util";
 import { randomInt } from "node:crypto";
 
-// Handles repeat across platforms, ids don't (other platforms' are prefixed),
-// as the countdown keys its chat cooldowns
-export const viewerKey = (user: UserData) =>
-  user.userId || `${user.platform ?? "tiktok"}:${user.handle || user.username}`;
+export { viewerKey } from "@/helper/chat";
 
 /** A viewer as giveaways and the wheel show them. */
 export const pollsViewer = (user: UserData): PollsViewer => ({

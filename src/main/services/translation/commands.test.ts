@@ -8,6 +8,7 @@ import {
 } from "@/common/schemas";
 import { AlertTrigger, EMOTE_TRIGGER, TOKIO_EVENTS } from "@/common/types";
 import { defaultProfile } from "@/common/util";
+import { PollsService } from "@/services/polls";
 import { describe, expect, it } from "vitest";
 import { chatCommands } from "./commands";
 
@@ -53,12 +54,14 @@ const text = (keyword: string, when: "event" | "always") =>
 const services = (
   profile = structuredClone(defaultProfile),
   studio = [StudioOverlaySchema.parse({ id: crypto.randomUUID() })],
+  polls = new PollsService(),
 ) => ({
   storeManagerService: {
     getProfileData: async () => profile,
     getStudio: () => studio,
   },
   overlayService: { chatCommands: () => ["!socials"] },
+  pollsService: polls,
 });
 
 describe("chatCommands", () => {
@@ -128,6 +131,36 @@ describe("chatCommands", () => {
     expect((await chatCommands(services(profile))).keywords).toEqual([
       "second",
     ]);
+  });
+
+  it("keeps the open giveaway's keyword and the shown wheel's command", async () => {
+    const polls = new PollsService();
+    const settings = structuredClone(defaultProfile.polls);
+    settings.wheel.command.on = true;
+    polls.load(settings);
+    polls.openGiveaway();
+    polls.showWheel();
+
+    const commands = await chatCommands(services(undefined, undefined, polls));
+
+    expect(commands.commands).toEqual(
+      expect.arrayContaining(["!join", "!spin"]),
+    );
+  });
+
+  it("leaves out a giveaway that's not open and a wheel without a command", async () => {
+    const polls = new PollsService();
+    polls.load(structuredClone(defaultProfile.polls));
+    polls.openGiveaway();
+    polls.closeGiveaway();
+    polls.showWheel();
+
+    const commands = await chatCommands(services(undefined, undefined, polls));
+
+    expect(polls.state().giveaway?.phase).toBe("closed");
+    expect(polls.state().wheel).not.toBeNull();
+    expect(commands.commands).not.toContain("!join");
+    expect(commands.commands).not.toContain("!spin");
   });
 
   it("leaves out the timer's keyword while chat adds no time", async () => {
