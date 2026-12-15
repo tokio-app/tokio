@@ -157,6 +157,7 @@ export enum APP_EVENTS {
   SAVE_STUDIO_OVERLAY = "app:studio:save",
   REMOVE_STUDIO_OVERLAY = "app:studio:remove",
   TEST_STUDIO_OVERLAY = "app:studio:test",
+  CHECK_WEB_PAGE = "app:studio:webpage:check",
   GET_CAMERAS = "app:studio:cameras:get",
   CAMERA_FRAME = "app:studio:cameras:frame",
   CAMERA_FAILED = "app:studio:cameras:failed",
@@ -492,6 +493,9 @@ export interface AppEventsMap {
   // Plays every element that reacts once, with sample values, on stream; with
   // item, only that group (with its elements) or element
   [APP_EVENTS.TEST_STUDIO_OVERLAY]: { id: string; item?: string };
+  // Whether a web page element's site lets other pages show it, answered by
+  // CHECK_WEB_PAGE
+  [APP_EVENTS.CHECK_WEB_PAGE]: { url: string };
   // Answered by CAMERAS
   [APP_EVENTS.GET_CAMERAS]: void;
   // One encoded chunk of a capture main asked for, by the capture's id

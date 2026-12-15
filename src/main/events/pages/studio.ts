@@ -16,6 +16,7 @@ import {
   sendStudioMessage,
   sendStudioOverlay,
 } from "@/helper/studio";
+import { checkWebPage } from "@/helper/webPage";
 import Logger from "@/logger";
 import { AppHandlerVariables, ReplyEvent } from "@/types";
 
@@ -199,6 +200,17 @@ events.push(
     replyStudio(e, handler);
   },
   { ...options("main.failure.testOverlay"), notify: false },
+);
+
+// A check the editor shows only when a site refuses, so no notice
+events.push(
+  APP_EVENTS.CHECK_WEB_PAGE,
+  async (_handler, e, { url }) =>
+    e.reply(APP_EVENTS_RESPONSE.CHECK_WEB_PAGE, {
+      url,
+      embeddable: await checkWebPage(url),
+    }),
+  { notify: false },
 );
 
 // The main window asks what to capture when it loads

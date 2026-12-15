@@ -431,6 +431,52 @@ describe("studio events", () => {
     });
   });
 
+  describe("CHECK_WEB_PAGE", () => {
+    it("replies whether the site lets other pages show it, with its URL", async () => {
+      const fetch = vi.fn(
+        async (_url: string, _init?: RequestInit) =>
+          new Response("<p>hi</p>", {
+            headers: { "X-Frame-Options": "DENY" },
+          }),
+      );
+      vi.stubGlobal("fetch", fetch);
+      const h = createHandler({});
+      const url = "https://example.com/";
+
+      await h.invoke(studio, APP_EVENTS.CHECK_WEB_PAGE, { url });
+
+      expect(fetch).toHaveBeenCalledWith(url, {
+        signal: expect.any(AbortSignal),
+      });
+      expect(h.replies(APP_EVENTS_RESPONSE.CHECK_WEB_PAGE)).toEqual([
+        { url, embeddable: false },
+      ]);
+      expect(h.notices).toEqual([]);
+    });
+
+    it("can't tell when the page doesn't answer, and never fetches a URL it refuses", async () => {
+      const fetch = vi.fn(async () => {
+        throw new TypeError("fetch failed");
+      });
+      vi.stubGlobal("fetch", fetch);
+      const h = createHandler({});
+
+      await h.invoke(studio, APP_EVENTS.CHECK_WEB_PAGE, {
+        url: "https://example.com/",
+      });
+      await h.invoke(studio, APP_EVENTS.CHECK_WEB_PAGE, {
+        url: "http://localhost:37891/studio/x/",
+      });
+
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(h.replies(APP_EVENTS_RESPONSE.CHECK_WEB_PAGE)).toEqual([
+        { url: "https://example.com/", embeddable: null },
+        { url: "http://localhost:37891/studio/x/", embeddable: null },
+      ]);
+      expect(h.notices).toEqual([]);
+    });
+  });
+
   describe("TEST_STUDIO_OVERLAY", () => {
     it("plays the test, whose reacts onReact sends after their delay", async () => {
       const services = viewServices();
