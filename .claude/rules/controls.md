@@ -25,6 +25,7 @@ Skip song, stop TTS, replay the last alert and pause everything (`CONTROL_ACTION
 - Pause holds reactions while the music plays on (the user's call):
   - Pausing stops TTS and alerts (the same pairs as Home's switches, `clear({ streaks: false })` included) and drops the game backlogs (`GamesService.stopRuns`).
   - While paused, `handleChat` returns at once. `dispatchAlert` and `dispatchGames` return after their profile read, so an event read during the pause doesn't play, and call `skip`, which counts it in their gift streaks: a combo paused at 10 and resumed at 50 plays only what came after Resume. So does the alert send callback, for a spoken alert finished after the pause came. Nothing from the pause plays later.
+  - Polls, giveaways, the wheel, the countdown and Overlay Studio keep counting while paused: `registerPolls`, `registerTimer` and `registerStudio` (`init.ts`) never read it.
   - `handleChat` returns before its `else` branches: their `clearHandler()` would empty the song queue.
   - It lives in memory. `CONNECTED` clears it, so a new LIVE never starts silent.
   - Home shows it: it asks `GET_CONTROLS` on mount, since a reload mid-pause misses the `CONTROLS` push.
