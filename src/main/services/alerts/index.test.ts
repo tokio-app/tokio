@@ -1441,6 +1441,10 @@ describe("AlertsService", () => {
       ["a script", "alert(document.cookie)"],
       ["a zip", bytes(0x50, 0x4b, 0x03, 0x04, ...tail)],
       ["a wav", bytes(...ascii("RIFF"), 1, 0, 0, 0, ...ascii("WAVEfmt "))],
+      // They start like an MP4, which they'd be saved as
+      ["an AVIF", bytes(0, 0, 0, 0x20, ...ascii("ftypavif"), ...tail)],
+      ["a HEIC", bytes(0, 0, 0, 0x18, ...ascii("ftypheic"), ...tail)],
+      ["an M4A", bytes(0, 0, 0, 0x20, ...ascii("ftypM4A "), ...tail)],
     ])("refuses %s", async (_, body) => {
       vi.stubGlobal("fetch", respond(body));
 
@@ -1459,6 +1463,8 @@ describe("AlertsService", () => {
       "https://user:secret@example.com/a.png",
       "https://user@example.com/a.png",
       `https://example.com/${"a".repeat(2048)}.png`,
+      // Tokio's own server, as web pages refuse it
+      "http://localhost:37891/a.png",
       "not a link",
       "",
     ])("refuses the link %s without fetching it", async (url) => {
@@ -1487,9 +1493,10 @@ describe("AlertsService", () => {
 
     it("refuses a file that says it's too big before reading it", async () => {
       const pull = vi.fn();
+      const cancel = vi.fn();
       vi.stubGlobal(
         "fetch",
-        respond(new ReadableStream({ pull }, { highWaterMark: 0 }), {
+        respond(new ReadableStream({ pull, cancel }, { highWaterMark: 0 }), {
           headers: { "content-length": `${MEDIA_MAX_BYTES + 1}` },
         }),
       );
@@ -1498,6 +1505,23 @@ describe("AlertsService", () => {
         await service.downloadMedia("https://example.com/a.mp4"),
       ).toMatchObject({ success: false, refused: "size" });
       expect(pull).not.toHaveBeenCalled();
+      // Else it holds its connection until the timeout
+      expect(cancel).toHaveBeenCalledOnce();
+    });
+
+    it("cancels the body of a failed response", async () => {
+      const cancel = vi.fn();
+      vi.stubGlobal(
+        "fetch",
+        respond(new ReadableStream({ cancel }, { highWaterMark: 0 }), {
+          status: 404,
+        }),
+      );
+
+      expect(
+        await service.downloadMedia("https://example.com/a.mp4"),
+      ).toMatchObject({ success: false, refused: "download" });
+      expect(cancel).toHaveBeenCalledOnce();
     });
 
     it("stops downloading once the file is over the limit", async () => {
