@@ -530,6 +530,25 @@ describe("RobloxConnection", () => {
       ]);
     });
 
+    it("sends one stop for quick pauses, behind the one being sent", async () => {
+      const { roblox } = connect();
+      roblox.setEnabled(true);
+
+      for (let i = 0; i < 5; i++) roblox.stop();
+      const sent = roblox.publish([run("1")], roblox.gen);
+      await vi.advanceTimersByTimeAsync(PUBLISH_GAP_MS * 5);
+
+      expect(await sent).toEqual({ ok: true });
+      const published = r.published();
+      expect(published.map((m) => Boolean(m.stop))).toEqual([
+        true,
+        true,
+        false,
+      ]);
+      // The waiting stop went out with the latest gen
+      expect(published[1].gen).toBe(roblox.gen);
+    });
+
     it("sends no stop while off", async () => {
       const { roblox } = connect();
 
@@ -651,33 +670,15 @@ describe("RobloxConnection", () => {
       });
     });
 
-    it("re-pairs with the same token, which the relay moves to the new player", async () => {
-      r.on("POST /roblox/pair", () => json(200, { userId: 42, name: "bea" }));
-      const { roblox, store } = connect();
-
-      await roblox.pair("ABC234");
-
-      expect(r.calls).toEqual([
-        expect.objectContaining({
-          method: "POST",
-          path: "/roblox/pair",
-          auth: `Bearer ${TOKEN}`,
-        }),
-      ]);
-      expect(store.account).toEqual({ id: "42", name: "bea", key: TOKEN });
-    });
-
-    it("keeps the old pairing when a re-pair's code is wrong", async () => {
-      r.on("POST /roblox/pair", () => json(404, { error: "code_not_found" }));
+    it("refuses to pair while paired, sending nothing", async () => {
       const { roblox, store } = connect();
 
       expect(await roblox.pair("ABC234")).toEqual({
         ok: false,
-        key: "main.roblox.wrongCode",
+        key: "main.roblox.rejected",
       });
+      expect(r.calls).toEqual([]);
       expect(store.account).toEqual(ANA);
-      expect(store.updateRobloxAccount).not.toHaveBeenCalled();
-      expect(r.calls.map((c) => c.method)).toEqual(["POST"]);
     });
 
     it("undoes the new pairing when the store can't be saved", async () => {
