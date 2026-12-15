@@ -557,8 +557,8 @@ const REFUSED: Record<MediaRefusal, MessageKey> = {
   size: "main.alerts.mediaUrlTooBig",
 };
 
-// The Library's modal waits for the reply with its link, and the notice says
-// why one failed.
+// The Library's modal waits for the reply with its link and shows why one
+// failed: as notices, a second refusal within DEDUPE_MS would be dropped.
 events.push(
   APP_EVENTS.ADD_MEDIA_URL,
   async (services, e, { url }) => {
@@ -593,6 +593,7 @@ events.push(
     }
   },
   {
+    notify: false,
     failure: {
       code: FEEDBACK_CODES.MEDIA_IMPORT_FAILED,
       message: "main.failure.addMediaUrl",

@@ -1464,9 +1464,8 @@ describe("alerts events", () => {
         expect(h.replies(APP_EVENTS_RESPONSE.ADD_MEDIA_URL)).toEqual([
           { success: false, url, error },
         ]);
-        expect(h.notices).toEqual([
-          expect.objectContaining({ level: "warning", ...error }),
-        ]);
+        // The modal shows it: a second notice within DEDUPE_MS would drop
+        expect(h.notices).toEqual([]);
         expect(storeManagerService.addMediaFiles).not.toHaveBeenCalled();
         expect(h.replies(APP_EVENTS_RESPONSE.GET_MEDIA)).toEqual([]);
         expect(logError).not.toHaveBeenCalled();
@@ -1510,9 +1509,7 @@ describe("alerts events", () => {
           }),
         },
       ]);
-      expect(h.notices).toEqual([
-        expect.objectContaining({ code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED }),
-      ]);
+      expect(h.notices).toEqual([]);
     });
   });
 

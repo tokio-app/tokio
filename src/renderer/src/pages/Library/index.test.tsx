@@ -429,13 +429,30 @@ describe("Library", () => {
         await user.type(field, "{Enter}");
         expect(sent(APP_EVENTS.ADD_MEDIA_URL)).toEqual([{ url }]);
 
-        await send(APP_EVENTS_RESPONSE.ADD_MEDIA_URL, { ...failure(), url });
+        await send(APP_EVENTS_RESPONSE.ADD_MEDIA_URL, {
+          ...failure("The file is over 50 MB."),
+          url,
+        });
 
         expect(field).toHaveValue(url);
+        expect(field).toHaveAccessibleDescription("The file is over 50 MB.");
+        expect(field).toHaveAttribute("aria-invalid", "true");
         expect(within(dialog()).queryByRole("status")).not.toBeInTheDocument();
         expect(
           within(dialog()).getByRole("button", { name: "Add" }),
         ).toBeVisible();
+
+        // Fixing the link clears it, and every refusal shows, the same twice
+        await user.type(field, "x");
+        expect(within(dialog()).queryByRole("alert")).not.toBeInTheDocument();
+        await user.type(field, "{Enter}");
+        await send(APP_EVENTS_RESPONSE.ADD_MEDIA_URL, {
+          ...failure("The file is over 50 MB."),
+          url: `${url}x`,
+        });
+        expect(within(dialog()).getByRole("alert")).toHaveTextContent(
+          "The file is over 50 MB.",
+        );
       });
 
       it("sends nothing without a link", async () => {
