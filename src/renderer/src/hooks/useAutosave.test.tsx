@@ -112,6 +112,18 @@ describe("useAutosave", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it("counts the values from elsewhere, not its own echoes", async () => {
+    const { type, rerender, result } = setup("old");
+    const outside = () => result.current[3];
+    type("typed");
+    await wait(300);
+
+    rerender({ saved: "typed" });
+    expect(outside()).toBe(0);
+    rerender({ saved: "from-main" });
+    expect(outside()).toBe(1);
+  });
+
   it("sends a change still waiting when it unmounts", () => {
     const { save, type, unmount } = setup();
     type("pasted-key");

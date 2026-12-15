@@ -27,7 +27,7 @@ paths:
 `useAutosave(saved, save)` does the same for one field outside the profile, such as the keys in Settings.
 
 - It saves `SAVE_DELAY` after the last change, and sends a change still waiting when the field unmounts, the window closes or `flushSettings()` runs (both hooks join one set through `useFlush`).
-- It starts over when `saved` changes, except for main's echo of one of its own saves, which would undo what was typed since.
+- It starts over when `saved` changes, except for main's echo of one of its own saves, which would undo what was typed since. Its fourth value counts those starts over: a version from elsewhere, or main's own copy after a failed save.
 - It keeps every value sent and not echoed yet, so several saves can be in flight: an echo settles that one and the ones before it.
 - Its delay keys on `prevSaved`, which changes only when `saved` changes by value. So a parent that passes a new but equal object, like the countdown timer's pushes, doesn't keep restarting it.
 

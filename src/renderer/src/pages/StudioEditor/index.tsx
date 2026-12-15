@@ -253,7 +253,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   const t = useT();
   const language = useLanguage();
   // As saved: its first view's boxes, and the other's in each item's other
-  const [stored, setSaved] = useAutosave(saved, (changed) =>
+  const [stored, setSaved, , outside] = useAutosave(saved, (changed) =>
     window.api.emit(APP_EVENTS.SAVE_STUDIO_OVERLAY, { overlay: changed }),
   );
   // The selected groups' and elements' ids, in the order they were picked
@@ -262,7 +262,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   const single = selected.length === 1 ? selected[0] : null;
   // Every change below goes in the history, but folding a group. It keeps
   // the overlay as saved, so Undo and Redo work across views.
-  const history = useHistory(stored, setSaved, selected.join(" "));
+  const history = useHistory(stored, setSaved, selected.join(" "), outside);
   // The canvas shown of an overlay with both views: not saved, not a step
   const [shown, setShown] = useState<StudioSize>(saved.size);
   const showing = stored.both_views ? shown : stored.size;

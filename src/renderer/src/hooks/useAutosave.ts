@@ -9,12 +9,14 @@ import { SAVE_DELAY, useFlush } from "./useEditableSettings";
  * saves, which would undo what was typed since. A change still waiting is sent
  * when the component unmounts, the window closes or flushSettings is called,
  * so one made right before leaving isn't lost. `flush` sends it at once.
+ * `outside` counts the values that came from elsewhere (not an echo).
  */
 export function useAutosave<T>(saved: T, save: (value: T) => void) {
   const [value, setValue] = useState(saved);
   const [prevSaved, setPrevSaved] = useState(saved);
   // The values sent to main and not echoed yet, oldest first
   const [sent, setSent] = useState<T[]>([]);
+  const [outside, setOutside] = useState(0);
   // Changed, but not sent yet
   const pending = useRef<{ value: T } | null>(null);
   const saveRef = useRef(save);
@@ -26,6 +28,7 @@ export function useAutosave<T>(saved: T, save: (value: T) => void) {
     if (echoed === -1) {
       setValue(saved);
       setSent([]);
+      setOutside(outside + 1);
     } else {
       setSent(sent.slice(echoed + 1));
     }
@@ -60,5 +63,5 @@ export function useAutosave<T>(saved: T, save: (value: T) => void) {
 
   useFlush(flush);
 
-  return [value, setValue, flush] as const;
+  return [value, setValue, flush, outside] as const;
 }

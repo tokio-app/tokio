@@ -94,6 +94,7 @@ Builds on `.claude/rules/studio.md` (the data) and `.claude/rules/studio-stage.m
 - `useHistory` keeps steps while the editor is open, with no list of the changes (the user's call). Every edit goes through its `change`; the autosave saves an undo or a redo like any change, so the stream follows.
 - A step is a canvas drag, press to release (`hold`), or else a run of quick changes from one control with one selection.
 - It records in the event, not in a state updater, so StrictMode's double updaters can't push a step twice.
+- A version of the overlay from outside (an MCP edit, or main's copy after a failed save; `useAutosave`'s count) clears the steps: an undo would save one from before it over it.
 - Folding a group and showing the rulers aren't steps (`fold` and `onRulers` go through the autosave's own setter), and an undo or redo keeps the folds and the rulers as they are now (`withView`). Nor are the selection, the zoom, Link and Test; each change to the guides is one.
 - Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z (Cmd too) on the window. Text fields keep their own (`TEXT_FIELDS`); a dialog takes none. The listener prevents what it takes: Electron's default Edit menu, which the app keeps, gets only the keys the page didn't handle.
 

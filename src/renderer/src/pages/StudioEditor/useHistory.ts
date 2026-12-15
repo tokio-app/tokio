@@ -28,8 +28,16 @@ export function useHistory(
   // The selected groups' and elements' ids, joined: changes to one
   // selection go together
   selection: string,
+  // Grows with each version from outside (an MCP edit): the steps start
+  // over, or an undo would save one from before it over it
+  version: number,
 ) {
   const [steps, setSteps] = useState<Steps>({ past: [], future: [] });
+  const [since, setSince] = useState(version);
+  if (since !== version) {
+    setSince(version);
+    setSteps({ past: [], future: [] });
+  }
   // The next change starts a step
   const fresh = useRef(true);
   // A press on the canvas: every change until its release is one step
