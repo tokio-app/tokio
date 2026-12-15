@@ -46,9 +46,9 @@ paths:
 
 ## The wheel
 
-- Spins count only while it's shown, and Hide drops the waiting ones; up to 50 wait. A result is recorded when its spin stops, after the run's `spinMs`, so the page never shows it early. The times come from the setup copied at Show.
+- Spins count only while it's shown, and Hide drops the waiting ones; up to 50 wait. A viewer's command cooldown starts only when their spin got in, so a dropped one can be tried again. A result is recorded when its spin stops, after the run's `spinMs`, so the page never shows it early. The times come from the setup copied at Show.
 - With `remove`, the segment it landed on leaves when its result's time ends, never the last one; results keep the text they recorded, and Show restores the setup's list. With `only_spinning` the run is `away` between spins and `pollsView` leaves its card out; `BoardPreview` passes `away: false`, so the tab still shows it. Results clear on Show and on a profile switch, and stay after Hide.
-- Payments keep a carry per platform and viewer and spin `floor(carry + 1e-9)` times, since sums like 0.1 × 3 land just under a whole number. Command cooldowns are on `performance.now()`'s clock, and chances are scaled to thousandths for `randomInt`.
+- Payments keep a carry per platform and viewer and spin `floor(carry + 1e-9)` times, since sums like 0.1 × 3 land just under a whole number. Command cooldowns are on `performance.now()`'s clock, and chances are scaled to millionths for `randomInt`, so one set outside the page's 0.01 (MCP, a hand-edited file) still wins as often as its wedge shows.
 - A redeem spins it when its title matches the setup's reward, trimmed and in any case.
 
 ## The page

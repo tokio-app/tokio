@@ -41,10 +41,9 @@ export function sample<T>(items: readonly T[], count: number): T[] {
 
 /** An index picked by its weight: 2 is twice as likely as 1. */
 export function weighted(weights: readonly number[]): number {
-  // randomInt takes whole numbers: thousandths of a chance
-  const scaled = weights.map((weight) =>
-    Math.max(1, Math.round(weight * 1000)),
-  );
+  // randomInt takes whole numbers: millionths of a chance, so one set
+  // outside the page's 0.01 still wins as often as its wedge shows
+  const scaled = weights.map((weight) => Math.max(1, Math.round(weight * 1e6)));
   let pick = randomInt(scaled.reduce((sum, weight) => sum + weight, 0));
   for (const [at, weight] of scaled.entries()) {
     if (pick < weight) return at;

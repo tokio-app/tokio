@@ -107,8 +107,10 @@ export class Wheel {
     const key = viewerKey(user);
     const now = performance.now();
     if ((run.cooldowns.get(key) ?? 0) > now) return;
-    if (cooldown > 0) run.cooldowns.set(key, now + cooldown * 1000);
-    this._queue(user, "command", 1);
+    // Only a spin that got in, so a dropped one can be tried again
+    if (this._queue(user, "command", 1) > 0 && cooldown > 0) {
+      run.cooldowns.set(key, now + cooldown * 1000);
+    }
   }
 
   /** TikTok gifts added to a streak: each chosen one spins its spins. */
@@ -181,14 +183,15 @@ export class Wheel {
     this._results = [];
   }
 
+  // Queues the spins there's room for, and gives how many
   private _queue(
     user: UserData | null,
     via: WheelVia,
     spins: number,
     gift: number | null = null,
-  ) {
+  ): number {
     const run = this._run;
-    if (!run || spins <= 0) return;
+    if (!run || spins <= 0) return 0;
     const by: PollsViewer | null = user && pollsViewer(user);
     const room = WHEEL_MAX_WAITING - run.waiting.length;
     if (spins > room) {
@@ -197,11 +200,11 @@ export class Wheel {
         this._log(),
       );
     }
-    for (let i = 0; i < Math.min(spins, room); i++) {
-      run.waiting.push({ by, via, gift });
-    }
+    const queued = Math.max(0, Math.min(spins, room));
+    for (let i = 0; i < queued; i++) run.waiting.push({ by, via, gift });
     if (!run.spin) this._next(run);
     else this._emit();
+    return queued;
   }
 
   // Starts the next spin waiting: it turns, its result shows, then the next.
