@@ -157,9 +157,11 @@ function PollsPreview({ view }: { view: PollsBoardView }) {
 const CREDENTIALLESS = { credentialless: "" };
 
 /**
- * A web page, live, sandboxed as on stream, in a storage of its own that
- * forgets it (credentialless: no cookies) and without autoplay. Another
- * site, so it runs in its own process, which no preload reaches.
+ * A web page, live, sandboxed as on stream, delegated nothing, in a storage
+ * of its own that forgets it (credentialless: no cookies). Another site, so
+ * it runs in its own process, which no preload reaches. It plays its sound
+ * whatever Canvas sound says: the app's autoplay-policy switch skips a
+ * frame's autoplay policy, and Chromium mutes only a whole window.
  */
 // A page on the editor's own origin could lift its frame's sandbox and reach
 // the app: in yarn dev that's Vite's server; a packaged editor is a file:

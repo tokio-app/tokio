@@ -942,7 +942,7 @@ describe("StudioEditor", () => {
       expect(urlField()).toHaveAccessibleDescription(refused);
     });
 
-    it("previews the page live, sandboxed, without cookies or autoplay", async () => {
+    it("previews the page live, sandboxed, delegated nothing, without cookies", async () => {
       const url = "https://example.com/";
       const element = elementOf("overlay", { source: { type: "url", url } });
       await open(scene(element));
