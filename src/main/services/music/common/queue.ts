@@ -1,5 +1,5 @@
 import { MusicInfo, SongInfo, TOKIO_EVENTS } from "@/common/types";
-import { cleanText, sameHandle } from "@/helper/chat";
+import { cleanText } from "@/helper/chat";
 import { TokioEmitter } from "../../shared/emitter";
 
 type PlayAction = () => void | Promise<void>;
@@ -12,7 +12,7 @@ interface QueueItem {
   song: SongInfo;
   action: PlayAction;
   startTimeMs?: number;
-  // The handle of the viewer who asked for it
+  // Who asked for it (SongRequest's by)
   by?: string;
 }
 
@@ -158,7 +158,7 @@ export class MusicQueue extends TokioEmitter {
     const kept = this._queue.filter(
       (item, index) =>
         index <= this._currentIndex ||
-        (by !== undefined && !sameHandle(by, item.by ?? "")) ||
+        (by !== undefined && by !== item.by) ||
         (requestKey(item.id) !== key && requestKey(item.song.title) !== key),
     );
     if (kept.length === this._queue.length) return;
@@ -179,7 +179,7 @@ export class MusicQueue extends TokioEmitter {
     return this._queue.length - this._currentIndex >= this._maxSize;
   }
 
-  // The song playing, with the handle of the viewer who asked for it
+  // The song playing, with who asked for it
   public playing(): QueueItem | undefined {
     return this._queue[this._currentIndex];
   }

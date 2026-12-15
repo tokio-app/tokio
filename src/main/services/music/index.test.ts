@@ -330,6 +330,22 @@ describe("MusicService", () => {
         expect(queue()).toEqual(["A (playing)", "B", "D"]);
       });
 
+      it("tells apart viewers with the same handle on two platforms", async () => {
+        const { service, searched } = setup();
+        service.handle(chat("!play A", { handle: "sam" }), music);
+        await vi.advanceTimersByTimeAsync(2_000);
+        service.handle(chat("!play B", { handle: "sam" }), music);
+        await vi.advanceTimersByTimeAsync(2_000);
+
+        service.handle(
+          chat("!play C", { handle: "sam", platform: "twitch" }),
+          music,
+        );
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(searched()).toEqual(["A", "B", "C"]);
+      });
+
       it("ignores a viewer's request while theirs is searching", async () => {
         const { service, provider, request, searched } = setup();
         let found = (_song: SongInfo | null) => {};
@@ -427,9 +443,20 @@ describe("MusicService", () => {
         await vi.advanceTimersByTimeAsync(0);
         expect(played()).toEqual(["A"]);
 
-        service.handle(from("A", "!next"), music);
+        service.handle(from("a", "!next"), music);
         await vi.advanceTimersByTimeAsync(0);
         expect(played()).toEqual(["A", "B"]);
+      });
+
+      it("keeps a viewer from skipping the song of another platform's viewer with the same handle", async () => {
+        const { service, played } = setup();
+        service.handle(from("sam", "!play A"), music);
+        service.handle(from("ana", "!play B"), music);
+        await vi.advanceTimersByTimeAsync(0);
+
+        service.handle(from("sam", "!next", { platform: "twitch" }), music);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(played()).toEqual(["A"]);
       });
 
       it("lets moderators and the host use Next and Last", async () => {
