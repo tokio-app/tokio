@@ -170,6 +170,29 @@ test("opens every page from the sidebar", async () => {
       page.getByRole("heading", { name: heading, exact: true }),
     ).toBeVisible();
   }
+
+  // The pages only Tools' rows open, each headed by its row's name
+  const tools = [
+    "Countdown",
+    "Polls and giveaways",
+    "LIVE history",
+    "Fans",
+    "Test overlays",
+  ];
+  for (const name of tools) {
+    await sidebar.getByRole("link", { name: "Tools", exact: true }).click();
+    await page
+      .getByRole("main")
+      .getByRole("link", { name, exact: true })
+      .click();
+    await expect(
+      page.getByRole("heading", { name, exact: true }),
+    ).toBeVisible();
+  }
+  await sidebar.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Dashboard", exact: true }),
+  ).toBeVisible();
 });
 
 test("creates a profile and saves it", async () => {
