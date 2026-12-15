@@ -83,7 +83,7 @@ import {
   useIpcRequest,
   useServerEnabled,
 } from "@/hooks";
-import { ttsDefaultsOf } from "@/pages/Alerts/helper";
+import { accepts, ttsDefaultsOf } from "@/pages/Alerts/helper";
 import { useTriggerChoices } from "@/pages/Alerts/useTriggerChoices";
 import { capitalize } from "@/helper/format";
 import { useTimerPush } from "@/pages/CountdownTimer/helper";
@@ -407,9 +407,8 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     });
 
   useIpcListener(APP_EVENTS_RESPONSE.SET_ALERT_MEDIA, (res) => {
-    if (!res?.success || !res.media || !asked.current.has(res.id)) return;
-    if (res.request <= (applied.current.get(res.id) ?? 0)) return;
-    applied.current.set(res.id, res.request);
+    if (!res?.success || !res.media) return;
+    if (!accepts(asked.current, applied.current, res)) return;
     setMedia(res.id, res.media);
     setMediaFor((current) => (current === res.id ? null : current));
   });
@@ -436,9 +435,8 @@ function Editor({ saved }: { saved: StudioOverlay }) {
 
   // A download or a browsed file still applies after its picker closed
   useIpcListener(APP_EVENTS_RESPONSE.SET_ALERT_SOUND, (res) => {
-    if (!res?.success || !res.sound || !asked.current.has(res.id)) return;
-    if (res.request <= (applied.current.get(res.id) ?? 0)) return;
-    applied.current.set(res.id, res.request);
+    if (!res?.success || !res.sound) return;
+    if (!accepts(asked.current, applied.current, res)) return;
     setSound(res.id, { sound: res.sound, tts: null });
   });
 

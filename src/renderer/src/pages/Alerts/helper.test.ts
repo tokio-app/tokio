@@ -3,6 +3,7 @@ import { createAlert, defaultProfile } from "@/common/util";
 import { alertClip, alertSound, gift } from "@test/fixtures";
 import { describe, expect, it } from "vitest";
 import {
+  accepts,
   emoteOptions,
   giftOptions,
   soundClip,
@@ -36,6 +37,19 @@ describe("createAlert", () => {
 
   it("gives each alert its own id", () => {
     expect(createAlert().id).not.toBe(createAlert().id);
+  });
+});
+
+describe("accepts", () => {
+  it("takes a reply asked for, once, never an older one's", () => {
+    const asked = new Set(["a"]);
+    const applied = new Map<string, number>();
+
+    expect(accepts(asked, applied, { id: "b", request: 1 })).toBe(false);
+    expect(accepts(asked, applied, { id: "a", request: 2 })).toBe(true);
+    expect(accepts(asked, applied, { id: "a", request: 1 })).toBe(false);
+    expect(accepts(asked, applied, { id: "a", request: 2 })).toBe(false);
+    expect(accepts(asked, applied, { id: "a", request: 3 })).toBe(true);
   });
 });
 
