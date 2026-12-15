@@ -61,6 +61,10 @@ type Providers = {
   translation: TranslationService;
 };
 
+// The accounts Tokio signs in to, each with its token in `key`
+type Accounts = AppSettings["accounts"];
+type AccountKind = keyof Accounts;
+
 // safeStorage output starts with "v" and two digits: v10 and v11 so far, and a
 // newer key provider adds its own. Anything else was saved while encryption
 // was unavailable, as plain text.
@@ -210,7 +214,7 @@ export class StoreManagerService extends Service {
         const conn_p = this._withKey(data.settings.activeConnProvider);
         this._providers.connector.setProvider(conn_p.name, conn_p.key);
         this._providers.connector.setTwitchAccount(
-          this._twitchAccount(data.settings),
+          this._account(data.settings, "twitch"),
         );
         // Speaks the voices saved before the engines were combined.
         this._providers.tts.setProvider(data.settings.activeTTSProvider.name);
@@ -372,12 +376,12 @@ export class StoreManagerService extends Service {
     );
     // The window, MCP and exports never get the Twitch token
     clonedSettings.accounts.twitch = {
-      ...this._twitchAccount(clonedSettings),
+      ...this._account(clonedSettings, "twitch"),
       key: "",
     };
     // Nor the Roblox relay's token: a window that had it could pair as us
     clonedSettings.accounts.roblox = {
-      ...this._robloxAccount(clonedSettings),
+      ...this._account(clonedSettings, "roblox"),
       key: "",
     };
 
@@ -388,34 +392,36 @@ export class StoreManagerService extends Service {
   // decrypted. Main only (GamesService).
   public getRobloxAccount(): RobloxAccount {
     this._ensureInitialized();
-    return this._robloxAccount(this._storeData!.settings);
+    return this._account(this._storeData!.settings, "roblox");
   }
 
-  // Each pairing and unpairing, the token encrypted. Never logged.
-  public async updateRobloxAccount(account: RobloxAccount): Promise<boolean> {
-    this._ensureInitialized();
-    const { key } = await this._encryptProviderKey({
-      name: "roblox",
-      key: account.key,
-    });
-    this._storeData!.settings.accounts.roblox = { ...account, key };
-    return this._queueSave();
+  // Each pairing and unpairing
+  public updateRobloxAccount(account: RobloxAccount): Promise<boolean> {
+    return this._updateAccount("roblox", account);
   }
 
   // The Twitch account signed in to, its token decrypted
   public getTwitchAccount(): TwitchAccount {
     this._ensureInitialized();
-    return this._twitchAccount(this._storeData!.settings);
+    return this._account(this._storeData!.settings, "twitch");
   }
 
-  // Each sign-in, sign-out and refresh's new token, encrypted. Never logged.
-  public async updateTwitchAccount(account: TwitchAccount): Promise<boolean> {
+  // Each sign-in, sign-out and refresh's new token
+  public updateTwitchAccount(account: TwitchAccount): Promise<boolean> {
+    return this._updateAccount("twitch", account);
+  }
+
+  // An account saved with its token encrypted. Never logged.
+  private async _updateAccount<K extends AccountKind>(
+    kind: K,
+    account: Accounts[K],
+  ): Promise<boolean> {
     this._ensureInitialized();
     const { key } = await this._encryptProviderKey({
-      name: "twitch",
+      name: kind,
       key: account.key,
     });
-    this._storeData!.settings.accounts.twitch = { ...account, key };
+    this._storeData!.settings.accounts[kind] = { ...account, key };
     return this._queueSave();
   }
 
@@ -1127,6 +1133,13 @@ export class StoreManagerService extends Service {
   ): Promise<EntityMetadata | "unsaved" | null> {
     this._ensureInitialized();
     if (!ref || !name) return null;
+    const data = await this._readProfile(ref, "Clone");
+    if (!data) return null;
+    return this._writeNewProfile(name, { ...structuredClone(data), name });
+  }
+
+  // A profile's file for a copy, null (logged) when it can't be read
+  private async _readProfile(ref: string, what: "Clone" | "Export") {
     const refPath = join(this._pathManagerService.folders.profilesFolder, ref);
     // Any profile can have updates queued, like the timer's or a sweep's
     await this._jsonManagerService.whenWritten(refPath);
@@ -1136,12 +1149,11 @@ export class StoreManagerService extends Service {
     );
     if (!data) {
       Logger.error(
-        `<System> Clone failed: Reference profile ${ref} not found.`,
+        `<System> ${what} failed: Reference profile ${ref} not found.`,
         this._logFile,
       );
-      return null;
     }
-    return this._writeNewProfile(name, { ...structuredClone(data), name });
+    return data;
   }
 
   public async exportProfile(ref: string, path: string): Promise<boolean> {
@@ -1155,19 +1167,8 @@ export class StoreManagerService extends Service {
       return false;
     }
 
-    const refPath = join(this._pathManagerService.folders.profilesFolder, ref);
-    await this._jsonManagerService.whenWritten(refPath);
-    const data = await this._jsonManagerService.loadFile(
-      refPath,
-      ProfileSchema,
-    );
-    if (!data) {
-      Logger.error(
-        `<System> Export failed: Reference profile ${ref} not found.`,
-        this._logFile,
-      );
-      return false;
-    }
+    const data = await this._readProfile(ref, "Export");
+    if (!data) return false;
 
     const saved = await this._jsonManagerService.saveFile(
       resolve(path),
@@ -1574,21 +1575,17 @@ export class StoreManagerService extends Service {
     return { ...provider, key: this._keys.get(provider.key) ?? "" };
   }
 
-  // A token that couldn't be decrypted reads as signed out
-  private _twitchAccount(settings: AppSettings): TwitchAccount {
-    const { id, login, key } = settings.accounts.twitch;
-    const decrypted = this._withKey({ name: "twitch", key }).key;
-    return decrypted
-      ? { id, login, key: decrypted }
-      : { id: "", login: "", key: "" };
-  }
-
-  // A token that couldn't be decrypted reads as unpaired
-  private _robloxAccount(settings: AppSettings): RobloxAccount {
-    const { id, name, key } = settings.accounts.roblox;
-    const decrypted = this._withKey({ name: "roblox", key }).key;
-    return decrypted
-      ? { id, name, key: decrypted }
-      : { id: "", name: "", key: "" };
+  // An account, its token decrypted. One that couldn't be reads as signed
+  // out or unpaired: every field blank.
+  private _account<K extends AccountKind>(
+    settings: AppSettings,
+    kind: K,
+  ): Accounts[K] {
+    const saved = settings.accounts[kind];
+    const key = this._withKey({ name: kind, key: saved.key }).key;
+    if (key) return { ...saved, key };
+    return Object.fromEntries(
+      Object.keys(saved).map((field) => [field, ""]),
+    ) as Accounts[K];
   }
 }
