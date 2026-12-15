@@ -1384,6 +1384,138 @@ describe("alerts events", () => {
     });
   });
 
+  describe("ADD_MEDIA_URL", () => {
+    const url = "https://example.com/party.gif";
+    type Download = Awaited<ReturnType<AlertsService["downloadMedia"]>>;
+
+    const setup = (
+      res: Download = { success: true, data: party },
+      media: MediaFile[] = [],
+    ) => {
+      const alertsService = {
+        downloadMedia: vi.fn(async (_url: string) => res),
+      };
+      const storeManagerService = {
+        addMediaFiles: vi.fn(async (files: MediaFile[]) => {
+          for (const file of files) {
+            if (!media.some((m) => m.file === file.file)) media.push(file);
+          }
+          return true;
+        }),
+        getMedia: () => media,
+      };
+      const h = createHandler({ alertsService, storeManagerService });
+      return { h, alertsService, storeManagerService };
+    };
+
+    it("downloads the file into the library, then lists it and notifies", async () => {
+      const { h, alertsService, storeManagerService } = setup();
+
+      await h.invoke(alerts, APP_EVENTS.ADD_MEDIA_URL, { url });
+
+      expect(alertsService.downloadMedia).toHaveBeenCalledExactlyOnceWith(url);
+      expect(storeManagerService.addMediaFiles).toHaveBeenCalledExactlyOnceWith(
+        [party],
+      );
+      expect(h.replies(APP_EVENTS_RESPONSE.GET_MEDIA)).toEqual([
+        { success: true, data: [party] },
+      ]);
+      expect(h.replies(APP_EVENTS_RESPONSE.ADD_MEDIA_URL)).toEqual([
+        { success: true, url, media: party },
+      ]);
+      expect(h.notices).toEqual([
+        expect.objectContaining({
+          level: "success",
+          code: FEEDBACK_CODES.MEDIA_ADDED,
+          message: 'File "party" added.',
+        }),
+      ]);
+    });
+
+    it("saves a file already in the library again, without a notice", async () => {
+      const { h, storeManagerService } = setup(undefined, [party]);
+
+      await h.invoke(alerts, APP_EVENTS.ADD_MEDIA_URL, { url });
+
+      expect(storeManagerService.addMediaFiles).toHaveBeenCalledOnce();
+      expect(h.replies(APP_EVENTS_RESPONSE.ADD_MEDIA_URL)).toEqual([
+        { success: true, url, media: party },
+      ]);
+      expect(h.notices).toEqual([]);
+    });
+
+    it.each([
+      ["link", "Enter a URL that starts with http:// or https://."],
+      ["download", "Unable to download the file. Check the URL."],
+      ["format", "That URL isn't a png, jpg, gif, webp, mp4 or webm file."],
+      ["size", "The file is over 50 MB."],
+    ] as const)(
+      "says why a link was refused (%s), with its url",
+      async (refused, message) => {
+        const { h, storeManagerService } = setup({
+          success: false,
+          error: "Logged by the service",
+          refused,
+        });
+
+        await h.invoke(alerts, APP_EVENTS.ADD_MEDIA_URL, { url });
+
+        const error = { code: FEEDBACK_CODES.MEDIA_IMPORT_FAILED, message };
+        expect(h.replies(APP_EVENTS_RESPONSE.ADD_MEDIA_URL)).toEqual([
+          { success: false, url, error },
+        ]);
+        expect(h.notices).toEqual([
+          expect.objectContaining({ level: "warning", ...error }),
+        ]);
+        expect(storeManagerService.addMediaFiles).not.toHaveBeenCalled();
+        expect(h.replies(APP_EVENTS_RESPONSE.GET_MEDIA)).toEqual([]);
+        expect(logError).not.toHaveBeenCalled();
+        expect(logWarn).not.toHaveBeenCalled();
+      },
+    );
+
+    it("says the file couldn't be added on any other failure", async () => {
+      const { h } = setup({ success: false, error: "EACCES" });
+
+      await h.invoke(alerts, APP_EVENTS.ADD_MEDIA_URL, { url });
+
+      expect(h.replies(APP_EVENTS_RESPONSE.ADD_MEDIA_URL)).toEqual([
+        {
+          success: false,
+          url,
+          error: {
+            code: FEEDBACK_CODES.MEDIA_IMPORT_FAILED,
+            message: "Unable to add the file from that URL.",
+          },
+        },
+      ]);
+      expect(logError).not.toHaveBeenCalled();
+    });
+
+    it("lists the file main holds, then says the library can't be saved", async () => {
+      const { h, storeManagerService } = setup();
+      storeManagerService.addMediaFiles.mockResolvedValue(false);
+
+      await h.invoke(alerts, APP_EVENTS.ADD_MEDIA_URL, { url });
+
+      expect(h.replies(APP_EVENTS_RESPONSE.GET_MEDIA)).toEqual([
+        { success: true, data: [] },
+      ]);
+      expect(h.replies(APP_EVENTS_RESPONSE.ADD_MEDIA_URL)).toEqual([
+        {
+          success: false,
+          url,
+          error: expect.objectContaining({
+            code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
+          }),
+        },
+      ]);
+      expect(h.notices).toEqual([
+        expect.objectContaining({ code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED }),
+      ]);
+    });
+  });
+
   describe("GET_MEDIA", () => {
     it("answers with the media library", async () => {
       const h = createHandler({

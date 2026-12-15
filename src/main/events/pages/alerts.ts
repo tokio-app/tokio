@@ -17,8 +17,9 @@ import { showOpenDialog } from "@/helper/dialog";
 import { createStack, replyFailure } from "@/helper/events";
 import { AppFailure, LoggedError, saveFailure } from "@/helper/feedback";
 import { t } from "@/helper/i18n";
-import { upload } from "@/helper/library";
+import { addToLibrary, upload } from "@/helper/library";
 import { sendStudioOverlays } from "@/helper/studio";
+import type { MediaRefusal } from "@/services/alerts";
 import type { ServiceResult } from "@/services/shared";
 import { AppHandlerVariables, ReplyEvent } from "@/types";
 
@@ -547,6 +548,63 @@ function pushRemove(
 pushUpload(APP_EVENTS.UPLOAD_SOUNDS, SOUNDS);
 pushRemove(APP_EVENTS.REMOVE_SOUND, SOUNDS);
 pushUpload(APP_EVENTS.UPLOAD_MEDIA, MEDIA);
+
+// Why a link's file wasn't added
+const REFUSED: Record<MediaRefusal, MessageKey> = {
+  link: "main.alerts.mediaUrlInvalid",
+  download: "main.alerts.mediaUrlDownloadFailed",
+  format: "main.alerts.mediaUrlNotMedia",
+  size: "main.alerts.mediaUrlTooBig",
+};
+
+// The Library's modal waits for the reply with its link, and the notice says
+// why one failed.
+events.push(
+  APP_EVENTS.ADD_MEDIA_URL,
+  async (services, e, { url }) => {
+    const { alertsService, storeManagerService: store, notifier } = services;
+    const res = await alertsService.downloadMedia(url);
+    if (!res.data) {
+      if (!res.refused) throw new LoggedError(res.error);
+      throw new AppFailure(
+        FEEDBACK_CODES.MEDIA_IMPORT_FAILED,
+        t(REFUSED[res.refused]),
+        { level: "warning", logged: true, cause: res.error },
+      );
+    }
+    const media = res.data;
+    let added;
+    try {
+      added = await addToLibrary([media], {
+        list: () => MEDIA.list(store),
+        add: (files) => MEDIA.add(store, files),
+      });
+    } finally {
+      // Main holds it even when the store file wasn't written.
+      MEDIA.reply(e, store);
+    }
+    e.reply(APP_EVENTS_RESPONSE.ADD_MEDIA_URL, { success: true, url, media });
+    if (added > 0) {
+      notifier.success(
+        "alerts",
+        FEEDBACK_CODES.MEDIA_ADDED,
+        t("main.alerts.mediaAdded", { name: media.name }),
+      );
+    }
+  },
+  {
+    failure: {
+      code: FEEDBACK_CODES.MEDIA_IMPORT_FAILED,
+      message: "main.failure.addMediaUrl",
+    },
+    onError: (e, error, { url }) =>
+      e.reply(APP_EVENTS_RESPONSE.ADD_MEDIA_URL, {
+        success: false,
+        url,
+        error,
+      }),
+  },
+);
 
 events.push(
   APP_EVENTS.GET_MEDIA,

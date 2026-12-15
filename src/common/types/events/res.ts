@@ -177,6 +177,7 @@ export enum APP_EVENTS_RESPONSE {
 
   // MEDIA LIBRARY
   GET_MEDIA = "app:media:res",
+  ADD_MEDIA_URL = "app:media:res:add:url",
 
   // ABOUT
   GET_ABOUT = "app:about:res:get",
@@ -624,6 +625,11 @@ export interface AppEventsResponseMap {
   // success is false when the last change failed
   [APP_EVENTS_RESPONSE.GET_MEDIA]: Reply<{
     data: MediaFile[];
+  }>;
+  // The ADD_MEDIA_URL request this answers, failures included
+  [APP_EVENTS_RESPONSE.ADD_MEDIA_URL]: Reply<{
+    url: string;
+    media?: MediaFile;
   }>;
 
   // ABOUT

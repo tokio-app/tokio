@@ -29,7 +29,7 @@ import {
   triggersOf,
 } from "@/common/util";
 import { writeFileAtomic } from "@/helper/fs";
-import { hash, importFile, isSaved } from "@/helper/library";
+import { hash, importFile, isSaved, saveLibraryFile } from "@/helper/library";
 import { GiftStreaks } from "@/helper/streaks";
 import { isBlocked } from "@/helper/permissions";
 import { eventUser, matchesTrigger, streakOf } from "@/helper/triggers";
@@ -99,6 +99,72 @@ export function mediaShow({
   };
 }
 
+// The longest link downloadMedia takes
+const MAX_LINK_LENGTH = 2048;
+
+// Why a link's file wasn't added, for the user's message
+export type MediaRefusal = "link" | "download" | "format" | "size";
+
+class MediaRefused extends Error {
+  public readonly reason: MediaRefusal;
+
+  constructor(reason: MediaRefusal, message: string) {
+    super(message);
+    this.reason = reason;
+  }
+}
+
+/**
+ * The library's extension for an image or video, read from its first bytes:
+ * a link's extension or content type can say anything. Anything else (HTML,
+ * SVG, scripts) is undefined.
+ */
+function sniffMedia(data: Uint8Array) {
+  // latin1 keeps each byte as one character
+  const head = Buffer.from(data.subarray(0, 16)).toString("latin1");
+  if (head.startsWith("\x89PNG\r\n\x1a\n")) return "png";
+  if (head.startsWith("\xff\xd8\xff")) return "jpg";
+  if (head.startsWith("GIF87a") || head.startsWith("GIF89a")) return "gif";
+  if (head.startsWith("RIFF") && head.slice(8, 12) === "WEBP") return "webp";
+  if (head.slice(4, 8) === "ftyp") return "mp4";
+  // EBML, which Matroska shares: Chromium plays what it can of either
+  if (head.startsWith("\x1a\x45\xdf\xa3")) return "webm";
+  return undefined;
+}
+
+// A link's file name without its extension, else its host
+function linkName(link: URL) {
+  const last = link.pathname.split("/").pop() ?? "";
+  let name = last;
+  try {
+    name = decodeURIComponent(last);
+  } catch {
+    // A stray % keeps the name as typed
+  }
+  return name.replace(/\.[^.]*$/, "").trim() || link.hostname;
+}
+
+// An http or https link without a user or password
+function mediaLink(url: string) {
+  let link: URL | undefined;
+  try {
+    link = new URL(url.trim());
+  } catch {
+    // Refused below
+  }
+  if (
+    !link ||
+    !["http:", "https:"].includes(link.protocol) ||
+    link.username ||
+    link.password ||
+    url.length > MAX_LINK_LENGTH
+  ) {
+    // Not the link itself: one can carry a key
+    throw new MediaRefused("link", "Not an http or https link.");
+  }
+  return link;
+}
+
 // Bytes of sounds kept in memory. Bigger sounds are refused, and ones saved
 // before that are read from disk.
 export const CACHE_MAX_BYTES = 32 * 1024 * 1024;
@@ -166,6 +232,8 @@ export class AlertsService extends Service {
   private readonly MAX_PER_PAGE = 36;
   // A slow MyInstants would otherwise keep the picker loading for minutes
   private readonly REQUEST_TIMEOUT_MS = 15_000;
+  // A 50 MB video on a slow connection
+  private readonly MEDIA_TIMEOUT_MS = 120_000;
   private _soundsFolder = "";
   private _mediaFolder = "";
   private _server: Server | null = null;
@@ -330,6 +398,29 @@ export class AlertsService extends Service {
       return { success: true, data: entry };
     } catch (error) {
       return this._fail("Unable to import media", error);
+    }
+  }
+
+  /**
+   * Downloads an image or video from a link into the media folder, checked by
+   * its bytes, never run. `refused` says why one wasn't added.
+   */
+  public async downloadMedia(
+    url: string,
+  ): Promise<ServiceResult<MediaFile> & { refused?: MediaRefusal }> {
+    let fetched;
+    try {
+      fetched = await this._fetchMedia(url);
+    } catch (error) {
+      const refused = error instanceof MediaRefused ? error.reason : "download";
+      return { ...this._fail("Unable to download media", error), refused };
+    }
+    try {
+      const { data, ext, name } = fetched;
+      const file = await saveLibraryFile(this._mediaFolder, data, ext);
+      return { success: true, data: { name, file } };
+    } catch (error) {
+      return this._fail("Unable to save media", error);
     }
   }
 
@@ -691,8 +782,42 @@ export class AlertsService extends Service {
   }
 
   // The signal also covers reading the body.
-  private _fetch(url: string) {
-    return fetch(url, { signal: AbortSignal.timeout(this.REQUEST_TIMEOUT_MS) });
+  private _fetch(url: string, timeoutMs = this.REQUEST_TIMEOUT_MS) {
+    return fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+  }
+
+  // Counts the bytes as they come, so a server that lies about the size
+  // can't fill the memory
+  private async _fetchMedia(url: string) {
+    const link = mediaLink(url);
+    const tooBig = (bytes: number) => {
+      if (bytes > MEDIA_MAX_BYTES) {
+        throw new MediaRefused(
+          "size",
+          `The file is over ${MEDIA_MAX_BYTES} bytes.`,
+        );
+      }
+    };
+    const response = await this._fetch(link.href, this.MEDIA_TIMEOUT_MS);
+    if (!response.ok) {
+      throw new Error(`The link responded with status: ${response.status}`);
+    }
+    tooBig(Number(response.headers.get("content-length")));
+    // Leaving the loop on a file too big cancels the rest of the download.
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for await (const chunk of response.body ?? []) {
+      size += chunk.byteLength;
+      tooBig(size);
+      chunks.push(chunk);
+    }
+    if (size === 0) throw new Error("The link sent an empty file.");
+    const data = Buffer.concat(chunks);
+    const ext = sniffMedia(data);
+    if (!ext) {
+      throw new MediaRefused("format", "The link isn't an image or video.");
+    }
+    return { data, ext, name: linkName(link) };
   }
 
   private _fileForUrl(url: string) {
