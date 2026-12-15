@@ -407,7 +407,8 @@ export class PollsService extends Service {
         text: option.text,
         gifts: option.gifts.map((gift) => gift.gift),
         color: poll.setup.option_colors ? option.color : null,
-        count: counts[at],
+        // Float noise rounded off, so three 0.1s tie with one 0.3
+        count: Math.round(counts[at] * 1e6) / 1e6,
       })),
       sort: poll.setup.sort,
       remaining:

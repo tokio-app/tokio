@@ -447,6 +447,19 @@ describe("PollsService", () => {
     expect(counts(polls)).toEqual([1.5, 2.5, 6, 12.5]);
   });
 
+  it("ties equal payments however they were split", () => {
+    const { polls } = setup({
+      twitch: { mode: "both", rate: { every: 100, votes: 1 } },
+    });
+    polls.startPoll(ALL);
+    const ana = viewer("ana", { platform: "twitch" });
+
+    for (let i = 0; i < 3; i++) polls.cheer(cheer(ana, 10, "1"));
+    polls.cheer(cheer(viewer("bo"), 30, "2"));
+
+    expect(counts(polls)).toEqual([0.3, 0.3]);
+  });
+
   it("takes nothing from a payment that adds no votes", () => {
     const { polls, changes } = setup({
       tiktok: { mode: "both" },
