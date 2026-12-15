@@ -6,7 +6,12 @@ import {
   TokioEventMap,
 } from "@/common/types";
 import { formatError, TaskQueue } from "@/common/util";
-import { sameHandle, startsWithCommand, viewerKey } from "@/helper/chat";
+import {
+  sameHandle,
+  startsWithCommand,
+  startsWithTrigger,
+  viewerKey,
+} from "@/helper/chat";
 import { hasPermission } from "@/helper/permissions";
 import Logger from "@/logger";
 import { ProviderService } from "@/services/shared";
@@ -309,9 +314,10 @@ export class MusicService extends ProviderService<MusicProvider> {
     );
   }
 
-  // The control a chat calls, with its command in any case, alone or followed
-  // by a space and the args. Empty commands call nothing. Null when the
-  // control is off or the viewer may not use it.
+  // The control a chat calls, with its command in any case and width, alone
+  // or followed by a space and the args, cut where the command ends as
+  // typed. Empty commands call nothing. Null when the control is off or the
+  // viewer may not use it.
   private _match(settings: Profile["music"], chat: ChatEvent) {
     const { content } = chat.comment;
     const control = Object.values(settings.controls).find(({ command }) =>
@@ -322,7 +328,9 @@ export class MusicService extends ProviderService<MusicProvider> {
 
     return {
       control,
-      args: content.slice(control.command.trim().length).trim(),
+      args: content
+        .slice(startsWithTrigger(content, control.command.trim()))
+        .trim(),
     };
   }
 }

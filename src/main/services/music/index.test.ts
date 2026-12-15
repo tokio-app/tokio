@@ -1196,6 +1196,18 @@ describe("MusicService", () => {
       expect(queue()).toEqual(["Song A", "Song B (playing)"]);
     });
 
+    it("matches full-width commands and cuts them as typed", async () => {
+      const { request, searched } = setup();
+      const music = settings((m) => {
+        m.controls.play.command = "!\u682A\u5F0F\u4F1A\u793E";
+      });
+
+      await request("\uFF01play Song A");
+      await request("!\u337F Song B", music);
+
+      expect(searched()).toEqual(["Song A", "Song B"]);
+    });
+
     it("doesn't take a longer word for a command", async () => {
       const { request, provider } = setup();
 
