@@ -21,8 +21,10 @@ import {
 } from "@/common/types";
 import {
   fillStudioText,
+  findStudioItem,
   formatError,
   goalValue,
+  otherView,
   reactsToEvents,
   Samples,
   sentPicture,
@@ -82,6 +84,17 @@ function mapOf<T>(maps: Map<string, Map<string, T>>, overlay: string) {
   if (!map) maps.set(overlay, (map = new Map()));
   return map;
 }
+
+// Whether the element or its group is hidden in this view of its overlay
+function hiddenIn(overlay: StudioOverlay, id: string) {
+  const found = findStudioItem(overlay, id);
+  return !found || found.item.hidden || !!found.group?.hidden;
+}
+
+// Whether no page of the overlay draws the element, in either view
+const unseen = (overlay: StudioOverlay, id: string) =>
+  hiddenIn(overlay, id) &&
+  (!overlay.both_views || hiddenIn(otherView(overlay), id));
 
 /**
  * A text element's text: the live numbers, its overlay's counters, and the
@@ -616,8 +629,11 @@ export class StudioService extends Service {
     numbers: () => StudioNumbers,
   ) {
     if (element.kind === "sound" && element.tts) {
-      // A message needs an event's values: a goal's react has none
-      if (kept) this._say(overlay.id, element.id, element.tts, kept.values);
+      // A message needs an event's values: a goal's react has none. One no
+      // page plays would still bill a paid voice.
+      if (kept && !unseen(overlay, element.id)) {
+        this._say(overlay.id, element.id, element.tts, kept.values);
+      }
       return;
     }
     this._onReact?.(overlay.id, this._react(overlay, element, kept, numbers));

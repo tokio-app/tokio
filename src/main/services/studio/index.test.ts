@@ -1311,6 +1311,47 @@ describe("StudioService's sounds", () => {
     expect(s.speak).not.toHaveBeenCalled();
   });
 
+  it("makes no message no view shows, and keeps its event", () => {
+    const s = speaking();
+    const hidden = { ...message, hidden: true };
+    follow(s, "Ana", overlayOf(hidden));
+    const inHidden = {
+      ...overlayOf(message),
+      items: [groupOf("L1", { hidden: true, elements: [message] })],
+    };
+    follow(s, "Bea", inHidden);
+
+    expect(s.speak).not.toHaveBeenCalled();
+    expect(s.studio.kept("o1", hidden)?.values).toEqual({ user: user("Bea") });
+  });
+
+  it("makes a message the other view shows", () => {
+    const s = speaking();
+    const box = {
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      rotation: 0,
+      flip_x: false,
+      flip_y: false,
+    };
+    const shown = {
+      ...message,
+      hidden: true,
+      other: { ...box, hidden: false },
+    };
+    const hidden = {
+      ...message,
+      id: "h",
+      hidden: true,
+      other: { ...box, hidden: true },
+    };
+    follow(s, "Ana", { ...overlayOf(shown, hidden), both_views: true });
+
+    expect(s.speak).toHaveBeenCalledOnce();
+  });
+
   it("makes one message at a time, the newest waiting", async () => {
     const s = speaking();
     const only = overlayOf(message);
