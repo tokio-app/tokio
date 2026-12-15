@@ -23,6 +23,7 @@ import { GiftStreaks } from "@/helper/streaks";
 import Logger from "@/logger";
 import { randomUUID } from "node:crypto";
 import type { JSONManagerService } from "../json";
+import type { StoreManagerService } from "../store";
 import { Service, ServiceResult } from "../shared";
 import { viewerKey } from "./common";
 import { Giveaway, type GiveawayResult } from "./giveaway";
@@ -54,9 +55,11 @@ interface Running {
 }
 
 // The first whole number in a payment's message that names an option, as
-// its index ("$1.50 for 2" names 2)
+// its index ("$1.50 for 2" names 2). Full-width digits count (NFKC).
 const named = (message: string, options: number) => {
-  for (const [token] of message.matchAll(/\d+(?:[.,]\d+)*/g)) {
+  for (const [token] of message
+    .normalize("NFKC")
+    .matchAll(/\d+(?:[.,]\d+)*/g)) {
     const at = Number(token) - 1;
     if (/^\d+$/.test(token) && at >= 0 && at < options) return at;
   }
@@ -72,6 +75,9 @@ const named = (message: string, options: number) => {
  */
 export class PollsService extends Service {
   private _settings = PollsSettingsSchema.parse({});
+  // False until a profile's settings load: startup loads them only when the
+  // profile reads
+  private _loaded = false;
   private _poll: Running | null = null;
   // Ends a timed poll, then clears an ended one
   private _timeout: ReturnType<typeof setTimeout> | null = null;
@@ -101,6 +107,7 @@ export class PollsService extends Service {
    */
   public load(settings: PollsSettings) {
     this._settings = settings;
+    this._loaded = true;
     this._clear();
     this._giveaway.cancel(false);
     this._wheel.reset();
@@ -124,11 +131,33 @@ export class PollsService extends Service {
     return this._winners.list();
   }
 
+  /**
+   * Saves them again after a failed save, before a profile switch: how the
+   * last save went when there's nothing to save.
+   */
+  public saveWinners(): Promise<boolean> {
+    return this._winners.save();
+  }
+
   /** Forgets them: false when that couldn't be saved. */
   public async clearWinners(): Promise<boolean> {
     const saving = this._winners.clear();
     this._emit();
     return saving;
+  }
+
+  /**
+   * Whether the profile's settings are in, loading them when startup
+   * couldn't read the profile, so an edit never saves the defaults over them.
+   */
+  public async ready(
+    store: Pick<StoreManagerService, "getProfileData">,
+  ): Promise<boolean> {
+    if (this._loaded) return true;
+    const profile = await store.getProfileData();
+    // A switch's load meanwhile wins
+    if (profile && !this._loaded) this.load(profile.polls);
+    return this._loaded;
   }
 
   public settings(): PollsSettings {
@@ -277,7 +306,8 @@ export class PollsService extends Service {
 
   private _vote({ user, comment }: ChatEvent) {
     const poll = this._open();
-    const text = comment.content.trim();
+    // Full-width digits ("２") as ASCII ones
+    const text = comment.content.normalize("NFKC").trim();
     if (!poll || !/^\d{1,2}$/.test(text)) return;
     if (poll.setup[platformOf(user)].mode === "gifts") return;
     const at = Number(text) - 1;
@@ -377,7 +407,8 @@ export class PollsService extends Service {
         text: option.text,
         gifts: option.gifts.map((gift) => gift.gift),
         color: poll.setup.option_colors ? option.color : null,
-        count: counts[at],
+        // Float noise rounded off, so three 0.1s tie with one 0.3
+        count: Math.round(counts[at] * 1e6) / 1e6,
       })),
       sort: poll.setup.sort,
       remaining:

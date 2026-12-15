@@ -218,6 +218,21 @@ describe("PollsService", () => {
     expect(changes).toHaveBeenCalledTimes(6);
   });
 
+  it("takes full-width digits, as Japanese and Chinese keyboards type them", () => {
+    const { polls } = setup({
+      youtube: { mode: "both" },
+      options: [{ text: "A" }, { text: "B" }, { text: "C" }],
+    });
+    polls.startPoll(ALL);
+
+    polls.chat(chat(viewer("ana"), "２"));
+    // A Super Chat's message names an option the same way, $1 at the
+    // default rate
+    polls.superchat(superchat(viewer("bo"), 1, "３ please"));
+
+    expect(counts(polls)).toEqual([0, 1, 100]);
+  });
+
   it("ignores messages that aren't only an option's number", () => {
     const { polls, changes } = setup();
     polls.startPoll(ALL);
@@ -430,6 +445,19 @@ describe("PollsService", () => {
     polls.superchat(superchat(ana, 1.25, "4"));
 
     expect(counts(polls)).toEqual([1.5, 2.5, 6, 12.5]);
+  });
+
+  it("ties equal payments however they were split", () => {
+    const { polls } = setup({
+      twitch: { mode: "both", rate: { every: 100, votes: 1 } },
+    });
+    polls.startPoll(ALL);
+    const ana = viewer("ana", { platform: "twitch" });
+
+    for (let i = 0; i < 3; i++) polls.cheer(cheer(ana, 10, "1"));
+    polls.cheer(cheer(viewer("bo"), 30, "2"));
+
+    expect(counts(polls)).toEqual([0.3, 0.3]);
   });
 
   it("takes nothing from a payment that adds no votes", () => {

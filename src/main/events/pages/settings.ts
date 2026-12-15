@@ -247,10 +247,12 @@ const switchProfile = async (
   const { storeManagerService, timerService, notifier } = services;
   // The switch before this one may have made it active
   if (file === storeManagerService.getSettings().activeProfile.file) return;
-  // The timer, the fans and the LIVE history are saved where they came from
-  // before the profile is replaced, so they're never lost
+  // The timer, the fans, the giveaway winners and the LIVE history are saved
+  // where they came from before the profile is replaced, so they're never
+  // lost
   if (!(await timerService.save())) throw saveFailure();
   if (!(await services.fansService.save())) throw saveFailure();
+  if (!(await services.pollsService.saveWinners())) throw saveFailure();
   if (!(await services.historyService.save())) throw saveFailure();
   // A LIVE may have connected while they saved
   assertDisconnected(services);

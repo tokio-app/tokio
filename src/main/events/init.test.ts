@@ -2846,6 +2846,32 @@ describe("init events", () => {
         0, 1,
       ]);
     });
+
+    it("forgets gift combos when the LIVE drops, as their ends may be lost", async () => {
+      const s = await started({
+        tiktok: {
+          mode: "both",
+          counts: "chosen",
+          chosen: [{ gift: lion.value, votes: 1 }],
+        },
+      });
+      const lionGift = giftEvent(String(lion.value), "Lion");
+      const combo = (comboCount: number): GiftEvent => ({
+        ...lionGift,
+        gift: { ...lionGift.gift, repeatEnd: false, comboCount },
+      });
+      s.conn.emit(TOKIO_EVENTS.CHAT, chat("2"));
+
+      s.conn.emit(TOKIO_EVENTS.GIFT, combo(10));
+      s.conn.emit(TOKIO_EVENTS.DISCONNECTED, undefined);
+      // A new combo in the next LIVE, its end before the drop never sent
+      s.conn.emit(TOKIO_EVENTS.GIFT, combo(11));
+
+      expect(s.pollsService.state().poll?.options.map((o) => o.count)).toEqual([
+        0,
+        1 + 10 + 11,
+      ]);
+    });
   });
 
   describe("YouTube's ad blocker", () => {

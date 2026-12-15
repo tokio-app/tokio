@@ -22,6 +22,7 @@ paths:
 - Profiles are switched, made and renamed through the `profile` tool, and deleted with the generic `remove` (kind `profiles`, by name or id), which runs `DELETE_PROFILE`.
 - Every input is a strict, plain `z.object`, so it converts to JSON Schema. The stored data is checked again with its real schema before it's saved: some store setters keep what they get, and one bad value makes every later save fail. `refuseUnknown` refuses keys Zod would strip, which would report success and change nothing, and a record's key outside its enum's options (`permissions.platforms.twich`), which the schema drops as a platform this Tokio doesn't know.
 - Every tool sets all four annotations: MCP's defaults are destructive and open-world.
+- A clear that can't be undone goes under a destructive tool, never an action of a WRITE one, which a client may always allow: `clear_history` clears the LIVE history, or the past giveaway winners with `of: "winners"`.
 
 ## Reads and writes
 

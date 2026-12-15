@@ -122,7 +122,7 @@ describe("the wheel", () => {
 
   it("spins from the button: it turns, shows its result, then the next", () => {
     const { polls } = setup();
-    randomInt.mockReturnValueOnce(1500);
+    randomInt.mockReturnValueOnce(1_500_000);
 
     polls.spinWheel();
     polls.spinWheel();
@@ -156,15 +156,28 @@ describe("the wheel", () => {
     expect(polls.state().results.map((r) => r.text)).toEqual(["A", "B"]);
   });
 
-  it("lands by the segments' chances, in thousandths", () => {
+  it("lands by the segments' chances, in millionths", () => {
     const { polls } = setup({
       segments: [{ text: "A" }, { text: "B", chance: 2 }, { text: "C" }],
     });
-    randomInt.mockReturnValueOnce(2999);
+    randomInt.mockReturnValueOnce(2_999_999);
 
     polls.spinWheel();
 
-    expect(randomInt).toHaveBeenCalledWith(4000);
+    expect(randomInt).toHaveBeenCalledWith(4_000_000);
+    expect(polls.state().wheel?.spin?.at).toBe(1);
+  });
+
+  it("keeps a chance set outside the page's 0.01 to its size", () => {
+    const { polls } = setup({
+      segments: [{ text: "A" }, { text: "B", chance: 0.0001 }],
+    });
+    // Past A's million, B's hundred
+    randomInt.mockReturnValueOnce(1_000_000);
+
+    polls.spinWheel();
+
+    expect(randomInt).toHaveBeenCalledWith(1_000_100);
     expect(polls.state().wheel?.spin?.at).toBe(1);
   });
 
@@ -215,6 +228,34 @@ describe("the wheel", () => {
     say(polls, viewer("bo", { vip: true, platform: "twitch" }), "!spin");
 
     expect(polls.state().wheel).toMatchObject({ waiting: 1 });
+  });
+
+  it("starts no cooldown for a command whose spin didn't fit", () => {
+    const { polls } = setup({
+      command: { on: true, cooldown: 60 },
+      tiktok: [{ gift: 5655, spins: 100 }],
+    });
+    // One turning, 50 waiting
+    polls.gift(gift(viewer("bo"), 5655, 1));
+    polls.spinWheel();
+
+    say(polls, viewer("ana"), "!spin");
+    expect(polls.state().wheel?.waiting).toBe(WHEEL_MAX_WAITING);
+    // A spin's room, and ana tries again
+    vi.advanceTimersByTime(TURN);
+    say(polls, viewer("ana"), "!spin");
+
+    expect(polls.state().wheel?.waiting).toBe(WHEEL_MAX_WAITING);
+    vi.advanceTimersByTime(TURN * (WHEEL_MAX_WAITING + 1));
+    expect(polls.state().results[0].by?.name).toBe("ana name");
+  });
+
+  it("takes the command typed full width", () => {
+    const { polls } = setup({ command: { on: true } });
+
+    say(polls, viewer("ana"), "！spin");
+
+    expect(polls.state().wheel?.spin).toMatchObject({ via: "command" });
   });
 
   it("takes no command while it's off", () => {

@@ -22,6 +22,7 @@ import {
   Field,
   Input,
   NumberInput,
+  PlatformTabs,
   RadioGroup,
   Section,
 } from "@/components";
@@ -36,7 +37,6 @@ import styles from "../polls.module.css";
 import {
   GiftRows,
   InstructionsField,
-  PlatformTabs,
   SecondsField,
   StatusLine,
   useListFocus,
@@ -385,35 +385,38 @@ function Votes({
 }) {
   const t = useT();
   return (
-    <PlatformTabs
-      label={t("polls.setup.votes")}
-      panel={(tab) => {
-        if (tab === "tiktok") {
-          return <TikTokVotes poll={poll} set={set} gifts={gifts} />;
-        }
-        const typed = poll[tab];
-        return (
-          <>
-            <ModeChoice
-              platform={tab}
-              value={typed.mode}
-              onChange={(mode) =>
-                set((p) => {
-                  if (mode !== "gifts") p[tab].mode = mode;
-                })
-              }
-            />
-            {typed.mode === "both" && (
-              <RateLine
-                unit={RATES[tab]}
-                rate={typed.rate}
-                set={(recipe) => set((p) => recipe(p[tab].rate))}
+    <div className={styles.voting}>
+      <PlatformTabs
+        label={t("polls.setup.votes")}
+        className={styles.voting_panel}
+        panel={(tab) => {
+          if (tab === "tiktok") {
+            return <TikTokVotes poll={poll} set={set} gifts={gifts} />;
+          }
+          const typed = poll[tab];
+          return (
+            <>
+              <ModeChoice
+                platform={tab}
+                value={typed.mode}
+                onChange={(mode) =>
+                  set((p) => {
+                    if (mode !== "gifts") p[tab].mode = mode;
+                  })
+                }
               />
-            )}
-          </>
-        );
-      }}
-    />
+              {typed.mode === "both" && (
+                <RateLine
+                  unit={RATES[tab]}
+                  rate={typed.rate}
+                  set={(recipe) => set((p) => recipe(p[tab].rate))}
+                />
+              )}
+            </>
+          );
+        }}
+      />
+    </div>
   );
 }
 

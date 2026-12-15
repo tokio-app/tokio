@@ -3,23 +3,21 @@ import {
   ViewerRole,
   VIEWER_ROLES,
 } from "@/common/schemas";
-import { CustomGift, Platform, PLATFORMS, TOKIO_EVENTS } from "@/common/types";
-import { PLATFORM_LABELS, roleName, rowRoles } from "@/common/util";
+import { CustomGift, TOKIO_EVENTS } from "@/common/types";
+import { roleName, rowRoles } from "@/common/util";
 import {
   Check,
   Field,
   GiftMultiSelect,
   Input,
   NumberInput,
-  tabPanel,
-  Tabs,
 } from "@/components";
 import { usePlatforms } from "@/context/platforms";
-import { cx, PLATFORM_ICONS } from "@/helper";
+import { cx } from "@/helper";
 import { coinsLabel } from "@/helper/gifts";
 import homeStyles from "@/pages/Home/home.module.css";
 import { rich, useLanguage, useT } from "@/ui/i18n";
-import { ReactNode, useId, useRef, useState } from "react";
+import { ReactNode, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { pollClock } from "../helper";
 import styles from "../polls.module.css";
@@ -154,54 +152,6 @@ export function GiftRows<T extends { gift: number }>({
           })}
         </ul>
       )}
-    </div>
-  );
-}
-
-/**
- * A tab per platform of the profile's on top, in PLATFORMS' order, each
- * with what `panel` draws for it. One platform alone needs no tabs.
- */
-export function PlatformTabs({
-  label,
-  panel,
-}: {
-  label: string;
-  panel: (platform: Platform) => ReactNode;
-}) {
-  const id = useId();
-  const profilePlatforms = usePlatforms();
-  const tabs = PLATFORMS.filter((p) => profilePlatforms.includes(p));
-  // Page state, not saved
-  const [picked, setPicked] = useState<Platform>();
-  const tab = (picked && tabs.includes(picked) ? picked : tabs[0]) ?? "tiktok";
-  const several = tabs.length > 1;
-
-  return (
-    <div className={styles.voting}>
-      {several && (
-        <Tabs
-          label={label}
-          tabs={tabs.map((value) => {
-            const Icon = PLATFORM_ICONS[value];
-            return {
-              value,
-              icon: <Icon aria-hidden />,
-              label: PLATFORM_LABELS[value],
-            };
-          })}
-          value={tab}
-          onChange={setPicked}
-          panelId={id}
-        />
-      )}
-      <div
-        key={tab}
-        {...(several ? tabPanel(id, tab) : {})}
-        className={styles.voting_panel}
-      >
-        {panel(tab)}
-      </div>
     </div>
   );
 }

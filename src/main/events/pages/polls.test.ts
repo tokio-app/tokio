@@ -96,6 +96,35 @@ describe("polls events", () => {
     expect(h.notices).toEqual([]);
   });
 
+  it("loads the profile's settings once it reads, refusing edits till then", async () => {
+    // Startup couldn't read the profile, so nothing loaded them
+    const pollsService = new PollsService();
+    const saved = settingsWith({ question: "Saved" });
+    const storeManagerService = {
+      getActiveProfileFile: () => "stream.json",
+      getProfileData: vi.fn(async () => null as { polls: typeof saved } | null),
+      updateProfileData: vi.fn(async () => true),
+    };
+    const h = createHandler({ pollsService, storeManagerService });
+
+    await h.invoke(polls, APP_EVENTS.SET_POLLS_SETTINGS, {
+      settings: settingsWith({ question: "Defaults plus an edit" }),
+    });
+    expect(storeManagerService.updateProfileData).not.toHaveBeenCalled();
+    expect(h.notices).toEqual([
+      expect.objectContaining({ code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED }),
+    ]);
+
+    storeManagerService.getProfileData.mockResolvedValue({ polls: saved });
+    await h.invoke(polls, APP_EVENTS.GET_POLLS);
+
+    expect(h.replies(APP_EVENTS_RESPONSE.POLLS).at(-1)).toMatchObject({
+      success: true,
+      data: { settings: saved },
+    });
+    expect(pollsService.settings()).toBe(saved);
+  });
+
   describe("SET_POLLS_SETTINGS", () => {
     it("saves them to the active profile, then holds them", async () => {
       const { h, pollsService, storeManagerService } = setup();
@@ -113,11 +142,12 @@ describe("polls events", () => {
       expect(h.notices).toEqual([]);
     });
 
-    it("leaves them to the profile they were saved to after a switch", async () => {
-      const { h, pollsService, storeManagerService, switchTo } = setup();
-      const before = pollsService.settings();
+    it("lets a switch's load during the write win", async () => {
+      const { h, pollsService, storeManagerService } = setup();
+      const other = settingsWith({ question: "Other profile's" });
+      // A switch waits for the write, then loads the new profile
       storeManagerService.updateProfileData.mockImplementation(async () => {
-        switchTo("other.json");
+        pollsService.load(other);
         return true;
       });
 
@@ -125,7 +155,54 @@ describe("polls events", () => {
         settings: settingsWith({ question: "Old profile's" }),
       });
 
-      expect(pollsService.settings()).toBe(before);
+      expect(pollsService.settings()).toBe(other);
+    });
+
+    it("holds them before the write ends", async () => {
+      const { h, pollsService, storeManagerService } = setup();
+      let written: (saved: boolean) => void = () => {};
+      storeManagerService.updateProfileData.mockImplementation(
+        () => new Promise<boolean>((resolve) => (written = resolve)),
+      );
+      const settings = settingsWith(
+        { question: "New" },
+        { giveaway: { prize: "New prize" }, wheel: { title: "New wheel" } },
+      );
+
+      const saving = h.invoke(polls, APP_EVENTS.SET_POLLS_SETTINGS, {
+        settings,
+      });
+      // What the page sends right after its save
+      await h.invoke(polls, APP_EVENTS.POLL_CONTROL, { action: "start" });
+      await h.invoke(polls, APP_EVENTS.GIVEAWAY_CONTROL, { action: "open" });
+      await h.invoke(polls, APP_EVENTS.WHEEL_CONTROL, { action: "show" });
+      written(true);
+      await saving;
+
+      const { poll, giveaway, wheel } = pollsService.state();
+      expect(poll?.question).toBe("New");
+      expect(giveaway?.prize).toBe("New prize");
+      expect(wheel?.title).toBe("New wheel");
+      pollsService.load(settings);
+    });
+
+    it("keeps a newer save's when the write fails", async () => {
+      const { h, pollsService, storeManagerService } = setup();
+      let failed: (saved: boolean) => void = () => {};
+      storeManagerService.updateProfileData.mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => (failed = () => resolve(false))),
+      );
+      const newer = settingsWith({ question: "Newer" });
+
+      const first = h.invoke(polls, APP_EVENTS.SET_POLLS_SETTINGS, {
+        settings: settingsWith({ question: "First" }),
+      });
+      await h.invoke(polls, APP_EVENTS.SET_POLLS_SETTINGS, { settings: newer });
+      failed(false);
+      await first;
+
+      expect(pollsService.settings()).toEqual(newer);
     });
 
     it("replies what main holds when the profile can't be written", async () => {
@@ -136,7 +213,7 @@ describe("polls events", () => {
         settings: settingsWith({ question: "Lost" }),
       });
 
-      expect(pollsService.settings()).toBe(before);
+      expect(pollsService.settings()).toEqual(before);
       expect(h.replies(APP_EVENTS_RESPONSE.POLLS)).toEqual([
         {
           success: true,

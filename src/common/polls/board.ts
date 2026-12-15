@@ -766,15 +766,25 @@ export function createPollsBoard(
     if (remaining !== null) drawTime(card, remaining);
   };
 
+  // The foot's help line with its gifts' turn, and the total, as a poll's
+  const drawFoot = (
+    card: Card,
+    help: string,
+    gifts: string[],
+    total: string,
+  ) => {
+    setText(card.help, help);
+    drawTurn(card.helpTurn, gifts, turnAt);
+    card.helpLine.hidden = !help && gifts.length === 0;
+    setText(card.total, total);
+    card.total.hidden = !total;
+  };
+
   const drawPoll = (card: Card, view: PollCardView) => {
     card.el.dataset.id = view.id;
     drawHead(card, view.title, view.remaining);
     drawRows(card, view, turnAt);
-    setText(card.help, view.help);
-    drawTurn(card.helpTurn, view.gifts, turnAt);
-    card.helpLine.hidden = !view.help && view.gifts.length === 0;
-    setText(card.total, view.total);
-    card.total.hidden = !view.total;
+    drawFoot(card, view.help, view.gifts, view.total);
     card.el.classList.toggle("polls-ended", view.ended);
     // Once it ended with a winner, or a tie, the other rows dim
     card.el.classList.toggle(
@@ -896,11 +906,7 @@ export function createPollsBoard(
       );
     }
     drawResult(w);
-    setText(card.help, view.help);
-    drawTurn(card.helpTurn, view.gifts, turnAt);
-    card.helpLine.hidden = !view.help && view.gifts.length === 0;
-    setText(card.total, view.waiting);
-    card.total.hidden = !view.waiting;
+    drawFoot(card, view.help, view.gifts, view.waiting);
   };
 
   // What the spin landed on and who spun it, once it stopped here, or main

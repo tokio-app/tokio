@@ -9,7 +9,7 @@ import {
   POLL_MAX_SECONDS,
   POLLS_KEYWORD_MAX_LENGTH,
 } from "@/common/schemas";
-import { APP_EVENTS } from "@/common/types";
+import { APP_EVENTS, GiveawayWinner } from "@/common/types";
 import { PLATFORM_LABELS } from "@/common/util";
 import {
   Avatar,
@@ -28,7 +28,7 @@ import { PLATFORM_ICONS } from "@/helper";
 import { formatDate } from "@/helper/format";
 import { flushSettings, scopeUpdater, useNow } from "@/hooks";
 import { useLanguage, useT } from "@/ui/i18n";
-import { useId, useState } from "react";
+import { memo, useId, useState } from "react";
 import {
   FiAward,
   FiLock,
@@ -60,7 +60,7 @@ export function GiveawayTab(props: TabProps) {
       <LiveSection {...props} />
       <SetupSection {...props} />
       <DrawSection {...props} />
-      <WinnersSection polls={props.polls} />
+      <WinnersSection winners={props.polls.data.winners} />
     </>
   );
 }
@@ -352,57 +352,66 @@ function DrawSection({ settings, update }: TabProps) {
   );
 }
 
-/** The profile's past winners, newest first, with a Clear that asks. */
-function WinnersSection({ polls }: { polls: PollsPush }) {
-  const t = useT();
-  const language = useLanguage();
-  const { winners } = polls.data;
-  const [clearing, setClearing] = useState(false);
+/**
+ * The profile's past winners, newest first, with a Clear that asks. Drawn
+ * again only when they change: every POLLS push carries up to 500 of them,
+ * up to 4 times a second while votes come in. A redraw replaces an entry in
+ * place, with its own `at`.
+ */
+const WinnersSection = memo(
+  function WinnersSection({ winners }: { winners: GiveawayWinner[] }) {
+    const t = useT();
+    const language = useLanguage();
+    const [clearing, setClearing] = useState(false);
 
-  return (
-    <Section
-      title={t("polls.winners.title")}
-      description={t("polls.winners.description")}
-      actions={
-        <Btn
-          variant="icon"
-          title={t("polls.winners.clear")}
-          aria-label={t("polls.winners.clear")}
-          disabled={winners.length === 0}
-          onClick={() => setClearing(true)}
-        >
-          <FiTrash2 size={18} />
-        </Btn>
-      }
-    >
-      {winners.length === 0 ? (
-        <EmptyState>{t("polls.winners.empty")}</EmptyState>
-      ) : (
-        <ul className={styles.past} aria-label={t("polls.winners.title")}>
-          {winners.map((winner, at) => {
-            const Icon = PLATFORM_ICONS[winner.platform];
-            const name = winner.name || winner.handle;
-            return (
-              // Nothing else tells two draws of one viewer apart
-              <li key={`${winner.at}:${at}`} className={styles.past_row}>
-                <span className={styles.when}>
-                  {formatDate(winner.at, language, "shortTime")}
-                </span>
-                <span className={styles.who}>
-                  <Avatar name={name} picture={winner.picture} />
-                  <span className={styles.person_name}>{name}</span>
-                  <Icon
-                    className={styles.person_icon}
-                    title={PLATFORM_LABELS[winner.platform]}
-                  />
-                </span>
-                <span className={styles.prize}>{winner.prize}</span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {clearing && <ClearWinnersModal onClose={() => setClearing(false)} />}
-    </Section>
-  );
-}
+    return (
+      <Section
+        title={t("polls.winners.title")}
+        description={t("polls.winners.description")}
+        actions={
+          <Btn
+            variant="icon"
+            title={t("polls.winners.clear")}
+            aria-label={t("polls.winners.clear")}
+            disabled={winners.length === 0}
+            onClick={() => setClearing(true)}
+          >
+            <FiTrash2 size={18} />
+          </Btn>
+        }
+      >
+        {winners.length === 0 ? (
+          <EmptyState>{t("polls.winners.empty")}</EmptyState>
+        ) : (
+          <ul className={styles.past} aria-label={t("polls.winners.title")}>
+            {winners.map((winner, at) => {
+              const Icon = PLATFORM_ICONS[winner.platform];
+              const name = winner.name || winner.handle;
+              return (
+                // Nothing else tells two draws of one viewer apart
+                <li key={`${winner.at}:${at}`} className={styles.past_row}>
+                  <span className={styles.when}>
+                    {formatDate(winner.at, language, "shortTime")}
+                  </span>
+                  <span className={styles.who}>
+                    <Avatar name={name} picture={winner.picture} />
+                    <span className={styles.person_name}>{name}</span>
+                    <Icon
+                      className={styles.person_icon}
+                      title={PLATFORM_LABELS[winner.platform]}
+                    />
+                  </span>
+                  <span className={styles.prize}>{winner.prize}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {clearing && <ClearWinnersModal onClose={() => setClearing(false)} />}
+      </Section>
+    );
+  },
+  (before, after) =>
+    before.winners.length === after.winners.length &&
+    before.winners.every((winner, at) => winner.at === after.winners[at].at),
+);

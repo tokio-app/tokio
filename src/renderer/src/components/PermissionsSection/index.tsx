@@ -1,15 +1,14 @@
 import { MessageKey } from "@/common/i18n";
 import { Permissions, PlatformPermissions } from "@/common/schemas";
-import { Platform, PLATFORMS } from "@/common/types";
-import { defaultPlatformPermissions, PLATFORM_LABELS } from "@/common/util";
+import { Platform } from "@/common/types";
+import { defaultPlatformPermissions } from "@/common/util";
 import { usePlatforms } from "@/context/platforms";
-import { PLATFORM_ICONS } from "@/helper";
 import { cx } from "@/helper/cx";
 import { Updater } from "@/hooks/useImmerState";
 import { useT } from "@/ui/i18n";
-import { useId, useState } from "react";
-import { Check, ListTextarea, NumberInput, tabPanel, Tabs } from "../Elements";
+import { Check, ListTextarea, NumberInput } from "../Elements";
 import { Field, Section } from "../Page";
+import { PlatformTabs } from "../PlatformTabs";
 import styles from "./permissionssection.module.css";
 
 interface Props {
@@ -54,63 +53,59 @@ const PLATFORM_ROLES: Record<Exclude<Platform, "tiktok">, Role[]> = {
  */
 export function PermissionsSection({ permissions, update, feature }: Props) {
   const t = useT();
-  const panelId = useId();
-  const profilePlatforms = usePlatforms();
-  const tabs = PLATFORMS.filter((p) => profilePlatforms.includes(p));
-  const [picked, setPicked] = useState<Platform>();
-  const tab = (picked && tabs.includes(picked) ? picked : tabs[0]) ?? "tiktok";
-  const several = tabs.length > 1;
+  // The lists' note says they're every platform's
+  const several = usePlatforms().length > 1;
 
   // Allow everyone passes anyone, whatever the roles say
-  let rules;
-  if (tab === "tiktok") {
-    const everyone = permissions.all;
-    const levelShown = permissions.level.enabled;
-    rules = (
-      <div className={styles.grid}>
-        {TIKTOK_ROLES.map(({ key, label }) => (
+  const rules = (tab: Platform) => {
+    if (tab === "tiktok") {
+      const everyone = permissions.all;
+      const levelShown = permissions.level.enabled;
+      return (
+        <div className={styles.grid}>
+          {TIKTOK_ROLES.map(({ key, label }) => (
+            <Check
+              key={key}
+              label={t(label)}
+              disabled={key !== "all" && everyone}
+              checked={permissions[key]}
+              onChange={(e) =>
+                update((p) => {
+                  p[key] = e.target.checked;
+                })
+              }
+            />
+          ))}
+
           <Check
-            key={key}
-            label={t(label)}
-            disabled={key !== "all" && everyone}
-            checked={permissions[key]}
+            label={t("components.permissions.level")}
+            disabled={everyone}
+            checked={permissions.level.enabled}
             onChange={(e) =>
               update((p) => {
-                p[key] = e.target.checked;
+                p.level.enabled = e.target.checked;
               })
             }
           />
-        ))}
-
-        <Check
-          label={t("components.permissions.level")}
-          disabled={everyone}
-          checked={permissions.level.enabled}
-          onChange={(e) =>
-            update((p) => {
-              p.level.enabled = e.target.checked;
-            })
-          }
-        />
-        <NumberInput
-          min={0}
-          className={cx(styles.level, !levelShown && styles.level_off)}
-          value={permissions.level.value}
-          disabled={!levelShown || everyone}
-          // Only CSS hides it while off, so keep it from screen readers too
-          tabIndex={levelShown ? undefined : -1}
-          aria-hidden={!levelShown || undefined}
-          onChange={(level) =>
-            update((p) => {
-              p.level.value = level;
-            })
-          }
-        />
-      </div>
-    );
-  } else {
+          <NumberInput
+            min={0}
+            className={cx(styles.level, !levelShown && styles.level_off)}
+            value={permissions.level.value}
+            disabled={!levelShown || everyone}
+            // Only CSS hides it while off, so keep it from screen readers too
+            tabIndex={levelShown ? undefined : -1}
+            aria-hidden={!levelShown || undefined}
+            onChange={(level) =>
+              update((p) => {
+                p.level.value = level;
+              })
+            }
+          />
+        </div>
+      );
+    }
     const saved = permissions.platforms[tab] ?? defaultPlatformPermissions;
-    rules = (
+    return (
       <div className={styles.grid}>
         {PLATFORM_ROLES[tab].map(({ key, label }) => (
           <Check
@@ -130,39 +125,26 @@ export function PermissionsSection({ permissions, update, feature }: Props) {
         ))}
       </div>
     );
-  }
+  };
 
   return (
     <Section
       title={t("components.permissions.title")}
       description={t("components.permissions.description", { feature })}
     >
-      {several && (
-        <Tabs
-          className={styles.tabs}
-          label={t("components.permissions.platform")}
-          tabs={tabs.map((value) => {
-            const Icon = PLATFORM_ICONS[value];
-            return {
-              value,
-              icon: <Icon aria-hidden />,
-              label: PLATFORM_LABELS[value],
-            };
-          })}
-          value={tab}
-          onChange={setPicked}
-          panelId={panelId}
-        />
-      )}
-      <div
-        {...(several ? tabPanel(panelId, tab) : {})}
+      <PlatformTabs
+        label={t("components.permissions.platform")}
+        tabsClassName={styles.tabs}
         className={styles.rules}
-      >
-        {rules}
-        {/* The roles and the level pass with any one of them, see
-            hasPermission */}
-        <p className={styles.rule}>{t("components.permissions.rule")}</p>
-      </div>
+        panel={(tab) => (
+          <>
+            {rules(tab)}
+            {/* The roles and the level pass with any one of them, see
+                hasPermission */}
+            <p className={styles.rule}>{t("components.permissions.rule")}</p>
+          </>
+        )}
+      />
 
       <div className={styles.lists}>
         <Check

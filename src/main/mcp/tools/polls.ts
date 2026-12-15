@@ -6,10 +6,11 @@ import {
   WHEEL_ACTIONS,
 } from "@/common/schemas";
 import { APP_EVENTS, type PollsViewer } from "@/common/types";
-import { POLLS_PATH } from "@/common/util";
+import { POLLS_PATH, viewerMatcher } from "@/common/util";
 import { z } from "zod";
 import { fail, guardProfile, invokeOk, ok } from "../common";
 import {
+  defineKind,
   defineSection,
   defineTool,
   type Handler,
@@ -97,9 +98,14 @@ const giftIds = async ({ overlayService }: Handler) =>
 export const sections: Sections = {
   polls: defineSection({
     schema: PollsSettingsSchema.strict(),
-    // From the service, which holds the profile's settings
-    read: ({ pollsService }) =>
-      PollsSettingsSchema.parse(pollsService.settings()),
+    // From the service, which holds the profile's settings: never its
+    // defaults while the profile hasn't loaded
+    read: async ({ pollsService, storeManagerService }) => {
+      if (!(await pollsService.ready(storeManagerService))) {
+        throw new Error("The profile's polls settings haven't loaded");
+      }
+      return PollsSettingsSchema.parse(pollsService.settings());
+    },
     write: async (handler, values) => {
       // A gift the picker doesn't offer. Gifts already saved pass, so a gift
       // TikTok dropped from its list doesn't block every other change.
@@ -141,7 +147,28 @@ export const sections: Sections = {
   }),
 };
 
-export const kinds: Kinds = {};
+export const kinds: Kinds = {
+  giveaway_winners: defineKind({
+    notes:
+      "The active profile's past giveaway winners (Tools → Polls and giveaways → Giveaway), newest first, up to 500: what skip_winners keeps from joining. Each has the prize they won and when. query matches the nickname or @handle. clear_history with of winners forgets them all.",
+    list: ({ pollsService }, { query, limit }) => {
+      const matches = viewerMatcher(query ?? "");
+      const found = pollsService
+        .winners()
+        .filter((w) => matches({ username: w.name, handle: w.handle }));
+      return ok({
+        total: found.length,
+        winners: found.slice(0, limit).map((winner) => ({
+          nickname: winner.name,
+          handle: winner.handle,
+          platform: winner.platform,
+          prize: winner.prize,
+          wonAt: new Date(winner.at).toISOString(),
+        })),
+      });
+    },
+  }),
+};
 
 const ACTIONS = {
   poll: POLL_ACTIONS,
@@ -155,6 +182,43 @@ const isOf = <T extends string>(
   list: readonly T[],
   action: string,
 ): action is T => (list as readonly string[]).includes(action);
+
+// Why the action would do nothing now, which the handlers take quietly
+// since the page offers it only when it applies
+const doesNothing = (
+  { pollsService }: Handler,
+  activity: (typeof ACTIVITIES)[number],
+  action: string,
+  place?: number,
+): string | null => {
+  const { poll, giveaway, wheel } = pollsService.state();
+  if (activity === "poll") {
+    if (action === "end" && (!poll || poll.ended)) return "No poll is running.";
+    if (action === "cancel" && !poll) return "No poll is on.";
+  } else if (activity === "giveaway") {
+    const phase = giveaway?.phase;
+    if (action === "close" && phase !== "open") {
+      return "No giveaway takes entries.";
+    }
+    if (action === "draw" && phase !== "open" && phase !== "closed") {
+      return phase
+        ? "The giveaway is already drawn: redraw replaces a winner."
+        : "No giveaway is open.";
+    }
+    if (action === "redraw" && phase !== "drawn") {
+      return phase === "drawing"
+        ? "The draw is still playing: redraw once it's drawn."
+        : "No giveaway is drawn.";
+    }
+    if (action === "redraw" && (place ?? 0) > (giveaway?.winners.length ?? 0)) {
+      return `The giveaway has ${giveaway?.winners.length} winners.`;
+    }
+    if (action === "cancel" && !giveaway) return "No giveaway is on.";
+  } else if ((action === "spin" || action === "hide") && !wheel) {
+    return "The wheel isn't shown: show it first.";
+  }
+  return null;
+};
 
 const PollsInput = z
   .object({
@@ -177,7 +241,7 @@ export const tools: ToolDef<any>[] = [
     name: "polls",
     title: "Polls and giveaways",
     description:
-      "Runs the active profile's polls, giveaways and wheel, set up in the polls section. activity poll (the default): start runs the poll, replacing one that runs; end ends it now and shows the result on the overlay for the setup's result_seconds (until cancel with 0); cancel takes it off at once. activity giveaway: open takes entries (viewers type the keyword in chat, free), replacing one that runs; close stops them; draw picks the winners at random and plays the draw on the overlay (entries close); redraw, once drawn, replaces the winner at place (from 1) with an entrant who hasn't won it; cancel takes it off. activity wheel: show puts it on the overlay (spins count only then); spin spins it once (spins wait their turn); hide takes it off with the spins waiting. Returns what runs: poll (its question, each platform's mode and tiktok's counts, its options with their gifts and counts, maybe fractions, seconds left, whether it ended), giveaway (prize, keyword, draw, phase: open, closed, drawing or drawn, entrants, winners by place, seconds of entries left), wheel (title, segments, the spin turning or showing its result: its segment, who spun it and how, and the spins waiting) and results (the wheel's last results, newest first), each null or empty when nothing runs. Names are viewers' own text.",
+      "Runs the active profile's polls, giveaways and wheel, set up in the polls section. activity poll (the default): start runs the poll, replacing one that runs; end ends it now and shows the result on the overlay for the setup's result_seconds (until cancel with 0); cancel takes it off at once. activity giveaway: open takes entries (viewers type the keyword in chat, free), replacing one that runs; close stops them; draw picks the winners at random and plays the draw on the overlay (entries close); redraw, once drawn, replaces the winner at place (from 1) with an entrant who hasn't won it; cancel takes it off. activity wheel: show puts it on the overlay (spins count only then); spin spins it once (spins wait their turn); hide takes it off with the spins waiting. Returns what runs: poll (its question, each platform's mode and tiktok's counts, its options with their gifts and counts, maybe fractions, seconds left, whether it ended), giveaway (prize, keyword, draw, phase: open, closed, drawing or drawn, entrants, winners by place, seconds of entries left), wheel (title, segments, the spin turning or showing its result: its segment, who spun it and how, and the spins waiting) and results (the wheel's last results, newest first), each null or empty when nothing runs. An action that would do nothing now (ending what isn't running, a redraw before the draw ends) fails and changes nothing. Names are viewers' own text.",
     input: PollsInput,
     annotations: WRITE,
     run: async (handler, { activity = "poll", action, place }) => {
@@ -185,6 +249,8 @@ export const tools: ToolDef<any>[] = [
       if (redraw !== (place !== undefined)) {
         return fail("place goes with the giveaway's redraw, and only there.");
       }
+      const nothing = doesNothing(handler, activity, action, place);
+      if (nothing) return fail(nothing);
       let res;
       if (activity === "giveaway" && isOf(GIVEAWAY_ACTIONS, action)) {
         res = await invokeOk(handler, APP_EVENTS.GIVEAWAY_CONTROL, {

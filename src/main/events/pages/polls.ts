@@ -62,7 +62,10 @@ const PlaceSchema = z
 
 events.push(
   APP_EVENTS.GET_POLLS,
-  async (services, e) => replyPolls(services, e),
+  async (services, e) => {
+    await services.pollsService.ready(services.storeManagerService);
+    replyPolls(services, e);
+  },
   {
     ...pollsOptions,
     failure: {
@@ -77,15 +80,25 @@ events.push(
   async (services, e, data) => {
     const { storeManagerService: store, pollsService } = services;
     const settings = PollsSettingsSchema.parse(data.settings);
-    // Taken before the write, so a switch meanwhile can't get these settings
-    const file = store.getActiveProfileFile();
-    if (!(await store.updateProfileData({ polls: settings }, file))) {
-      // The page takes back what main holds
+    // The page shows the defaults until the profile's load: saved, they'd
+    // replace the profile's setup
+    if (!(await pollsService.ready(store))) {
       replyPolls(services, e);
       throw saveFailure();
     }
-    if (file === store.getActiveProfileFile()) {
-      pollsService.setSettings(settings);
+    // Held before the write, as the timer's, so a Start or an MCP read
+    // right after the page's save gets them. A switch waits for the write,
+    // then its load wins.
+    const before = pollsService.settings();
+    pollsService.setSettings(settings);
+    const held = pollsService.settings();
+    const file = store.getActiveProfileFile();
+    if (!(await store.updateProfileData({ polls: settings }, file))) {
+      // Unless a newer save or a switch replaced them meanwhile
+      if (pollsService.settings() === held) pollsService.setSettings(before);
+      // The page takes back what main holds
+      replyPolls(services, e);
+      throw saveFailure();
     }
   },
   pollsOptions,
@@ -93,8 +106,9 @@ events.push(
 
 events.push(
   APP_EVENTS.GIVEAWAY_CONTROL,
-  async ({ pollsService }, _e, data) => {
+  async ({ pollsService, storeManagerService }, _e, data) => {
     const action = z.enum(GIVEAWAY_ACTIONS).parse(data.action);
+    await pollsService.ready(storeManagerService);
     let res;
     switch (action) {
       case "open":
@@ -131,8 +145,9 @@ events.push(
 
 events.push(
   APP_EVENTS.WHEEL_CONTROL,
-  async ({ pollsService }, _e, data) => {
+  async ({ pollsService, storeManagerService }, _e, data) => {
     const action = z.enum(WHEEL_ACTIONS).parse(data.action);
+    await pollsService.ready(storeManagerService);
     if (action === "show") pollsService.showWheel();
     else if (action === "spin") pollsService.spinWheel();
     else pollsService.hideWheel();
@@ -164,6 +179,7 @@ events.push(
   APP_EVENTS.POLL_CONTROL,
   async ({ pollsService, storeManagerService }, _e, data) => {
     const action = z.enum(POLL_ACTIONS).parse(data.action);
+    await pollsService.ready(storeManagerService);
     if (action === "end") return pollsService.endPoll();
     if (action === "cancel") return pollsService.cancelPoll();
     // Gifts per option need checking only on a profile with TikTok

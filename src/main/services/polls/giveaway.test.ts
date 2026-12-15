@@ -130,8 +130,10 @@ describe("giveaways", () => {
     // An id keys them even when the handle changes
     join_(polls, viewer("dee", { userId: "7" }));
     join_(polls, viewer("dee2", { userId: "7" }));
+    // Typed full width, as Japanese and Chinese keyboards do
+    join_(polls, viewer("eri"), "！ｊｏｉｎ");
 
-    expect(polls.state().giveaway?.entrants).toBe(3);
+    expect(polls.state().giveaway?.entrants).toBe(4);
   });
 
   it("takes only the roles it asks for, while that's set", async () => {
@@ -403,6 +405,28 @@ describe("giveaways", () => {
       error: "unsaved",
     });
     expect(polls.state().giveaway?.phase).toBe("drawing");
+  });
+
+  it("saves a winner whose save failed again before a switch", async () => {
+    const { polls } = await setup({}, "a.json");
+    polls.openGiveaway();
+    enter(polls, 1);
+    // Held by an antivirus during the draw
+    vi.spyOn(json, "saveFile").mockResolvedValueOnce(false);
+    expect((await polls.drawGiveaway()).success).toBe(false);
+
+    // What a switch does before it loads the next profile
+    expect(await polls.saveWinners()).toBe(true);
+    await polls.loadWinners("b.json");
+    await polls.loadWinners("a.json");
+
+    expect(polls.winners().map((w) => w.handle)).toEqual(["v0"]);
+    // Nothing left to save, from a profile whose winners didn't load too
+    expect(await polls.saveWinners()).toBe(true);
+    const { writeFile } = await import("node:fs/promises");
+    await writeFile(join(dir, "broken.json"), "{");
+    expect(await polls.loadWinners("broken.json")).toBe(false);
+    expect(await polls.saveWinners()).toBe(true);
   });
 
   it("loads each profile's own winners, and saves none from a file that didn't load", async () => {

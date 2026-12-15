@@ -272,15 +272,15 @@ export const tools: ToolDef<any>[] = [
   }),
   defineTool({
     name: "clear_history",
-    title: "Clear LIVE history",
+    title: "Clear LIVE history or past winners",
     description:
-      "Deletes every LIVE the active profile kept and its gifters' all-time ranking (Tools → LIVE history). A LIVE going on carries on. It can't be undone: ask the streamer first.",
-    input: z.object({}).strict(),
+      "of lives (the default) deletes every LIVE the active profile kept and its gifters' all-time ranking (Tools → LIVE history); a LIVE going on carries on. of winners forgets the profile's past giveaway winners (list giveaway_winners), which skip_winners keeps from joining. It can't be undone: ask the streamer first.",
+    input: z.object({ of: z.enum(["lives", "winners"]).optional() }).strict(),
     annotations: DESTROY,
-    run: async (handler) => {
+    run: async (handler, { of = "lives" }) => {
       const { error } = await invokeOk(
         handler,
-        APP_EVENTS.CLEAR_LIVES,
+        of === "winners" ? APP_EVENTS.CLEAR_WINNERS : APP_EVENTS.CLEAR_LIVES,
         undefined,
       );
       return error ?? ok("Cleared.");
