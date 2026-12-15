@@ -13,7 +13,7 @@ import {
   UserData,
 } from "@/common/types";
 import { formatError, GIFT_CURRENCY, platformOf } from "@/common/util";
-import { hasKeyword } from "@/helper/chat";
+import { hasKeyword, viewerKey } from "@/helper/chat";
 import { GiftStreaks } from "@/helper/streaks";
 import Logger from "@/logger";
 import type { StoreManagerService } from "../store";
@@ -73,7 +73,7 @@ export class TimerService extends Service {
   private _timeout: ReturnType<typeof setTimeout> | null = null;
   // Likes toward the next cycle
   private _likes = 0;
-  // When each viewer's chat adds time again, by handle
+  // When each viewer's chat adds time again, by viewerKey
   private _cooldowns = new Map<string, number>();
   private _streaks = new GiftStreaks();
   // Changed since the last save by something no request saves: added time,
@@ -328,10 +328,7 @@ export class TimerService extends Service {
   private _once(user: UserData, seconds: number): number {
     const cooldown = this._settings.chat.cooldown * 1000;
     if (seconds <= 0 || cooldown <= 0) return seconds;
-    // Handles repeat across platforms, ids don't (other platforms' are prefixed).
-    const key =
-      user.userId ||
-      `${user.platform ?? "tiktok"}:${user.handle || user.username}`;
+    const key = viewerKey(user);
     const now = performance.now();
     const until = this._cooldowns.get(key);
     if (until !== undefined && until > now) return 0;

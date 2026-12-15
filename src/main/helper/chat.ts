@@ -125,6 +125,13 @@ export function sameHandle(a: string, b: string): boolean {
 }
 
 /**
+ * A viewer's key across platforms: the id, else the platform and handle, as
+ * handles repeat across platforms and ids don't (other platforms' are prefixed).
+ */
+export const viewerKey = (user: UserData) =>
+  user.userId || `${user.platform ?? "tiktok"}:${user.handle || user.username}`;
+
+/**
  * Whether the viewer is the one named: by handle, with or without the @, or
  * by name, ignoring case, accents and emojis. An empty name means anyone.
  */
