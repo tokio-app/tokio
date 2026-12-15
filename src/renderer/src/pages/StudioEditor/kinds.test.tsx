@@ -963,6 +963,21 @@ describe("StudioEditor", () => {
       expect(frame).toHaveAttribute("tabindex", "-1");
       expect(frame).toHaveAttribute("aria-hidden", "true");
     });
+
+    it("never frames a page on the editor's own origin, as yarn dev's would be", async () => {
+      const url = `${window.location.origin}/widget/`;
+      const element = elementOf("overlay", { source: { type: "url", url } });
+      await open(scene(element));
+
+      await waitFor(() =>
+        expect(
+          within(drawn(element.id)).getByText(
+            "Use an http or https URL that isn't Tokio's own.",
+          ),
+        ).toBeInTheDocument(),
+      );
+      expect(drawn(element.id).querySelector("iframe")).toBeNull();
+    });
   });
 });
 

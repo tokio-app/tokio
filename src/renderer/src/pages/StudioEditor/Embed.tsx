@@ -161,6 +161,17 @@ const CREDENTIALLESS = { credentialless: "" };
  * forgets it (credentialless: no cookies) and without autoplay. Another
  * site, so it runs in its own process, which no preload reaches.
  */
+// A page on the editor's own origin could lift its frame's sandbox and reach
+// the app: in yarn dev that's Vite's server; a packaged editor is a file:
+// page, which no web page shares
+const sameOrigin = (url: string) => {
+  try {
+    return new URL(url).origin === window.location.origin;
+  } catch {
+    return true;
+  }
+};
+
 function WebPagePreview({ url }: { url: string }) {
   return (
     <iframe
@@ -241,10 +252,12 @@ export function Embed({
       <Placeholder title={element.label} text={t("studio.embed.alertPlays")} />
     );
   } else if (source.type === "url") {
-    content = element.src ? (
-      <WebPagePreview url={element.src} />
-    ) : (
+    content = !element.src ? (
       <Placeholder text={t("studio.embed.webNone")} />
+    ) : sameOrigin(element.src) ? (
+      <Placeholder text={t("studio.fields.pageUrlInvalid")} />
+    ) : (
+      <WebPagePreview url={element.src} />
     );
   } else if (source.type === "polls") {
     content = polls && <PollsPreview view={polls} />;
