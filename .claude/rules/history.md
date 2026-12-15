@@ -97,6 +97,6 @@ paths:
   - Custom dates use Tokio's own `DateTimePicker`, the same on every system and in the app's language.
   - Rows stay all of their LIVE. The first row becomes the dates' totals with main's top gifters (`GET_GIFTERS`, asked again when the LIVEs change). Its amounts and gifts are the LIVEs all in the dates (`allTime` in `helper.ts`) until main's `totals`, read through `platformParts`, add the cut LIVEs' gifts.
 - The gifter search goes to main (`GET_GIFTERS`), so it finds anyone, not only the gifters listed, and looks in the list shown. The selected LIVE goes as its own span (`startedAt` to `endedAt`), or the filter's range.
-- Clear history shows only on All time, since it takes every LIVE.
+- Clear history shows only on All time, since it takes every LIVE. Its dialog (and Polls' Clear winners) closes on any `GET_PROFILE` reply: main clears the active profile, so confirming after a switch (an AI's) would clear the other one.
 - A LIVE's channel shows as `@` and its username, but one typed as a link (with a `/`) as typed, as Home's connect notice does (`handleOf` in `home.ts`).
 - A Spanish long date is capitalized for the title (`capitalize`).

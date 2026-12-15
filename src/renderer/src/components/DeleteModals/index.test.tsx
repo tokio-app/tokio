@@ -1,12 +1,13 @@
-import { APP_EVENTS } from "@/common/types";
-import { mediaFile } from "@test/fixtures";
-import { sent } from "@test/ipc";
+import { APP_EVENTS, APP_EVENTS_RESPONSE } from "@/common/types";
+import { mediaFile, profileReply } from "@test/fixtures";
+import { send, sent } from "@test/ipc";
 import { renderWithProviders } from "@test/render";
 import { act, render, screen } from "@testing-library/react";
 import { useEffect, useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
   ClearHistoryModal,
+  ClearWinnersModal,
   DeleteLiveModal,
   DeletePictureModal,
   DeleteStudioOverlayModal,
@@ -88,6 +89,24 @@ describe("ClearHistoryModal", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(sent(APP_EVENTS.CLEAR_LIVES)).toEqual([]);
+  });
+
+  // Confirming would clear the profile switched to, not the one it opened for
+  it.each([
+    ["ClearHistoryModal", ClearHistoryModal],
+    ["ClearWinnersModal", ClearWinnersModal],
+  ])("%s closes when the profile switches", async (_, Dialog) => {
+    const onClose = vi.fn();
+    renderWithProviders(<Dialog onClose={onClose} />);
+
+    await send(APP_EVENTS_RESPONSE.GET_PROFILE, { success: false });
+    expect(onClose).not.toHaveBeenCalled();
+    await send(
+      APP_EVENTS_RESPONSE.GET_PROFILE,
+      profileReply(undefined, "b.json"),
+    );
+
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });
 
