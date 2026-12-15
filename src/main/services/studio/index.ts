@@ -26,6 +26,7 @@ import {
   goalValue,
   otherView,
   reactsToEvents,
+  SAMPLE_NUMBERS,
   Samples,
   sentPicture,
   studioEventVariables,
@@ -355,22 +356,42 @@ export class StudioService extends Service {
    * its exit (EXIT_MS, in the stage) from when it plays, unless a real event
    * comes first, then shows its real last event again. Samples come from
    * the profile's platforms. With `only`, an item's id, just that item (see
-   * testedItems), a sound whatever its When (testPlays).
+   * testedItems), a sound whatever its When (testPlays). The messages in
+   * `spoken` are the editor's to make, which testSpeech sends.
    */
   public test(
     overlay: StudioOverlay,
     numbers: () => StudioNumbers,
     platforms: readonly Platform[],
     only?: string,
+    spoken: readonly string[] = [],
   ) {
     // One sample per trigger and platform, so the elements one event sets
     // off show the same viewer, as a real event does: a follow alert's
     // picture and text
     const samples = new Samples(platforms);
     for (const item of testedItems(overlay, only)) {
-      if (testPlays(item, only))
+      if (testPlays(item, only) && !spoken.includes(item.id))
         this._testItem(overlay, item, samples, numbers);
     }
+  }
+
+  /**
+   * Sends a message the editor's Test made (base64) to the overlay's pages
+   * after its element's delay, as a Test's own message plays: one synthesis
+   * for the editor and the stream. Only while a page is connected.
+   */
+  public testSpeech(overlay: StudioOverlay, element: string, speech: string) {
+    const item = findStudioItem(overlay, element)?.item;
+    if (item?.kind !== "sound" || !this._connected(overlay.id)) return;
+    // A message's react reads no numbers
+    this._schedule(
+      overlay.id,
+      item,
+      () => SAMPLE_NUMBERS,
+      true,
+      () => this._onReact?.(overlay.id, { element, speech }),
+    );
   }
 
   /** The overlay's counters this LIVE, by name, 0 while not LIVE. */

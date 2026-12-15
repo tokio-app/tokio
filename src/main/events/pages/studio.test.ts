@@ -65,6 +65,7 @@ const viewServices = () => ({
         _numbers: () => StudioNumbers,
         _platforms: readonly Platform[],
         _item?: string,
+        _spoken?: readonly string[],
       ) => {},
     ),
   },
@@ -536,6 +537,24 @@ describe("studio events", () => {
         services.studioService.test.mock.calls;
       expect(first).toBe("e1");
       expect(second).toBeUndefined();
+    });
+
+    it("leaves the messages the editor makes to it", async () => {
+      const services = viewServices();
+      const h = createHandler({
+        ...services,
+        storeManagerService: {
+          ...store([overlay()]),
+          getProfileData: async () => null,
+        },
+      });
+
+      await h.invoke(studio, APP_EVENTS.TEST_STUDIO_OVERLAY, {
+        id: ID,
+        spoken: ["m"],
+      });
+
+      expect(services.studioService.test.mock.calls[0][4]).toEqual(["m"]);
     });
 
     it("replies the failure of an overlay that was deleted, with no notice", async () => {

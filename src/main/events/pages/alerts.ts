@@ -255,7 +255,7 @@ const speakTest = async (
 events.push(
   APP_EVENTS.TEST_ALERT,
   async (services, e, data) => {
-    const { alertsService } = services;
+    const { alertsService, storeManagerService, studioService } = services;
     let res;
     if ("tts" in data) {
       res = await speakTest(services, data.tts, data.trigger, data.platform);
@@ -274,6 +274,15 @@ events.push(
           ? { speed: data.tts.speed, pitch: data.tts.pitch }
           : undefined,
     });
+    // A Studio message plays on stream too, made once
+    const { studio } = data;
+    if (studio && "tts" in data && res.data) {
+      const overlay = storeManagerService
+        .getStudio()
+        .find((o) => o.id === studio.overlay);
+      const speech = Buffer.from(res.data).toString("base64");
+      if (overlay) studioService.testSpeech(overlay, studio.element, speech);
+    }
   },
   {
     failure: {

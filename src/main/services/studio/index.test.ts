@@ -1458,6 +1458,31 @@ describe("StudioService's sounds", () => {
     expect(s.onReact.mock.calls).toEqual([["o1", { element: "b" }]]);
   });
 
+  it("leaves the messages the editor makes on Test, and sends them after their delay", () => {
+    const s = speaking();
+    const later = { ...message, delay: 2 };
+    const overlay = overlayOf(later, boom);
+    s.studio.test(overlay, () => NUMBERS, ["tiktok"], undefined, ["m"]);
+    expect(s.speak).not.toHaveBeenCalled();
+    expect(s.onReact.mock.calls).toEqual([["o1", { element: "b" }]]);
+
+    s.studio.testSpeech(overlay, "m", "c3BlZWNo");
+    vi.advanceTimersByTime(1999);
+    expect(s.onReact).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(1);
+    expect(s.onReact.mock.lastCall).toEqual([
+      "o1",
+      { element: "m", speech: "c3BlZWNo" },
+    ]);
+  });
+
+  it("sends the editor's message only while a page is connected", () => {
+    const s = speaking(false);
+    s.studio.testSpeech(overlayOf(message), "m", "c3BlZWNo");
+
+    expect(s.onReact).not.toHaveBeenCalled();
+  });
+
   it("speaks only the message on its own Test, with its sample", async () => {
     const s = speaking();
     s.studio.test(overlayOf(message, boom), () => NUMBERS, ["tiktok"], "m");

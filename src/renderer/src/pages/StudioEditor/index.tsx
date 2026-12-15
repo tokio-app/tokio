@@ -56,6 +56,7 @@ import {
   studioElements,
   studioView,
   testable,
+  findStudioItem,
   testedItems,
   testPlays,
   POLLS_PATH,
@@ -998,6 +999,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
       const spoken = new Promise<string | null>((done) =>
         speaking.current.set(id, { request, done }),
       );
+      // Main sends what it makes to the stream too
       window.api.emit(APP_EVENTS.TEST_ALERT, {
         id,
         request,
@@ -1005,6 +1007,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
         trigger: trigger.type,
         platform: samplePlatform(trigger, platforms),
         volume: item.volume,
+        studio: { overlay: overlay.id, element: item.id },
       });
       later(item.id, item.delay, () => {
         void spoken.then((speech) => {
@@ -1022,18 +1025,29 @@ function Editor({ saved }: { saved: StudioOverlay }) {
 
   // Plays every element and group that reacts, or one item (testedItems; a
   // sound whatever its When, testPlays), each after its delay as on stream,
-  // here and on stream
+  // here and on stream. A sound this view hides plays nothing here: main
+  // plays it on the view that shows it, and makes the messages this one
+  // doesn't (spoken).
   const test = (id?: string) => {
     flushSettings();
     // The header's Test makes new samples; one item's keeps the canvas's
     const used = id === undefined ? new Samples(platforms) : samples;
     if (id === undefined) setSamples(used);
+    const spoken: string[] = [];
     for (const item of testedItems(overlay, id)) {
-      if (testPlays(item, id)) playTest(item, used);
+      if (!testPlays(item, id)) continue;
+      if (item.kind === "sound") {
+        if (item.hidden || findStudioItem(overlay, item.id)?.group?.hidden) {
+          continue;
+        }
+        if (item.tts) spoken.push(item.id);
+      }
+      playTest(item, used);
     }
     window.api.emit(APP_EVENTS.TEST_STUDIO_OVERLAY, {
       id: overlay.id,
       item: id,
+      spoken,
     });
   };
   useEffect(() => {

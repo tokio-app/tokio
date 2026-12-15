@@ -1763,7 +1763,7 @@ describe("StudioEditor", () => {
       await user.click(row(/^Bell/));
       await user.click(testButton());
       expect(sent(APP_EVENTS.TEST_STUDIO_OVERLAY)).toEqual([
-        { id: ID, item: bell.id },
+        { id: ID, item: bell.id, spoken: [] },
       ]);
     });
 

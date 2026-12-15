@@ -1,5 +1,6 @@
 import { AlertSound, AlertTts, MediaFile, Profile } from "@/common/schemas";
 import {
+  AlertTrigger,
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
   EMOTE_TRIGGER,
@@ -542,6 +543,46 @@ describe("alerts events", () => {
           filters: { speed: 1.5, pitch: 0.8 },
         },
       ]);
+    });
+
+    it("sends a Studio message it made to the overlay's pages too", async () => {
+      const { alertsService } = setup();
+      const overlay = { id: "o1" };
+      const studioService = { testSpeech: vi.fn() };
+      const h = createHandler({
+        alertsService,
+        studioService,
+        storeManagerService: {
+          getProfileData: async () => profile,
+          getStudio: () => [overlay],
+        },
+      });
+      const test = {
+        tts: speech,
+        trigger: TOKIO_EVENTS.FOLLOW as AlertTrigger,
+        volume: 70,
+        request: 3,
+      };
+
+      await h.invoke(alerts, APP_EVENTS.TEST_ALERT, {
+        ...test,
+        id: "studio-test:m",
+        studio: { overlay: "o1", element: "m" },
+      });
+      // Not for an alert, nor for an overlay main no longer holds
+      await h.invoke(alerts, APP_EVENTS.TEST_ALERT, { ...test, id: "alert-2" });
+      await h.invoke(alerts, APP_EVENTS.TEST_ALERT, {
+        ...test,
+        id: "studio-test:m",
+        studio: { overlay: "gone", element: "m" },
+      });
+
+      expect(alertsService.speak).toHaveBeenCalledTimes(3);
+      expect(studioService.testSpeech).toHaveBeenCalledExactlyOnceWith(
+        overlay,
+        "m",
+        Buffer.from(audio).toString("base64"),
+      );
     });
 
     it("speaks a sample from the trigger's platform", async () => {
