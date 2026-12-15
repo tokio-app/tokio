@@ -29,6 +29,7 @@ import {
   FormGrid,
   Input,
   NumberInput,
+  PlatformTabs,
   Section,
 } from "@/components";
 import { usePlatforms } from "@/context/platforms";
@@ -43,7 +44,6 @@ import styles from "../polls.module.css";
 import {
   GiftRows,
   InstructionsField,
-  PlatformTabs,
   RolesField,
   StatusLine,
   useListFocus,
@@ -481,68 +481,71 @@ function SpinsSection({ settings, update, gifts }: TabProps) {
       )}
 
       <Field label={t("polls.wheel.sends")}>
-        <PlatformTabs
-          label={t("polls.wheel.sends")}
-          panel={(tab) => {
-            if (tab === "tiktok") {
+        <div className={styles.voting}>
+          <PlatformTabs
+            label={t("polls.wheel.sends")}
+            className={styles.voting_panel}
+            panel={(tab) => {
+              if (tab === "tiktok") {
+                return (
+                  <Field label={t("polls.wheel.gifts")}>
+                    <GiftRows
+                      value={wheel.tiktok}
+                      onChange={(list) =>
+                        set((w) => {
+                          w.tiktok = list;
+                        })
+                      }
+                      gifts={gifts}
+                      // A new gift starts at 1 spin
+                      fresh={(gift) => ({ gift, spins: 1 })}
+                      amount={({ gift, spins }, name, change) => (
+                        <span className={styles.votes_each}>
+                          <NumberInput
+                            className={styles.votes}
+                            aria-label={t("polls.wheel.giftSpins", {
+                              gift: name,
+                            })}
+                            integer
+                            min={1}
+                            max={WHEEL_MAX_SPINS}
+                            value={spins}
+                            onChange={(next) => change({ gift, spins: next })}
+                          />
+                          {t("polls.wheel.spinsEach", { count: spins })}
+                        </span>
+                      )}
+                    />
+                  </Field>
+                );
+              }
+              const rate = wheel[tab];
               return (
-                <Field label={t("polls.wheel.gifts")}>
-                  <GiftRows
-                    value={wheel.tiktok}
-                    onChange={(list) =>
+                <>
+                  <Check
+                    label={t("polls.wheel.sendOn", {
+                      sent: t(`polls.overlay.sent.${tab}`),
+                    })}
+                    checked={rate.on}
+                    onChange={(e) => {
+                      const on = e.target.checked;
                       set((w) => {
-                        w.tiktok = list;
-                      })
-                    }
-                    gifts={gifts}
-                    // A new gift starts at 1 spin
-                    fresh={(gift) => ({ gift, spins: 1 })}
-                    amount={({ gift, spins }, name, change) => (
-                      <span className={styles.votes_each}>
-                        <NumberInput
-                          className={styles.votes}
-                          aria-label={t("polls.wheel.giftSpins", {
-                            gift: name,
-                          })}
-                          integer
-                          min={1}
-                          max={WHEEL_MAX_SPINS}
-                          value={spins}
-                          onChange={(next) => change({ gift, spins: next })}
-                        />
-                        {t("polls.wheel.spinsEach", { count: spins })}
-                      </span>
-                    )}
+                        w[tab].on = on;
+                      });
+                    }}
                   />
-                </Field>
+                  {rate.on && (
+                    <SpinLine
+                      unit={RATES[tab]}
+                      rate={rate}
+                      set={(recipe) => set((w) => recipe(w[tab]))}
+                    />
+                  )}
+                </>
               );
-            }
-            const rate = wheel[tab];
-            return (
-              <>
-                <Check
-                  label={t("polls.wheel.sendOn", {
-                    sent: t(`polls.overlay.sent.${tab}`),
-                  })}
-                  checked={rate.on}
-                  onChange={(e) => {
-                    const on = e.target.checked;
-                    set((w) => {
-                      w[tab].on = on;
-                    });
-                  }}
-                />
-                {rate.on && (
-                  <SpinLine
-                    unit={RATES[tab]}
-                    rate={rate}
-                    set={(recipe) => set((w) => recipe(w[tab]))}
-                  />
-                )}
-              </>
-            );
-          }}
-        />
+            }}
+          />
+        </div>
       </Field>
 
       {platforms.includes("twitch") && (

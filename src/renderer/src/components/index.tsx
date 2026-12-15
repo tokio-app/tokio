@@ -19,6 +19,7 @@ export * from "./OverlayPreview";
 export * from "./OverlayView";
 export * from "./Page";
 export * from "./PermissionsSection";
+export * from "./PlatformTabs";
 export * from "./PlayButton";
 export * from "./ProfileDropdown";
 export * from "./ProtectionSection";
