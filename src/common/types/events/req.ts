@@ -493,7 +493,13 @@ export interface AppEventsMap {
   [APP_EVENTS.REMOVE_STUDIO_OVERLAY]: { id: string };
   // Plays every element that reacts once, with sample values, on stream; with
   // item, only that group (with its elements) or element
-  [APP_EVENTS.TEST_STUDIO_OVERLAY]: { id: string; item?: string };
+  // spoken: the messages the editor makes with TEST_ALERT's studio, which
+  // main then doesn't make again
+  [APP_EVENTS.TEST_STUDIO_OVERLAY]: {
+    id: string;
+    item?: string;
+    spoken?: string[];
+  };
   // Whether a web page element's site lets other pages show it, answered by
   // CHECK_WEB_PAGE
   [APP_EVENTS.CHECK_WEB_PAGE]: { url: string };
@@ -537,6 +543,9 @@ export interface AppEventsMap {
     id: string;
     // Comes back on the reply, so a late one for an older test is dropped
     request: number;
+    // An Overlay Studio sound element's message: main also sends what it
+    // made to the overlay's pages, so a Test makes it once
+    studio?: { overlay: string; element: string };
   };
   // A library sound's bytes, for the alert editor's waveform
   [APP_EVENTS.GET_SOUND_DATA]: {

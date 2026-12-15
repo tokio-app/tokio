@@ -4,11 +4,11 @@ import {
   StudioGroup,
 } from "@/common/schemas";
 import { CustomGift } from "@/common/types";
-import { Btn, EmoteOption, Field, Input } from "@/components";
+import { EmoteOption, Field, Input } from "@/components";
 import { useOptions, useT } from "@/ui/i18n";
 import { useRef } from "react";
-import { PiShootingStarThin } from "react-icons/pi";
 import { BoxFields } from "./BoxFields";
+import { PanelHeader } from "./ElementSettings";
 import { AlignTo, Turned } from "./helper";
 import { ReactionFields, STUDIO_TRIGGERS, WHENS } from "./ReactionFields";
 import styles from "./studioeditor.module.css";
@@ -75,21 +75,7 @@ export function GroupSettings({
   };
   return (
     <>
-      {/* Its Test on the title's row, as Multi has its actions */}
-      <div className={styles.panel_header}>
-        <h3 className={styles.panel_title}>{t("studio.group.title")}</h3>
-        <div className={styles.panel_actions}>
-          <Btn
-            variant="icon"
-            title={t("common.test")}
-            aria-label={t("common.test")}
-            disabled={!onTest}
-            onClick={onTest ?? undefined}
-          >
-            <PiShootingStarThin size={18} />
-          </Btn>
-        </div>
-      </div>
+      <PanelHeader title={t("studio.group.title")} onTest={onTest} />
       <div className={styles.settings}>
         <Field label={t("common.name")}>
           <Input

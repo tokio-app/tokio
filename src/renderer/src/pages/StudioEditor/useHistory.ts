@@ -28,28 +28,41 @@ export function useHistory(
   // The selected groups' and elements' ids, joined: changes to one
   // selection go together
   selection: string,
+  // Grows with each version from outside (an MCP edit): the steps start
+  // over, or an undo would save one from before it over it
+  version: number,
 ) {
   const [steps, setSteps] = useState<Steps>({ past: [], future: [] });
+  const [since, setSince] = useState(version);
+  if (since !== version) {
+    setSince(version);
+    setSteps({ past: [], future: [] });
+  }
   // The next change starts a step
   const fresh = useRef(true);
   // A press on the canvas: every change until its release is one step
   const holding = useRef(false);
-  // When the last change came, the control it came from and the selection
+  // When the last change came, the control it came from, the selection and
+  // the version from outside it was made on
   const last = useRef<{
     at: number;
     from: Element | null;
     selection: string;
-  }>({ at: 0, from: null, selection: "" });
+    version: number;
+  }>({ at: 0, from: null, selection: "", version });
 
   // A change from the editor, a step of its own or part of the last one
   const change = (update: SetStateAction<StudioOverlay>) => {
     const at = Date.now();
     const from = document.activeElement;
+    // The first change on a version from outside starts a step, so Undo
+    // goes back to that version
     const joins =
-      holding.current ||
-      (at - last.current.at <= MERGE_MS &&
-        from === last.current.from &&
-        selection === last.current.selection);
+      version === last.current.version &&
+      (holding.current ||
+        (at - last.current.at <= MERGE_MS &&
+          from === last.current.from &&
+          selection === last.current.selection));
     if (fresh.current || !joins) {
       // Here, not in an updater, which StrictMode runs twice
       setSteps(({ past }) => ({
@@ -58,7 +71,7 @@ export function useHistory(
       }));
       fresh.current = false;
     }
-    last.current = { at, from, selection };
+    last.current = { at, from, selection, version };
     setOverlay(update);
   };
 

@@ -185,7 +185,7 @@ events.push(
 // its own stage.
 events.push(
   APP_EVENTS.TEST_STUDIO_OVERLAY,
-  async (handler, e, { id, item }) => {
+  async (handler, e, { id, item, spoken }) => {
     const { storeManagerService, studioService } = handler;
     const overlay = storeManagerService.getStudio().find((o) => o.id === id);
     if (!overlay) throw missing();
@@ -196,6 +196,7 @@ events.push(
       () => liveNumbers(handler),
       profile?.platforms ?? ["tiktok"],
       item,
+      spoken,
     );
     replyStudio(e, handler);
   },

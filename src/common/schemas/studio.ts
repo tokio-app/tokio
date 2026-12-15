@@ -211,13 +211,28 @@ const REACTION = {
   idle: z.enum(STUDIO_LOOPS).default("float"),
 };
 
-// An element's box on its overlay's other canvas (both_views): its own
-// place, size, turn, flips and hiding there
-const StudioOtherBoxSchema = z.object({
+// A box, in px of the canvas, from its top left corner
+const BOX = {
   x: z.number(),
   y: z.number(),
   width: z.number().min(1),
   height: z.number().min(1),
+};
+
+// An element's or a group's turn and look
+const TURN = {
+  // Degrees clockwise, around its center
+  rotation: z.number().min(-180).max(180).default(0),
+  // Mirrored left to right, and top to bottom, along its own sides
+  flip_x: z.boolean().default(false),
+  flip_y: z.boolean().default(false),
+  opacity: z.number().min(0).max(1).default(1),
+};
+
+// An element's box on its overlay's other canvas (both_views): its own
+// place, size, turn, flips and hiding there
+const StudioOtherBoxSchema = z.object({
+  ...BOX,
   rotation: z.number().min(-180).max(180),
   flip_x: z.boolean(),
   flip_y: z.boolean(),
@@ -230,17 +245,8 @@ const ELEMENT = {
   // Its name in the editor, empty for what it shows. Not `name`, which is a
   // media element's file name.
   label: z.string().max(STUDIO_NAME_MAX_LENGTH).default(""),
-  // The box, in px of the canvas, from its top left corner
-  x: z.number(),
-  y: z.number(),
-  width: z.number().min(1),
-  height: z.number().min(1),
-  // Degrees clockwise, around its center
-  rotation: z.number().min(-180).max(180).default(0),
-  // Mirrored left to right, and top to bottom, along its own sides
-  flip_x: z.boolean().default(false),
-  flip_y: z.boolean().default(false),
-  opacity: z.number().min(0).max(1).default(1),
+  ...BOX,
+  ...TURN,
   // A drop shadow behind what it shows, a glow with no offset, in px of the
   // canvas: it falls the same way however the element turns
   shadow: z.boolean().default(false),
@@ -527,12 +533,9 @@ const GROUP = {
   // Its elements folded away in the editor's list
   folded: z.boolean().default(false),
   // The turn of its frame in the editor, which turns its elements with it,
-  // and whether they were mirrored: the elements keep the result
-  rotation: z.number().min(-180).max(180).default(0),
-  flip_x: z.boolean().default(false),
-  flip_y: z.boolean().default(false),
-  // Over its elements' own, on stream too
-  opacity: z.number().min(0).max(1).default(1),
+  // and whether they were mirrored: the elements keep the result. Its
+  // opacity is over its elements' own, on stream too.
+  ...TURN,
   // Its frame's turn and flips, and its hiding, on the other canvas
   // (both_views), null in a one-view overlay
   other: StudioGroupOtherSchema.nullable().default(null),

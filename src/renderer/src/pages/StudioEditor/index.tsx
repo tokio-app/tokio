@@ -8,6 +8,7 @@ import {
   STUDIO_MAX_ELEMENTS,
   STUDIO_MAX_GROUPS,
   STUDIO_SIZES,
+  STUDIO_TEXT_MAX_LENGTH,
   StudioElement,
   StudioElementKind,
   StudioCrop,
@@ -55,6 +56,7 @@ import {
   studioElements,
   studioView,
   testable,
+  findStudioItem,
   testedItems,
   testPlays,
   POLLS_PATH,
@@ -81,7 +83,7 @@ import {
   useIpcRequest,
   useServerEnabled,
 } from "@/hooks";
-import { ttsDefaultsOf } from "@/pages/Alerts/helper";
+import { accepts, ttsDefaultsOf } from "@/pages/Alerts/helper";
 import { useTriggerChoices } from "@/pages/Alerts/useTriggerChoices";
 import { capitalize } from "@/helper/format";
 import { useTimerPush } from "@/pages/CountdownTimer/helper";
@@ -251,7 +253,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   const t = useT();
   const language = useLanguage();
   // As saved: its first view's boxes, and the other's in each item's other
-  const [stored, setSaved] = useAutosave(saved, (changed) =>
+  const [stored, setSaved, , outside] = useAutosave(saved, (changed) =>
     window.api.emit(APP_EVENTS.SAVE_STUDIO_OVERLAY, { overlay: changed }),
   );
   // The selected groups' and elements' ids, in the order they were picked
@@ -260,7 +262,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   const single = selected.length === 1 ? selected[0] : null;
   // Every change below goes in the history, but folding a group. It keeps
   // the overlay as saved, so Undo and Redo work across views.
-  const history = useHistory(stored, setSaved, selected.join(" "));
+  const history = useHistory(stored, setSaved, selected.join(" "), outside);
   // The canvas shown of an overlay with both views: not saved, not a step
   const [shown, setShown] = useState<StudioSize>(saved.size);
   const showing = stored.both_views ? shown : stored.size;
@@ -405,9 +407,8 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     });
 
   useIpcListener(APP_EVENTS_RESPONSE.SET_ALERT_MEDIA, (res) => {
-    if (!res?.success || !res.media || !asked.current.has(res.id)) return;
-    if (res.request <= (applied.current.get(res.id) ?? 0)) return;
-    applied.current.set(res.id, res.request);
+    if (!res?.success || !res.media) return;
+    if (!accepts(asked.current, applied.current, res)) return;
     setMedia(res.id, res.media);
     setMediaFor((current) => (current === res.id ? null : current));
   });
@@ -434,9 +435,8 @@ function Editor({ saved }: { saved: StudioOverlay }) {
 
   // A download or a browsed file still applies after its picker closed
   useIpcListener(APP_EVENTS_RESPONSE.SET_ALERT_SOUND, (res) => {
-    if (!res?.success || !res.sound || !asked.current.has(res.id)) return;
-    if (res.request <= (applied.current.get(res.id) ?? 0)) return;
-    applied.current.set(res.id, res.request);
+    if (!res?.success || !res.sound) return;
+    if (!accepts(asked.current, applied.current, res)) return;
     setSound(res.id, { sound: res.sound, tts: null });
   });
 
@@ -997,6 +997,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
       const spoken = new Promise<string | null>((done) =>
         speaking.current.set(id, { request, done }),
       );
+      // Main sends what it makes to the stream too
       window.api.emit(APP_EVENTS.TEST_ALERT, {
         id,
         request,
@@ -1004,6 +1005,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
         trigger: trigger.type,
         platform: samplePlatform(trigger, platforms),
         volume: item.volume,
+        studio: { overlay: overlay.id, element: item.id },
       });
       later(item.id, item.delay, () => {
         void spoken.then((speech) => {
@@ -1021,18 +1023,29 @@ function Editor({ saved }: { saved: StudioOverlay }) {
 
   // Plays every element and group that reacts, or one item (testedItems; a
   // sound whatever its When, testPlays), each after its delay as on stream,
-  // here and on stream
+  // here and on stream. A sound this view hides plays nothing here: main
+  // plays it on the view that shows it, and makes the messages this one
+  // doesn't (spoken).
   const test = (id?: string) => {
     flushSettings();
     // The header's Test makes new samples; one item's keeps the canvas's
     const used = id === undefined ? new Samples(platforms) : samples;
     if (id === undefined) setSamples(used);
+    const spoken: string[] = [];
     for (const item of testedItems(overlay, id)) {
-      if (testPlays(item, id)) playTest(item, used);
+      if (!testPlays(item, id)) continue;
+      if (item.kind === "sound") {
+        if (item.hidden || findStudioItem(overlay, item.id)?.group?.hidden) {
+          continue;
+        }
+        if (item.tts) spoken.push(item.id);
+      }
+      playTest(item, used);
     }
     window.api.emit(APP_EVENTS.TEST_STUDIO_OVERLAY, {
       id: overlay.id,
       item: id,
+      spoken,
     });
   };
   useEffect(() => {
@@ -1364,6 +1377,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
           }
           onClear={() => pickSound(soundElement.id, { sound: null, tts: null })}
           onClose={() => setSoundFor(null)}
+          maxLength={STUDIO_TEXT_MAX_LENGTH}
         />
       )}
     </PlatformsContext>

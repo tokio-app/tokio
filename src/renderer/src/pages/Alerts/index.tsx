@@ -19,7 +19,7 @@ import { useEffect, useRef, useState } from "react";
 import { MdOutlineAddAlert } from "react-icons/md";
 import { AlertEditor } from "./AlertEditor";
 import styles from "./alerts.module.css";
-import { soundClip, ttsDefaultsOf } from "./helper";
+import { accepts, soundClip, ttsDefaultsOf } from "./helper";
 import { HeaderSection } from "./sections/HeaderSection";
 import { ItemsSection } from "./sections/ItemsSection";
 import { useTriggerChoices } from "./useTriggerChoices";
@@ -118,9 +118,8 @@ export function Alerts() {
 
   // A download still applies after its picker closed.
   useIpcListener(APP_EVENTS_RESPONSE.SET_ALERT_SOUND, (res) => {
-    if (!res?.success || !res.sound || !asked.current.has(res.id)) return;
-    if (res.request <= (applied.current.get(res.id) ?? 0)) return;
-    applied.current.set(res.id, res.request);
+    if (!res?.success || !res.sound) return;
+    if (!accepts(asked.current, applied.current, res)) return;
     setOutput(res.id, { sound: res.sound, tts: null });
   });
 
@@ -148,9 +147,8 @@ export function Alerts() {
   };
 
   useIpcListener(APP_EVENTS_RESPONSE.SET_ALERT_MEDIA, (res) => {
-    if (!res?.success || !res.media || !askedMedia.current.has(res.id)) return;
-    if (res.request <= (appliedMedia.current.get(res.id) ?? 0)) return;
-    appliedMedia.current.set(res.id, res.request);
+    if (!res?.success || !res.media) return;
+    if (!accepts(askedMedia.current, appliedMedia.current, res)) return;
     setMedia(res.id, res.media);
   });
 

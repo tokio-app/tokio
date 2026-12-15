@@ -1311,6 +1311,47 @@ describe("StudioService's sounds", () => {
     expect(s.speak).not.toHaveBeenCalled();
   });
 
+  it("makes no message no view shows, and keeps its event", () => {
+    const s = speaking();
+    const hidden = { ...message, hidden: true };
+    follow(s, "Ana", overlayOf(hidden));
+    const inHidden = {
+      ...overlayOf(message),
+      items: [groupOf("L1", { hidden: true, elements: [message] })],
+    };
+    follow(s, "Bea", inHidden);
+
+    expect(s.speak).not.toHaveBeenCalled();
+    expect(s.studio.kept("o1", hidden)?.values).toEqual({ user: user("Bea") });
+  });
+
+  it("makes a message the other view shows", () => {
+    const s = speaking();
+    const box = {
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      rotation: 0,
+      flip_x: false,
+      flip_y: false,
+    };
+    const shown = {
+      ...message,
+      hidden: true,
+      other: { ...box, hidden: false },
+    };
+    const hidden = {
+      ...message,
+      id: "h",
+      hidden: true,
+      other: { ...box, hidden: true },
+    };
+    follow(s, "Ana", { ...overlayOf(shown, hidden), both_views: true });
+
+    expect(s.speak).toHaveBeenCalledOnce();
+  });
+
   it("makes one message at a time, the newest waiting", async () => {
     const s = speaking();
     const only = overlayOf(message);
@@ -1415,6 +1456,31 @@ describe("StudioService's sounds", () => {
 
     s.studio.test(always, () => NUMBERS, ["tiktok"], "b");
     expect(s.onReact.mock.calls).toEqual([["o1", { element: "b" }]]);
+  });
+
+  it("leaves the messages the editor makes on Test, and sends them after their delay", () => {
+    const s = speaking();
+    const later = { ...message, delay: 2 };
+    const overlay = overlayOf(later, boom);
+    s.studio.test(overlay, () => NUMBERS, ["tiktok"], undefined, ["m"]);
+    expect(s.speak).not.toHaveBeenCalled();
+    expect(s.onReact.mock.calls).toEqual([["o1", { element: "b" }]]);
+
+    s.studio.testSpeech(overlay, "m", "c3BlZWNo");
+    vi.advanceTimersByTime(1999);
+    expect(s.onReact).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(1);
+    expect(s.onReact.mock.lastCall).toEqual([
+      "o1",
+      { element: "m", speech: "c3BlZWNo" },
+    ]);
+  });
+
+  it("sends the editor's message only while a page is connected", () => {
+    const s = speaking(false);
+    s.studio.testSpeech(overlayOf(message), "m", "c3BlZWNo");
+
+    expect(s.onReact).not.toHaveBeenCalled();
   });
 
   it("speaks only the message on its own Test, with its sample", async () => {

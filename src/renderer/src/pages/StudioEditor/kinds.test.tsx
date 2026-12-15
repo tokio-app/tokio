@@ -1,6 +1,7 @@
 // Overlay Studio's editor: cameras, videos, sounds, shapes, lists, web
 // pages and goal bars
 import {
+  STUDIO_TEXT_MAX_LENGTH,
   StudioElement,
   StudioElementOf,
   TriggerSchema,
@@ -31,6 +32,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ID,
   elementOf,
+  group,
   text,
   holding,
   scene,
@@ -499,6 +501,10 @@ describe("StudioEditor", () => {
       await user.click(page().getByRole("button", { name: "Boom" }));
       await library();
       await user.click(screen.getByRole("tab", { name: "Text-to-speech" }));
+      // Past Studio's cap, main would refuse every save of the overlay
+      expect(
+        screen.getByPlaceholderText("Type what to say..."),
+      ).toHaveAttribute("maxLength", String(STUDIO_TEXT_MAX_LENGTH));
       await user.type(
         screen.getByPlaceholderText("Type what to say..."),
         "Thanks",
@@ -574,7 +580,12 @@ describe("StudioEditor", () => {
           tts: tts("Hi {username}"),
           trigger: TOKIO_EVENTS.FOLLOW,
           platform: "tiktok",
+          // Main sends it on stream too, and doesn't make it again
+          studio: { overlay: ID, element: says.id },
         });
+        expect(sent(APP_EVENTS.TEST_STUDIO_OVERLAY)).toEqual([
+          { id: ID, spoken: [says.id] },
+        ]);
 
         // A reply for the field's preview, then the message's
         const spoken = {
@@ -597,6 +608,32 @@ describe("StudioEditor", () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    it("leaves a sound this view hides, or its group, to main on Test", async () => {
+      const hidden = beep({ label: "Hi", hidden: true, tts: tts("Hi") });
+      const grouped = beep({ label: "Yo", tts: tts("Yo") });
+      const quiet = beep({ label: "Boom", hidden: true, sound: boom });
+      const shown = beep({ label: "Bye", tts: tts("Bye") });
+      await open(
+        holding(
+          hidden,
+          quiet,
+          group("Hidden", [grouped], { hidden: true }),
+          shown,
+        ),
+      );
+      reacts.length = 0;
+
+      fireEvent.click(testButton());
+
+      expect(reacts).toEqual([]);
+      expect(sent(APP_EVENTS.TEST_ALERT).map((t) => t.id)).toEqual([
+        `studio-test:${shown.id}`,
+      ]);
+      expect(sent(APP_EVENTS.TEST_STUDIO_OVERLAY)).toEqual([
+        { id: ID, spoken: [shown.id] },
+      ]);
     });
 
     it("tests one sound on its own whatever its When, a message through main", async () => {

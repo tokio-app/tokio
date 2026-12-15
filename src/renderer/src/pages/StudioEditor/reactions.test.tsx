@@ -872,7 +872,9 @@ describe("StudioEditor", () => {
     expect(savedGroup(0)?.elements[1]).toMatchObject({
       text: "Always!",
     });
-    expect(sent(APP_EVENTS.TEST_STUDIO_OVERLAY)).toEqual([{ id: ID }]);
+    expect(sent(APP_EVENTS.TEST_STUDIO_OVERLAY)).toEqual([
+      { id: ID, spoken: [] },
+    ]);
     for (const reacts of [shows, other]) {
       const body = drawn(reacts.id).querySelector(".studio-body")!;
       expect(body.className).toMatch(/studio-enter-pop/);
@@ -960,7 +962,7 @@ describe("StudioEditor", () => {
       expect(entered(one.id)).toBe(true);
       expect(entered(two.id)).toBe(false);
       expect(sent(APP_EVENTS.TEST_STUDIO_OVERLAY)).toEqual([
-        { id: ID, item: one.id },
+        { id: ID, item: one.id, spoken: [] },
       ]);
     });
 
@@ -1007,7 +1009,7 @@ describe("StudioEditor", () => {
           .className.match(/studio-play-/),
       ).not.toBeNull();
       expect(sent(APP_EVENTS.TEST_STUDIO_OVERLAY)).toEqual([
-        { id: ID, item: expect.any(String) },
+        { id: ID, item: expect.any(String), spoken: [] },
       ]);
     });
 
@@ -1300,7 +1302,7 @@ describe("StudioEditor", () => {
       );
       expect(drawn(embed.id)).not.toHaveTextContent("Alert: Party");
       expect(sent(APP_EVENTS.TEST_STUDIO_OVERLAY)).toEqual([
-        { id: ID, item: embed.id },
+        { id: ID, item: embed.id, spoken: [] },
       ]);
     });
 

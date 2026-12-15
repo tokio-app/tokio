@@ -62,6 +62,21 @@ describe("StudioEditor", () => {
       vi.useRealTimers();
     });
 
+    it("starts over on a version from outside, so an undo can't save over it", async () => {
+      const { user } = await open(studioOverlay("Main", { id: ID }));
+      await user.type(field("Name").getByRole("textbox"), "1");
+      const mine = await saved();
+      // Main's echo keeps the step
+      await studio(mine);
+      expect(undo()).toBeEnabled();
+
+      // An MCP edit: main pushes the list
+      await studio({ ...mine, items: [text({ text: "From MCP" })] });
+
+      await waitFor(() => expect(undo()).toBeDisabled());
+      expect(redo()).toBeDisabled();
+    });
+
     it("undoes and redoes from the header and with the keys, Cmd too", async () => {
       const shape = elementOf("shape", { x: 100 });
       const { user } = await open(holding(shape));

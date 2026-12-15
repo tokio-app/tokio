@@ -55,6 +55,21 @@ export function soundClip(
 }
 
 /**
+ * Whether main's reply to a browse or download for `id` still applies: one
+ * was asked for it, and no newer request was applied, so a late reply can't
+ * replace a newer pick. Records it as applied.
+ */
+export function accepts(
+  asked: Set<string>,
+  applied: Map<string, number>,
+  { id, request }: { id: string; request: number },
+) {
+  if (!asked.has(id) || request <= (applied.get(id) ?? 0)) return false;
+  applied.set(id, request);
+  return true;
+}
+
+/**
  * The sound's loudness in `bars` slices, each its loudest sample over every
  * channel, 1 for the loudest slice.
  */

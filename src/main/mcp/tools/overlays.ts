@@ -27,6 +27,7 @@ import {
   otherView,
   settleViews,
   STUDIO_NUMBERS,
+  studioElements,
   testable,
 } from "@/common/util";
 import { language, t } from "@/helper/i18n";
@@ -83,6 +84,9 @@ const elementSchema = (kind: unknown) =>
 // clear them (triggers.md): reactions show the minimum only, counters
 // neither. A default passes, since a copy of a stored overlay sends them.
 const NO_FIELD = { min_coins: 0, roles: [] };
+
+// A picture that keeps all of itself
+const UNCROPPED = { left: 0, top: 0, right: 0, bottom: 0 };
 
 function hiddenKeys(
   item: unknown,
@@ -179,6 +183,25 @@ function counterProblem(counters: StudioOverlay["counters"]) {
     seen.add(name);
   }
   return undefined;
+}
+
+// The schema takes a web page with no url, since the editor saves one before
+// it's typed. Here it would report the page added and draw nothing, so a
+// new one is refused; one the editor left empty doesn't block a save.
+function blankPage(overlay: StudioOverlay, before?: StudioOverlay) {
+  const blank = (o: StudioOverlay) =>
+    studioElements(o)
+      .filter(
+        (e) =>
+          e.kind === "overlay" &&
+          e.source?.type === "url" &&
+          e.source.url === "",
+      )
+      .map((e) => e.id);
+  const old = new Set(before ? blank(before) : []);
+  return blank(overlay).some((id) => !old.has(id))
+    ? "A web page element needs its url."
+    : undefined;
 }
 
 // The first "Overlay N" no studio overlay is named, as the Studio page picks
@@ -385,13 +408,15 @@ export const kinds: Kinds = {
       const merged = deepMerge(stored, changes);
       try {
         if (isRecord(merged) && Array.isArray(merged.items)) {
-          const sounds = handler.storeManagerService.getSounds();
+          const library = libraryOf(handler);
           for (const item of merged.items as unknown[]) {
             const elements: unknown[] =
               isRecord(item) && Array.isArray(item.elements)
                 ? item.elements
                 : [item];
-            for (const element of elements) withSound(element, element, sounds);
+            for (const element of elements) {
+              withFile(element, element, library);
+            }
           }
         }
       } catch (e) {
@@ -405,9 +430,13 @@ export const kinds: Kinds = {
       const overlay = settleViews(parsed.data);
       // Only the ones sent: the editor's may be mid-typing
       const problem =
-        changes.counters === undefined
+        (changes.counters === undefined
           ? undefined
-          : counterProblem(overlay.counters);
+          : counterProblem(overlay.counters)) ??
+        blankPage(
+          overlay,
+          id === undefined ? undefined : findStudio(handler, id),
+        );
       if (problem) return fail(`${problem} Nothing was saved.`);
 
       if (id === undefined) {
@@ -664,7 +693,7 @@ function newElement(
   size: StudioOverlay["size"],
   platforms: readonly Platform[],
   taken: Set<string>,
-  sounds: MediaFile[],
+  library: Library,
 ): StudioElement {
   const kind = isRecord(raw) ? elementSchema(raw.kind)?.shape.kind.value : "";
   if (!isRecord(raw) || !kind) {
@@ -675,25 +704,40 @@ function newElement(
     ...raw,
     id,
   });
-  return parseItem(StudioElementSchema, withSound(merged, raw, sounds));
+  return parseItem(StudioElementSchema, withFile(merged, raw, library));
 }
 
+// The libraries an element's file must be in
+type Library = { sounds: MediaFile[]; media: MediaFile[] };
+
+const libraryOf = ({ storeManagerService }: Handler): Library => ({
+  sounds: storeManagerService.getSounds(),
+  media: storeManagerService.getMedia(),
+});
+
 /**
- * A sound element as the alerts' tool takes an alert's sound and voice
- * (mergeAlert): its file must be in the sound library, whose name it takes,
- * and a voice sent replaces the whole voice, or it would keep the last
- * engine's id (tts.md). As the editor offers it: only when always or event,
- * and a message on events alone, never a goal, which has no values to
- * fill. Other kinds pass as they are. Changes `merged`.
+ * A media or sound element as the alerts' tool takes an alert's media,
+ * sound and voice (mergeAlert): its file must be in its library, whose
+ * name it takes, and a voice sent replaces the whole voice, or it would
+ * keep the last engine's id (tts.md). A sound as the editor offers it:
+ * only when always or event, and a message on events alone, never a goal,
+ * which has no values to fill. Other kinds pass as they are. Changes
+ * `merged`.
  */
-function withSound(
-  merged: unknown,
-  sent: unknown,
-  sounds: MediaFile[],
-): unknown {
-  if (!isRecord(merged) || merged.kind !== "sound" || !isRecord(sent)) {
+function withFile(merged: unknown, sent: unknown, library: Library): unknown {
+  if (!isRecord(merged) || !isRecord(sent)) return merged;
+  if (merged.kind === "media") {
+    const file = typeof merged.file === "string" ? merged.file : "";
+    const listed = library.media.find((m) => m.file === file);
+    if (file !== "" && !listed) {
+      throw new EditError(
+        "That file isn't in the media library: list media, or add it with add_to_library.",
+      );
+    }
+    merged.name = listed?.name ?? "";
     return merged;
   }
+  if (merged.kind !== "sound") return merged;
   if (merged.when === "animate" || merged.when === "loop") {
     throw new EditError("A sound's when is always or event.");
   }
@@ -720,7 +764,7 @@ function withSound(
   }
   const { sound } = merged;
   if (isRecord(sound)) {
-    const listed = sounds.find((s) => s.file === sound.file);
+    const listed = library.sounds.find((s) => s.file === sound.file);
     if (!listed) {
       throw new EditError(
         "That sound isn't in the sound library: list sounds, or add it with add_to_library.",
@@ -788,7 +832,7 @@ function applyEdit(
   path: string,
   size: StudioOverlay["size"],
   platforms: readonly Platform[],
-  sounds: MediaFile[],
+  library: Library,
 ): string[] {
   const extra = Object.entries(op)
     .filter(
@@ -818,7 +862,7 @@ function applyEdit(
       }
       const given: unknown[] = Array.isArray(raw.elements) ? raw.elements : [];
       const elements = given.map((e) =>
-        newElement(e, size, platforms, taken, sounds),
+        newElement(e, size, platforms, taken, library),
       );
       added = parseItem(
         StudioGroupSchema,
@@ -829,7 +873,7 @@ function applyEdit(
         }),
       );
     } else {
-      added = newElement(raw, size, platforms, taken, sounds);
+      added = newElement(raw, size, platforms, taken, library);
     }
     place(items, added, op);
     return added.kind === "group"
@@ -858,7 +902,8 @@ function applyEdit(
     if (unknown.length > 0) {
       throw new EditError(`Unknown settings: ${unknown.join(", ")}.`);
     }
-    // Another sound file starts uncut, as a pick in the editor does
+    // Another file starts uncut, a picture uncropped, as a pick in the
+    // editor does
     const sent = set.sound;
     const base =
       item.kind === "sound" &&
@@ -866,14 +911,16 @@ function applyEdit(
       "file" in sent &&
       sent.file !== item.sound?.file
         ? { ...item, sound: null }
-        : item;
+        : item.kind === "media" && "file" in set && set.file !== item.file
+          ? { ...item, crop: UNCROPPED, start: 0, end: null }
+          : item;
     const merged = deepMerge(base, set);
     if (item.kind === "group") {
       items[found.index] = parseItem(StudioGroupSchema, merged);
     } else {
       list[found.index] = parseItem(
         StudioElementSchema,
-        withSound(merged, set, sounds),
+        withFile(merged, set, library),
       );
     }
     return [];
@@ -937,12 +984,19 @@ export const tools: ToolDef<any>[] = [
       const swapped = view !== undefined && view !== settled.size;
       const stored = inView(settled, view ?? settled.size);
       const items = structuredClone(stored.items);
-      const sounds = handler.storeManagerService.getSounds();
+      const library = libraryOf(handler);
       const added: string[] = [];
       for (const [i, op] of ops.entries()) {
         try {
           added.push(
-            ...applyEdit(items, op, `ops.${i}`, stored.size, platforms, sounds),
+            ...applyEdit(
+              items,
+              op,
+              `ops.${i}`,
+              stored.size,
+              platforms,
+              library,
+            ),
           );
           // An added item's other box is laid out where it was added, so a
           // later op's box or hiding stays in this view
@@ -962,6 +1016,8 @@ export const tools: ToolDef<any>[] = [
         settleViews(swapped ? otherView(edited) : edited),
       );
       if (!parsed.success) return invalid(parsed.error);
+      const blank = blankPage(parsed.data, found);
+      if (blank) return fail(`${blank} Nothing was saved.`);
       const { error } = await invokeOk(
         handler,
         APP_EVENTS.SAVE_STUDIO_OVERLAY,

@@ -1683,10 +1683,11 @@ export function createStage(
    * the grain player, at its speed, pitch and volume. One plays at a time:
    * one that comes meanwhile waits, the newest in place of the last. The
    * editor's silent canvas drops it, and so does a tab before a click,
-   * whose audio would wait and play late on the click.
+   * whose audio would wait and play late on the click. A group that waits
+   * or has left keeps it silent, as it does a library sound.
    */
   const say = (entry: Entry, data: string) => {
-    if (entry.element.kind !== "sound" || silent) return;
+    if (entry.element.kind !== "sound" || silent || hidden(entry)) return;
     if (entry.speech) {
       entry.speech.next = data;
       return;
