@@ -38,7 +38,7 @@ paths:
 
 ## The Fans page
 
-- `GET_FANS` replies `FANS` with every platform's fans (`all()`), in `PLATFORMS` order. Nothing is pushed: Tools' list and the page ask again on each `GET_PROFILE` reply (a profile switch), a failed one too. The page has no `PlatformsContext`, so it asks for the profile itself, for its platforms.
+- `GET_FANS` replies `FANS` with every platform's fans (`all()`), in `PLATFORMS` order. Nothing is pushed: Tools' list and the page ask again on each `GET_PROFILE` reply (a profile switch), a failed one too. The page reads its platforms with `useProfilePlatforms` and asks for the fans on each of its `GET_PROFILE` replies.
 - **Tabs** (the user's call), as LIVE history's: the profile's platforms plus any a saved fan is on, then All with two or more. With one platform there's no tab row.
 - **Twitch's, YouTube's and Kick's tabs** show no Super Fan word, since every one of them is a subscriber or member.
 - **All:** the most recently seen first, each row with its platform's icon. Nothing is ranked across platforms (the user's call).

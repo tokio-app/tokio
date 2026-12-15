@@ -5,12 +5,7 @@ import {
   Platform,
   PLATFORMS,
 } from "@/common/types";
-import {
-  defaultProfile,
-  PLATFORM_LABELS,
-  platformOf,
-  viewerMatcher,
-} from "@/common/util";
+import { PLATFORM_LABELS, platformOf, viewerMatcher } from "@/common/util";
 import {
   BackButton,
   EmptyState,
@@ -23,7 +18,7 @@ import {
   Toggle,
 } from "@/components";
 import { cx, formatDate, PLATFORM_ICONS } from "@/helper";
-import { useIpcListener, useIpcRequest } from "@/hooks";
+import { useIpcListener, useProfilePlatforms } from "@/hooks";
 import { useLanguage, useT } from "@/ui/i18n";
 import { useId, useState } from "react";
 import styles from "./fans.module.css";
@@ -37,19 +32,17 @@ export function Fans() {
   // Each platform's in main's order: TikTok's by level, the others' by
   // months, then the most recently seen
   const [fans, setFans] = useState<Fan[]>();
-  const [platforms, setPlatforms] = useState(defaultProfile.platforms);
+  const platforms = useProfilePlatforms();
   const [picked, setPicked] = useState<FansTab>();
   const [search, setSearch] = useState("");
   const [superfansOnly, setSuperfansOnly] = useState(false);
   // Badges that didn't load. A few files serve every fan, so one is enough.
   const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
 
-  // The fans come after the profile, and again on each switch. A failed
-  // reply still asks, so the list never waits on the profile.
-  useIpcRequest(APP_EVENTS.GET_PROFILE);
-
-  useIpcListener(APP_EVENTS_RESPONSE.GET_PROFILE, (res) => {
-    if (res?.success && res.profile) setPlatforms(res.profile.platforms);
+  // The fans come after the profile (useProfilePlatforms asks for it), and
+  // again on each switch. A failed reply still asks, so the list never
+  // waits on the profile.
+  useIpcListener(APP_EVENTS_RESPONSE.GET_PROFILE, () => {
     window.api.emit(APP_EVENTS.GET_FANS);
   });
 

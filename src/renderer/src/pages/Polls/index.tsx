@@ -1,6 +1,6 @@
 import { PollsSettings } from "@/common/schemas";
 import { APP_EVENTS, APP_EVENTS_RESPONSE, CustomGift } from "@/common/types";
-import { defaultProfile, getOverlayURL, POLLS_PATH } from "@/common/util";
+import { getOverlayURL, POLLS_PATH } from "@/common/util";
 import {
   BackButton,
   CopyField,
@@ -18,6 +18,7 @@ import {
   useAutosave,
   useIpcListener,
   useIpcRequest,
+  useProfilePlatforms,
   useServerEnabled,
 } from "@/hooks";
 import homeStyles from "@/pages/Home/home.module.css";
@@ -46,12 +47,7 @@ export function Polls() {
   const serverEnabled = useServerEnabled();
   const polls = usePollsPush();
   // The votes' hints and the preview's help line name what they send
-  const [platforms, setPlatforms] = useState(defaultProfile.platforms);
-
-  useIpcRequest(APP_EVENTS.GET_PROFILE);
-  useIpcListener(APP_EVENTS_RESPONSE.GET_PROFILE, (res) => {
-    if (res?.success && res.profile) setPlatforms(res.profile.platforms);
-  });
+  const platforms = useProfilePlatforms();
 
   return (
     <PlatformsContext value={platforms}>

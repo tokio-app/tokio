@@ -1,12 +1,9 @@
-import { APP_EVENTS, APP_EVENTS_RESPONSE } from "@/common/types";
-import { defaultProfile } from "@/common/util";
 import { BackButton, Page, Section, Spinner } from "@/components";
 import { PlatformsContext } from "@/context/platforms";
-import { useIpcListener, useIpcRequest, useServerEnabled } from "@/hooks";
+import { useProfilePlatforms, useServerEnabled } from "@/hooks";
 import toolsStyles from "@/pages/Tools/tools.module.css";
 import { rich, useT } from "@/ui/i18n";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
 import { useTimerPush } from "./helper";
 import { TimerSections } from "./sections/TimerSections";
 
@@ -15,12 +12,7 @@ export function CountdownTimer() {
   const serverEnabled = useServerEnabled();
   const timer = useTimerPush();
   // The rows follow the profile's platforms
-  const [platforms, setPlatforms] = useState(defaultProfile.platforms);
-
-  useIpcRequest(APP_EVENTS.GET_PROFILE);
-  useIpcListener(APP_EVENTS_RESPONSE.GET_PROFILE, (res) => {
-    if (res?.success && res.profile) setPlatforms(res.profile.platforms);
-  });
+  const platforms = useProfilePlatforms();
 
   return (
     <PlatformsContext value={platforms}>
