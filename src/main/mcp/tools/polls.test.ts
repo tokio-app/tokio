@@ -4,11 +4,14 @@ import polls from "@/events/pages/polls";
 import { PollsService } from "@/services/polls";
 import { createHandler } from "@test/handler";
 import { mcpClient } from "@test/mcp";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { REGISTRY } from "../registry";
 
 const rose: CustomGift = { value: 5655, label: "Rose", img: "r.png", coins: 1 };
 const lion: CustomGift = { value: 6369, label: "Lion", img: "l.png", coins: 9 };
+
+// The default draw's
+const DRAW_MS = PollsSettingsSchema.parse({}).giveaway.draw_seconds * 1000;
 
 const setup = () => {
   const pollsService = new PollsService();
@@ -176,6 +179,8 @@ describe("polls MCP tools", () => {
   });
 
   it("opens a giveaway, draws it and redraws a place", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => void vi.useRealTimers());
     const { h, pollsService } = setup();
     pollsService.setSettings(
       PollsSettingsSchema.parse({
@@ -220,10 +225,114 @@ describe("polls MCP tools", () => {
     });
     expect(pollsService.winners()).toHaveLength(2);
 
+    // Not while the draw plays, nor past its winners
+    const winners = () =>
+      pollsService.state().giveaway?.winners.map((w) => w.name);
+    const [first, second] = winners()!;
+    expect(
+      await call("polls", { activity: "giveaway", action: "redraw", place: 2 }),
+    ).toMatchObject({
+      isError: true,
+      text: "The draw is still playing: redraw once it's drawn.",
+    });
+    vi.advanceTimersByTime(DRAW_MS);
+    expect(
+      await call("polls", { activity: "giveaway", action: "redraw", place: 3 }),
+    ).toMatchObject({ isError: true, text: "The giveaway has 2 winners." });
+    expect(winners()).toEqual([first, second]);
+
     // Places count from 1 here, from 0 in the request
     const redraw = vi.spyOn(pollsService, "redrawGiveaway");
-    await call("polls", { activity: "giveaway", action: "redraw", place: 2 });
+    const redrawn = await call("polls", {
+      activity: "giveaway",
+      action: "redraw",
+      place: 2,
+    });
     expect(redraw).toHaveBeenCalledExactlyOnceWith(1);
+    expect(redrawn.isError).toBe(false);
+    // The one entrant who hadn't won
+    expect(winners()).toEqual([
+      first,
+      ["ana", "bo", "cy"].find((name) => name !== first && name !== second),
+    ]);
+  });
+
+  it.each([
+    ["poll", "end", "No poll is running."],
+    ["poll", "cancel", "No poll is on."],
+    ["giveaway", "close", "No giveaway takes entries."],
+    ["giveaway", "draw", "No giveaway is open."],
+    ["giveaway", "cancel", "No giveaway is on."],
+    ["wheel", "spin", "The wheel isn't shown: show it first."],
+    ["wheel", "hide", "The wheel isn't shown: show it first."],
+  ])(
+    "refuses %s's %s when it would do nothing",
+    async (activity, action, text) => {
+      const { h } = setup();
+      const { call } = await mcpClient(h.handler);
+
+      expect(await call("polls", { activity, action })).toMatchObject({
+        isError: true,
+        text,
+      });
+    },
+  );
+
+  it("ends a poll only while it runs, and hides an ended one", async () => {
+    const { h, pollsService } = setup();
+    pollsService.startPoll(["tiktok"]);
+    pollsService.endPoll();
+    const { call } = await mcpClient(h.handler);
+
+    expect((await call("polls", { action: "end" })).isError).toBe(true);
+    expect((await call("polls", { action: "cancel" })).isError).toBe(false);
+    expect(pollsService.state().poll).toBeNull();
+  });
+
+  it("lists the past winners and clears them", async () => {
+    const { h, pollsService } = setup();
+    pollsService.setSettings(
+      PollsSettingsSchema.parse({ giveaway: { winners: 2 } }),
+    );
+    await pollsService.loadWinners("main.json");
+    pollsService.openGiveaway();
+    for (const handle of ["ana", "bo"]) {
+      pollsService.chat({
+        user: { username: `${handle} name`, handle, profilePictures: [] },
+        comment: { content: "!join", emotes: [], lang: "en" },
+      });
+    }
+    await pollsService.drawGiveaway();
+    const { call } = await mcpClient(h.handler);
+
+    const listed = await call("list", {
+      kind: "giveaway_winners",
+      query: "@an",
+    });
+    expect(listed.value).toEqual({
+      total: 1,
+      winners: [
+        {
+          nickname: "ana name",
+          handle: "ana",
+          platform: "tiktok",
+          prize: "",
+          wonAt: expect.any(String),
+        },
+      ],
+    });
+
+    const cleared = await call("polls", {
+      activity: "giveaway",
+      action: "clear_winners",
+    });
+    expect(cleared).toMatchObject({ isError: false, value: "Cleared." });
+    expect(pollsService.winners()).toEqual([]);
+    pollsService.cancelGiveaway();
+    // Only the giveaway's
+    expect((await call("polls", { action: "clear_winners" })).isError).toBe(
+      true,
+    );
   });
 
   it("refuses place anywhere but a redraw, and a redraw without it", async () => {
