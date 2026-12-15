@@ -4,6 +4,7 @@ import { WebContentsView } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Logger from "@/logger";
 import {
+  framePermitted,
   isOverlayURL,
   limitPermissions,
   logPageErrors,
@@ -178,5 +179,43 @@ describe("isOverlayURL", () => {
     expect(isOverlayURL("http://localhost:5173/")).toBe(false);
     expect(isOverlayURL(`http://example.com:${SERVER_PORT}/`)).toBe(false);
     expect(isOverlayURL("not a url")).toBe(false);
+  });
+});
+
+describe("framePermitted", () => {
+  it("lets the app's own pages ask, in development and packaged", () => {
+    for (const requestingUrl of [
+      "http://localhost:5173/index.html",
+      "file:///C:/app/out/renderer/index.html",
+      undefined,
+    ]) {
+      expect(framePermitted({ isMainFrame: true, requestingUrl })).toBe(true);
+    }
+  });
+
+  it("lets Tokio's overlays ask from a frame", () => {
+    expect(
+      framePermitted({
+        isMainFrame: false,
+        requestingUrl: `http://localhost:${SERVER_PORT}/gift-jar/`,
+      }),
+    ).toBe(true);
+    expect(
+      framePermitted({
+        isMainFrame: false,
+        requestingUrl: "local-resource:///C:/overlays/a/index.html",
+      }),
+    ).toBe(true);
+  });
+
+  it("denies every other frame", () => {
+    for (const requestingUrl of [
+      "https://example.com/",
+      "http://localhost:8080/",
+      "http://localhost:5173/index.html",
+      undefined,
+    ]) {
+      expect(framePermitted({ isMainFrame: false, requestingUrl })).toBe(false);
+    }
   });
 });

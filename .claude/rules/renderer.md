@@ -18,7 +18,7 @@ Profile sections save through `useEditableSettings`, single fields through `useA
 - A secret the window shows (a key, the remote's link and QR, Twitch's sign-in code) stays hidden until **Show**: streamers show their screen.
 - Components are folders re-exported from `components/index.tsx`. Use the primitives in `components/Elements` before creating new ones; they take colors from the tokens, not props.
 - `Modal` is the only modal shell. A search in a header is a `SearchToggle`, a media library to pick from a `LibraryPicker`, a value to copy a `CopyField` (its `title` says what it copies) or a row's `CopyButton`.
-- An overlay's font is a `FontSelect`: `queryLocalFonts()` lists this computer's families, which works because the main window's session has no permission handler (one added there must allow `local-fonts`, and `media` for Overlay Studio's cameras and the voice recorder). Its rows use `content-visibility`, so opening it doesn't load every font.
+- An overlay's font is a `FontSelect`: `queryLocalFonts()` lists this computer's families. The session's permission handlers (`initSession`, `framePermitted`) give a main frame whatever it asks, since it's always one of Tokio's pages, so local fonts, Overlay Studio's cameras and the voice recorder's microphone work; a subframe gets permissions only when it's one of Tokio's overlays, so a web page Overlay Studio shows gets none. Its rows use `content-visibility`, so opening it doesn't load every font.
 - Deleting or removing something asks with its modal in `components/DeleteModals`, which sends the request itself. `DeleteSoundModal`'s `onDelete` runs before the request, to stop the sound's test. `DeleteAlertModal` and `DeleteActionModal` send no request: their `onDelete` takes the row out, and the page's autosave deletes it.
 - A viewer's picture is an `Avatar`: their initial when there's none or the link fails, as TikTok's do after a couple of days.
 - Loaders use `Spinner`, announced as a `status` named "Loading". A button showing it is named by it, so one named only by its `title` also needs an `aria-label`, as `PlayButton` has.
@@ -32,7 +32,7 @@ Profile sections save through `useEditableSettings`, single fields through `useA
 ## CSP
 
 - The CSP is `config.CSP` (`src/main/config/csp.ts`, which has no imports so `electron.vite.config.ts` can read it).
-- In dev, pages get it as a header from `initSession`. Built pages load from `file://`, which headers don't reach, so the `tokio:csp` build plugin adds the production policy as a meta tag.
+- In dev, pages get it as a header from `initSession`, the app's own documents only: overlays (`isOverlayURL`) and every frame's page keep their own headers, so a web page Overlay Studio shows runs as on stream. Built pages load from `file://`, which headers don't reach, so the `tokio:csp` build plugin adds the production policy as a meta tag.
 - That policy loads scripts only from `'self'` and has no `connect-src`: pages can't fetch, and audio reaches `AudioQueue` as bytes over IPC. Media loads from `tokio-media:`, which main serves (see `.claude/rules/alerts.md`). Anything new the renderer loads must fit it.
 - Both builds set `assetsInlineLimit: 0`, because the CSP blocks fonts inlined as `data:` URLs.
 

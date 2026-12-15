@@ -36,6 +36,9 @@ export const fakeImage = (size: Size) => ({
 });
 
 // A session's permission handlers, which deny or grant what pages ask
+// The frame that asks, as Electron's request and check handlers get it
+type PermissionDetails = { isMainFrame: boolean; requestingUrl?: string };
+
 const fakeSession = () => ({
   setPermissionRequestHandler:
     vi.fn<
@@ -44,12 +47,20 @@ const fakeSession = () => ({
           contents: unknown,
           permission: string,
           callback: (granted: boolean) => void,
+          details?: PermissionDetails,
         ) => void,
       ) => void
     >(),
   setPermissionCheckHandler:
     vi.fn<
-      (handler: (contents: unknown, permission: string) => boolean) => void
+      (
+        handler: (
+          contents: unknown,
+          permission: string,
+          origin?: string,
+          details?: PermissionDetails,
+        ) => boolean,
+      ) => void
     >(),
 });
 
@@ -287,7 +298,11 @@ type RequestListener = (
 ) => void;
 
 type HeadersListener = (
-  details: { url: string; responseHeaders?: Record<string, string[]> },
+  details: {
+    url: string;
+    resourceType?: string;
+    responseHeaders?: Record<string, string[]>;
+  },
   callback: (response: { responseHeaders?: Record<string, string[]> }) => void,
 ) => void;
 
@@ -378,6 +393,7 @@ function createFakes() {
         return partitions.get(partition)!;
       }),
       defaultSession: {
+        ...fakeSession(),
         webRequest: {
           onBeforeRequest:
             vi.fn<
