@@ -91,9 +91,10 @@ const musicFactory = (): MusicInfo[] => {
   }));
 };
 
-// TikTok's picture of a fan level's badge, a new one every 10 levels
+// TikTok's picture of a fan level's badge, a new one every 10 levels. The
+// _v4 one is a Super Fan's (SUPER_FAN_BADGE in the connector).
 const fanBadgeOf = (level: number) =>
-  `https://p16-webcast.tiktokcdn.com/webcast-va/fans_badge_icon_lv${Math.max(1, Math.floor(level / 10) * 10)}_v4.png~tplv-obj.image`;
+  `https://p16-webcast.tiktokcdn.com/webcast-va/webcast-va-fans_badge_icon_lv${Math.max(1, Math.floor(level / 10) * 10)}_v2.png~tplv-obj.image`;
 
 // Live, only chat messages say how a viewer relates to the host.
 const userFactory = (): UserData => {
@@ -883,6 +884,12 @@ export const createFakeLive = (platform: Platform) => {
   const someone = () =>
     cast.length < FAKE_CAST && randomBool(0.1) ? newcomer() : pickRandom(cast);
   const from = () => someone().viewer;
+  // Someone who is or just became a Super Fan, so their chat says so too
+  const superFan = () => {
+    const joined = someone();
+    joined.chatter.superfan = true;
+    return { ...joined.viewer, superfan: true };
+  };
 
   const chat = (): LiveEvent => {
     const event = chatEventFactory(
@@ -937,9 +944,12 @@ export const createFakeLive = (platform: Platform) => {
       ],
       [
         3,
-        () => ({ type: TOKIO_EVENTS.SUPER_FAN_JOIN, data: { user: from() } }),
+        () => ({
+          type: TOKIO_EVENTS.SUPER_FAN_JOIN,
+          data: { user: superFan() },
+        }),
       ],
-      [1, () => ({ type: TOKIO_EVENTS.SUPER_FAN, data: { user: from() } })],
+      [1, () => ({ type: TOKIO_EVENTS.SUPER_FAN, data: { user: superFan() } })],
       [
         0.5,
         () => {
