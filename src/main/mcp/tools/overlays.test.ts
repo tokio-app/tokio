@@ -3,6 +3,7 @@ import {
   GOAL_TRIGGER,
   mergeOverlayConfig,
   OverlayConfig,
+  StudioElementSchema,
   StudioOverlay,
   StudioOverlaySchema,
   TestOverlay,
@@ -380,6 +381,10 @@ describe("overlays MCP tools", () => {
         getSounds: () => [
           { name: "Boom", file: "boom.mp3" },
           { name: "Tada", file: "tada.mp3" },
+        ],
+        getMedia: () => [
+          { name: "Cat", file: "cat.png" },
+          { name: "Clip", file: "clip.mp4" },
         ],
         getLiveStats: () => ({ likes: 0, viewers: 0, views: 0 }),
         getProfileData: async (): Promise<{ platforms: Platform[] } | null> =>
@@ -1160,6 +1165,88 @@ describe("overlays MCP tools", () => {
         expect(held[0].items.some((i) => i.id === "x")).toBe(false);
       });
 
+      it("refuses a new web page with no URL, and keeps one the editor left empty", async () => {
+        const { h, held, store } = seeded();
+        const blank = { type: "url", url: "" };
+
+        const res = await edit(h, [
+          { op: "add", item: { kind: "overlay", id: "w", source: blank } },
+        ]);
+        expect(res.isError).toBe(true);
+        expect(res.text).toContain("needs its url");
+        expect(store.saveStudioOverlay).not.toHaveBeenCalled();
+
+        held[0] = {
+          ...held[0],
+          items: [
+            ...held[0].items,
+            StudioElementSchema.parse({
+              kind: "overlay",
+              id: "w",
+              x: 0,
+              y: 0,
+              width: 100,
+              height: 100,
+              source: blank,
+            }),
+          ],
+        };
+        const other = await edit(h, [
+          { op: "change", id: "a", set: { label: "Kept" } },
+        ]);
+        expect(other.isError).toBe(false);
+      });
+
+      describe("media elements", () => {
+        const mediaOf = (held: StudioOverlay[]) =>
+          held[0].items.find((i) => i.id === "m");
+
+        it("adds one from the media library, named from it, and refuses one it lacks", async () => {
+          const { h, held, store } = seeded();
+
+          const res = await edit(h, [
+            { op: "add", item: { kind: "media", id: "m", file: "cat.png" } },
+          ]);
+          expect(res.isError).toBe(false);
+          expect(mediaOf(held)).toMatchObject({ file: "cat.png", name: "Cat" });
+
+          store.saveStudioOverlay.mockClear();
+          const refused = await edit(h, [
+            { op: "change", id: "m", set: { file: "nope.png" } },
+          ]);
+          expect(refused.isError).toBe(true);
+          expect(refused.text).toContain("isn't in the media library");
+          expect(store.saveStudioOverlay).not.toHaveBeenCalled();
+        });
+
+        it("starts another file uncut and uncropped, as the editor does", async () => {
+          const { h, held } = seeded();
+          await edit(h, [
+            {
+              op: "add",
+              item: {
+                kind: "media",
+                id: "m",
+                file: "clip.mp4",
+                start: 5,
+                end: 8,
+                crop: { left: 0.2 },
+              },
+            },
+          ]);
+
+          await edit(h, [{ op: "change", id: "m", set: { file: "cat.png" } }]);
+
+          expect(mediaOf(held)).toMatchObject({
+            file: "cat.png",
+            name: "Cat",
+            start: 0,
+            end: null,
+            crop: { left: 0, top: 0, right: 0, bottom: 0 },
+          });
+        });
+      });
+
       it("removes a group with its elements", async () => {
         const { h, held } = seeded();
 
@@ -1336,6 +1423,33 @@ describe("overlays MCP tools", () => {
           });
         });
       });
+    });
+
+    it("names a saved media element's file, and refuses a web page with no URL", async () => {
+      const { h, held } = setup();
+      const { call } = await mcpClient(h.handler);
+      const box = { x: 0, y: 0, width: 160, height: 160 };
+      const save = (item: object) =>
+        call("save_item", {
+          kind: "studio_overlay",
+          id: ID,
+          changes: { items: [{ ...box, ...item }] },
+        });
+
+      expect(
+        (await save({ kind: "media", id: "m", file: "cat.png" })).isError,
+      ).toBe(false);
+      expect(held[0].items[0]).toMatchObject({ name: "Cat" });
+      expect(
+        (await save({ kind: "media", id: "m", file: "nope.png" })).isError,
+      ).toBe(true);
+      const blank = await save({
+        kind: "overlay",
+        id: "w",
+        source: { type: "url", url: "" },
+      });
+      expect(blank.isError).toBe(true);
+      expect(held[0].items[0]).toMatchObject({ kind: "media" });
     });
 
     it("names a saved sound element's sound from the library, and refuses one it lacks", async () => {
