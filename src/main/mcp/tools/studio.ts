@@ -34,7 +34,7 @@ const preview = defineTool({
   name: "preview_studio_overlay",
   title: "Preview a studio overlay",
   description:
-    "A PNG of an Overlay Studio overlay as its browser source draws it, to check and fix its layout. It shows the overlay as saved, not unsaved changes open in the editor. Elements and groups that wait for an event are shown, texts and pictures filled with the same sample values Test uses, loops held at rest, cameras blank, and embedded overlays as their own idle pages. The canvas (1080x1920 portrait or 1920x1080 landscape) is scaled by `scale`; view picks the canvas of an overlay with both views; gray shows where the overlay is transparent. The text block gives the picture's size and how many pictures, videos or embeds failed to load.",
+    "A PNG of an Overlay Studio overlay as its browser source draws it, to check and fix its layout. It shows the overlay as saved, not unsaved changes open in the editor. Elements and groups that wait for an event are shown, texts and pictures filled with the same sample values Test uses, loops held at rest, cameras blank, and embedded overlays as their own idle pages (web pages live). The canvas (1080x1920 portrait or 1920x1080 landscape) is scaled by `scale`; view picks the canvas of an overlay with both views; gray shows where the overlay is transparent. The text block gives the picture's size and how many pictures, videos or embeds failed to load.",
   input: PreviewInput,
   // Sample pictures load from the web
   annotations: { ...READ, openWorldHint: true },

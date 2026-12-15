@@ -123,6 +123,7 @@ const embedPath = (source: StudioSource) => {
   }
   if (source.type === "timer") return `/${TIMER_PATH}/`;
   if (source.type === "polls") return `/${POLLS_PATH}/`;
+  if (source.type === "url") return source.url;
   // One column's page, or every column's
   return source.column === null
     ? `/${MINECRAFT_OVERLAY_PATH}/`

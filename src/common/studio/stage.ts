@@ -679,11 +679,21 @@ const setVariables = (
   }
 };
 
-// Transparent, with no border or scrollbars, filling its box
-const newFrame = () => {
+// A web page's frame, here and in the editor: scripts in its own origin, but
+// no top navigation, popups, forms, downloads or dialogs
+export const WEB_FRAME_SANDBOX = "allow-scripts allow-same-origin";
+export const WEB_FRAME_ALLOW = "autoplay; encrypted-media";
+
+// Transparent, with no border or scrollbars, filling its box. A web page's
+// is sandboxed before it gets a src, so it never loads without
+const newFrame = (web: boolean) => {
   const frame = document.createElement("iframe");
   frame.className = "studio-embed";
   frame.setAttribute("scrolling", "no");
+  if (web) {
+    frame.setAttribute("sandbox", WEB_FRAME_SANDBOX);
+    frame.setAttribute("allow", WEB_FRAME_ALLOW);
+  }
   return frame;
 };
 
@@ -1319,7 +1329,17 @@ export function createStage(
         } else if (!element.src) {
           body.firstElementChild?.remove();
         } else {
-          const frame = only(body, HTMLIFrameElement, newFrame);
+          // Between a web page and Tokio's own, a new frame, so a web page
+          // never loads unsandboxed and Tokio's own never sandboxed
+          const web = element.source?.type === "url";
+          const old = body.firstElementChild;
+          if (
+            old instanceof HTMLIFrameElement &&
+            old.hasAttribute("sandbox") !== web
+          ) {
+            old.remove();
+          }
+          const frame = only(body, HTMLIFrameElement, () => newFrame(web));
           if (frame.getAttribute("src") !== element.src) {
             frame.src = element.src;
           }

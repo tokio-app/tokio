@@ -90,6 +90,7 @@ export function sourceValue(source: StudioSource | null) {
 export function sourceOf(value: string): StudioSource {
   if (value === "timer" || value === "polls") return { type: value };
   if (value === "games") return { type: value, column: null };
+  if (value === "url") return { type: value, url: "" };
   const at = value.indexOf(":");
   const type = value.slice(0, at);
   if (type === "games") {
@@ -1455,5 +1456,8 @@ export const pictureSource = (element: StudioElement) =>
       : element.kind === "emote"
         ? (element.emote?.id ?? null)
         : element.kind === "overlay"
-          ? (sourceValue(element.source) ?? null)
+          ? // Another page is another source too
+            element.source?.type === "url"
+            ? `url:${element.source.url}`
+            : (sourceValue(element.source) ?? null)
           : null;

@@ -22,6 +22,8 @@ import {
   playGrains,
   shapePath,
   Stage,
+  WEB_FRAME_ALLOW,
+  WEB_FRAME_SANDBOX,
 } from "./stage";
 
 type TextView = Extract<StudioElementView, { kind: "text" }>;
@@ -339,6 +341,62 @@ describe("on stream", () => {
     expect(el("jar")).toBe(before);
     expect(frame.getAttribute("src")).toBe("/gift-jar/");
     expect(before.style.zIndex).toBe("1");
+  });
+
+  it("sandboxes a web page's frame before its src, and swaps frames between a web page and Tokio's own", () => {
+    // The sandbox each src was set under
+    const sandboxes: (string | null)[] = [];
+    const set = vi
+      .spyOn(HTMLIFrameElement.prototype, "src", "set")
+      .mockImplementation(function (this: HTMLIFrameElement, src: string) {
+        sandboxes.push(this.getAttribute("sandbox"));
+        this.setAttribute("src", src);
+      });
+    const page: StudioElementView = {
+      ...BASE,
+      id: "page",
+      kind: "overlay",
+      crop: null,
+      rounding: 0,
+      source: { type: "url", url: "https://example.com/" },
+      src: "https://example.com/",
+      label: "",
+    };
+    draw(view(page));
+    const frame = root.querySelector("iframe")!;
+    expect(frame.getAttribute("sandbox")).toBe(WEB_FRAME_SANDBOX);
+    expect(frame.getAttribute("allow")).toBe(WEB_FRAME_ALLOW);
+    // Set once, with the sandbox already on
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(set.mock.contexts[0]).toBe(frame);
+    expect(sandboxes).toEqual([WEB_FRAME_SANDBOX]);
+
+    // Another page keeps the frame and its sandbox
+    const other = { type: "url", url: "https://example.org/" } as const;
+    draw(view({ ...page, source: other, src: other.url }));
+    expect(root.querySelector("iframe")).toBe(frame);
+    expect(frame.getAttribute("src")).toBe(other.url);
+
+    // Tokio's own gets a new frame without one
+    const timer = { type: "timer" } as const;
+    draw(view({ ...page, source: timer, src: "/timer/" }));
+    const own = root.querySelector("iframe")!;
+    expect(own).not.toBe(frame);
+    expect(own.hasAttribute("sandbox")).toBe(false);
+    expect(own.hasAttribute("allow")).toBe(false);
+
+    // And back
+    draw(view(page));
+    const again = root.querySelector("iframe")!;
+    expect(again).not.toBe(own);
+    expect(again.getAttribute("sandbox")).toBe(WEB_FRAME_SANDBOX);
+    expect(root.querySelectorAll("iframe")).toHaveLength(1);
+    expect(sandboxes).toEqual([
+      WEB_FRAME_SANDBOX,
+      WEB_FRAME_SANDBOX,
+      null,
+      WEB_FRAME_SANDBOX,
+    ]);
   });
 
   it("draws an embed that can't load as nothing, and makes a new element for a new kind", () => {

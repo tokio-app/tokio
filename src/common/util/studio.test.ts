@@ -469,8 +469,17 @@ describe("studioView", () => {
         element("timer", { kind: "overlay", source: { type: "timer" } }),
         element("none", { kind: "overlay" }),
         element("empty", { kind: "media" }),
+        element("page", {
+          kind: "overlay",
+          source: { type: "url", url: "https://example.com/" },
+        }),
+        // No URL typed yet
+        element("blank", { kind: "overlay", source: { type: "url", url: "" } }),
       ]),
-      deps({ embedPath }),
+      deps({
+        embedPath: (source) =>
+          source.type === "url" ? source.url : embedPath(source),
+      }),
     );
 
     expect(layers.map((l) => ("src" in l ? l.src : undefined))).toEqual([
@@ -479,9 +488,12 @@ describe("studioView", () => {
       "/timer/",
       null,
       null,
+      "https://example.com/",
+      null,
     ]);
     expect(layers[1]).toMatchObject({ label: "installed", z: 1 });
     expect(layers[3]).toMatchObject({ source: null, label: "" });
+    expect(layers[5]).toMatchObject({ label: "url" });
     expect(embedPath).toHaveBeenCalledTimes(2);
   });
 

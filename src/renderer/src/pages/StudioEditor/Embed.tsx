@@ -1,5 +1,6 @@
 import { createPollsBoard } from "@/common/polls/board";
 import "@/common/polls/overlay.css";
+import { WEB_FRAME_SANDBOX } from "@/common/studio/stage";
 import { AlertMedia, GamesOverlay } from "@/common/schemas";
 import {
   GameOverlayRow,
@@ -152,6 +153,29 @@ function PollsPreview({ view }: { view: PollsBoardView }) {
   );
 }
 
+// React has no credentialless prop, so it goes in as a plain attribute
+const CREDENTIALLESS = { credentialless: "" };
+
+/**
+ * A web page, live, sandboxed as on stream, in a storage of its own that
+ * forgets it (credentialless: no cookies) and without autoplay. Another
+ * site, so it runs in its own process, which no preload reaches.
+ */
+function WebPagePreview({ url }: { url: string }) {
+  return (
+    <iframe
+      className="studio-embed"
+      src={url}
+      sandbox={WEB_FRAME_SANDBOX}
+      allow=""
+      scrolling="no"
+      tabIndex={-1}
+      aria-hidden
+      {...CREDENTIALLESS}
+    />
+  );
+}
+
 // A quiet box for what the editor can't draw
 function Placeholder({ title, text }: { title?: string; text: string }) {
   return (
@@ -178,8 +202,9 @@ type Props = {
 /**
  * An embed as the editor shows it: an installed overlay from disk with its
  * own sample data, the timer's and games' previews scaled to the box, the
- * polls board as on stream, and an alert's name, since its overlay shows
- * media only while it plays, or its media while a Test shows it.
+ * polls board as on stream, an alert's name, since its overlay shows
+ * media only while it plays, or its media while a Test shows it, and a web
+ * page live.
  */
 export function Embed({
   element,
@@ -214,6 +239,12 @@ export function Embed({
       />
     ) : (
       <Placeholder title={element.label} text={t("studio.embed.alertPlays")} />
+    );
+  } else if (source.type === "url") {
+    content = element.src ? (
+      <WebPagePreview url={element.src} />
+    ) : (
+      <Placeholder text={t("studio.embed.webNone")} />
     );
   } else if (source.type === "polls") {
     content = polls && <PollsPreview view={polls} />;

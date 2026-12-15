@@ -10,6 +10,7 @@ import {
   MAX_TRIGGERS,
   TriggerSchema,
 } from "./profile";
+import { isWebPageURL } from "../util/web";
 import { ColorSchema, FONT_MAX_LENGTH } from "./timer";
 
 // Overlay Studio's canvases, in px: one browser source each
@@ -468,7 +469,8 @@ export const StudioElementSchema = z.discriminatedUnion("kind", [
     volume: z.number().min(0).max(100).default(100),
   }),
   // An installed overlay, an alert's overlay, the countdown timer, the polls
-  // overlay or the games overlay, framed at its own path
+  // overlay or the games overlay, framed at its own path, or a web page
+  // (sandboxed, never same-origin with the Studio page)
   z.object({
     ...ELEMENT,
     ...PICTURE,
@@ -491,6 +493,11 @@ export const StudioElementSchema = z.discriminatedUnion("kind", [
             .max(GAMES_OVERLAY_MAX_COLUMNS)
             .nullable()
             .default(null),
+        }),
+        z.object({
+          type: z.literal("url"),
+          // "" until one is typed, which draws nothing
+          url: z.string().refine((url) => url === "" || isWebPageURL(url)),
         }),
       ])
       .nullable()
