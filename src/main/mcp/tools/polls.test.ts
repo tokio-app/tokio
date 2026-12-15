@@ -490,6 +490,29 @@ describe("polls MCP tools", () => {
       expect(saved.value).toEqual({ saved: true });
     });
 
+    it("gives no defaults while the profile hasn't loaded", async () => {
+      // Startup couldn't read the profile, and it still can't be read
+      const storeManagerService = {
+        getProfileData: vi.fn(async () => null),
+        updateProfileData: vi.fn(async () => true),
+      };
+      const h = createHandler(
+        { pollsService: new PollsService(), storeManagerService },
+        { stack: polls },
+      );
+      const { call } = await mcpClient(h.handler);
+
+      const read = await call("get_settings", { section: "polls" });
+      const write = await call("update_settings", {
+        section: "polls",
+        changes: { look: { size: 150 } },
+      });
+
+      expect(read.isError).toBe(true);
+      expect(write.isError).toBe(true);
+      expect(storeManagerService.updateProfileData).not.toHaveBeenCalled();
+    });
+
     it("keeps the page's save still writing", async () => {
       const { h, pollsService, storeManagerService } = setup();
       // The file write takes a moment, as on disk

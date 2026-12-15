@@ -23,6 +23,7 @@ import { GiftStreaks } from "@/helper/streaks";
 import Logger from "@/logger";
 import { randomUUID } from "node:crypto";
 import type { JSONManagerService } from "../json";
+import type { StoreManagerService } from "../store";
 import { Service, ServiceResult } from "../shared";
 import { viewerKey } from "./common";
 import { Giveaway, type GiveawayResult } from "./giveaway";
@@ -72,6 +73,9 @@ const named = (message: string, options: number) => {
  */
 export class PollsService extends Service {
   private _settings = PollsSettingsSchema.parse({});
+  // False until a profile's settings load: startup loads them only when the
+  // profile reads
+  private _loaded = false;
   private _poll: Running | null = null;
   // Ends a timed poll, then clears an ended one
   private _timeout: ReturnType<typeof setTimeout> | null = null;
@@ -101,6 +105,7 @@ export class PollsService extends Service {
    */
   public load(settings: PollsSettings) {
     this._settings = settings;
+    this._loaded = true;
     this._clear();
     this._giveaway.cancel(false);
     this._wheel.reset();
@@ -129,6 +134,20 @@ export class PollsService extends Service {
     const saving = this._winners.clear();
     this._emit();
     return saving;
+  }
+
+  /**
+   * Whether the profile's settings are in, loading them when startup
+   * couldn't read the profile, so an edit never saves the defaults over them.
+   */
+  public async ready(
+    store: Pick<StoreManagerService, "getProfileData">,
+  ): Promise<boolean> {
+    if (this._loaded) return true;
+    const profile = await store.getProfileData();
+    // A switch's load meanwhile wins
+    if (profile && !this._loaded) this.load(profile.polls);
+    return this._loaded;
   }
 
   public settings(): PollsSettings {

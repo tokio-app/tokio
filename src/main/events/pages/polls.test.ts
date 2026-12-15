@@ -96,6 +96,35 @@ describe("polls events", () => {
     expect(h.notices).toEqual([]);
   });
 
+  it("loads the profile's settings once it reads, refusing edits till then", async () => {
+    // Startup couldn't read the profile, so nothing loaded them
+    const pollsService = new PollsService();
+    const saved = settingsWith({ question: "Saved" });
+    const storeManagerService = {
+      getActiveProfileFile: () => "stream.json",
+      getProfileData: vi.fn(async () => null as { polls: typeof saved } | null),
+      updateProfileData: vi.fn(async () => true),
+    };
+    const h = createHandler({ pollsService, storeManagerService });
+
+    await h.invoke(polls, APP_EVENTS.SET_POLLS_SETTINGS, {
+      settings: settingsWith({ question: "Defaults plus an edit" }),
+    });
+    expect(storeManagerService.updateProfileData).not.toHaveBeenCalled();
+    expect(h.notices).toEqual([
+      expect.objectContaining({ code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED }),
+    ]);
+
+    storeManagerService.getProfileData.mockResolvedValue({ polls: saved });
+    await h.invoke(polls, APP_EVENTS.GET_POLLS);
+
+    expect(h.replies(APP_EVENTS_RESPONSE.POLLS).at(-1)).toMatchObject({
+      success: true,
+      data: { settings: saved },
+    });
+    expect(pollsService.settings()).toBe(saved);
+  });
+
   describe("SET_POLLS_SETTINGS", () => {
     it("saves them to the active profile, then holds them", async () => {
       const { h, pollsService, storeManagerService } = setup();

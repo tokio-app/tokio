@@ -97,9 +97,14 @@ const giftIds = async ({ overlayService }: Handler) =>
 export const sections: Sections = {
   polls: defineSection({
     schema: PollsSettingsSchema.strict(),
-    // From the service, which holds the profile's settings
-    read: ({ pollsService }) =>
-      PollsSettingsSchema.parse(pollsService.settings()),
+    // From the service, which holds the profile's settings: never its
+    // defaults while the profile hasn't loaded
+    read: async ({ pollsService, storeManagerService }) => {
+      if (!(await pollsService.ready(storeManagerService))) {
+        throw new Error("The profile's polls settings haven't loaded");
+      }
+      return PollsSettingsSchema.parse(pollsService.settings());
+    },
     write: async (handler, values) => {
       // A gift the picker doesn't offer. Gifts already saved pass, so a gift
       // TikTok dropped from its list doesn't block every other change.
