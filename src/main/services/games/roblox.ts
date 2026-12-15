@@ -81,7 +81,7 @@ export const HELLO_MS = 60_000;
 // A read older than this is read again before a run, see settled
 export const FRESH_MS = 3000;
 // Passing failures in a row before Tokio says it can't reach Roblox
-export const MAX_FAILURES = 3;
+const MAX_FAILURES = 3;
 // The relay caches the games' lists for a minute
 const PLACES_FRESH_MS = 60_000;
 // shortcut: a longer retry-after is cut to this; raise it if Roblox asks
@@ -344,6 +344,8 @@ export class RobloxConnection {
     }
     this._retry?.abort();
     if (!this._usable()) return;
+    // A waiting stop goes out with the latest gen, see _drain
+    if (this._outbox.some((e) => e.stop && e !== this._inFlight)) return;
     // Behind only the message being sent
     const at = this._inFlight && this._outbox[0] === this._inFlight ? 1 : 0;
     this._outbox.splice(at, 0, { stop: true, resolve: () => {} });
@@ -351,17 +353,15 @@ export class RobloxConnection {
   }
 
   /**
-   * Pairs with the player whose game shows the code. A re-pair keeps the
-   * token: the relay moves it to the new player only once the code works, so
-   * a wrong code leaves the pairing from before as it was. If the store
+   * Pairs with the player whose game shows the code, refused while paired:
+   * a second token would leave the first pairing on the relay. If the store
    * can't be saved, the new pairing is undone, on the relay too.
    */
   public async pair(input: string): Promise<PairResult> {
+    if (this._account.key) return { ok: false, key: "main.roblox.rejected" };
     const code = input.trim().toUpperCase();
     if (!CODE.test(code)) return { ok: false, key: "main.roblox.wrongCode" };
-    const token =
-      this._account.key ||
-      (this._tryToken ??= randomBytes(32).toString("base64url"));
+    const token = (this._tryToken ??= randomBytes(32).toString("base64url"));
     let res: Response;
     try {
       res = await this._fetch("/roblox/pair", {

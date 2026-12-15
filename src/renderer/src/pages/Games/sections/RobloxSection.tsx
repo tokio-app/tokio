@@ -47,6 +47,9 @@ function RobloxPanel({ game, games, onToggle }: Props & { games: GamesData }) {
   const status = games.status.roblox;
   const enabled = games.settings.roblox.enabled;
   const here = inRobloxGame(status, game);
+  // Main answers an unpair with GAMES, failures too
+  const [unpairing, setUnpairing] = useState(false);
+  useIpcListener(APP_EVENTS_RESPONSE.GAMES, () => setUnpairing(false));
   const name = t(`roblox.games.${game}.name`);
   // A place id of 0 isn't published yet: its name without a broken link
   const place = ROBLOX_PLACE_IDS[game].prod;
@@ -86,7 +89,13 @@ function RobloxPanel({ game, games, onToggle }: Props & { games: GamesData }) {
           <p className={styles.paired_name}>
             {t("games.roblox.paired", { name: status.paired.name })}
           </p>
-          <Btn onClick={() => window.api.emit(APP_EVENTS.UNPAIR_ROBLOX)}>
+          <Btn
+            loading={unpairing}
+            onClick={() => {
+              setUnpairing(true);
+              window.api.emit(APP_EVENTS.UNPAIR_ROBLOX);
+            }}
+          >
             {t("games.roblox.unpair")}
           </Btn>
           {enabled && !here && <p className={styles.join}>{open}</p>}

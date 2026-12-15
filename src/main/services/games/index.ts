@@ -182,31 +182,41 @@ export class GamesService extends Service {
     private readonly _roblox: Roblox = new RobloxConnection(),
   ) {
     super();
-    _roblox.onStatus((status, cause) => {
-      const why = cause
-        ? `: ${cause}`
-        : status.state === "connected"
-          ? ` (${status.place ?? "another place"}).`
-          : ".";
-      const line = `<Games> Roblox ${STATES[status.state]}${why}`;
-      if (status.state === "error") Logger.warn(line, this._logFile);
-      else Logger.debug(line, this._logFile);
-      this._onStatus?.(this.status());
-    });
+    _roblox.onStatus((status, cause) =>
+      this._logStatus(
+        "Roblox",
+        status.state,
+        cause,
+        status.state === "connected"
+          ? (status.place ?? "another place")
+          : undefined,
+      ),
+    );
     _roblox.onResults((results) => this._results(results));
     _roblox.onUnpaired(() => this._onUnpaired?.());
     // The connection tells only changes
-    _minecraft.onStatus((status, cause) => {
-      const why = cause
-        ? `: ${cause}`
-        : status.edition
-          ? ` (${MINECRAFT_EDITION_NAMES[status.edition]}).`
-          : ".";
-      const line = `<Games> Minecraft ${STATES[status.state]}${why}`;
-      if (status.state === "error") Logger.warn(line, this._logFile);
-      else Logger.debug(line, this._logFile);
-      this._onStatus?.(this.status());
-    });
+    _minecraft.onStatus((status, cause) =>
+      this._logStatus(
+        "Minecraft",
+        status.state,
+        cause,
+        status.edition && MINECRAFT_EDITION_NAMES[status.edition],
+      ),
+    );
+  }
+
+  // A game's new status, logged once (an error at warn) and pushed
+  private _logStatus(
+    game: string,
+    state: keyof typeof STATES,
+    cause?: string,
+    detail?: string,
+  ) {
+    const why = cause ? `: ${cause}` : detail ? ` (${detail}).` : ".";
+    const line = `<Games> ${game} ${STATES[state]}${why}`;
+    if (state === "error") Logger.warn(line, this._logFile);
+    else Logger.debug(line, this._logFile);
+    this._onStatus?.(this.status());
   }
 
   public override setLogFile(logFile: string): void {
@@ -428,10 +438,7 @@ export class GamesService extends Service {
       );
       let timer: NodeJS.Timeout | undefined;
       const timeout = new Promise<null>((resolve) => {
-        timer = setTimeout(
-          () => resolve(null),
-          Math.max(TEST_WAIT_MS, run.ms + TEST_WAIT_MS),
-        );
+        timer = setTimeout(() => resolve(null), run.ms + TEST_WAIT_MS);
       });
       const answered = await Promise.race([result, timeout]);
       clearTimeout(timer);
@@ -496,7 +503,10 @@ export class GamesService extends Service {
   // Nothing could reach the game: Minecraft off, or its port taken; Roblox
   // off, unpaired, or a kit newer than Tokio. Its runs drop quietly.
   private _unusable(game: GameKind) {
-    if (game === "roblox") return this._robloxUnusable() !== undefined;
+    if (game === "roblox") {
+      const { state } = this._roblox.status;
+      return state === "off" || state === "unpaired" || state === "error";
+    }
     const { state } = this._minecraft.status;
     return state === "off" || state === "error";
   }

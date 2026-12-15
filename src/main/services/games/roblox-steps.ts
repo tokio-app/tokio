@@ -4,14 +4,15 @@ import {
   type GameStep,
   type RobloxEffect,
 } from "@/common/schemas";
+import { ROBLOX_MAX_STEPS } from "@/common/util";
 import { SPAWN_GAP_MS } from "./commands";
 
 // The kit's caps (its PROTOCOL.md): a message's bytes of UTF-8, a spawn's
-// name and a message's or event's text, in bytes, and a run's steps
+// name and a message's or event's text, in bytes (a run's steps are
+// ROBLOX_MAX_STEPS)
 export const ROBLOX_MESSAGE_MAX_BYTES = 1024;
 export const ROBLOX_NAME_MAX_BYTES = 60;
-export const ROBLOX_TEXT_MAX_BYTES = 200;
-const MAX_STEPS = 20;
+const ROBLOX_TEXT_MAX_BYTES = 200;
 
 // The protocol's version Tokio speaks
 export const ROBLOX_PROTOCOL = 1;
@@ -76,9 +77,8 @@ const clamp = (value: number, max: number) =>
  * An action's steps as the kit takes them, and how long one run plays: each
  * spawn sends its models SPAWN_GAP_MS apart, and nothing else takes time.
  * `fill` fills the trigger's variables, each value through robloxValue.
- * Minecraft's own steps have no Roblox step and are left out.
- * shortcut: a run past the kit's 20 steps keeps its first 20; the page
- * offers no more than a few, so cap them there if that changes.
+ * Minecraft's own steps have no Roblox step and are left out, and the
+ * kit's cap keeps the first ROBLOX_MAX_STEPS (the page offers no more).
  */
 export function robloxRun(
   steps: GameStep[],
@@ -132,7 +132,7 @@ export function robloxRun(
         return [];
     }
   });
-  const kept = out.slice(0, MAX_STEPS);
+  const kept = out.slice(0, ROBLOX_MAX_STEPS);
   const ms = kept.reduce(
     (sum, step) =>
       step.type === "spawn" ? sum + (step.amount - 1) * SPAWN_GAP_MS : sum,

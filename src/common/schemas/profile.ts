@@ -460,7 +460,7 @@ export const ROBLOX_GAMES = ["runner"] as const;
 
 // What a game action runs in: a Minecraft edition or one of Tokio's Roblox
 // games. Older Tokio versions can't load an action of a newer value.
-export const GAME_EDITIONS = [...MINECRAFT_EDITIONS, ...ROBLOX_GAMES] as const;
+const GAME_EDITIONS = [...MINECRAFT_EDITIONS, ...ROBLOX_GAMES] as const;
 
 // Not trimmed, like the timer's title: main's echo of a save would drop a
 // space being typed

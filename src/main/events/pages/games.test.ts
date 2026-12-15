@@ -797,9 +797,8 @@ describe("games events", () => {
       expect(h.replies(APP_EVENTS_RESPONSE.ROBLOX_PAIRED)).toEqual([
         { success: false, request: 4, error },
       ]);
-      expect(h.notices).toEqual([
-        expect.objectContaining({ level: "warning", ...error }),
-      ]);
+      // Shown under the field only
+      expect(h.notices).toEqual([]);
     });
 
     it("reports an unsaved store as a save failure", async () => {
@@ -828,6 +827,13 @@ describe("games events", () => {
             code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
           }),
         },
+      ]);
+      expect(h.notices).toEqual([
+        expect.objectContaining({
+          level: "error",
+          source: "games",
+          code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
+        }),
       ]);
     });
   });

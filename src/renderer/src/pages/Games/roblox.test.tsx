@@ -165,8 +165,17 @@ describe("A Roblox game's page", () => {
     expect(gameLink()).toBeVisible();
     expect(screen.queryByText("Press Pair with Tokio in the game.")).toBeNull();
 
-    await user.click(runner().getByRole("button", { name: "Unpair" }));
+    const unpair = runner().getByRole("button", { name: "Unpair" });
+    await user.click(unpair);
+    // Busy until main answers, so a double click unpairs once
+    expect(unpair).toHaveAttribute("aria-busy", "true");
+    await user.click(unpair);
     expect(sent(APP_EVENTS.UNPAIR_ROBLOX)).toHaveLength(1);
+
+    await roblox({ state: "waiting", paired: { name: "ana" } });
+    expect(unpair).not.toHaveAttribute("aria-busy");
+    await user.click(unpair);
+    expect(sent(APP_EVENTS.UNPAIR_ROBLOX)).toHaveLength(2);
   });
 
   it("says when the streamer is in this game, another or out of reach", async () => {
@@ -298,6 +307,20 @@ describe("A Roblox game's page", () => {
       { type: "effect", effect: "speed", seconds: 10 },
       { type: "heal" },
     ]);
+  });
+
+  it("stops adding steps at the kit's 20", async () => {
+    const heals = (n: number): GameStep[] =>
+      Array.from({ length: n }, () => ({ type: "heal" }));
+    const { user } = await load([action("r1", "runner", { steps: heals(19) })]);
+    const add = within(panelElements()[0]).getByRole("button", {
+      name: "Add step",
+    });
+    expect(add).toBeEnabled();
+
+    await user.click(add);
+    expect(add).toBeDisabled();
+    expect(add).toHaveAttribute("title", "Roblox takes up to 20 steps");
   });
 
   it("names the game's events in the app's language", async () => {
