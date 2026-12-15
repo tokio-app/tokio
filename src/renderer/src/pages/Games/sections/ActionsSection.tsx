@@ -636,19 +636,11 @@ function StepFields({
             value={step.mob}
             onChange={(mob) => onChange({ ...step, mob })}
           />
-          <Amount
-            value={step.amount}
-            onChange={(amount) => onChange({ ...step, amount })}
-          />
-          <span className={styles.word}>{t("games.step.named")}</span>
-          <Input
-            ref={textRef}
-            className={styles.name}
-            aria-label={t("common.name")}
-            placeholder={t("games.overlay.noName")}
-            value={step.name}
-            onFocus={onFocusText}
-            onChange={(e) => onChange({ ...step, name: e.target.value })}
+          <SpawnRest
+            step={step}
+            textRef={textRef}
+            onFocusText={onFocusText}
+            onChange={onChange}
           />
         </>
       );
@@ -914,6 +906,36 @@ function StepFields({
   }
 }
 
+// A spawn step's amount and name, after its mob or model
+function SpawnRest({
+  step,
+  textRef,
+  onFocusText,
+  onChange,
+}: Omit<FieldsProps, "step" | "edition"> & {
+  step: Extract<GameStep, { type: "spawn" }>;
+}) {
+  const t = useT();
+  return (
+    <>
+      <Amount
+        value={step.amount}
+        onChange={(amount) => onChange({ ...step, amount })}
+      />
+      <span className={styles.word}>{t("games.step.named")}</span>
+      <Input
+        ref={textRef}
+        className={styles.name}
+        aria-label={t("common.name")}
+        placeholder={t("games.overlay.noName")}
+        value={step.name}
+        onFocus={onFocusText}
+        onChange={(e) => onChange({ ...step, name: e.target.value })}
+      />
+    </>
+  );
+}
+
 // The rest of a Roblox step's sentence. Its models, tools and events are
 // the place's own, from what the game listed.
 function RobloxStepFields({
@@ -950,19 +972,11 @@ function RobloxStepFields({
             value={step.mob}
             onChange={(mob) => onChange({ ...step, mob })}
           />
-          <Amount
-            value={step.amount}
-            onChange={(amount) => onChange({ ...step, amount })}
-          />
-          <span className={styles.word}>{t("games.step.named")}</span>
-          <Input
-            ref={textRef}
-            className={styles.name}
-            aria-label={t("common.name")}
-            placeholder={t("games.overlay.noName")}
-            value={step.name}
-            onFocus={onFocusText}
-            onChange={(e) => onChange({ ...step, name: e.target.value })}
+          <SpawnRest
+            step={step}
+            textRef={textRef}
+            onFocusText={onFocusText}
+            onChange={onChange}
           />
         </>
       );
