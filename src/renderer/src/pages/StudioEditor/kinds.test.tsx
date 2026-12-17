@@ -418,6 +418,10 @@ describe("StudioEditor", () => {
       expect(page().queryByRole("group", { name: "Entrance" })).toBeNull();
       expect(page().queryByRole("group", { name: "Shadow" })).toBeNull();
       expect(page().queryByRole("group", { name: "Flip" })).toBeNull();
+      // Its sounds play on their own rules, never queued
+      expect(
+        page().queryByRole("group", { name: /^Max queue length/ }),
+      ).toBeNull();
       expect(
         field("Seconds playing").getByText("Until the sound ends"),
       ).toBeVisible();

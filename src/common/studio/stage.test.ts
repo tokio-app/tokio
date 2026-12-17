@@ -20,8 +20,10 @@ import {
   EXIT_MS,
   Figure,
   playGrains,
+  LIKE_QUEUE,
   shapePath,
   Stage,
+  STALL_MS,
   WEB_FRAME_ALLOW,
   WEB_FRAME_SANDBOX,
 } from "./stage";
@@ -44,6 +46,7 @@ const BASE: Omit<TextView, "id" | "kind" | keyof typeof TEXT> = {
   blur: 0,
   when: "always",
   seconds: 5,
+  queue_length: 0,
   entrance: "pop",
   exit: "fade",
   animation: "bounce",
@@ -628,15 +631,9 @@ describe("on stream", () => {
     expect(body("t").className).toBe("studio-body studio-enter-slide");
     expect(el("t").textContent).toBe("Thanks Sora");
 
-    // Another event restarts its time, with the new text
-    vi.advanceTimersByTime(2000);
-    stage.react({ element: "t", text: "Thanks Kai" });
-    vi.advanceTimersByTime(2000);
-    expect(body("t").classList).not.toContain("studio-hidden");
-    expect(el("t").textContent).toBe("Thanks Kai");
-
     // Updates while it shows keep it on screen
-    draw(view(text("t", { ...shows, text: "Thanks Kai" })));
+    vi.advanceTimersByTime(2000);
+    draw(view(text("t", { ...shows, text: "Thanks Sora" })));
     expect(body("t").classList).not.toContain("studio-hidden");
 
     vi.advanceTimersByTime(1000);
@@ -644,6 +641,108 @@ describe("on stream", () => {
 
     vi.advanceTimersByTime(EXIT_MS);
     expect(body("t").className).toBe("studio-body studio-hidden");
+  });
+
+  it("gives each event its own turn, in order, once the one before has left", () => {
+    vi.useFakeTimers();
+    const shows = { when: "event", seconds: 3, exit: "wipe" } as const;
+    draw(view(text("t", shows)));
+    stage.react({ element: "t", text: "Thanks Sora" });
+
+    vi.advanceTimersByTime(2000);
+    stage.react({ element: "t", text: "Thanks Kai" });
+    stage.react({ element: "t", text: "Thanks Mia" });
+    // A view has the newest event's words: the one on screen keeps its own
+    draw(view(text("t", { ...shows, text: "Thanks Mia" })));
+    expect(el("t").textContent).toBe("Thanks Sora");
+
+    // Its seconds don't start over, and its exit is its turn too
+    vi.advanceTimersByTime(1000);
+    expect(body("t").className).toBe("studio-body studio-exit-wipe");
+    expect(el("t").textContent).toBe("Thanks Sora");
+    vi.advanceTimersByTime(EXIT_MS);
+    expect(body("t").className).toBe("studio-body studio-enter-pop");
+    expect(el("t").textContent).toBe("Thanks Kai");
+    draw(view(text("t", { ...shows, text: "Thanks Mia" })));
+    expect(el("t").textContent).toBe("Thanks Kai");
+
+    vi.advanceTimersByTime(3000 + EXIT_MS);
+    expect(body("t").className).toBe("studio-body studio-enter-pop");
+    expect(el("t").textContent).toBe("Thanks Mia");
+
+    vi.advanceTimersByTime(3000 + EXIT_MS);
+    expect(body("t").className).toBe("studio-body studio-hidden");
+  });
+
+  it("queues every event with no queue length, but a Like's only while fewer than LIKE_QUEUE wait", () => {
+    vi.useFakeTimers();
+    draw(view(text("t", { when: "event", seconds: 1 })));
+    stage.react({ element: "t", text: "0" });
+    // A Like's waits behind a short queue
+    stage.react({ element: "t", text: "like", like: true });
+    for (let i = 1; i <= LIKE_QUEUE + 5; i++) {
+      stage.react({ element: "t", text: `${i}` });
+    }
+    // Not behind a long one
+    stage.react({ element: "t", text: "late like", like: true });
+
+    vi.advanceTimersByTime(1000 + EXIT_MS);
+    expect(el("t").textContent).toBe("like");
+    for (let i = 1; i <= LIKE_QUEUE + 5; i++) {
+      vi.advanceTimersByTime(1000 + EXIT_MS);
+      expect(el("t").textContent).toBe(`${i}`);
+    }
+    vi.advanceTimersByTime(1000 + EXIT_MS);
+    expect(body("t").classList).toContain("studio-hidden");
+  });
+
+  it("drops every event past its queue length, a Like's too", () => {
+    vi.useFakeTimers();
+    draw(view(text("t", { when: "event", seconds: 1, queue_length: 2 })));
+    for (const name of ["0", "1", "2", "3"]) {
+      stage.react({ element: "t", text: name });
+    }
+    stage.react({ element: "t", text: "like", like: true });
+
+    vi.advanceTimersByTime(1000 + EXIT_MS);
+    expect(el("t").textContent).toBe("1");
+    vi.advanceTimersByTime(1000 + EXIT_MS);
+    expect(el("t").textContent).toBe("2");
+    vi.advanceTimersByTime(1000 + EXIT_MS);
+    expect(body("t").classList).toContain("studio-hidden");
+  });
+
+  it("forgets the events waiting when its When changes", () => {
+    vi.useFakeTimers();
+    draw(view(text("t", { when: "event", seconds: 1 })));
+    stage.react({ element: "t", text: "Sora" });
+    stage.react({ element: "t", text: "Kai" });
+
+    draw(view(text("t", { when: "always", seconds: 1 })));
+    draw(view(text("t", { when: "event", seconds: 1 })));
+    vi.advanceTimersByTime(1000 + EXIT_MS);
+
+    expect(body("t").classList).toContain("studio-hidden");
+  });
+
+  it("starts an element over on each event in the editor, so a Test shows at once", () => {
+    vi.useFakeTimers();
+    stage = createStage(root, { editing: true });
+    draw(view(text("t", { when: "event", seconds: 3 })));
+    stage.react({ element: "t", text: "Thanks Sora" });
+
+    vi.advanceTimersByTime(2000);
+    stage.react({ element: "t", text: "Thanks Kai" });
+    expect(el("t").textContent).toBe("Thanks Kai");
+    // A view shows its words at once, as they're typed
+    draw(view(text("t", { when: "event", seconds: 3, text: "Hi {username}" })));
+    expect(el("t").textContent).toBe("Hi {username}");
+
+    // Its seconds started over
+    vi.advanceTimersByTime(2000);
+    expect(body("t").classList).toContain("studio-enter-pop");
+    vi.advanceTimersByTime(1000);
+    expect(body("t").classList).toContain("studio-exit-fade");
   });
 
   it("starts a video over each time its element shows", () => {
@@ -1146,6 +1245,20 @@ describe("cropped and rounded pictures", () => {
     draw(view(alertEmbed({ when: "event", seconds: 2, exit: "fade" })));
     expect(body("jar").classList).toContain("studio-hidden");
 
+    stage.react({ element: "jar", seconds: 5 });
+    vi.advanceTimersByTime(4999);
+    expect(body("jar").className).toBe("studio-body studio-enter-pop");
+    vi.advanceTimersByTime(1);
+    expect(body("jar").className).toBe("studio-body studio-exit-fade");
+  });
+
+  it("brings an embedded alert in again with its alert's next media, without waiting", () => {
+    vi.useFakeTimers();
+    draw(view(alertEmbed({ when: "event", seconds: 2, exit: "fade" })));
+    stage.react({ element: "jar", seconds: 5 });
+
+    // Its alert queues its media already: it comes in with the next one
+    vi.advanceTimersByTime(4000);
     stage.react({ element: "jar", seconds: 5 });
     vi.advanceTimersByTime(4999);
     expect(body("jar").className).toBe("studio-body studio-enter-pop");
@@ -1833,7 +1946,9 @@ describe("videos", () => {
     expect(video.paused).toBe(true);
   });
 
-  it("keeps an event's video shown when its last end arrives after a react", () => {
+  it("keeps an event's video playing when its last end arrives after a react, in the editor", () => {
+    // On stream the react would wait for its turn
+    stage = createStage(root, { editing: true });
     draw(view(clip("c", { when: "event", seconds: 30, loop: false })));
     const video = videoOf("c");
     stage.react({ element: "c" });
@@ -1844,9 +1959,52 @@ describe("videos", () => {
     stage.react({ element: "c" });
     video.dispatchEvent(new Event("ended"));
 
-    expect(body("c").classList).not.toContain("studio-hidden");
+    expect(body("c").classList).not.toContain("studio-exit-fade");
     expect(video.currentTime).toBe(0);
     expect(video.paused).toBe(false);
+  });
+
+  it("plays an event's video without loop again in its next turn, once it has left", () => {
+    draw(view(clip("c", { when: "event", seconds: 2, loop: false })));
+    const video = videoOf("c");
+    stage.react({ element: "c" });
+    loaded(video, 10);
+    playbackOf(video).currentTime = 4;
+
+    // A react while it plays waits for its turn
+    stage.react({ element: "c" });
+    expect(video.currentTime).toBe(4);
+    expect(video.paused).toBe(false);
+
+    ends(video);
+    expect(body("c").classList).toContain("studio-exit-fade");
+    vi.advanceTimersByTime(EXIT_MS);
+    expect(body("c").classList).toContain("studio-enter-pop");
+    expect(video.currentTime).toBe(0);
+    expect(video.paused).toBe(false);
+  });
+
+  it("leaves past its seconds once the video keeping it stops moving, and the next turn comes", () => {
+    draw(view(clip("c", { when: "event", seconds: 2, loop: false })));
+    const video = videoOf("c");
+    stage.react({ element: "c" });
+    loaded(video, 10);
+    playbackOf(video).currentTime = 1;
+    stage.react({ element: "c" });
+
+    // Past its seconds while it plays: it stays
+    vi.advanceTimersByTime(2000);
+    expect(body("c").classList).toContain("studio-enter-pop");
+    playbackOf(video).currentTime = 3;
+    vi.advanceTimersByTime(STALL_MS);
+    expect(body("c").classList).toContain("studio-enter-pop");
+
+    // A stalled video would hold it, and the turn waiting, for good
+    vi.advanceTimersByTime(STALL_MS);
+    expect(body("c").classList).toContain("studio-exit-fade");
+    vi.advanceTimersByTime(EXIT_MS);
+    expect(body("c").classList).toContain("studio-enter-pop");
+    expect(video.currentTime).toBe(0);
   });
 
   it("hides an event's video without loop after its seconds if it never played", () => {
@@ -2064,6 +2222,7 @@ describe("in the editor", () => {
 const STILL: StudioMotion = {
   when: "always",
   seconds: 5,
+  queue_length: 0,
   entrance: "pop",
   exit: "fade",
   animation: "bounce",
@@ -2228,19 +2387,34 @@ describe("groups and motion", () => {
     expect(video.paused).toBe(false);
   });
 
-  it("comes in again on a react during its exit", () => {
+  it("comes in on a react during its exit once the exit ends", () => {
     draw(layered(grouped({ when: "event", seconds: 2 }, text("a"))));
     stage.react({ element: "g" });
     vi.advanceTimersByTime(2000 + EXIT_MS / 2);
 
     stage.react({ element: "g" });
+    expect(wrapper().className).toBe("studio-group studio-exit-fade");
+
+    vi.advanceTimersByTime(EXIT_MS / 2);
     expect(wrapper().className).toBe("studio-group studio-enter-pop");
+    vi.advanceTimersByTime(2000);
+    expect(wrapper().className).toBe("studio-group studio-exit-fade");
+  });
+
+  it("comes in again at once on a react during its exit, in the editor", () => {
+    stage = createStage(root, { editing: true });
+    draw(layered(grouped({ when: "event", seconds: 2 }, text("a"))));
+    stage.react({ element: "g" });
+    vi.advanceTimersByTime(2000 + EXIT_MS / 2);
+
+    stage.react({ element: "g" });
+    expect(wrapper().classList).toContain("studio-enter-pop");
 
     // Its seconds start over, and the first exit's end is gone
     vi.advanceTimersByTime(EXIT_MS);
-    expect(wrapper().className).toBe("studio-group studio-enter-pop");
+    expect(wrapper().classList).toContain("studio-enter-pop");
     vi.advanceTimersByTime(2000 - EXIT_MS);
-    expect(wrapper().className).toBe("studio-group studio-exit-fade");
+    expect(wrapper().classList).toContain("studio-exit-fade");
   });
 
   it("starts over from a new When, mid-exit or mid-loop, with no class left behind", () => {

@@ -27,6 +27,7 @@ const BASE = {
   blur: 0,
   when: "always",
   seconds: 5,
+  queue_length: 0,
   entrance: "pop",
   exit: "fade",
   animation: "bounce",
@@ -40,7 +41,7 @@ type Own<E> = E extends StudioElementView
 const element = (
   id: string,
   fields: Own<StudioElementView>,
-  base: { when?: StudioElementView["when"]; x?: number } = {},
+  base: { when?: StudioElementView["when"]; x?: number; seconds?: number } = {},
 ): StudioElementView => ({ ...BASE, ...base, id, ...fields });
 
 const TEXT = {
@@ -259,8 +260,8 @@ describe("studio overlay page", () => {
       );
     });
 
-    it("shows a layer on its react, and a second one starts it again", async () => {
-      send(view(element("t", TEXT, { when: "event" })));
+    it("shows a layer on its react, and a second one in its own turn after it", async () => {
+      send(view(element("t", TEXT, { when: "event", seconds: 1 })));
       await vi.waitFor(() => expect(el("t")).not.toBeNull());
       expect(body("t").classList.contains("studio-hidden")).toBe(true);
 
@@ -271,9 +272,17 @@ describe("studio overlay page", () => {
       expect(body("t").textContent).toBe("Thanks Ana");
       expect(body("t").classList.contains("studio-enter-pop")).toBe(true);
 
-      body("t").classList.remove("studio-enter-pop");
+      // It waits for the first one's seconds and exit
       react({ element: "t", text: "Thanks Bo" });
-      await vi.waitFor(() => expect(body("t").textContent).toBe("Thanks Bo"));
+      await vi.waitFor(
+        () =>
+          expect(body("t").classList.contains("studio-exit-fade")).toBe(true),
+        { timeout: 3000 },
+      );
+      expect(body("t").textContent).toBe("Thanks Ana");
+      await vi.waitFor(() => expect(body("t").textContent).toBe("Thanks Bo"), {
+        timeout: 3000,
+      });
       expect(body("t").classList.contains("studio-enter-pop")).toBe(true);
     });
 

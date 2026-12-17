@@ -494,6 +494,28 @@ describe("StudioEditor", () => {
     expect(page().queryByRole("group", { name: "Delay (s)" })).toBeNull();
   });
 
+  it("caps the events that wait for its turn, with no limit by default", async () => {
+    const queue = /^Max queue length/;
+    const { user } = await open(scene(elementOf("shape")));
+    await user.click(row(/^Rectangle/));
+    expect(page().queryByRole("group", { name: queue })).toBeNull();
+
+    await user.click(page().getByRole("radio", { name: "Shows on an event" }));
+    const queued = within(page().getByRole("group", { name: queue }));
+    expect(queued.getByText("(0 = no limit)")).toBeVisible();
+    const length = queued.getByRole("spinbutton");
+    expect(length).toHaveValue(0);
+    await user.clear(length);
+    await user.type(length, "5");
+    await waitFor(() =>
+      expect(savedElement()).toMatchObject({ queue_length: 5 }),
+    );
+
+    // Each event moves it at once
+    await user.click(page().getByRole("radio", { name: "Moves on an event" }));
+    expect(page().queryByRole("group", { name: queue })).toBeNull();
+  });
+
   it("adds, retypes and removes trigger rows, each saved as the schema shapes it", async () => {
     const counter = {
       name: "roses",
@@ -1355,6 +1377,10 @@ describe("StudioEditor", () => {
       ).toBeVisible();
       expect(page().queryByRole("group", { name: "Trigger" })).toBeNull();
       expect(page().queryByRole("group", { name: "Delay (s)" })).toBeNull();
+      // Its alert queues its media
+      expect(
+        page().queryByRole("group", { name: /^Max queue length/ }),
+      ).toBeNull();
       expect(
         rowOf(/^Alert: Party/).getByText("Shows when the alert plays"),
       ).toBeVisible();

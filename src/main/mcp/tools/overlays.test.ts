@@ -529,6 +529,47 @@ describe("overlays MCP tools", () => {
       });
     });
 
+    it("takes an element's and a group's queue length, and says what it does", async () => {
+      const { h, held, store } = setup();
+      const { call } = await mcpClient(h.handler);
+      const event = { when: "event", queue_length: 3 };
+
+      const res = await call("save_item", {
+        kind: "studio_overlay",
+        id: ID,
+        changes: {
+          items: [
+            {
+              kind: "group",
+              id: "g",
+              ...event,
+              elements: [{ ...text, ...event }],
+            },
+          ],
+        },
+      });
+
+      expect(res.isError).toBe(false);
+      expect(held[0].items[0]).toMatchObject({
+        queue_length: 3,
+        elements: [{ queue_length: 3 }],
+      });
+      const { value } = await call("describe", { name: "studio_overlay" });
+      expect(value).toMatchObject({
+        kind: { notes: expect.stringContaining("queue_length") },
+      });
+
+      store.saveStudioOverlay.mockClear();
+      const past = await call("save_item", {
+        kind: "studio_overlay",
+        id: ID,
+        changes: { items: [{ ...text, queue_length: 101 }] },
+      });
+      expect(past.isError).toBe(true);
+      expect(past.text).toContain("items[0].queue_length");
+      expect(store.saveStudioOverlay).not.toHaveBeenCalled();
+    });
+
     it("refuses an unknown field inside an element", async () => {
       const { h, store } = setup();
       const { call } = await mcpClient(h.handler);

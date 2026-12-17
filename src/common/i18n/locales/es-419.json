@@ -1118,6 +1118,7 @@
   "studio.rows.soundAlways": "siempre suena",
   "studio.rows.soundEvent": "suena con {trigger}",
   "studio.rows.alertEvent": "aparece con la alerta",
+  "studio.fields.queueHint": "(0 = sin límite)",
   "alerts.editor.title": "Alerta: {trigger}",
   "tts.voice.title": "Voz",
   "tts.voice.description": "La voz que lee el chat en voz alta.",

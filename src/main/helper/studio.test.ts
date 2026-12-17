@@ -612,6 +612,7 @@ describe("sendStudioOverlays", () => {
               group: {
                 when: "always",
                 seconds: 5,
+                queue_length: 0,
                 entrance: "pop",
                 exit: "fade",
                 animation: "bounce",

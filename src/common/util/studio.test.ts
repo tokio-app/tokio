@@ -607,7 +607,12 @@ describe("studioView", () => {
             exit: "blur",
             elements: [element("in", { kind: "shape" })],
           }),
-          element("alone", { kind: "shape", when: "loop", idle: "sway" }),
+          element("alone", {
+            kind: "shape",
+            when: "loop",
+            idle: "sway",
+            queue_length: 4,
+          }),
           element("hidden", { kind: "shape", hidden: true }),
         ],
       },
@@ -616,13 +621,18 @@ describe("studioView", () => {
 
     expect(layers).toMatchObject([
       { id: "g", z: 0, elements: [{ id: "in", z: 0 }] },
-      { id: "alone", z: 1, elements: [{ id: "alone", z: 0 }] },
+      {
+        id: "alone",
+        z: 1,
+        elements: [{ id: "alone", z: 0, queue_length: 4 }],
+      },
     ]);
     expect(layers).toHaveLength(2);
     // The group moves as a whole; the element on its own moves itself
     expect(layers[0].group).toEqual({
       when: "event",
       seconds: 5,
+      queue_length: 0,
       entrance: "drop",
       exit: "blur",
       animation: "bounce",

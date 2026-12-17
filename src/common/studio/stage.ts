@@ -74,10 +74,15 @@ type Mover = {
   entry: Entry | undefined;
   // Ends its seconds on screen, then its exit
   timer: ReturnType<typeof setTimeout> | undefined;
+  // Checks that the video keeping it past its seconds still plays
+  hold: ReturnType<typeof setTimeout> | undefined;
   // It came in on an event and hasn't finished leaving
   shown: boolean;
   // Its exit plays, which only a react or a new When cuts short
   leaving: boolean;
+  // On stream, the reacts that came while it showed, each played in turn
+  // once the one before has left
+  queue: StudioReact[];
 };
 
 // A layer's node, the whole canvas, and a group's wrapper in it, whose box's
@@ -112,6 +117,10 @@ type Entry = {
   // A sound element's message playing, or being decoded, and the newest
   // that came meanwhile, which plays after it
   speech: Speech | undefined;
+  // The react it shows: on stream, views don't replace its words or
+  // picture while it shows, as they carry the newest event, which may
+  // still wait its turn
+  turn: StudioReact | undefined;
 };
 
 type Speech = { stop: (() => void) | undefined; next: string | undefined };
@@ -143,6 +152,15 @@ const MOTION = /^studio-(enter|exit|play|loop)-/;
 
 // How long every exit plays: each studio-exit-* in overlay.css lasts this
 export const EXIT_MS = 450;
+
+// On stream, an element's or a group's queue with no queue_length (0) takes
+// any react but a Like's past this many waiting: likes come by the hundred.
+// A new profile's alerts queue as many.
+export const LIKE_QUEUE = 10;
+
+// A video that plays once keeps its element on screen past its seconds
+// only while its clock moves, checked this often
+export const STALL_MS = 2000;
 
 // Splits a name into what shows as one character, a flag or emoji included
 const characters = new Intl.Segmenter();
@@ -249,6 +267,31 @@ const clipOf = (entry: Entry) =>
   entry.element.kind === "media" || entry.element.kind === "sound"
     ? entry.body.querySelector<HTMLMediaElement>("video, audio")
     : null;
+
+// The element as its react shows it: a text's words, a viewer's picture and
+// name, the gift or emote the event sent
+const sent = (
+  element: StudioElementView,
+  r: StudioReact,
+): StudioElementView => {
+  if (element.kind === "text" && r.text !== undefined) {
+    return { ...element, text: r.text };
+  }
+  if (element.kind === "viewer") {
+    return {
+      ...element,
+      src: r.picture ?? element.src,
+      name: r.name ?? element.name,
+    };
+  }
+  if (
+    (element.kind === "gift" || element.kind === "emote") &&
+    r.picture !== undefined
+  ) {
+    return { ...element, src: r.picture || null };
+  }
+  return element;
+};
 
 // Tone's GrainPlayer's settings, which the window's alerts speak with
 const GRAIN = 0.1;
@@ -1045,6 +1088,8 @@ export function createStage(
       ) {
         mover.node.classList.add("studio-hidden");
         halt(mover);
+        // Its turn ended there
+        next(mover);
       }
       // A sound that plays once finishes after its group leaves (the
       // user's call); a loop stops with it
@@ -1369,7 +1414,9 @@ export function createStage(
   // Stops what it plays or would play next, an exit included
   const halt = (mover: Mover) => {
     clearTimeout(mover.timer);
+    clearTimeout(mover.hold);
     mover.timer = undefined;
+    mover.hold = undefined;
     mover.shown = false;
     mover.leaving = false;
     clearMotion(mover.node);
@@ -1381,6 +1428,8 @@ export function createStage(
   const leave = (mover: Mover) => {
     if (mover.leaving || !mover.motion) return;
     clearTimeout(mover.timer);
+    clearTimeout(mover.hold);
+    mover.hold = undefined;
     mover.leaving = true;
     restart(mover.node, `studio-exit-${mover.motion.exit}`);
     mover.timer = setTimeout(() => {
@@ -1391,18 +1440,43 @@ export function createStage(
         if (loops(entry)) entry.asked = undefined;
         playback(entry);
       }
+      next(mover);
     }, EXIT_MS);
+  };
+
+  // An element's video that plays once keeps it on screen past its seconds
+  // until its part ends (atEnd leaves then), while its clock has moved since
+  // the last check: one that stalls, fails or pauses would hold the element,
+  // and every react waiting for it, for good
+  const keep = (mover: Mover, at: number) => {
+    const { entry } = mover;
+    const video = entry && clipOf(entry);
+    if (
+      entry &&
+      once(entry.element) &&
+      video &&
+      !video.paused &&
+      !video.error &&
+      video.currentTime !== at
+    ) {
+      const now = video.currentTime;
+      mover.hold = setTimeout(() => keep(mover, now), STALL_MS);
+      return;
+    }
+    leave(mover);
   };
 
   // It comes in on its event, for its seconds (an embedded alert's react
   // sets them), its videos from their part's start; mid-exit, it comes in
-  // again
+  // again (on stream, only an embedded alert: other reacts wait, see react)
   const enter = (
     mover: Mover,
     motion: StudioMotion,
     seconds = motion.seconds,
   ) => {
     clearTimeout(mover.timer);
+    clearTimeout(mover.hold);
+    mover.hold = undefined;
     mover.shown = true;
     mover.leaving = false;
     mover.node.classList.remove("studio-hidden");
@@ -1410,21 +1484,8 @@ export function createStage(
     // Before the videos play, so a shown mover with no timer is only ever
     // one its video holds (playback)
     mover.timer = setTimeout(() => {
-      // An element's video that plays once leaves when its part ends, while
-      // it plays (atEnd)
-      const { entry } = mover;
-      const video = entry && clipOf(entry);
-      if (
-        entry &&
-        once(entry.element) &&
-        video &&
-        !video.paused &&
-        !video.error
-      ) {
-        mover.timer = undefined;
-        return;
-      }
-      leave(mover);
+      mover.timer = undefined;
+      keep(mover, NaN);
     }, seconds * 1000);
     for (const entry of under(mover)) {
       // In the editor, the sounds that show with it play: its own, which its
@@ -1456,6 +1517,7 @@ export function createStage(
     const before = mover.motion;
     mover.motion = motion;
     if (before?.when !== motion.when) {
+      mover.queue = [];
       halt(mover);
       mover.node.classList.toggle(
         "studio-hidden",
@@ -1477,8 +1539,10 @@ export function createStage(
       motion: undefined,
       entry: undefined,
       timer: undefined,
+      hold: undefined,
       shown: false,
       leaving: false,
+      queue: [],
     };
     node.addEventListener("animationend", (event) => {
       // Not an element's inside a group's wrapper, and not an exit's, which
@@ -1490,6 +1554,7 @@ export function createStage(
 
   const remove = (entry: Entry) => {
     clearTimeout(entry.mover.timer);
+    clearTimeout(entry.mover.hold);
     clearTimeout(entry.cue);
     clearTimeout(entry.letGo);
     entry.body
@@ -1528,6 +1593,7 @@ export function createStage(
       camera: undefined,
       asked: undefined,
       speech: undefined,
+      turn: undefined,
     };
     entry.mover.entry = entry;
     entries.set(element.id, entry);
@@ -1615,7 +1681,12 @@ export function createStage(
           entry.layer = layer.id;
         }
         entry ??= create(element, layer.id, parent);
-        entry.element = element;
+        // The view has the newest event's words and picture, which may
+        // still wait their turn
+        entry.element =
+          !editing && entry.mover.shown && entry.turn
+            ? sent(element, entry.turn)
+            : element;
         fill(entry);
         entry.el.classList.toggle(
           "studio-waits",
@@ -1627,7 +1698,9 @@ export function createStage(
     }
   };
 
-  const react = (r: StudioReact) => {
+  // Plays a react: its element's or group's entrance or animation, with an
+  // element's new words or picture
+  const act = (r: StudioReact) => {
     const entry = entries.get(r.element);
     if (!entry) {
       // A group's, with no values. An element on its own has a layer of its
@@ -1637,21 +1710,8 @@ export function createStage(
       return;
     }
     const { element } = entry;
-    if (element.kind === "text" && r.text !== undefined) {
-      entry.element = { ...element, text: r.text };
-    } else if (element.kind === "viewer") {
-      entry.element = {
-        ...element,
-        src: r.picture ?? element.src,
-        name: r.name ?? element.name,
-      };
-    } else if (
-      (element.kind === "gift" || element.kind === "emote") &&
-      r.picture !== undefined
-    ) {
-      // The gift or emote the event sent
-      entry.element = { ...element, src: r.picture || null };
-    }
+    entry.element = sent(element, r);
+    entry.turn = r;
     const sound = element.kind === "sound";
     if (sound && r.speech === undefined) entry.asked = "loop";
     fill(entry);
@@ -1676,6 +1736,46 @@ export function createStage(
     }
     // A moving element's video that plays once plays its part again
     if (element.when === "animate" && once(element)) playback(entry, true);
+  };
+
+  /**
+   * On stream, a react for an element or group that shows on an event
+   * waits while it's on screen, its exit too, and plays once it has left:
+   * each event gets its own turn, in order (the user's call). Its
+   * queue_length caps the ones waiting, every kind; with none, only a
+   * Like's stops at LIKE_QUEUE (the user's call). Not an embedded alert's,
+   * which comes in with its alert's media (its alert queues them), nor a
+   * sound element's, nor in the editor, where a Test shows at once.
+   */
+  const react = (r: StudioReact) => {
+    const entry = entries.get(r.element);
+    const mover = entry ? entry.mover : layers.get(r.element)?.group;
+    const motion = mover?.motion;
+    if (
+      mover &&
+      motion &&
+      !editing &&
+      mover.shown &&
+      motion.when === "event" &&
+      r.seconds === undefined &&
+      entry?.element.kind !== "sound"
+    ) {
+      const most =
+        motion.queue_length > 0
+          ? motion.queue_length
+          : r.like
+            ? LIKE_QUEUE
+            : Infinity;
+      if (mover.queue.length < most) mover.queue.push(r);
+      return;
+    }
+    act(r);
+  };
+
+  // Its turn ended: the react that waited longest plays
+  const next = (mover: Mover) => {
+    const r = mover.queue.shift();
+    if (r) act(r);
   };
 
   /**
