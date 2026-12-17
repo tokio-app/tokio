@@ -137,6 +137,8 @@ export const STUDIO_MAX_GUIDES = 50;
 export const STUDIO_CAMERA_MAX_LENGTH = 256;
 // The longest wait between a trigger and what it plays, in seconds
 export const STUDIO_MAX_DELAY = 10;
+// The longest queue_length an element or group takes
+export const STUDIO_MAX_QUEUE = 100;
 // The most counters an overlay keeps, and the longest name one takes
 export const STUDIO_MAX_COUNTERS = 10;
 export const STUDIO_COUNTER_NAME_MAX_LENGTH = 24;
@@ -203,6 +205,10 @@ const REACTION = {
   // On Like, it reacts each time the likes of all viewers pass another
   // likes_every, as game actions and the timer count them
   likes_every: z.number().int().min(1).default(100),
+  // On stream, the most events that wait their turn while it shows on an
+  // event, newer ones dropped. 0 is no limit, but a Like's react still
+  // stops at the stage's LIKE_QUEUE.
+  queue_length: z.number().int().min(0).max(STUDIO_MAX_QUEUE).default(0),
   seconds: z.number().min(1).max(STUDIO_MAX_SECONDS).default(5),
   entrance: z.enum(STUDIO_ENTRANCES).default("pop"),
   exit: z.enum(STUDIO_ENTRANCES).default("fade"),
@@ -645,6 +651,7 @@ const StoredStudioGroupSchema = z.object({
   also_triggers: orDefault(REACTION.also_triggers),
   delay: orDefault(REACTION.delay),
   likes_every: orDefault(REACTION.likes_every),
+  queue_length: orDefault(REACTION.queue_length),
   seconds: orDefault(REACTION.seconds),
   entrance: orDefault(REACTION.entrance),
   exit: orDefault(REACTION.exit),
@@ -736,7 +743,13 @@ export type StudioIdle = StudioElement["idle"];
 // How an element or a group moves, as its page draws it
 export type StudioMotion = Pick<
   StudioElement,
-  "when" | "seconds" | "entrance" | "exit" | "animation" | "idle"
+  | "when"
+  | "seconds"
+  | "queue_length"
+  | "entrance"
+  | "exit"
+  | "animation"
+  | "idle"
 >;
 export type StudioAlign = StudioElementOf<"text">["align"];
 export type StudioShape = StudioElementOf<"shape">["shape"];

@@ -4,6 +4,7 @@ import {
   STUDIO_ENTRANCES,
   STUDIO_LOOPS,
   STUDIO_MAX_DELAY,
+  STUDIO_MAX_QUEUE,
   STUDIO_MAX_SECONDS,
   STUDIO_WHEN,
   StudioAnimation,
@@ -80,6 +81,7 @@ export type Reaction = Pick<
   | "also_triggers"
   | "delay"
   | "likes_every"
+  | "queue_length"
   | "seconds"
   | "entrance"
   | "exit"
@@ -330,6 +332,29 @@ export function ReactionFields<R extends Reaction>({
             </Field>
             {ownTrigger && delayField}
           </div>
+          {/* Events wait their turn on stream: a sound plays on its own, an
+              embedded alert follows its alert's queue */}
+          {moves && ownTrigger && (
+            <div className={styles.pair}>
+              <Field
+                className={styles.across}
+                label={t("common.maxQueueLength")}
+                hint={t("studio.fields.queueHint")}
+              >
+                <NumberInput
+                  className={styles.column}
+                  scrub
+                  integer
+                  min={0}
+                  max={STUDIO_MAX_QUEUE}
+                  value={value.queue_length}
+                  onChange={(queue_length) =>
+                    onChange({ ...value, queue_length })
+                  }
+                />
+              </Field>
+            </div>
+          )}
         </>
       )}
 

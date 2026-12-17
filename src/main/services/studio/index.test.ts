@@ -406,7 +406,10 @@ describe("StudioService", () => {
     expect(studio.kept("o2", viewer)).toMatchObject({ name: "Bea" });
     // The copy's count stays: 6 + 4 reacts it
     studio.handle(TOKIO_EVENTS.LIKE, likes(4), [copy], numbers);
-    expect(onReact).toHaveBeenLastCalledWith("o2", { element: "l" });
+    expect(onReact).toHaveBeenLastCalledWith("o2", {
+      element: "l",
+      like: true,
+    });
   });
 
   it("tests every element that reacts with samples, kept while they show", () => {
@@ -608,6 +611,47 @@ describe("StudioService", () => {
       onReact.mock.calls.filter(([, react]) => react.element === id);
     expect(reacted("G")).toHaveLength(2);
     expect(reacted("l")).toHaveLength(1);
+  });
+
+  it("marks the reacts a Like sets off, which the stage drops from a long queue", () => {
+    const { studio, onReact, numbers } = setup();
+    const like = { type: TOKIO_EVENTS.LIKE, gifts: [] };
+    const follow = { type: TOKIO_EVENTS.FOLLOW, gifts: [] };
+    const text = element("l", {
+      kind: "text",
+      text: "{username}",
+      trigger: follow,
+      also_triggers: [like],
+      likes_every: 1,
+    });
+    const group = groupOf("G", {
+      when: "event",
+      trigger: like,
+      also_triggers: [follow],
+      likes_every: 1,
+      elements: [text],
+    });
+    const overlays: StudioOverlay[] = [{ ...overlayOf(), items: [group] }];
+
+    studio.handle(
+      TOKIO_EVENTS.LIKE,
+      { user: user("Ana"), likeCount: 1, totalLikes: 1 },
+      overlays,
+      numbers,
+    );
+    studio.handle(
+      TOKIO_EVENTS.FOLLOW,
+      { user: user("Kai") },
+      overlays,
+      numbers,
+    );
+
+    expect(onReact.mock.calls.map(([, react]) => react)).toEqual([
+      { element: "G", like: true },
+      { element: "l", text: "Ana", like: true },
+      { element: "G" },
+      { element: "l", text: "Kai" },
+    ]);
   });
 
   it("never reacts a group or an element that loops", () => {

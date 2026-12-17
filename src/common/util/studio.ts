@@ -377,6 +377,7 @@ function elementView(
     blur: element.blur,
     when: whenOf(element),
     seconds: element.seconds,
+    queue_length: element.queue_length,
     entrance: element.entrance,
     exit: element.exit,
     animation: element.animation,
@@ -571,6 +572,7 @@ export function studioView(
               ? {
                   when: item.when,
                   seconds: item.seconds,
+                  queue_length: item.queue_length,
                   entrance: item.entrance,
                   exit: item.exit,
                   animation: item.animation,

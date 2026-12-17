@@ -34,6 +34,8 @@ type StudioElementViewBase = {
   blur: number;
   when: StudioWhen;
   seconds: number;
+  // The most events waiting their turn on stream, 0 for no limit
+  queue_length: number;
   entrance: StudioEntrance;
   exit: StudioExit;
   animation: StudioAnimation;
@@ -238,6 +240,7 @@ export type AlertMediaShow = {
 // group's has none. speech is a sound element's spoken message, its audio
 // file's bytes in base64. An embedded alert's has the seconds its alert's
 // media shows, which it stays for, and on a Test that media, to show in it.
+// like marks one a Like set off, which the stage drops from a long queue.
 export type StudioReact = {
   // An element's id or a group's: ids are unique across both
   element: string;
@@ -247,6 +250,7 @@ export type StudioReact = {
   speech?: string;
   seconds?: number;
   media?: AlertMediaShow;
+  like?: boolean;
 };
 
 // A camera main wants the window to capture, while pages show it: its id

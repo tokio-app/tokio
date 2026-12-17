@@ -247,8 +247,12 @@ export class StudioService extends Service {
         );
         if (!trigger) continue;
         if (!this._passes(overlay.id, item, trigger, payload)) continue;
+        // On stream, a Like's react waits only while few others do
+        const like = trigger.type === TOKIO_EVENTS.LIKE;
         if (item.kind === "group") {
-          const react = { element: item.id };
+          const react = like
+            ? { element: item.id, like }
+            : { element: item.id };
           this._schedule(overlay.id, item, now, false, () =>
             this._onReact?.(overlay.id, react),
           );
@@ -262,7 +266,7 @@ export class StudioService extends Service {
         this._schedule(overlay.id, item, now, true, (read) => {
           this._tests.get(overlay.id)?.delete(item.id);
           mapOf(this._kept, overlay.id).set(item.id, kept);
-          this._play(overlay, item, kept, read);
+          this._play(overlay, item, kept, read, like);
         });
       }
     }
@@ -641,13 +645,14 @@ export class StudioService extends Service {
     });
   }
 
-  // Sends an element's react, or makes a sound element's message, which
-  // reacts once it's made
+  // Sends an element's react, marked when a Like set it off, or makes a
+  // sound element's message, which reacts once it's made
   private _play(
     overlay: StudioOverlay,
     element: StudioElement,
     kept: StudioKept | null,
     numbers: () => StudioNumbers,
+    like = false,
   ) {
     if (element.kind === "sound" && element.tts) {
       // A message needs an event's values: a goal's react has none. One no
@@ -657,7 +662,8 @@ export class StudioService extends Service {
       }
       return;
     }
-    this._onReact?.(overlay.id, this._react(overlay, element, kept, numbers));
+    const react = this._react(overlay, element, kept, numbers);
+    this._onReact?.(overlay.id, like ? { ...react, like } : react);
   }
 
   /**

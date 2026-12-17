@@ -1460,7 +1460,7 @@ describe("init events", () => {
       s.conn.emit(TOKIO_EVENTS.LIKE, like(2500));
 
       expect(studioSent(s, "tokio:studio:react")).toEqual([
-        { element: "t", text: "Viewer: 2.5K" },
+        { element: "t", text: "Viewer: 2.5K", like: true },
       ]);
     });
 

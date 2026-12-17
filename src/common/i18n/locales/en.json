@@ -1118,6 +1118,7 @@
   "studio.rows.soundAlways": "always plays",
   "studio.rows.soundEvent": "plays on {trigger}",
   "studio.rows.alertEvent": "shows when the alert plays",
+  "studio.fields.queueHint": "(0 = no limit)",
   "alerts.editor.title": "{trigger} alert",
   "tts.voice.title": "Voice",
   "tts.voice.description": "The voice that reads chat aloud.",

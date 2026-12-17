@@ -925,6 +925,16 @@
   gap: var(--space-4);
 }
 
+/* A field alone in a pair: its label and hint on one line across both
+   columns, its control one column wide, under the fields above */
+.pair .across {
+  grid-column: 1 / -1;
+}
+
+.across .column {
+  width: calc((100% - var(--space-4)) / 2);
+}
+
 /* A shape's fill and border, the colors lined up past the checkboxes */
 .paint {
   display: flex;
