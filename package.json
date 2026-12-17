@@ -102,12 +102,14 @@
     "prettier": "^3.7.4",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
-    "vite": "^7.2.6",
+    "vite": "^7.3.8",
     "vitest": "^5.0.3"
   },
   "resolutions": {
     "tar": "^8.0.2",
     "**/app-builder-lib/minimatch": "^11.0.8",
-    "**/@electron/universal/minimatch": "^11.0.8"
+    "**/@electron/universal/minimatch": "^11.0.8",
+    "**/app-builder-lib/semver": "^7.8.6",
+    "**/electron-updater/semver": "^7.8.6"
   }
 }
