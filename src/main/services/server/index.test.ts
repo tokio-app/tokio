@@ -3,7 +3,7 @@ import { TOKIO_EVENTS, TokioEventMap } from "@/common/types";
 import { alertSoundPath, TIMER_PATH } from "@/common/util";
 import { settle } from "@/helper/quit";
 import Logger from "@/logger";
-import { JSDOM } from "jsdom";
+import { type DOMWindow, JSDOM } from "jsdom";
 import { EventEmitter } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -506,7 +506,7 @@ describe("ServerService", () => {
     });
 
     // Alert abc's page
-    async function open() {
+    async function open(setup?: (window: DOMWindow) => void) {
       const page = url("/alerts/abc/");
       return new JSDOM(await (await fetch(page)).text(), {
         url: page,
@@ -514,6 +514,7 @@ describe("ServerService", () => {
         beforeParse(window) {
           // jsdom doesn't play media.
           window.HTMLMediaElement.prototype.play = () => Promise.resolve();
+          setup?.(window);
         },
       });
     }
@@ -587,6 +588,41 @@ describe("ServerService", () => {
         );
       } finally {
         parent.window.close();
+      }
+    });
+
+    it("draws its playing video into a canvas, so a page the browser hides keeps its picture", async () => {
+      const drawn: unknown[] = [];
+      // jsdom has no canvas: one that keeps what's drawn on it
+      const dom = await open((window) => {
+        Object.assign(window, { CanvasRenderingContext2D: class {} });
+        Object.defineProperty(
+          window.HTMLCanvasElement.prototype,
+          "getContext",
+          {
+            value: () => ({ drawImage: (image: unknown) => drawn.push(image) }),
+          },
+        );
+      });
+      const { window } = dom;
+      try {
+        await connected();
+        show("a.webm", "video");
+        const video = await vi.waitFor(() => {
+          const found = window.document.querySelector("video");
+          expect(found).not.toBeNull();
+          return found!;
+        });
+        // Nothing to draw before its first frame
+        video.dispatchEvent(new window.Event("timeupdate"));
+        expect(drawn).toEqual([]);
+
+        Object.defineProperty(video, "readyState", { value: 2 });
+        video.dispatchEvent(new window.Event("loadeddata"));
+        video.dispatchEvent(new window.Event("timeupdate"));
+        expect(drawn).toEqual([video]);
+      } finally {
+        window.close();
       }
     });
 

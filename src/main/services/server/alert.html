@@ -43,6 +43,24 @@
       const id = decodeURIComponent(location.pathname.split("/")[2] ?? "");
       let current = null;
 
+      // A streaming app can stream a page the browser counts as hidden
+      // (TikTok LIVE Studio behind a full-screen game). Chromium then turns
+      // off a playing video's picture 10 s in, while its sound and clock go
+      // on, and pauses a muted one, unless the page drew the video in the
+      // last 5 s. So the video is drawn into a canvas no one sees as it plays.
+      const keeper =
+        typeof CanvasRenderingContext2D === "undefined"
+          ? null
+          : document.createElement("canvas").getContext("2d");
+      let drawnAt = 0;
+      const keepDrawn = (el) => {
+        if (!keeper || el.readyState < 2 || Date.now() - drawnAt < 1000) {
+          return;
+        }
+        drawnAt = Date.now();
+        keeper.drawImage(el, 0, 0, 1, 1);
+      };
+
       // Chromium keeps a detached video that still has a source alive.
       const drop = (el) => {
         el.remove();
@@ -76,6 +94,8 @@
 
         el.volume = volume / 100;
         el.onended = () => hide(el);
+        el.addEventListener("loadeddata", () => keepDrawn(el));
+        el.addEventListener("timeupdate", () => keepDrawn(el));
         // It stops at its cut's end, or once it has played its duration.
         // It loads and starts after its turn does, and its clock can lag
         // behind a timer, so it waits for the rest. A fragment's end would be

@@ -161,6 +161,9 @@ export const LIKE_QUEUE = 10;
 // A video that plays once keeps its element on screen past its seconds
 // only while its clock moves, checked this often
 export const STALL_MS = 2000;
+// On stream, every video is drawn this often, and about once a second while
+// it plays (keepDrawn)
+export const KEEP_DRAWN_MS = 2000;
 
 // Splits a name into what shows as one character, a flag or emoji included
 const characters = new Intl.Segmenter();
@@ -1032,6 +1035,7 @@ export function createStage(
     video.muted = true;
     video.addEventListener("loadedmetadata", relayout);
     video.addEventListener("resize", relayout);
+    video.addEventListener("timeupdate", () => keepDrawn(video));
     return video;
   };
   const makeAvatar = () => {
@@ -1047,6 +1051,36 @@ export function createStage(
   let quiet = false;
   // What plays messages, made with the first
   let context: AudioContext | undefined;
+
+  // A streaming app can stream a page the browser counts as hidden (TikTok
+  // LIVE Studio behind a full-screen game). Chromium then turns off the
+  // picture of a video with sound 10 s after the page hides or the video
+  // seeks, for good on that player, while its sound and clock go on, and
+  // pauses a muted one, unless the page drew the video in the last 5 s. So on
+  // stream each video is drawn into a canvas no one sees: on its timeupdate
+  // while it plays, which timers can't be throttled out of, and every
+  // KEEP_DRAWN_MS while it waits.
+  let keeper: CanvasRenderingContext2D | null | undefined;
+  const drawnAt = new WeakMap<HTMLVideoElement, number>();
+  const keepDrawn = (video: HTMLVideoElement) => {
+    const now = Date.now();
+    if (
+      editing ||
+      typeof CanvasRenderingContext2D === "undefined" ||
+      video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
+      now - (drawnAt.get(video) ?? 0) < 1000
+    ) {
+      return;
+    }
+    drawnAt.set(video, now);
+    keeper ??= document.createElement("canvas").getContext("2d");
+    keeper?.drawImage(video, 0, 0, 1, 1);
+  };
+  const keeping = editing
+    ? undefined
+    : setInterval(() => {
+        root.querySelectorAll("video").forEach(keepDrawn);
+      }, KEEP_DRAWN_MS);
 
   // Whether its part plays again at its end: in the editor, a sound asked
   // once (replay, hold) plays it once
@@ -1075,6 +1109,8 @@ export function createStage(
   const playback = (entry: Entry, fromStart = false) => {
     const video = clipOf(entry);
     if (!video) return;
+    // Before it seeks, while it still has a frame to draw (keepDrawn)
+    if (video instanceof HTMLVideoElement) keepDrawn(video);
     if (hidden(entry)) {
       // On stream, one its video held past its seconds waits again once its
       // group hides it, or the group's next event would bring it back too
@@ -1172,6 +1208,9 @@ export function createStage(
       playback(entry);
     });
     video.addEventListener("playing", () => watch(entry, video));
+    if (video instanceof HTMLVideoElement) {
+      video.addEventListener("timeupdate", () => keepDrawn(video));
+    }
     // Chromium can send it after a react already sought back
     video.addEventListener("ended", () => {
       if (video.ended) atEnd(entry, video);
@@ -1893,6 +1932,7 @@ export function createStage(
       if (entry) replay(entry);
     },
     destroy: () => {
+      clearInterval(keeping);
       void context?.close();
       if (observer) observer.disconnect();
       else window.removeEventListener("resize", refit);
