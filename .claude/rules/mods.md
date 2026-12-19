@@ -1,0 +1,36 @@
+---
+paths:
+  - "src/main/services/games/mods*"
+---
+
+# Mod games' socket
+
+Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Tokio mod made for it in `tokio-app/game-mods` (`../tokio-game-mods`, with its own `AGENTS.md`): a BepInEx plugin the player installs, which joins Tokio by itself.
+
+## Connection
+
+- `ModConnection` (`services/games/mods.ts`) is one `ws` server on `MODS_PORT` (`NOTE: DO NOT CHANGE`: the mods have it built in) for every mod game. It listens while any of them is on, with no host like Minecraft's, so a mod's `Address` setting can point at Tokio on another PC.
+- `verifyClient` refuses an `Origin` (403), a path that isn't `/<game>` of a game that's on (404), and a client that doesn't offer `MOD_PROTOCOL` (400). The last check can't live in `handleProtocols`: `ws` never calls it for a client that offers no subprotocol.
+- One socket per game. A new one replaces the old, closed 4000 "Another copy of the game connected to Tokio.", and the mod doesn't reconnect after a 4000 until the game restarts, or two copies would take turns. Turning the game off closes it 1001 "<Game> was turned off in Tokio." without waiting for the close handshake. Close reasons stay English, since the mod logs them, and under 123 bytes.
+- Each game's status: off, waiting, connected, or error when the port can't be listened on (Minecraft's port texts, which name no game). `configure` gives false when Minecraft's port or the mods' failed, and `registerGames` (`src/main/events/init.ts`) reads `status()` to tell which. The mods' warning has its own key (`games:mods:listen`), since `report()` dedupes by code.
+- Where Windows' dynamic port range starts low (Hyper-V, WSL), 37893 can be reserved: listen fails with EACCES, not EADDRINUSE.
+
+## Protocol
+
+`tokio.mod.v1` is defined in `../tokio-game-mods/PROTOCOL.md`: change both together.
+
+- Tokio sends `{ id, action, amount? }` per step, `amount` only for an action with `amount: true` in `MOD_ACTIONS`. Every action id goes: a mod that doesn't know one answers `unknown_action`.
+- The mod answers `{ id, ok, code?, detail? }`. Each code has its `main.mods.*` key, and an unknown one counts as `failed`. `detail` is English, capped at 1000 characters, and reaches only the log, through `GameError.detail` when the notice goes out; Test results drop it.
+- A run sends all its steps at once: the socket keeps their order and the mod runs them in order on the game's main thread. A step with no answer fails after 10 s (`main.mods.noAnswer`), and the mod skips work that waited over 9 s, so a step Tokio gave up on never runs late. A socket that closes fails its pending steps as `dropped`.
+- Both sides cap a message at 64 KiB (`maxPayload` here, close 1009 in the mod).
+- A step's `CommandResult.command` is `modStepName`: the action's name in the language, with `×N` for an amount over 1, or the raw id of an action Tokio doesn't list.
+
+## A new game or action
+
+- A game: its `MOD_GAMES` value, `settings.games` key and default, its key in `GamesService.status()` (tsc asks for it), `MOD_ACTIONS`, `MOD_DOCS_URLS` (an anchor on the website's games page), locale names (`mods.games.<game>.*`), its `GameArt`, and MCP's `<game>` and `<game>_overlay` sections.
+- An action: its `MOD_ACTIONS` entry and locale names, the mod's catalog (`games/<game>/Actions.cs`) and a release of the mod, and its line in MCP's notes (`PLAYROOMS_ACTIONS` in `src/main/mcp/tools/games.ts`).
+
+## Real-game check
+
+- Build the mod (`../tokio-game-mods/AGENTS.md`), put `TokioPlayrooms.dll` in the game's `BepInEx\plugins`, start a shift, turn Playrooms on in **Games** and Test each action. The mod logs to `BepInEx\LogOutput.log`.
+- The mod also has `jumpscare`, left out of `MOD_ACTIONS` until it passes that check. Run it several times: the game picks its creep variant at random, and only that one cuts to black whatever the mod's flags say.

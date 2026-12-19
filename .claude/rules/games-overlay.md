@@ -14,7 +14,7 @@ paths:
 Builds on `.claude/rules/games.md`. The **Overlay** section builds the games overlay: each shown action is a row with the event's pictures or text, a pixel arrow, then the picture and name the streamer picked.
 
 - It's served at `MINECRAFT_OVERLAY_PATH` (`NOTE: DO NOT CHANGE`: OBS links use it): `/games/minecraft/` shows every column, `/games/minecraft/<column>/` one (`getMinecraftOverlayURL(column?)`).
-- Every page connects with the id `GAMES_PATH` (`"games"`). Later games get their own `/games/<game>/`.
+- Every page connects with the id `GAMES_PATH` (`"games"`). Every other game, Roblox or mod, gets its own `/games/<game>/`, with its look in `games.looks.<game>` (`gameLook`), which `sendGamesOverlay` sends for each.
 - An action's row is saved in `GameActionSchema.overlay` (`image` a `{ name, file }` from the library or `null`; `""` texts are automatic), the look in `Profile.games.overlay`.
 
 ## Rows

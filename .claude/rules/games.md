@@ -6,13 +6,14 @@ paths:
   - "src/renderer/src/pages/Games/helper*"
   - "src/renderer/src/pages/Games/sections/ActionsSection*"
   - "src/renderer/src/pages/Games/sections/MinecraftSection*"
+  - "src/renderer/src/pages/Games/sections/ModSection*"
   - "src/common/types/games.ts"
   - "src/common/util/games.ts"
 ---
 
 # Games
 
-The **Games** page connects Minecraft to Tokio: Bedrock Edition by itself, Java Edition through the Tokio mod (`tokio-app/minecraft-mod`, locally `../tokio-minecraft-mod`, with its own `AGENTS.md`). A game action is an Alerts-style trigger plus steps that run Minecraft commands, for one edition. The socket is in `.claude/rules/minecraft-connection.md`, the commands in `.claude/rules/minecraft-commands.md`, the overlay and the pictures library in `.claude/rules/games-overlay.md`.
+The **Games** page connects Minecraft to Tokio: Bedrock Edition by itself, Java Edition through the Tokio mod (`tokio-app/minecraft-mod`, locally `../tokio-minecraft-mod`, with its own `AGENTS.md`). A game action is an Alerts-style trigger plus steps that run Minecraft commands, for one edition. The socket is in `.claude/rules/minecraft-connection.md`, the commands in `.claude/rules/minecraft-commands.md`, the overlay and the pictures library in `.claude/rules/games-overlay.md`. Mod games (`MOD_GAMES`, Playrooms first) join through their own Tokio mods, each its own edition with only `mod` steps: `.claude/rules/mods.md`.
 
 ## Actions
 
@@ -21,7 +22,7 @@ The **Games** page connects Minecraft to Tokio: Bedrock Edition by itself, Java 
 
 ## Runs
 
-- `registerDispatch` (`src/main/events/init.ts`) calls `GamesService.handle` next to the alerts, whatever features are on. It returns when Minecraft is off or in error and Roblox is off, unpaired or in error.
+- `registerDispatch` (`src/main/events/init.ts`) calls `GamesService.handle` next to the alerts, whatever features are on. It returns when Minecraft is off or in error, Roblox is off, unpaired or in error, and every mod game is off or in error.
 - Matching is `matchesTrigger` and `streakOf` (`.claude/rules/triggers.md`) `GamesService` keeps its own `GiftStreaks`, used once per event; `{count}` is the streak's total.
 - **Every gift** runs once per gift added. A Like action runs once every `likes_every` likes from all viewers, counted per action in `_likes` with the rest carried over, as the timer does.
 - Gifts and likes are never capped (the user's call: every gift and like count runs).
@@ -34,6 +35,7 @@ The **Games** page connects Minecraft to Tokio: Bedrock Edition by itself, Java 
 - `_pump` awaits `settled()` after a dropped run and before each run, so a game in its handshake, or one that took over, gets the backlog once ready.
 - `handle` resolves once its own batches are served or dropped. `dispatchGames` isn't awaited, so a backlog never holds up other events.
 - The connector's `DISCONNECTED` calls `clear`, which forgets streaks and counted likes, not backlogs. While paused, `skip` counts an event in the streaks, and nothing else (`.claude/rules/controls.md`).
+- A mod game's action runs only while that game's mod is connected, by its own status; with the game off or its port in error its runs drop quietly, as Minecraft's do.
 - An action runs only while a game of its `edition` is connected (`_unreachable`); a game of the other edition counts as none, for `handle` and `test` alike, and mid-run `send(command, edition)` drops a command for it. A failure that leaves no game of the edition (it left, the other edition replaced it, Minecraft was turned off) stops `_send` there without waiting out its waits, so the backlog drops before Minecraft can come back.
 - **Test** (`TEST_GAME_ACTION`, `notify: false`, carries `edition`) runs the steps once with `generateTriggerSample` (Emote uses a chat with an emote) on the platform the page or MCP resolved (`platform`, `samplePlatform`) and returns each command with the game's reply. It fails with no game or the other edition. The reply carries the action's `id` and echoes the request's `request`, failures included: the row numbers each Test with a module-level counter (`requests` in `ActionsSection`) and applies only its own, so a late reply from before leaving the page is dropped. It's in `PRIVATE_REPLIES`, so MCP's test (`request: 0`) never reaches the page.
 
@@ -42,14 +44,15 @@ The **Games** page connects Minecraft to Tokio: Bedrock Edition by itself, Java 
 - Logs go to `Files.logs.games`; the source is `games`. A status change is logged once, at debug (an error status at warn), never per command. An error status comes with an English `cause`, which `GamesService` logs, never the translated `status.error`.
 - `onStatus` pushes `GAMES` on every change. A failed listen at startup keeps the setting on and warns once (`GAME_LISTEN_FAILED`); the page shows the status.
 - `registerGames` (`src/main/events/init.ts`) turns `onError` into notices:
-  - `GAME_NOT_CONNECTED`, key `game:minecraft:offline`, 60 s: an action ran with the toggle on and no game of its edition. It names the edition and its command (`MINECRAFT_CONNECT_COMMANDS`, also the page's).
+  - `GAME_NOT_CONNECTED`, key `game:minecraft:offline`, 60 s: an action ran with the toggle on and no game of its edition. It names the edition and its command (`MINECRAFT_CONNECT_COMMANDS`, also the page's). A mod game's has the key `game:<game>:offline` and says the game connects by itself.
   - `GAME_COMMAND_FAILED`, key `game:<action id>`, `REPEAT_NOTICE_MS`: the game refused a command, or Tokio failed it. Tokio's own failures carry their locale `key`, and the log line takes its English text.
   - `GAME_BACKLOG_FULL`, key `game:<action id>:full`, `REPEAT_NOTICE_MS`: an event's runs were skipped.
 - `GAME_ACTION_FAILED` reports an unexpected throw from `dispatchGames`. The toggle, the autosave and Test send no success notices.
 
 ## Renderer
 
-- The Java steps link to `MINECRAFT_MOD_DOCS_URL`, the website's `#java-edition` anchor: keep that heading there.
+- The Java steps link to `MINECRAFT_MOD_DOCS_URL`, the website's `#java-edition` anchor, and a mod game's setup to its `MOD_DOCS_URLS` anchor (`#playrooms`): keep those headings there.
+- A mod game's page is `ModSection`, for any of them. Its step rows show one select of `MOD_ACTIONS[game]` in place of the kind select, with the amount (to `MOD_STEP_MAX_AMOUNT`) only for actions that take one, kept when the action changes. It has no edition tabs, and its Test counts steps. `isMinecraftEdition` (the page's `helper.ts`) guards what fits only Minecraft: the edition select, the tabs, `withEdition`.
 - The mod's README's commands must match the page's (`MINECRAFT_CONNECT_COMMANDS`).
 - The trigger picker offers `GAME_TRIGGERS`: `TRIGGER_OPTIONS` without Super Fan join, Member join, Envelope, Super Fan Box and Music change (the user's call). The schema still takes them, so an action saved with one keeps running.
 - A game action's trigger has a platform like an alert's (`.claude/rules/triggers.md`); the picker's events follow it and the profile's platforms, within `GAME_TRIGGERS`. Like shows `likes_every` in the filter's place. `min_coins` and `roles` aren't offered, in MCP either: actions keep defaults that match everything, and `handle` matches without them, so ones an older MCP saved can't skip events.

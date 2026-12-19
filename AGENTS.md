@@ -2,7 +2,7 @@
 
 ## Project
 
-Tokio is an Electron desktop app for Windows, macOS and Linux that connects to a TikTok LIVE, a Twitch stream, a YouTube LIVE and a Kick stream, any of them at once, and reacts to their events with text-to-speech, music requests (Spotify/YouTube), alerts (sounds, images and videos), game actions (Minecraft commands), and browser-source overlays served over a local HTTP/WebSocket server.
+Tokio is an Electron desktop app for Windows, macOS and Linux that connects to a TikTok LIVE, a Twitch stream, a YouTube LIVE and a Kick stream, any of them at once, and reacts to their events with text-to-speech, music requests (Spotify/YouTube), alerts (sounds, images and videos), game actions (Minecraft commands, and games with a Tokio mod such as Playrooms), and browser-source overlays served over a local HTTP/WebSocket server.
 
 Stack: Electron 45, electron-vite, React 19, TypeScript, TanStack Router, Express 5 + `ws`, Zod 4, Yarn 1, Node >= 24.
 
@@ -86,6 +86,7 @@ Notes for one area live in `.claude/rules/`. Claude Code loads each one when it 
 - `alerts.md`: alerts' gifts, sounds, media, cuts and spoken alerts
 - `games.md`: the Games page, game actions and their runs
 - `minecraft-connection.md`: the Minecraft socket and its protocol, both editions
+- `mods.md`: the socket mod games' Tokio mods join, and its protocol
 - `minecraft-commands.md`: the commands game actions send: mobs, hazards and helps
 - `games-overlay.md`: the games overlay and the Minecraft pictures library
 - `overlays.md`: overlay previews, imports, official overlays and the overlays repo
@@ -207,7 +208,7 @@ The website (`https://tokio.ialfaro.com`, repo `tokio-app/website`, locally `../
 
 - features, settings, the platforms Tokio connects to and their setup, chat commands or install steps (its docs describe them in full; the README only sums them up)
 - the overlay format (`info.yaml`, `OverlayConfigSchema`, the `tokio-setup` script block), the server port or hostname, `TOKIO_EVENTS` names and payloads (including `platform` on users and gifters), or the other messages overlays get (`TokioPayload`)
-- the URL or behavior of Tokio's own overlays: the alerts' (`getAlertOverlayURL`), the countdown timer's (`TIMER_PATH`), the polls overlay's (`POLLS_PATH`), Minecraft's (`getMinecraftOverlayURL`) and Overlay Studio's (`getStudioOverlayURL`), the phone remote's page and API (`getRemoteURL`, `/remote/api/*`), and the MCP server's address and tools (`MCP_URL`)
+- the URL or behavior of Tokio's own overlays: the alerts' (`getAlertOverlayURL`), the countdown timer's (`TIMER_PATH`), the polls overlay's (`POLLS_PATH`), Minecraft's (`getMinecraftOverlayURL`), every other game's (`getGameOverlayURL`) and Overlay Studio's (`getStudioOverlayURL`), the phone remote's page and API (`getRemoteURL`, `/remote/api/*`), and the MCP server's address and tools (`MCP_URL`)
 - package file names (its `src/lib/release.ts` matches them)
 - the Services list in `THIRD_PARTY_NOTICES.md` or the licensing
 
@@ -217,6 +218,7 @@ Each has its own `AGENTS.md`, and the `sync-docs` skill says what a change needs
 
 - The official overlays, `tokio-app/overlays` (`../tokio-overlays`): their schema copy and catalog are in `.claude/rules/overlays.md`.
 - The Tokio mod, `tokio-app/minecraft-mod` (`../tokio-minecraft-mod`), Java Edition's way in: its `PROTOCOL.md` is in `.claude/rules/minecraft-connection.md`.
+- The game mods, `tokio-app/game-mods` (`../tokio-game-mods`), the mod games' way in: its `PROTOCOL.md` is in `.claude/rules/mods.md`.
 - The overlay SDK, `@tokioapp/overlay` (`../tokio-event-loader`): the `live-event` skill.
 - The TikTok connector, `@tokioapp/connector` (`../tokio-connector`): `.claude/rules/connector.md`.
 - The ad blocker, `@tokioapp/adblock` (`../tokio-adblock`): `.claude/rules/music.md`.
@@ -230,10 +232,10 @@ Each has its own `AGENTS.md`, and the `sync-docs` skill says what a change needs
   - So check a branch with `npx commitlint --from <base> --to HEAD` before pushing it.
 - Pull requests: a Conventional Commits title, which is their line in the release notes, and the sections of `.github/pull_request_template.md`. Merge them with a merge commit, not a squash or rebase: the notes find pull requests by it (`.claude/rules/ci.md`).
 - Keep these stable; overlays, browser sources and saved data depend on them:
-  - the server port (`37891`), the Minecraft port (`MINECRAFT_PORT`, 37892) and its Java subprotocol (`MINECRAFT_JAVA_PROTOCOL`, `tokio.java.v1`)
-  - the alerts' overlay path (`/alerts/<alert id>/`), the countdown timer's (`/timer/`), the polls overlay's (`/polls/`, socket id `polls`), Minecraft's overlay (`/games/minecraft/` and `/games/minecraft/<column>/`, its pictures under `/games/minecraft/pictures/`), Overlay Studio's (`/studio/<id>/`, its `?view=portrait|landscape`, socket id `studio:<id>`), the phone remote's (`/remote/`) and its API's routes (`/remote/api/state`, `/remote/api/<action>`), which Stream Deck setups call, and the MCP server's (`/mcp`)
+  - the server port (`37891`), the Minecraft port (`MINECRAFT_PORT`, 37892) and its Java subprotocol (`MINECRAFT_JAVA_PROTOCOL`, `tokio.java.v1`), the mods port (`MODS_PORT`, 37893) and its subprotocol (`MOD_PROTOCOL`, `tokio.mod.v1`)
+  - the alerts' overlay path (`/alerts/<alert id>/`), the countdown timer's (`/timer/`), the polls overlay's (`/polls/`, socket id `polls`), Minecraft's overlay (`/games/minecraft/` and `/games/minecraft/<column>/`, its pictures under `/games/minecraft/pictures/`), every other game's (`/games/<game>/`, a mod game's mod joining `/<game>` on the mods port), Overlay Studio's (`/studio/<id>/`, its `?view=portrait|landscape`, socket id `studio:<id>`), the phone remote's (`/remote/`) and its API's routes (`/remote/api/state`, `/remote/api/<action>`), which Stream Deck setups call, and the MCP server's (`/mcp`)
   - existing event names
-- The overlay server listens on every network interface on purpose, for streaming apps on other computers (`tokio-app.local`, `REMOTE_SOCKET`, see `.claude/rules/overlays.md`). Don't bind it to loopback or add Host/Origin checks. The Minecraft socket is the exception (`.claude/rules/minecraft-connection.md`). The remote's API is gated by its key instead (`.claude/rules/controls.md`), and `/mcp` also answers only on loopback and refuses an `Origin` (`.claude/rules/mcp.md`).
+- The overlay server listens on every network interface on purpose, for streaming apps on other computers (`tokio-app.local`, `REMOTE_SOCKET`, see `.claude/rules/overlays.md`). Don't bind it to loopback or add Host/Origin checks. The Minecraft and mods sockets are the exceptions (`.claude/rules/minecraft-connection.md`, `.claude/rules/mods.md`). The remote's API is gated by its key instead (`.claude/rules/controls.md`), and `/mcp` also answers only on loopback and refuses an `Origin` (`.claude/rules/mcp.md`).
 - Respect inline `NOTE: DO NOT CHANGE` markers.
 - A new setting or action users have needs its MCP section field, kind or tool, with a test (`.claude/rules/mcp.md`).
 - Inside a folder with a barrel `index` (`common/types`, `common/schemas`, `components`, `context`, `hooks`), import sibling files directly, never through the barrel, to avoid import cycles.
