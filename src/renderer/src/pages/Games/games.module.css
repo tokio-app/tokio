@@ -114,6 +114,17 @@
   fill: color-mix(in srgb, var(--font-primary) 78%, var(--background-tertiary));
 }
 
+/* A doorway darker than the panel, the room's only dark */
+.art_door {
+  fill: var(--background-primary);
+}
+
+/* The ceiling light's fall on the wall and the floor */
+.art_glow {
+  fill: var(--font-primary);
+  opacity: 0.05;
+}
+
 /* MINECRAFT */
 
 .panel {
@@ -418,6 +429,13 @@
 
 .thing {
   width: 200px;
+}
+
+/* A mod game's action, in the kind's place: the longest, Spanish "Lluvia de
+   pelotas por todos lados", fits whole */
+.mod_action {
+  width: 296px;
+  max-width: 100%;
 }
 
 .amount {

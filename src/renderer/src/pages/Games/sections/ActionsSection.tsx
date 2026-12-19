@@ -5,6 +5,8 @@ import {
   GameId,
   GameStep,
   MinecraftEdition,
+  MOD_STEP_MAX_AMOUNT,
+  ModGame,
   Profile,
   ROBLOX_GIVE_MAX_AMOUNT,
 } from "@/common/schemas";
@@ -21,8 +23,12 @@ import {
   countedVariables,
   createAction,
   newRowTrigger,
+  createModStep,
   createStep,
+  isModGame,
   isRobloxGame,
+  MOD_ACTIONS,
+  modAction,
   NETHERITE_ARMOR,
   ROBLOX_MAX_STEPS,
   rowVariables,
@@ -56,7 +62,7 @@ import {
 } from "@/hooks";
 import { MessageKey } from "@/common/i18n";
 import { rich, useLanguage, useOptions, useT } from "@/ui/i18n";
-import { ReactNode, Ref, useId, useRef, useState } from "react";
+import { ReactNode, Ref, useId, useMemo, useRef, useState } from "react";
 import {
   FiCheck,
   FiChevronRight,
@@ -75,6 +81,7 @@ import {
   GAME_TRIGGERS,
   HAZARDS,
   HELPS,
+  isMinecraftEdition,
   ITEMS,
   MOBS,
   MORPH_LENGTHS,
@@ -208,7 +215,7 @@ export function ActionsSection({
                     });
                     // Its new edition's tab, so the action stays in view
                     if (
-                      !isRobloxGame(changed.edition) &&
+                      isMinecraftEdition(changed.edition) &&
                       changed.edition !== tab
                     )
                       setTab(changed.edition);
@@ -318,13 +325,13 @@ function ActionItem({
   const t = useT();
   const language = useLanguage();
   const triggers = useOptions(GAME_TRIGGERS);
-  const roblox = isRobloxGame(action.edition);
+  const { edition, trigger, steps } = action;
+  const roblox = isRobloxGame(edition);
+  // A mod game's steps are each one of its actions, with no kinds
+  const mod = isModGame(edition);
   const kinds = useOptions<{ value: StepKind; label: MessageKey }>(
-    isRobloxGame(action.edition)
-      ? ROBLOX_STEP_KINDS
-      : STEP_KINDS[action.edition],
+    isMinecraftEdition(edition) ? STEP_KINDS[edition] : ROBLOX_STEP_KINDS,
   );
-  const { trigger, steps } = action;
   const full = roblox && steps.length >= ROBLOX_MAX_STEPS;
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<TestResult | null>(null);
@@ -372,13 +379,14 @@ function ActionItem({
           checked={action.enabled}
           onChange={(e) => onChange({ ...action, enabled: e.target.checked })}
         />
-        {/* A Roblox game is its own page; Minecraft's editions switch */}
-        {!isRobloxGame(action.edition) && (
+        {/* Roblox and mod games are their own pages; Minecraft's editions
+            switch */}
+        {isMinecraftEdition(edition) && (
           <Select
             className={styles.edition_select}
             aria-label={t("games.actions.edition")}
             options={EDITIONS}
-            value={action.edition}
+            value={edition}
             onChange={(edition) => onChange(withEdition(action, edition))}
           />
         )}
@@ -461,20 +469,28 @@ function ActionItem({
         <ol className={styles.steps} aria-label={t("games.actions.steps")}>
           {steps.map((step, index) => (
             <li key={index} className={styles.step}>
-              <Select
-                className={styles.kind}
-                aria-label={t("games.actions.step")}
-                options={kinds}
-                value={step.type}
-                onChange={(kind) => {
-                  if (kind === step.type) return;
-                  setStep(
-                    index,
-                    roblox ? createRobloxStep(kind, info) : createStep(kind),
-                  );
-                }}
-              />
-              {isRobloxGame(action.edition) ? (
+              {!mod && (
+                <Select
+                  className={styles.kind}
+                  aria-label={t("games.actions.step")}
+                  options={kinds}
+                  value={step.type}
+                  onChange={(kind) => {
+                    if (kind === step.type) return;
+                    setStep(
+                      index,
+                      roblox ? createRobloxStep(kind, info) : createStep(kind),
+                    );
+                  }}
+                />
+              )}
+              {isModGame(edition) ? (
+                <ModStepFields
+                  game={edition}
+                  step={step}
+                  onChange={(changed) => setStep(index, changed)}
+                />
+              ) : isRobloxGame(edition) ? (
                 <RobloxStepFields
                   step={step}
                   info={info}
@@ -485,7 +501,7 @@ function ActionItem({
               ) : (
                 <StepFields
                   step={step}
-                  edition={action.edition}
+                  edition={edition}
                   textRef={index === target ? textRef : undefined}
                   onFocusText={() => setFocused(index)}
                   onChange={(changed) => setStep(index, changed)}
@@ -518,7 +534,9 @@ function ActionItem({
           onClick={() =>
             setSteps([
               ...steps,
-              roblox ? createStep("message") : createStep("spawn"),
+              isModGame(edition)
+                ? createModStep(edition)
+                : createStep(roblox ? "message" : "spawn"),
             ])
           }
         >
@@ -547,7 +565,7 @@ function ActionItem({
             <details open className={styles.result_log}>
               <summary className={styles.result_summary}>
                 <FiChevronRight size={16} />
-                {testSummary(result.results, language, roblox)}
+                {testSummary(result.results, language, roblox || mod)}
               </summary>
               {result.results.length > RESULTS_SHOWN && (
                 <p className={styles.result_note}>
@@ -889,6 +907,8 @@ function StepFields({
     case "heal":
     case "message":
     case "event":
+    // and a mod game's only on its own
+    case "mod":
       return null;
     default:
       return (
@@ -1073,6 +1093,47 @@ function RobloxStepFields({
     default:
       return null;
   }
+}
+
+// A mod game's step: one of its actions, with an amount for those that take
+// one. The amount stays when the action changes.
+function ModStepFields({
+  game,
+  step,
+  onChange,
+}: {
+  game: ModGame;
+  step: GameStep;
+  onChange: (step: GameStep) => void;
+}) {
+  const t = useT();
+  const options = useMemo(
+    () => MOD_ACTIONS[game].map(({ id, name }) => ({ value: id, label: name })),
+    [game],
+  );
+  const actions = useOptions(options);
+  const amount = step.type === "mod" ? step.amount : 1;
+  const picked = step.type === "mod" ? step.action : undefined;
+  return (
+    <>
+      <Select
+        className={styles.mod_action}
+        aria-label={t("games.modStep.action")}
+        options={actions}
+        value={picked}
+        onChange={(id) => onChange({ type: "mod", action: id, amount })}
+      />
+      {picked !== undefined && modAction(game, picked)?.amount && (
+        <Amount
+          value={amount}
+          max={MOD_STEP_MAX_AMOUNT}
+          onChange={(changed) =>
+            onChange({ type: "mod", action: picked, amount: changed })
+          }
+        />
+      )}
+    </>
+  );
 }
 
 // A model, tool or event of the place: picked from what the game listed,

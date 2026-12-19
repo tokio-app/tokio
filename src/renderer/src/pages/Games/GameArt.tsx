@@ -2,6 +2,17 @@ import { GameId } from "@/common/schemas";
 import { JSX } from "react";
 import styles from "./games.module.css";
 
+// The pit's balls, row by row from the back, in three shades
+const BALLS = [
+  [142, 151, 160, 169, 178].map((cx) => [cx, 86]),
+  [124, 133, 142, 151, 160, 169, 178, 187, 196].map((cx) => [cx, 93]),
+  [116, 124, 132, 140, 148, 156, 164, 172, 180, 188, 196, 204].map((cx) => [
+    cx,
+    99,
+  ]),
+].flat();
+const BALL_SHADES = [styles.art_grass, styles.art_leaves, styles.art_moon];
+
 // Our own drawings, in Tokio's ink and paper: no game's logo or screenshot.
 // Every game in GAMES needs one.
 const ART: Record<GameId, () => JSX.Element> = {
@@ -61,6 +72,61 @@ const ART: Record<GameId, () => JSX.Element> = {
       <path
         className={styles.art_runner}
         d="M153 72h14v14h-14zM150 88h20v20h-20zM143 90h6v14h-6zM171 92h6v12h-6zM152 109h6v14h-6zM162 109h6v10h-6z"
+      />
+    </>
+  ),
+  // An empty room under one ceiling light, a ball pit beneath it, and eyes
+  // in the dark doorway at the back
+  playrooms: () => (
+    <>
+      <g shapeRendering="auto">
+        {/* The side walls, then the floor, in perspective */}
+        <path
+          className={styles.art_far}
+          d="M0 0L80 28V92L0 128ZM320 0L240 28V92L320 128Z"
+        />
+        <path className={styles.art_track} d="M80 92H240L320 128H0Z" />
+      </g>
+      <rect
+        className={styles.art_stone}
+        x="80"
+        y="28"
+        width="160"
+        height="64"
+      />
+      <rect className={styles.art_door} x="206" y="50" width="20" height="42" />
+      <path className={styles.art_runner} d="M211 62h2v2h-2zM218 62h2v2h-2z" />
+      <rect className={styles.art_moon} x="140" y="8" width="40" height="4" />
+      <path
+        className={styles.art_glow}
+        shapeRendering="auto"
+        d="M140 12H180L212 116H108Z"
+      />
+      <g shapeRendering="auto">
+        {BALLS.map(([cx, cy], i) => (
+          <circle
+            key={i}
+            className={BALL_SHADES[i % BALL_SHADES.length]}
+            cx={cx}
+            cy={cy}
+            r="5"
+          />
+        ))}
+      </g>
+      {/* The pit's front, its rim lit from above */}
+      <rect
+        className={styles.art_dirt}
+        x="108"
+        y="100"
+        width="104"
+        height="16"
+      />
+      <rect
+        className={styles.art_grass}
+        x="108"
+        y="100"
+        width="104"
+        height="2"
       />
     </>
   ),
