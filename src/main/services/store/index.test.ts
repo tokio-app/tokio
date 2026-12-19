@@ -1072,6 +1072,7 @@ describe("StoreManagerService", () => {
       expect(store.getSettings().games).toEqual({
         minecraft: { enabled: false },
         roblox: { enabled: false },
+        playrooms: { enabled: false },
       });
     });
 
@@ -1085,22 +1086,26 @@ describe("StoreManagerService", () => {
       expect((await readJSON(storeFile)).settings.games).toEqual({
         minecraft: { enabled: true },
         roblox: { enabled: false },
+        playrooms: { enabled: false },
       });
       expect((await init()).getSettings().games).toEqual({
         minecraft: { enabled: true },
         roblox: { enabled: false },
+        playrooms: { enabled: false },
       });
     });
 
     it("keeps the games a change doesn't name", async () => {
       const store = await init();
       await store.updateGamesSettings({ roblox: { enabled: true } });
+      await store.updateGamesSettings({ playrooms: { enabled: true } });
 
       await store.updateGamesSettings({ minecraft: { enabled: true } });
 
       expect(store.getSettings().games).toEqual({
         minecraft: { enabled: true },
         roblox: { enabled: true },
+        playrooms: { enabled: true },
       });
     });
 
@@ -1114,6 +1119,7 @@ describe("StoreManagerService", () => {
       expect(store.getSettings().games).toEqual({
         minecraft: { enabled: false },
         roblox: { enabled: false },
+        playrooms: { enabled: false },
       });
       // Later saves still pass the store's schema
       expect(await store.updateTraySettings(false)).toBe(true);
