@@ -254,10 +254,10 @@ describe("ProfileSchema", () => {
       },
     );
     expect(
-      games({ type: "mod", action: "rain_balls", amount: 1000 }),
+      games({ type: "mod", action: "rain_balls", amount: 100_000 }),
     ).toBeDefined();
     expect(
-      games({ type: "mod", action: "rain_balls", amount: 1001 }),
+      games({ type: "mod", action: "rain_balls", amount: 100_001 }),
     ).toBeUndefined();
     expect(
       games({ type: "mod", action: "sunrise" }, { playrooms: { columns: 3 } })

@@ -138,7 +138,7 @@ describe("Playrooms' page", () => {
 
     const amount = panel.getByRole("spinbutton", { name: "Amount" });
     expect(amount).toHaveValue(20);
-    expect(amount).toHaveAttribute("max", "1000");
+    expect(amount).toHaveAttribute("max", "100000");
     // No text field, so no variables
     expect(panel.queryByRole("textbox")).toBeNull();
 
@@ -216,7 +216,7 @@ describe("Playrooms' page", () => {
 
     const money = panel.getByRole("spinbutton", { name: "Money in euros" });
     expect(money).toHaveValue(500);
-    expect(money).toHaveAttribute("max", "1000");
+    expect(money).toHaveAttribute("max", "100000");
     expect(panel.getByText("€")).toBeVisible();
 
     // Past the new action's most, the amount comes down to it
