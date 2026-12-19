@@ -681,7 +681,7 @@ describe("Mod games", () => {
     expect(modAction("playrooms", "rain_balls")).toMatchObject({
       amount: true,
     });
-    expect(modAction("playrooms", "night")?.amount).toBeUndefined();
+    expect(modAction("playrooms", "sunrise")?.amount).toBeUndefined();
     expect(modAction("playrooms", "constructor")).toBeUndefined();
   });
 
@@ -751,22 +751,20 @@ describe("Mod games", () => {
 
   it("names its actions in the language, counting only those with amounts", () => {
     const a = playrooms([
-      step("night", 50),
+      step("sunrise", 50),
       step("rain_balls", 50),
       step("pear"),
       step("not_yet", 3),
     ]);
 
-    expect(gameStepsText(a, "en")).toBe(
-      "Night falls, Rain balls ×50, Eat a pear",
-    );
+    expect(gameStepsText(a, "en")).toBe("Sunrise, Rain balls ×50, Eat a pear");
     expect(gameStepsText(a, "es-419")).toBe(
-      "Cae la noche, Lluvia de pelotas ×50, Comer una pera",
+      "Amanecer, Lluvia de pelotas ×50, Comer una pera",
     );
     // The night's amount is a leftover of another action: the rain's counts
     expect(gameCount(a, "en")).toBe("50");
     expect(gameStepsText(a, "en", true)).toBe(
-      "Night falls, Rain balls, Eat a pear",
+      "Sunrise, Rain balls, Eat a pear",
     );
   });
 

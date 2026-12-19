@@ -136,8 +136,8 @@ describe("ModConnection", () => {
       await connection.send("playrooms", { action: "rain_balls", amount: 10 }),
     ).toEqual({ command: "Rain balls ×10", ok: true, message: "" });
     expect(
-      await connection.send("playrooms", { action: "night", amount: 5 }),
-    ).toEqual({ command: "Night falls", ok: true, message: "" });
+      await connection.send("playrooms", { action: "sunrise", amount: 5 }),
+    ).toEqual({ command: "Sunrise", ok: true, message: "" });
     // One Tokio doesn't list still goes, for the mod to answer
     await connection.send("playrooms", { action: "fly", amount: 1 });
     expect(
@@ -146,7 +146,7 @@ describe("ModConnection", () => {
 
     expect(fake.requests).toEqual([
       { id: 1, action: "rain_balls", amount: 10 },
-      { id: 2, action: "night" },
+      { id: 2, action: "sunrise" },
       { id: 3, action: "fly" },
       { id: 4, action: "rain_balls", amount: 1 },
     ]);
@@ -164,10 +164,10 @@ describe("ModConnection", () => {
     );
     await connection.send(
       "playrooms",
-      { action: "night", amount: 1 },
+      { action: "sunrise", amount: 1 },
       { who: "   ", cause: "Follow" },
     );
-    await connection.send("playrooms", { action: "night", amount: 1 });
+    await connection.send("playrooms", { action: "sunrise", amount: 1 });
 
     expect(fake.requests).toEqual([
       {
@@ -178,8 +178,8 @@ describe("ModConnection", () => {
         // Cut by characters, never inside one
         cause: "🌹".repeat(60),
       },
-      { id: 2, action: "night", cause: "Follow" },
-      { id: 3, action: "night" },
+      { id: 2, action: "sunrise", cause: "Follow" },
+      { id: 3, action: "sunrise" },
     ]);
   });
 
@@ -190,14 +190,20 @@ describe("ModConnection", () => {
     const held: Request[] = [];
     fake.reply = (request) => (held.push(request), null);
 
-    const first = connection.send("playrooms", { action: "night", amount: 1 });
-    const second = connection.send("playrooms", { action: "dusk", amount: 1 });
+    const first = connection.send("playrooms", {
+      action: "sunrise",
+      amount: 1,
+    });
+    const second = connection.send("playrooms", {
+      action: "blackout",
+      amount: 1,
+    });
     await vi.waitFor(() => expect(held).toHaveLength(2));
     fake.socket.send(JSON.stringify({ id: 2, ok: true }));
     fake.socket.send(JSON.stringify({ id: 1, ok: false, code: "not_in_game" }));
 
-    expect(await second).toMatchObject({ command: "Dusk", ok: true });
-    expect(await first).toMatchObject({ command: "Night falls", ok: false });
+    expect(await second).toMatchObject({ command: "Blackout", ok: true });
+    expect(await first).toMatchObject({ command: "Sunrise", ok: false });
   });
 
   it("turns each code into its text in the app's language, an unknown one into failed's", async () => {
@@ -225,10 +231,10 @@ describe("ModConnection", () => {
       fake.reply = ({ id }) => ({ id, ok: false, code, detail: "Boom" });
       const known = code in keys && code !== "constructor" ? code : "failed";
       expect(
-        await connection.send("playrooms", { action: "night", amount: 1 }),
+        await connection.send("playrooms", { action: "sunrise", amount: 1 }),
         code,
       ).toEqual({
-        command: "Cae la noche",
+        command: "Amanecer",
         ok: false,
         message: codes[known],
         key: keys[known],
@@ -238,9 +244,9 @@ describe("ModConnection", () => {
     // No code is failed too, and no detail stays out
     fake.reply = ({ id }) => ({ id, ok: false });
     expect(
-      await connection.send("playrooms", { action: "night", amount: 1 }),
+      await connection.send("playrooms", { action: "sunrise", amount: 1 }),
     ).toEqual({
-      command: "Cae la noche",
+      command: "Amanecer",
       ok: false,
       message: codes.failed,
       key: "main.mods.failed",
@@ -260,7 +266,7 @@ describe("ModConnection", () => {
     };
 
     expect(
-      (await connection.send("playrooms", { action: "night", amount: 1 })).ok,
+      (await connection.send("playrooms", { action: "sunrise", amount: 1 })).ok,
     ).toBe(true);
     expect(connection.status("playrooms").state).toBe("connected");
   });
@@ -273,9 +279,9 @@ describe("ModConnection", () => {
     fake.reply = (request) => ((late = request), null);
 
     expect(
-      await connection.send("playrooms", { action: "night", amount: 1 }),
+      await connection.send("playrooms", { action: "sunrise", amount: 1 }),
     ).toEqual({
-      command: "Night falls",
+      command: "Sunrise",
       ok: false,
       message: "The game didn't answer.",
       key: "main.mods.noAnswer",
@@ -283,7 +289,8 @@ describe("ModConnection", () => {
     fake.socket.send(JSON.stringify({ id: late?.id, ok: true }));
     fake.reply = ({ id }) => ({ id, ok: true });
     expect(
-      (await connection.send("playrooms", { action: "dusk", amount: 1 })).ok,
+      (await connection.send("playrooms", { action: "blackout", amount: 1 }))
+        .ok,
     ).toBe(true);
   });
 
@@ -296,7 +303,7 @@ describe("ModConnection", () => {
 
     let done = false;
     const result = connection
-      .send("playrooms", { action: "night", amount: 1 })
+      .send("playrooms", { action: "sunrise", amount: 1 })
       .then((r) => ((done = true), r));
     await vi.advanceTimersByTimeAsync(9_999);
     expect(done).toBe(false);
@@ -311,23 +318,23 @@ describe("ModConnection", () => {
     fake.reply = () => null;
 
     const pending = connection.send("playrooms", {
-      action: "night",
+      action: "sunrise",
       amount: 1,
     });
     await vi.waitFor(() => expect(fake.requests).toHaveLength(1));
     fake.socket.terminate();
 
     expect(await pending).toEqual({
-      command: "Night falls",
+      command: "Sunrise",
       ok: false,
       message: "The game disconnected.",
       key: "main.mods.disconnected",
       dropped: true,
     });
     expect(
-      await connection.send("playrooms", { action: "night", amount: 1 }),
+      await connection.send("playrooms", { action: "sunrise", amount: 1 }),
     ).toEqual({
-      command: "Night falls",
+      command: "Sunrise",
       ok: false,
       message: "The game isn't connected.",
       key: "main.mods.notConnected",
@@ -340,7 +347,7 @@ describe("ModConnection", () => {
     await connected(connection);
     first.reply = () => null;
     const pending = connection.send("playrooms", {
-      action: "night",
+      action: "sunrise",
       amount: 1,
     });
     await vi.waitFor(() => expect(first.requests).toHaveLength(1));
@@ -352,10 +359,10 @@ describe("ModConnection", () => {
     expect(String(reason)).toBe("Another copy of the game connected to Tokio.");
     expect(await pending).toMatchObject({ ok: false, dropped: true });
     expect(
-      (await connection.send("playrooms", { action: "night", amount: 1 })).ok,
+      (await connection.send("playrooms", { action: "sunrise", amount: 1 })).ok,
     ).toBe(true);
     // Ids start again on the new socket
-    expect(second.requests).toEqual([{ id: 1, action: "night" }]);
+    expect(second.requests).toEqual([{ id: 1, action: "sunrise" }]);
     expect(statuses.map((s) => s.state)).toEqual(["waiting", "connected"]);
   });
 
@@ -366,7 +373,7 @@ describe("ModConnection", () => {
     fake.reply = () => null;
     const port = connection.port;
     const pending = connection.send("playrooms", {
-      action: "night",
+      action: "sunrise",
       amount: 1,
     });
     await vi.waitFor(() => expect(fake.requests).toHaveLength(1));

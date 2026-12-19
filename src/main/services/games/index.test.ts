@@ -1949,7 +1949,7 @@ const playrooms = (overrides: Partial<GameAction> = {}): GameAction =>
   action({
     id: "playrooms-1",
     edition: "playrooms",
-    steps: [modStep("rain_balls", 10), modStep("night")],
+    steps: [modStep("rain_balls", 10), modStep("sunrise")],
     ...overrides,
   });
 
@@ -2017,7 +2017,7 @@ describe("GamesService with a mod game", () => {
       steps: [
         modStep("rain_balls", 10),
         { type: "command", command: "say hi" },
-        modStep("night", 5),
+        modStep("sunrise", 5),
       ],
     });
 
@@ -2026,7 +2026,7 @@ describe("GamesService with a mod game", () => {
     const viewer = { who: "Viewer", cause: "Follow" };
     expect(mods.send.mock.calls).toEqual([
       ["playrooms", modStep("rain_balls", 10), viewer],
-      ["playrooms", modStep("night", 5), viewer],
+      ["playrooms", modStep("sunrise", 5), viewer],
     ]);
     expect(onRun).toHaveBeenCalledExactlyOnceWith(rain);
   });
@@ -2093,7 +2093,7 @@ describe("GamesService with a mod game", () => {
 
     await games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions: [rain] });
 
-    expect(mods.sent.map((r) => r.action)).toEqual(["rain_balls", "night"]);
+    expect(mods.sent.map((r) => r.action)).toEqual(["rain_balls", "sunrise"]);
     expect(onError.mock.calls).toEqual([
       [
         rain,
@@ -2229,9 +2229,9 @@ describe("GamesService with a mod game", () => {
     it("runs the mod steps once and returns each one's result, without the mod's detail", async () => {
       const mods = fakeMods();
       mods.answer = (request) =>
-        request.action === "night"
+        request.action === "sunrise"
           ? {
-              command: "Night falls",
+              command: "Sunrise",
               ok: false,
               message: "The game couldn't do it.",
               key: "main.mods.failed",
@@ -2244,7 +2244,7 @@ describe("GamesService with a mod game", () => {
         data: [
           { command: "Rain balls ×10", ok: true, message: "" },
           {
-            command: "Night falls",
+            command: "Sunrise",
             ok: false,
             message: "The game couldn't do it.",
             key: "main.mods.failed",
@@ -2274,14 +2274,14 @@ describe("GamesService with a mod game", () => {
       await games.handle(
         TOKIO_EVENTS.FOLLOW,
         { user: { ...user, username: " " } },
-        { actions: [playrooms({ steps: [modStep("night")] })] },
+        { actions: [playrooms({ steps: [modStep("sunrise")] })] },
       );
       expect(mods.send.mock.lastCall?.[2]).toEqual({
         who: "viewer",
         cause: "Follow",
       });
 
-      await games.test(test([modStep("night")]));
+      await games.test(test([modStep("sunrise")]));
       expect(mods.send.mock.lastCall?.[2]).toMatchObject({
         who: expect.any(String),
         cause: "Follow",
@@ -2292,18 +2292,18 @@ describe("GamesService with a mod game", () => {
       const mods = fakeMods("off");
       const games = modService(mods);
 
-      expect(await games.test(test([modStep("night")]))).toEqual({
+      expect(await games.test(test([modStep("sunrise")]))).toEqual({
         success: false,
         error: "Turn on Playrooms on Games first.",
       });
       mods.set({ state: "waiting" });
-      expect(await games.test(test([modStep("night")]))).toEqual({
+      expect(await games.test(test([modStep("sunrise")]))).toEqual({
         success: false,
         error:
           "Start Playrooms with its Tokio mod first. It connects by itself.",
       });
       mods.set({ state: "error", error: "Port 37893 is in use." });
-      expect(await games.test(test([modStep("night")]))).toEqual({
+      expect(await games.test(test([modStep("sunrise")]))).toEqual({
         success: false,
         error: "Port 37893 is in use.",
       });

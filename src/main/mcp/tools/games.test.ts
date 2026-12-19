@@ -350,7 +350,7 @@ describe("games MCP tools", () => {
       const night = {
         ...createAction("playrooms"),
         id: "p1",
-        steps: [{ type: "mod" as const, action: "night", amount: 1 }],
+        steps: [{ type: "mod" as const, action: "sunrise", amount: 1 }],
       };
       s.state.games = {
         ...s.state.games,
@@ -402,8 +402,8 @@ describe("games MCP tools", () => {
       ],
       [
         "p1",
-        { steps: [{ type: "mod", action: "night", amount: 5 }] },
-        "night takes no amount.",
+        { steps: [{ type: "mod", action: "sunrise", amount: 5 }] },
+        "sunrise takes no amount.",
       ],
       [
         "p1",
@@ -429,7 +429,7 @@ describe("games MCP tools", () => {
       ],
       [
         undefined,
-        { edition: "java", steps: [{ type: "mod", action: "night" }] },
+        { edition: "java", steps: [{ type: "mod", action: "sunrise" }] },
         "not Minecraft",
       ],
     ])("refuses %s %j", async (id, changes, message) => {
@@ -460,7 +460,7 @@ describe("games MCP tools", () => {
             enabled: true,
             edition: "playrooms",
             trigger: TOKIO_EVENTS.FOLLOW,
-            does: "Night falls",
+            does: "Sunrise",
             shown: true,
           },
         ],
@@ -468,7 +468,7 @@ describe("games MCP tools", () => {
       expect(
         (await call("get", { kind: "game_action", id: "p1" })).value,
       ).toMatchObject({
-        action: { id: "p1", steps: [{ type: "mod", action: "night" }] },
+        action: { id: "p1", steps: [{ type: "mod", action: "sunrise" }] },
         game: "playrooms",
         overlayURL: "http://tokio-app.local:37891/games/playrooms/",
       });
@@ -484,7 +484,7 @@ describe("games MCP tools", () => {
       expect(test).toHaveBeenCalledWith(
         expect.objectContaining({
           edition: "playrooms",
-          steps: [{ type: "mod", action: "night", amount: 1 }],
+          steps: [{ type: "mod", action: "sunrise", amount: 1 }],
         }),
       );
       expect(h.pushed(APP_EVENTS_RESPONSE.TEST_GAME_ACTION)).toEqual([]);

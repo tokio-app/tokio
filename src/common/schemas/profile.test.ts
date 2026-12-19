@@ -247,10 +247,12 @@ describe("ProfileSchema", () => {
         },
       }).data?.games;
 
-    expect(games({ type: "mod", action: "night" })?.actions[0]).toMatchObject({
-      edition: "playrooms",
-      steps: [{ type: "mod", action: "night", amount: 1 }],
-    });
+    expect(games({ type: "mod", action: "sunrise" })?.actions[0]).toMatchObject(
+      {
+        edition: "playrooms",
+        steps: [{ type: "mod", action: "sunrise", amount: 1 }],
+      },
+    );
     expect(
       games({ type: "mod", action: "rain_balls", amount: 1000 }),
     ).toBeDefined();
@@ -258,7 +260,7 @@ describe("ProfileSchema", () => {
       games({ type: "mod", action: "rain_balls", amount: 1001 }),
     ).toBeUndefined();
     expect(
-      games({ type: "mod", action: "night" }, { playrooms: { columns: 3 } })
+      games({ type: "mod", action: "sunrise" }, { playrooms: { columns: 3 } })
         ?.looks.playrooms?.columns,
     ).toBe(3);
   });

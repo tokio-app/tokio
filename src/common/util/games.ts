@@ -190,9 +190,7 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
       amount: true,
       unit: "seconds",
     },
-    { id: "night", name: "mods.games.playrooms.actions.night" },
     { id: "sunrise", name: "mods.games.playrooms.actions.sunrise" },
-    { id: "dusk", name: "mods.games.playrooms.actions.dusk" },
     { id: "blackout", name: "mods.games.playrooms.actions.blackout" },
     {
       id: "lights_out",

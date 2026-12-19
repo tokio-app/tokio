@@ -142,10 +142,10 @@ describe("Playrooms' page", () => {
     // No text field, so no variables
     expect(panel.queryByRole("textbox")).toBeNull();
 
-    await pick("Night falls");
+    await pick("Sunrise");
     expect(panel.queryByRole("spinbutton", { name: "Amount" })).toBeNull();
     expect(saves().at(-1)!.actions[0].steps).toEqual([
-      { type: "mod", action: "night", amount: 20 },
+      { type: "mod", action: "sunrise", amount: 20 },
     ]);
 
     await pick("Clean up balls");

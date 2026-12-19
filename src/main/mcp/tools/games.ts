@@ -322,7 +322,7 @@ const PLAYROOMS_ACTIONS = [
   "money_take: takes the player's money (amount: euros)",
   "add_time: adds time to the shift's clock (amount: seconds)",
   "remove_time: takes time off the shift's clock (amount: seconds)",
-  "night, sunrise, dusk: sets the time of day",
+  "sunrise: ends the night, so the morning comes",
   "blackout: the lights go out",
   "lights_out: the lights go out for a while (amount: seconds, at most 60)",
   "restart_day: starts the day over",

@@ -26,6 +26,10 @@ Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Toki
 - Both sides cap a message at 64 KiB (`maxPayload` here, close 1009 in the mod).
 - A step's `CommandResult.command` is `modStepName`: the action's name in the language, with `×N` for an amount over 1 (` 60 s`, ` 500 €`, ` 50 %` in an action's unit), or the raw id of an action Tokio doesn't list.
 
+## Playrooms' day
+
+- Night comes only when the shift's clock runs out, on the computer and the HUD alike (the user's call): there's no action that makes night or dusk fall, and `remove_time` stops 10 s short of the day's end. At night, removing time still brings the morning sooner.
+
 ## A new game or action
 
 - A game: its `MOD_GAMES` value, `settings.games` key and default, its key in `GamesService.status()` (tsc asks for it), `MOD_ACTIONS`, `MOD_DOCS_URLS` (an anchor on the website's games page), locale names (`mods.games.<game>.*`), its `GameArt`, and MCP's `<game>` and `<game>_overlay` sections.
