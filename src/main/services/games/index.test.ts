@@ -30,7 +30,7 @@ import {
   TEST_FIRST_READ_MS,
   TEST_WAIT_MS,
 } from "./index";
-import type { ModRequest, ModResult } from "./mods";
+import type { ModRequest, ModResult, ModViewer } from "./mods";
 import type { PublishResult, RobloxResult } from "./roblox";
 import { RobloxRunMessage } from "./roblox-steps";
 
@@ -1925,10 +1925,12 @@ const fakeMods = (state: GameStatus["state"] = "connected") => {
       fake.set({ state: enabled ? "waiting" : "off" });
       return true;
     }),
-    send: vi.fn(async (_game: ModGame, request: ModRequest) => {
-      fake.sent.push(request);
-      return fake.answer(request);
-    }),
+    send: vi.fn(
+      async (_game: ModGame, request: ModRequest, _viewer?: ModViewer) => {
+        fake.sent.push(request);
+        return fake.answer(request);
+      },
+    ),
     set: (status: GameStatus, cause?: string) => {
       fake.state = status;
       listener?.("playrooms", status, cause);
@@ -2021,9 +2023,10 @@ describe("GamesService with a mod game", () => {
 
     await games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions: [rain] });
 
+    const viewer = { who: "Viewer", cause: "Follow" };
     expect(mods.send.mock.calls).toEqual([
-      ["playrooms", modStep("rain_balls", 10)],
-      ["playrooms", modStep("night", 5)],
+      ["playrooms", modStep("rain_balls", 10), viewer],
+      ["playrooms", modStep("night", 5), viewer],
     ]);
     expect(onRun).toHaveBeenCalledExactlyOnceWith(rain);
   });
@@ -2247,6 +2250,41 @@ describe("GamesService with a mod game", () => {
             key: "main.mods.failed",
           },
         ],
+      });
+    });
+
+    it("sends who sent a gift and the gift's name, the sample's on Test", async () => {
+      const mods = fakeMods();
+      const games = modService(mods);
+      const rose = playrooms({
+        steps: [modStep("robots", 2)],
+        trigger: { ...playrooms().trigger, type: TOKIO_EVENTS.GIFT },
+      });
+
+      await games.handle(TOKIO_EVENTS.GIFT, gift(1, true), {
+        actions: [rose],
+      });
+      expect(mods.send).toHaveBeenLastCalledWith(
+        "playrooms",
+        modStep("robots", 2),
+        { who: "Viewer", cause: "Rose" },
+      );
+
+      // A handle stands in for an empty name
+      await games.handle(
+        TOKIO_EVENTS.FOLLOW,
+        { user: { ...user, username: " " } },
+        { actions: [playrooms({ steps: [modStep("night")] })] },
+      );
+      expect(mods.send.mock.lastCall?.[2]).toEqual({
+        who: "viewer",
+        cause: "Follow",
+      });
+
+      await games.test(test([modStep("night")]));
+      expect(mods.send.mock.lastCall?.[2]).toMatchObject({
+        who: expect.any(String),
+        cause: "Follow",
       });
     });
 

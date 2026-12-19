@@ -700,6 +700,37 @@ describe("Mod games", () => {
     );
   });
 
+  it("says euros and percent in their unit, which aren't lengths", () => {
+    const money = playrooms([step("money_give", 500), step("bag_hole", 50)]);
+
+    expect(gameStepsText(money, "en")).toBe(
+      "Give money 500 €, Hole in the bag 50 %",
+    );
+    expect(gameStepsText(money, "es-419")).toBe(
+      "Dar dinero 500 €, Agujero en la bolsa 50 %",
+    );
+    expect(modStepName("playrooms", step("money_take", 1), "es-419")).toBe(
+      "Quitar dinero 1 €",
+    );
+    expect(rows(money)[0]).toMatchObject({ count: "500 €", timed: false });
+    const hole = playrooms([step("bag_hole", 50)]);
+    expect(rows(hole)[0]).toMatchObject({ count: "50 %", timed: false });
+    // A count without a unit keeps its ×
+    expect(modStepName("playrooms", step("robots", 3), "en")).toBe(
+      "Robot vacuums ×3",
+    );
+  });
+
+  it("gives each viewer effect its game's cap", () => {
+    expect(modAction("playrooms", "robots")).toMatchObject({ max: 3 });
+    expect(modAction("playrooms", "cage")).toMatchObject({
+      unit: "seconds",
+      max: 300,
+    });
+    expect(modAction("playrooms", "money_give")?.max).toBeUndefined();
+    expect(modAction("playrooms", "gold_turn")?.amount).toBeUndefined();
+  });
+
   it("says a seconds action's seconds, never ×, and counts them as a length", () => {
     const a = playrooms([step("add_time", 60), step("rain_balls", 5)]);
 

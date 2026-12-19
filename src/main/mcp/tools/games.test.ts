@@ -371,6 +371,7 @@ describe("games MCP tools", () => {
             { type: "mod", action: "rain_balls", amount: 50 },
             { type: "mod", action: "blackout" },
             { type: "mod", action: "add_time", amount: 60 },
+            { type: "mod", action: "money_give", amount: 500 },
           ],
         },
       });
@@ -388,6 +389,7 @@ describe("games MCP tools", () => {
           { type: "mod", action: "rain_balls", amount: 50 },
           { type: "mod", action: "blackout", amount: 1 },
           { type: "mod", action: "add_time", amount: 60 },
+          { type: "mod", action: "money_give", amount: 500 },
         ],
       });
     });
@@ -407,6 +409,11 @@ describe("games MCP tools", () => {
         "p1",
         { steps: [{ type: "mod", action: "creature_kill", amount: 2 }] },
         "creature_kill takes no amount.",
+      ],
+      [
+        "p1",
+        { steps: [{ type: "mod", action: "robots", amount: 4 }] },
+        "robots takes at most 3.",
       ],
       [
         "p1",

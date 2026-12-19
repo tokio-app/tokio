@@ -29,6 +29,7 @@ import {
   isRobloxGame,
   MOD_ACTIONS,
   modAction,
+  ModUnit,
   NETHERITE_ARMOR,
   ROBLOX_MAX_STEPS,
   rowVariables,
@@ -1097,6 +1098,29 @@ function RobloxStepFields({
 
 // A mod game's step: one of its actions, with an amount for those that take
 // one. The amount stays when the action changes.
+// A unit's sentence around the amount's field, the field's name in it, and
+// its label
+const MOD_UNIT_FIELDS: Record<
+  ModUnit,
+  { text: MessageKey; field: string; label: MessageKey }
+> = {
+  seconds: {
+    text: "games.step.seconds",
+    field: "seconds",
+    label: "common.durationSeconds",
+  },
+  euros: {
+    text: "mods.amount.euros",
+    field: "amount",
+    label: "mods.amount.eurosLabel",
+  },
+  percent: {
+    text: "mods.amount.percent",
+    field: "amount",
+    label: "mods.amount.percentLabel",
+  },
+};
+
 function ModStepFields({
   game,
   step,
@@ -1115,6 +1139,7 @@ function ModStepFields({
   const amount = step.type === "mod" ? step.amount : 1;
   const picked = step.type === "mod" ? step.action : undefined;
   const known = picked === undefined ? undefined : modAction(game, picked);
+  const max = known?.max ?? MOD_STEP_MAX_AMOUNT;
   const setAmount = (changed: number) => {
     if (picked !== undefined) {
       onChange({ type: "mod", action: picked, amount: changed });
@@ -1127,28 +1152,34 @@ function ModStepFields({
         aria-label={t("games.modStep.action")}
         options={actions}
         value={picked}
-        onChange={(id) => onChange({ type: "mod", action: id, amount })}
+        onChange={(id) =>
+          onChange({
+            type: "mod",
+            action: id,
+            // Within the new action's most, which the game would refuse
+            amount: Math.min(
+              amount,
+              modAction(game, id)?.max ?? MOD_STEP_MAX_AMOUNT,
+            ),
+          })
+        }
       />
-      {known?.seconds
-        ? sentence(t("games.step.seconds"), {
-            seconds: (
+      {known?.unit
+        ? sentence(t(MOD_UNIT_FIELDS[known.unit].text), {
+            [MOD_UNIT_FIELDS[known.unit].field]: (
               <NumberInput
                 className={styles.amount}
-                aria-label={t("common.durationSeconds")}
+                aria-label={t(MOD_UNIT_FIELDS[known.unit].label)}
                 integer
                 min={1}
-                max={MOD_STEP_MAX_AMOUNT}
+                max={max}
                 value={amount}
                 onChange={setAmount}
               />
             ),
           })
         : known?.amount && (
-            <Amount
-              value={amount}
-              max={MOD_STEP_MAX_AMOUNT}
-              onChange={setAmount}
-            />
+            <Amount value={amount} max={max} onChange={setAmount} />
           )}
     </>
   );

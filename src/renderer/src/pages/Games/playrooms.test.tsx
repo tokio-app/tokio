@@ -184,6 +184,45 @@ describe("Playrooms' page", () => {
     ]);
   });
 
+  it("gives each unit its field and each action its most", async () => {
+    const { user } = await load([
+      action("p1", "playrooms", {
+        steps: [{ type: "mod", action: "money_give", amount: 500 }],
+      }),
+    ]);
+    const panel = within(panelElements()[0]);
+    const pick = async (name: string) => {
+      await user.click(panel.getByRole("combobox", { name: "Action" }));
+      await user.click(inList(panelElements()[0], name)!);
+      await wait(300);
+    };
+
+    const money = panel.getByRole("spinbutton", { name: "Money in euros" });
+    expect(money).toHaveValue(500);
+    expect(money).toHaveAttribute("max", "1000");
+    expect(panel.getByText("€")).toBeVisible();
+
+    // Past the new action's most, the amount comes down to it
+    await pick("Hole in the bag");
+    const percent = panel.getByRole("spinbutton", { name: "Percent" });
+    expect(percent).toHaveValue(100);
+    expect(percent).toHaveAttribute("max", "100");
+    expect(panel.getByText("%")).toBeVisible();
+
+    await pick("Lights out");
+    expect(
+      panel.getByRole("spinbutton", { name: "Duration in seconds" }),
+    ).toHaveAttribute("max", "60");
+
+    await pick("Robot vacuums");
+    const robots = panel.getByRole("spinbutton", { name: "Amount" });
+    expect(robots).toHaveValue(3);
+    expect(robots).toHaveAttribute("max", "3");
+    expect(saves().at(-1)!.actions[0].steps).toEqual([
+      { type: "mod", action: "robots", amount: 3 },
+    ]);
+  });
+
   it("tests an action in the game, and counts its steps", async () => {
     const { user } = await load([
       action("p1", "playrooms", { steps: [rain(5)] }),

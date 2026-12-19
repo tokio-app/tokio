@@ -17,6 +17,31 @@ import { WebSocket, WebSocketServer } from "ws";
 /** What a mod's step does: one of its game's actions, with an amount. */
 export type ModRequest = { action: string; amount: number };
 
+/**
+ * The viewer who set the step off and what they did, for the game's own
+ * notice: their name, and the gift's name or the trigger's label.
+ */
+export type ModViewer = { who?: string; cause?: string };
+
+// Splits a name into what shows as one character, a flag or emoji included
+const characters = new Intl.Segmenter();
+
+// Trimmed and cut by characters, left out when empty
+const capped = (
+  key: "who" | "cause",
+  text: string | undefined,
+  max: number,
+) => {
+  const value = Array.from(
+    characters.segment(text?.trim() ?? ""),
+    ({ segment }) => segment,
+  )
+    .slice(0, max)
+    .join("")
+    .trim();
+  return value ? { [key]: value } : {};
+};
+
 /** A step's result, with the mod's English detail of a failure, for the log. */
 export type ModResult = CommandResult & { detail?: string };
 
@@ -150,7 +175,11 @@ export class ModConnection {
    * action id goes, even one Tokio doesn't list: the mod answers
    * unknown_action.
    */
-  public send(game: ModGame, request: ModRequest): Promise<ModResult> {
+  public send(
+    game: ModGame,
+    request: ModRequest,
+    viewer: ModViewer = {},
+  ): Promise<ModResult> {
     const command = modStepName(game, request, language());
     const current = this._games.get(game);
     if (!current) {
@@ -167,7 +196,13 @@ export class ModConnection {
         ? { amount: request.amount }
         : {};
       current.socket.send(
-        JSON.stringify({ id, action: request.action, ...amount }),
+        JSON.stringify({
+          id,
+          action: request.action,
+          ...amount,
+          ...capped("who", viewer.who, 50),
+          ...capped("cause", viewer.cause, 60),
+        }),
       );
     });
   }

@@ -91,18 +91,23 @@ export const gameIdOf = (edition: GameEdition): GameId =>
   isRobloxGame(edition) || isModGame(edition) ? edition : "minecraft";
 
 // What a mod game's step can do: the id its mod knows it by, the key of its
-// name, whether it takes the step's amount, and whether that's seconds
+// name, whether it takes the step's amount, in what unit (none: a count,
+// shown with ×), and its most (MOD_STEP_MAX_AMOUNT without one). The maxima
+// mirror the game's own caps.
+export type ModUnit = "seconds" | "euros" | "percent";
 export type ModAction = {
   id: string;
   name: MessageKey;
   amount?: true;
-  seconds?: true;
+  unit?: ModUnit;
+  max?: number;
 };
 
 // Each mod game's actions, in the step picker's order. The ids are its mod's
 // (tokio-app/game-mods), so a new one needs a release of the mod too.
 export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
   playrooms: [
+    // Balls
     {
       id: "rain_balls",
       name: "mods.games.playrooms.actions.rain_balls",
@@ -139,22 +144,66 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
       amount: true,
     },
     {
+      id: "robots",
+      name: "mods.games.playrooms.actions.robots",
+      amount: true,
+      max: 3,
+    },
+    {
+      id: "robot_strike",
+      name: "mods.games.playrooms.actions.robot_strike",
+      amount: true,
+      unit: "seconds",
+      max: 120,
+    },
+    {
+      id: "bag_hole",
+      name: "mods.games.playrooms.actions.bag_hole",
+      amount: true,
+      unit: "percent",
+      max: 100,
+    },
+    { id: "gold_turn", name: "mods.games.playrooms.actions.gold_turn" },
+    // Money
+    {
+      id: "money_give",
+      name: "mods.games.playrooms.actions.money_give",
+      amount: true,
+      unit: "euros",
+    },
+    {
+      id: "money_take",
+      name: "mods.games.playrooms.actions.money_take",
+      amount: true,
+      unit: "euros",
+    },
+    // Time and lights
+    {
       id: "add_time",
       name: "mods.games.playrooms.actions.add_time",
       amount: true,
-      seconds: true,
+      unit: "seconds",
     },
     {
       id: "remove_time",
       name: "mods.games.playrooms.actions.remove_time",
       amount: true,
-      seconds: true,
+      unit: "seconds",
     },
     { id: "night", name: "mods.games.playrooms.actions.night" },
     { id: "sunrise", name: "mods.games.playrooms.actions.sunrise" },
     { id: "dusk", name: "mods.games.playrooms.actions.dusk" },
     { id: "blackout", name: "mods.games.playrooms.actions.blackout" },
+    {
+      id: "lights_out",
+      name: "mods.games.playrooms.actions.lights_out",
+      amount: true,
+      unit: "seconds",
+      max: 60,
+    },
     { id: "restart_day", name: "mods.games.playrooms.actions.restart_day" },
+    { id: "fake_closing", name: "mods.games.playrooms.actions.fake_closing" },
+    // The creature and scares
     {
       id: "creature_harmless",
       name: "mods.games.playrooms.actions.creature_harmless",
@@ -168,10 +217,40 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
       name: "mods.games.playrooms.actions.creature_leaves",
     },
     { id: "jumpscare", name: "mods.games.playrooms.actions.jumpscare" },
+    { id: "creature_kill", name: "mods.games.playrooms.actions.creature_kill" },
+    { id: "vent_scare", name: "mods.games.playrooms.actions.vent_scare" },
     {
-      id: "creature_kill",
-      name: "mods.games.playrooms.actions.creature_kill",
+      id: "noise",
+      name: "mods.games.playrooms.actions.noise",
+      amount: true,
+      max: 4,
     },
+    {
+      id: "cage",
+      name: "mods.games.playrooms.actions.cage",
+      amount: true,
+      unit: "seconds",
+      max: 300,
+    },
+    // The game's holiday event
+    {
+      id: "gingerbread_swarm",
+      name: "mods.games.playrooms.actions.gingerbread_swarm",
+    },
+    { id: "gift_drop", name: "mods.games.playrooms.actions.gift_drop" },
+    {
+      id: "elves",
+      name: "mods.games.playrooms.actions.elves",
+      amount: true,
+      max: 3,
+    },
+    {
+      id: "scare_elves",
+      name: "mods.games.playrooms.actions.scare_elves",
+      amount: true,
+      max: 3,
+    },
+    // Foods
     { id: "coffee", name: "mods.games.playrooms.actions.coffee" },
     { id: "apple", name: "mods.games.playrooms.actions.apple" },
     { id: "banana", name: "mods.games.playrooms.actions.banana" },
@@ -185,12 +264,21 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
 export const modAction = (game: ModGame, id: string): ModAction | undefined =>
   MOD_ACTIONS[game].find((action) => action.id === id);
 
-const isTimedModStep = (edition: GameEdition, id: string) =>
-  isModGame(edition) && !!modAction(edition, id)?.seconds;
+const MOD_UNIT_TEXTS: Record<ModUnit, MessageKey> = {
+  seconds: "minecraft.seconds",
+  euros: "mods.amount.euros",
+  percent: "mods.amount.percent",
+};
 
-// A seconds action's name with its amount: "Add time 60 s"
-const modSecondsName = (language: string, name: string, seconds: number) =>
-  `${name} ${translate(language, "minecraft.seconds", { seconds })}`;
+// An amount in its unit: "60 s", "500 €", "50 %"
+export const modAmountText = (
+  language: string,
+  unit: ModUnit,
+  amount: number,
+) => translate(language, MOD_UNIT_TEXTS[unit], { seconds: amount, amount });
+
+const modUnitOf = (edition: GameEdition, id: string) =>
+  isModGame(edition) ? modAction(edition, id)?.unit : undefined;
 
 // A game's overlay look: Minecraft's in games.overlay, each Roblox or mod
 // game's in games.looks, the defaults while it has none
@@ -458,7 +546,7 @@ export function gameEventCount({ trigger, likes_every }: GameAction) {
 }
 
 // The first mob or item the action makes, its timed morph, or its first mod
-// step whose action takes an amount (seconds on a timed one)
+// step whose action takes an amount
 const firstCounted = ({ edition, steps }: GameAction) =>
   steps.find(
     (step) =>
@@ -482,8 +570,9 @@ export function gameCount(action: GameAction, language: string) {
       seconds: first.seconds ?? 0,
     });
   }
-  if (first?.type === "mod" && isTimedModStep(action.edition, first.action)) {
-    return translate(language, "minecraft.seconds", { seconds: first.amount });
+  const unit = first?.type === "mod" && modUnitOf(action.edition, first.action);
+  if (first?.type === "mod" && unit) {
+    return modAmountText(language, unit, first.amount);
   }
   const amount = first && "amount" in first ? first.amount : 0;
   return amount > 1 ? String(amount) : "";
@@ -494,7 +583,8 @@ const isTimed = (action: GameAction) => {
   const first = firstCounted(action);
   return (
     first?.type === "morph" ||
-    (first?.type === "mod" && isTimedModStep(action.edition, first.action))
+    (first?.type === "mod" &&
+      modUnitOf(action.edition, first.action) === "seconds")
   );
 };
 
@@ -575,10 +665,10 @@ export function gameStepsText(
           ? modAction(edition, step.action)
           : undefined;
         if (!known) return [];
-        if (known.seconds) {
+        if (known.unit) {
           return step === first
             ? t(known.name)
-            : modSecondsName(language, t(known.name), step.amount);
+            : `${t(known.name)} ${modAmountText(language, known.unit, step.amount)}`;
         }
         return named(step, t(known.name), known.amount ? step.amount : 1);
       }
@@ -751,8 +841,8 @@ export function createAction(
 
 /**
  * A mod step as the Games page and MCP show the step that ran: its action's
- * name, with " ×N" when it takes an amount above 1 (" N s" for seconds,
- * whatever the amount), or the id of one Tokio
+ * name, with " ×N" when it takes an amount above 1 (" 60 s", " 500 €" or
+ * " 50 %" in its unit, whatever the amount), or the id of one Tokio
  * doesn't list.
  */
 export function modStepName(
@@ -763,6 +853,8 @@ export function modStepName(
   const known = modAction(game, action);
   if (!known) return action;
   const name = translate(language, known.name);
-  if (known.seconds) return modSecondsName(language, name, amount);
+  if (known.unit) {
+    return `${name} ${modAmountText(language, known.unit, amount)}`;
+  }
   return known.amount && amount > 1 ? `${name} ×${amount}` : name;
 }

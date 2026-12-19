@@ -152,6 +152,37 @@ describe("ModConnection", () => {
     ]);
   });
 
+  it("sends who and what, trimmed and cut, and leaves empty ones out", async () => {
+    const { connection } = await listen();
+    const fake = await mod(connection.port);
+    await connected(connection);
+
+    await connection.send(
+      "playrooms",
+      { action: "robots", amount: 2 },
+      { who: `  ${"a".repeat(60)} `, cause: ` ${"🌹".repeat(70)}` },
+    );
+    await connection.send(
+      "playrooms",
+      { action: "night", amount: 1 },
+      { who: "   ", cause: "Follow" },
+    );
+    await connection.send("playrooms", { action: "night", amount: 1 });
+
+    expect(fake.requests).toEqual([
+      {
+        id: 1,
+        action: "robots",
+        amount: 2,
+        who: "a".repeat(50),
+        // Cut by characters, never inside one
+        cause: "🌹".repeat(60),
+      },
+      { id: 2, action: "night", cause: "Follow" },
+      { id: 3, action: "night" },
+    ]);
+  });
+
   it("matches replies by id, in any order", async () => {
     const { connection } = await listen();
     const fake = await mod(connection.port);

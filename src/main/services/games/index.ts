@@ -11,6 +11,7 @@ import {
   RobloxGame,
 } from "@/common/schemas";
 import {
+  ALERT_TRIGGER_LABELS,
   AlertTrigger,
   AppEvents,
   CommandResult,
@@ -45,7 +46,7 @@ import { MEDIA_MAX_BYTES } from "../alerts";
 import { Service, type ServiceResult } from "../shared";
 import { commandValue, GameCommand, gameCommands } from "./commands";
 import { MinecraftConnection } from "./minecraft";
-import { ModConnection, ModResult, nameOf } from "./mods";
+import { ModConnection, ModResult, ModViewer, nameOf } from "./mods";
 import {
   RobloxConnection,
   type RobloxResult,
@@ -116,6 +117,30 @@ const withoutDetail = (results: ModResult[]): CommandResult[] =>
     ...(key && { key }),
   }));
 
+// Who set a mod game's run off, by name, and what they did: the gift's name,
+// else the trigger's label in the app's language. ModConnection trims and cuts
+// them.
+const modViewer = (
+  type: AlertTrigger,
+  payload: TokioEventMap[AppEvents],
+): ModViewer => {
+  const label = t(ALERT_TRIGGER_LABELS[type]);
+  // Music change sends the queue, with no viewer
+  if (
+    typeof payload !== "object" ||
+    payload === null ||
+    Array.isArray(payload)
+  ) {
+    return { cause: label };
+  }
+  const user = "user" in payload ? payload.user : undefined;
+  const gift = "gift" in payload ? payload.gift.name.trim() : "";
+  return {
+    who: user?.username.trim() || user?.handle,
+    cause: gift || label,
+  };
+};
+
 // Runs of one action for one event, filled with its values, waiting their
 // turn: Minecraft's commands, a Roblox game's run, or a mod game's steps
 type Batch = {
@@ -123,6 +148,7 @@ type Batch = {
   commands: GameCommand[];
   run?: RobloxRun;
   mods?: ModStep[];
+  viewer?: ModViewer;
   times: number;
   // _switches when it was queued: a batch from before a switch or a pause
   // is dropped
@@ -432,7 +458,11 @@ export class GamesService extends Service {
     const unreachable = this._unreachable(edition);
     if (unreachable) return { success: false, error: unreachable };
     if (isModGame(edition)) {
-      const results = await this._sendMods(edition, modSteps(steps));
+      const results = await this._sendMods(
+        edition,
+        modSteps(steps),
+        modViewer(trigger, sample),
+      );
       return { success: true, data: withoutDetail(results) };
     }
     const commands = this._commands(steps, sample, edition);
@@ -724,8 +754,10 @@ export class GamesService extends Service {
 
   // One request per step, all sent at once: the mod does them in order. A
   // refused step doesn't stop the ones after it.
-  private _sendMods(game: ModGame, steps: ModStep[]) {
-    return Promise.all(steps.map((step) => this._mods.send(game, step)));
+  private _sendMods(game: ModGame, steps: ModStep[], viewer: ModViewer) {
+    return Promise.all(
+      steps.map((step) => this._mods.send(game, step, viewer)),
+    );
   }
 
   // Adds the runs to the action's backlog, and starts its pump if it's idle.
@@ -740,6 +772,7 @@ export class GamesService extends Service {
       ? this._robloxRun(action.steps, payload)
       : undefined;
     const mods = isModGame(edition) ? modSteps(action.steps) : undefined;
+    const viewer = mods && modViewer(action.trigger.type, payload);
     const commands =
       isRobloxGame(edition) || isModGame(edition)
         ? []
@@ -770,6 +803,7 @@ export class GamesService extends Service {
         commands,
         run,
         mods,
+        viewer,
         times,
         switches: this._switches,
         resolve,
@@ -830,7 +864,7 @@ export class GamesService extends Service {
         const stale = () => batch.switches !== this._switches;
         this._onRun?.(action);
         const results: ModResult[] = isModGame(edition)
-          ? await this._sendMods(edition, batch.mods ?? [])
+          ? await this._sendMods(edition, batch.mods ?? [], batch.viewer ?? {})
           : await this._send(batch.commands, edition, stale);
         const failed = results.find((r) => !r.ok);
         if (failed) {

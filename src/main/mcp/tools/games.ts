@@ -97,7 +97,8 @@ const ActionSchema = GameActionSchema.extend({
 });
 
 // What a mod game's step would get wrong: another game's step, an action its
-// mod doesn't know, or an amount the Games page has no field for
+// mod doesn't know, or an amount the Games page has no field for or that's
+// over the action's most
 function modStepProblem(game: ModGame, step: GameStep): string | undefined {
   if (step.type !== "mod") {
     return `${game} actions take only mod steps, not ${step.type}.`;
@@ -108,6 +109,9 @@ function modStepProblem(game: ModGame, step: GameStep): string | undefined {
   }
   if (!known.amount && step.amount !== 1) {
     return `${step.action} takes no amount.`;
+  }
+  if (known.max !== undefined && step.amount > known.max) {
+    return `${step.action} takes at most ${known.max}.`;
   }
   return undefined;
 }
@@ -310,15 +314,28 @@ const PLAYROOMS_ACTIONS = [
   "ball_burst: balls burst out around the player (amount)",
   "clean_balls: clears balls near the player (amount)",
   "clean_balls_around: clears balls all around (amount)",
+  "robots: robot vacuums come out (amount, at most 3)",
+  "robot_strike: a strike by the robot vacuums (amount: seconds, at most 120)",
+  "bag_hole: a hole in the player's bag (amount: percent, at most 100)",
+  "gold_turn: the balls turn gold",
+  "money_give: gives the player money (amount: euros)",
+  "money_take: takes the player's money (amount: euros)",
   "add_time: adds time to the shift's clock (amount: seconds)",
   "remove_time: takes time off the shift's clock (amount: seconds)",
   "night, sunrise, dusk: sets the time of day",
   "blackout: the lights go out",
+  "lights_out: the lights go out for a while (amount: seconds, at most 60)",
   "restart_day: starts the day over",
+  "fake_closing: a fake closing time announcement",
   "creature_harmless, creature_dangerous: the creature turns harmless or dangerous",
   "creature_leaves: the creature leaves for the night",
   "jumpscare: the creature jumps at the player and screams, without killing them",
   "creature_kill: the creature kills the player",
+  "vent_scare: a scare from the vents",
+  "noise: scary noises (amount, at most 4)",
+  "cage: locks the player in a cage (amount: seconds, at most 300)",
+  "gingerbread_swarm, gift_drop: a swarm of gingerbread, or a gift drops (holiday event only)",
+  "elves, scare_elves: elves come, or an elf scare (amount, at most 3; holiday event only)",
   "coffee, apple, banana, lemon, pear: the player has it, with its buff",
 ].join("; ");
 
@@ -333,7 +350,7 @@ export const kinds: Kinds = {
       "What a LIVE event does in a game, in the active profile: when its trigger fires, its steps run in order, in a game of its edition (bedrock or java for Minecraft, or playrooms) that's connected. trigger works as an alert's: type is the event, gifts are gift ids (list gifts) with every_gift to run once per gift instead of once per streak, emotes are emote ids (list emotes), keyword is the chat's. On like, the action runs once every likes_every likes from all viewers.",
       PLATFORM_NOTE,
       "Mob and item ids are the game's own, like zombie or diamond_sword (chicken_jockey is Tokio's), and differ between the editions; an unknown one is refused. morph, unmorph and the meteor and laser hazards are the Tokio mod's, Java only. amount is how many (1 to the step's max). A command step is typed as in the game's chat and runs as the player.",
-      `A playrooms action takes only mod steps ({type: "mod", action, amount}), and Minecraft's never do. Playrooms actions run only while the game is connected through its Tokio mod (section playrooms). action is one of: ${PLAYROOMS_ACTIONS}. amount (1 to ${MOD_STEP_MAX_AMOUNT}) is how many on the ball ones and seconds on add_time and remove_time; leave it out on the others. Ask before adding creature_kill or restart_day: creature_kill runs the game's real death, which in Hardcore ends the run and deletes the save; restart_day starts the day over.`,
+      `A playrooms action takes only mod steps ({type: "mod", action, amount}), and Minecraft's never do. Playrooms actions run only while the game is connected through its Tokio mod (section playrooms). action is one of: ${PLAYROOMS_ACTIONS}. amount (1 to ${MOD_STEP_MAX_AMOUNT}, or the action's "at most") is a count, seconds, euros or percent as each action says; leave it out on the actions without one. The holiday event ones work only while the game's holiday event runs; the game refuses them otherwise. Ask before adding creature_kill or restart_day: creature_kill runs the game's real death, which in Hardcore ends the run and deletes the save; restart_day starts the day over.`,
       `Text in a command, a spawned mob's name and the overlay's texts can hold the trigger's variables: ${VARIABLES}.`,
       "overlay sets its row on the games overlay (overlayURL): show, image (a {name, file} from list minecraft_pictures, or null), event and name (empty for automatic texts) and column. steps replace whole when changed. Ask before adding hazards that can kill the player or wreck their world (tnt, lava_lake, hole, random_boss, clear_inventory).",
     ].join("\n"),
