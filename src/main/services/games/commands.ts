@@ -525,6 +525,8 @@ export function gameCommands(
     case "heal":
     case "message":
     case "event":
+    // A mod game's, which its mod does
+    case "mod":
       return [];
     default: {
       // A command step
