@@ -240,6 +240,8 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
       name: "mods.games.playrooms.actions.noise",
       amount: true,
       max: 4,
+      // Its bell's sounds are the event's
+      holiday: true,
     },
     {
       id: "cage",
@@ -247,6 +249,8 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
       amount: true,
       unit: "seconds",
       max: 300,
+      // It releases itself outside a run of the event
+      holiday: true,
     },
     // The game's holiday event
     {

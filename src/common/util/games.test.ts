@@ -692,6 +692,8 @@ describe("Mod games", () => {
       "rain_golden",
       "gold_turn",
       "fake_closing",
+      "noise",
+      "cage",
       "gingerbread_swarm",
       "gift_drop",
       "elves",
