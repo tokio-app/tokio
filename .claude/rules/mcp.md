@@ -46,7 +46,7 @@ paths:
 - `EXPORT_*`, `IMPORT_OVERLAY`, `REQ_FQDN`, `INSTALL_UPDATE`, `LOAD_APP` and the window events.
 - `SET_SERVER`, which would cut MCP and every overlay, and the remote settings.
 - `SEND_OVERLAY_DATA` and `CLONE_VOICE`.
-- Tokio's Roblox games, for now, as the Games page hides them (the user's call): no `roblox` or `<game>_overlay` section, no `unpair_roblox`, and game actions are Minecraft's only (`MinecraftActionSchema` in `tools/games.ts`).
+- Tokio's Roblox games, for now, as the Games page hides them (the user's call): no `roblox` or `runner_overlay` section, no `unpair_roblox`, and game actions are Minecraft's and the mod games' only (`ActionSchema` in `tools/games.ts`).
 - The window's own protocol: `TTS_PLAYED`, `SHOW_ALERT_MEDIA`, `CAMERA_*`, `GET_SOUND_DATA`, `ASK_MICROPHONE`.
 - Any key read.
 
@@ -79,4 +79,5 @@ Paths to import (`add_to_library`) go through `checkPath`: absolute, a file, and
 - `connect`'s `youtube` (a channel or LIVE link) and `kick` (a channel or kick.com link) are saved per profile like `username`. It refuses a profile on either platform with its channel neither given nor saved.
 - The alert and game action kinds describe a trigger's `platform` from `PLATFORM_NOTE`, built from `PLATFORM_TRIGGERS`, so a new platform needs nothing there.
 - A game action's trigger has no `min_coins` or `roles` in MCP (`ActionTriggerSchema`), as the Games page can't show them: `save_item` refuses them, `get` leaves them out, and a morph step refuses `NOT_MOBS`.
+- Mod games are exposed: Playrooms' actions take only `mod` steps and Minecraft's never do, each `action` checked against `MOD_ACTIONS` and an `amount` other than 1 refused on an action that takes none, since the Games page has no field for it then (`stepProblem`). The `playrooms` section turns it on (`SET_GAMES_SETTINGS`), `playrooms_overlay` is its look.
 - **Settings → AI assistants** shows each assistant's setup with the key in it, hidden until **Show** like the remote's (`ASSISTANTS`, `src/renderer/src/pages/Settings/helper.ts`). The website's MCP page has a tab for each assistant: change both when a client changes how it adds an HTTP server. Codex takes a static header only in `config.toml`, and Claude Desktop only through `mcp-remote`.

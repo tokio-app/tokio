@@ -343,6 +343,201 @@ describe("games MCP tools", () => {
     });
   });
 
+  describe("Playrooms", () => {
+    // The setup's games with a Playrooms action, p1
+    const withPlayrooms = () => {
+      const s = setup();
+      const night = {
+        ...createAction("playrooms"),
+        id: "p1",
+        steps: [{ type: "mod" as const, action: "night", amount: 1 }],
+      };
+      s.state.games = {
+        ...s.state.games,
+        actions: [...s.state.games.actions, night],
+      };
+      return s;
+    };
+
+    it("creates an action with mod steps", async () => {
+      const { h, state } = setup();
+      const { call } = await mcpClient(h.handler);
+
+      const res = await call("save_item", {
+        kind: "game_action",
+        changes: {
+          edition: "playrooms",
+          steps: [
+            { type: "mod", action: "rain_balls", amount: 50 },
+            { type: "mod", action: "blackout" },
+          ],
+        },
+      });
+
+      expect(res.isError).toBe(false);
+      const created = state.games.actions[2];
+      expect(res.value).toEqual({
+        id: created.id,
+        game: "playrooms",
+        overlayURL: "http://tokio-app.local:37891/games/playrooms/",
+      });
+      expect(created).toMatchObject({
+        edition: "playrooms",
+        steps: [
+          { type: "mod", action: "rain_balls", amount: 50 },
+          { type: "mod", action: "blackout", amount: 1 },
+        ],
+      });
+    });
+
+    it.each([
+      [
+        "p1",
+        { steps: [{ type: "mod", action: "jumpscare" }] },
+        "jumpscare isn't a playrooms action: use one of rain_balls,",
+      ],
+      [
+        "p1",
+        { steps: [{ type: "mod", action: "night", amount: 5 }] },
+        "night takes no amount.",
+      ],
+      [
+        "p1",
+        { steps: [{ type: "spawn", mob: "zombie", amount: 1 }] },
+        "only mod steps, not spawn",
+      ],
+      // A Minecraft action changed to Playrooms keeps its zombie
+      ["a1", { edition: "playrooms" }, "only mod steps, not spawn"],
+      [
+        "p1",
+        { steps: [{ type: "mod", action: "rain_balls", amount: 1001 }] },
+        "Invalid",
+      ],
+      [
+        undefined,
+        { edition: "java", steps: [{ type: "mod", action: "night" }] },
+        "not Minecraft",
+      ],
+    ])("refuses %s %j", async (id, changes, message) => {
+      const { h, updateProfileData } = withPlayrooms();
+      const { call } = await mcpClient(h.handler);
+
+      const res = await call("save_item", {
+        kind: "game_action",
+        id,
+        changes,
+      });
+
+      expect(res.isError).toBe(true);
+      expect(res.text).toContain(message);
+      expect(updateProfileData).not.toHaveBeenCalled();
+    });
+
+    it("lists and reads its actions", async () => {
+      const { h } = withPlayrooms();
+      const { call } = await mcpClient(h.handler);
+
+      expect((await call("list", { kind: "game_action" })).value).toEqual({
+        total: 2,
+        actions: [
+          expect.objectContaining({ id: "a1" }),
+          {
+            id: "p1",
+            enabled: true,
+            edition: "playrooms",
+            trigger: TOKIO_EVENTS.FOLLOW,
+            does: "Night falls",
+            shown: true,
+          },
+        ],
+      });
+      expect(
+        (await call("get", { kind: "game_action", id: "p1" })).value,
+      ).toMatchObject({
+        action: { id: "p1", steps: [{ type: "mod", action: "night" }] },
+        game: "playrooms",
+        overlayURL: "http://tokio-app.local:37891/games/playrooms/",
+      });
+    });
+
+    it("tests and removes one", async () => {
+      const { h, state, test } = withPlayrooms();
+      const { call } = await mcpClient(h.handler);
+
+      expect(
+        (await call("test", { kind: "game_action", id: "p1" })).isError,
+      ).toBe(false);
+      expect(test).toHaveBeenCalledWith(
+        expect.objectContaining({
+          edition: "playrooms",
+          steps: [{ type: "mod", action: "night", amount: 1 }],
+        }),
+      );
+      expect(h.pushed(APP_EVENTS_RESPONSE.TEST_GAME_ACTION)).toEqual([]);
+      expect(
+        (await call("remove", { kind: "game_action", id: "p1" })).text,
+      ).toBe("Removed.");
+      expect(state.games.actions.map((a) => a.id)).toEqual(["a1", "r1"]);
+    });
+
+    it("turns it on through SET_GAMES_SETTINGS, with its status", async () => {
+      const { h, state, updateGamesSettings } = setup();
+      state.status = gamesStatus({
+        playrooms: { state: "error", error: "Port taken." },
+      });
+      const { call } = await mcpClient(h.handler);
+
+      expect(
+        (await call("get_settings", { section: "playrooms" })).value,
+      ).toMatchObject({
+        values: { playrooms: { enabled: false } },
+        status: { state: "error", error: "Port taken." },
+      });
+      state.status = gamesStatus({ playrooms: { state: "waiting" } });
+      const res = await call("update_settings", {
+        section: "playrooms",
+        changes: { playrooms: { enabled: true } },
+      });
+
+      expect(res.value).toEqual({ status: { state: "waiting" } });
+      expect(updateGamesSettings).toHaveBeenCalledWith({
+        playrooms: { enabled: true },
+      });
+      expect(
+        (
+          await call("update_settings", {
+            section: "playrooms",
+            changes: { playrooms: { enabled: true, port: 1 } },
+          })
+        ).isError,
+      ).toBe(true);
+    });
+
+    it("saves its overlay's look in looks", async () => {
+      const { h, state } = setup();
+      const { call } = await mcpClient(h.handler);
+
+      const res = await call("update_settings", {
+        section: "playrooms_overlay",
+        changes: { columns: 2 },
+      });
+
+      expect(res).toMatchObject({ isError: false, text: "Saved." });
+      expect(state.games.looks.playrooms?.columns).toBe(2);
+      expect(state.games.overlay.columns).toBe(1);
+      expect(
+        (await call("get_settings", { section: "playrooms_overlay" })).value,
+      ).toMatchObject({
+        values: { columns: 2 },
+        overlayURL: "http://tokio-app.local:37891/games/playrooms/",
+        columnURLs: [
+          "http://tokio-app.local:37891/games/playrooms/1/",
+          "http://tokio-app.local:37891/games/playrooms/2/",
+        ],
+      });
+    });
+  });
+
   // shortcut: Tokio's Roblox games are hidden for now (the user's call)
   describe("Roblox", () => {
     it("offers none of Tokio's Roblox games, their looks or the pairing", async () => {

@@ -7,7 +7,9 @@ import {
   type GameStep,
   GameStepSchema,
   MINECRAFT_EDITIONS,
-  type MinecraftEdition,
+  MOD_GAMES,
+  MOD_STEP_MAX_AMOUNT,
+  type ModGame,
   type Profile,
   TriggerSchema,
 } from "@/common/schemas";
@@ -19,10 +21,13 @@ import {
   gameLook,
   gameStepsText,
   getGameOverlayURL,
+  isModGame,
   isRobloxGame,
   JAVA_ONLY_HAZARDS,
   JAVA_ONLY_STEPS,
   MINECRAFT_NAMES,
+  MOD_ACTIONS,
+  modAction,
   NOT_MOBS,
   ROBLOX_ONLY_STEPS,
   samplePlatform,
@@ -74,11 +79,12 @@ async function saveActions(
   return { error };
 }
 
-// shortcut: Minecraft's editions and steps only while Tokio's Roblox games
-// are hidden (the user's call); reverting the commit that hid them brings
-// back their editions, steps, sections and unpair_roblox
-const MinecraftActionSchema = GameActionSchema.extend({
-  edition: z.enum(MINECRAFT_EDITIONS).default("bedrock"),
+// shortcut: Minecraft's editions and steps, and the mod games', only while
+// Tokio's Roblox games are hidden (the user's call); reverting the commit
+// that hid them brings back their editions, steps, sections and
+// unpair_roblox
+const ActionSchema = GameActionSchema.extend({
+  edition: z.enum([...MINECRAFT_EDITIONS, ...MOD_GAMES]).default("bedrock"),
   steps: z.array(
     z.discriminatedUnion(
       "type",
@@ -90,17 +96,43 @@ const MinecraftActionSchema = GameActionSchema.extend({
   ),
 });
 
-// What would run nothing: an id the edition's lists don't have, or one of the
-// Tokio mod's steps on Bedrock
+// What a mod game's step would get wrong: another game's step, an action its
+// mod doesn't know, or an amount the Games page has no field for
+function modStepProblem(game: ModGame, step: GameStep): string | undefined {
+  if (step.type !== "mod") {
+    return `${game} actions take only mod steps, not ${step.type}.`;
+  }
+  const known = modAction(game, step.action);
+  if (!known) {
+    return `${step.action} isn't a ${game} action: use one of ${MOD_ACTIONS[game].map((a) => a.id).join(", ")}.`;
+  }
+  if (!known.amount && step.amount !== 1) {
+    return `${step.action} takes no amount.`;
+  }
+  return undefined;
+}
+
+// What would run nothing: an id the edition's lists don't have, one of the
+// Tokio mod's steps on Bedrock, or a mod step on Minecraft
 function stepProblem({
   edition,
   steps,
 }: {
-  edition: MinecraftEdition;
+  edition: z.infer<typeof ActionSchema>["edition"];
   steps: GameStep[];
 }): string | undefined {
+  if (isModGame(edition)) {
+    for (const step of steps) {
+      const problem = modStepProblem(edition, step);
+      if (problem) return problem;
+    }
+    return undefined;
+  }
   const { mobs, items } = MINECRAFT_NAMES[edition];
   for (const step of steps) {
+    if (step.type === "mod") {
+      return "Mod steps are for mod games' actions, like playrooms, not Minecraft.";
+    }
     if (
       (step.type === "spawn" || step.type === "morph") &&
       !Object.hasOwn(mobs, step.mob)
@@ -232,19 +264,69 @@ export const sections: Sections = {
     notes:
       "minecraft.enabled makes Tokio listen for Minecraft on port 37892, the same for every profile. Then the player joins from the game's chat: Bedrock with /connect localhost:37892 in a world with cheats on (after Settings → General → Network settings → Enable WebSockets); Java Edition with /tokio connect, from the Tokio mod. status.state is off, waiting (no game yet), connected (with its edition) or error.",
   }),
+  playrooms: defineSection({
+    schema: z
+      .object({
+        playrooms: z.object({ enabled: z.boolean() }).strict(),
+      })
+      .strict(),
+    read: ({ storeManagerService }) => ({
+      playrooms: {
+        enabled: storeManagerService.getSettings().games.playrooms.enabled,
+      },
+    }),
+    write: async (handler, values) => {
+      const { error, data } = await invokeOk(
+        handler,
+        APP_EVENTS.SET_GAMES_SETTINGS,
+        { settings: { playrooms: { enabled: values.playrooms.enabled } } },
+        APP_EVENTS_RESPONSE.GAMES,
+      );
+      const status = data?.data?.status.playrooms;
+      return (
+        error ??
+        ok({ status: status && { state: status.state, error: status.error } })
+      );
+    },
+    info: ({ gamesService }) => {
+      const { state, error } = gamesService.status().playrooms;
+      return { status: { state, error } };
+    },
+    notes:
+      "playrooms.enabled makes Tokio listen for Playrooms on port 37893 while it's on, the same for every profile. The game joins by itself through the Tokio mod for Playrooms, a BepInEx plugin the player installs. status.state is off, waiting (no game yet), connected or error.",
+  }),
+  playrooms_overlay: lookSection(
+    "playrooms",
+    "How Playrooms' games overlay looks, for the active profile. Each Playrooms game action is a row: the event's pictures or text, an arrow, then the action's picture and name (each action's own `overlay` field sets those).",
+  ),
 };
+
+// What each Playrooms action does, for the kind's notes
+const PLAYROOMS_ACTIONS = [
+  "rain_balls: balls fall near the player (amount: how many)",
+  "rain_balls_around: balls fall all around (amount)",
+  "clean_balls: clears balls near the player (amount)",
+  "clean_balls_around: clears balls all around (amount)",
+  "night, sunrise, dusk: sets the time of day",
+  "blackout: the lights go out",
+  "restart_day: starts the day over",
+  "creature_harmless, creature_dangerous: the creature turns harmless or dangerous",
+  "creature_leaves: the creature leaves for the night",
+  "coffee, apple, banana, lemon, pear: the player has it, with its buff",
+].join("; ");
 
 export const kinds: Kinds = {
   game_action: defineKind({
     // The saved action without its id. Steps as they're saved (the stored
     // schema migrates old ones first, which describe can't show).
-    schema: MinecraftActionSchema.omit({ id: true })
+    schema: ActionSchema.omit({ id: true })
       .extend({ trigger: ActionTriggerSchema })
       .strict(),
     notes: [
-      "What a LIVE event does in Minecraft, in the active profile: when its trigger fires, its steps run in order, in a game of its edition (bedrock or java) that's connected. trigger works as an alert's: type is the event, gifts are gift ids (list gifts) with every_gift to run once per gift instead of once per streak, emotes are emote ids (list emotes), keyword is the chat's. On like, the action runs once every likes_every likes from all viewers.",
+      "What a LIVE event does in a game, in the active profile: when its trigger fires, its steps run in order, in a game of its edition (bedrock or java for Minecraft, or playrooms) that's connected. trigger works as an alert's: type is the event, gifts are gift ids (list gifts) with every_gift to run once per gift instead of once per streak, emotes are emote ids (list emotes), keyword is the chat's. On like, the action runs once every likes_every likes from all viewers.",
       PLATFORM_NOTE,
       "Mob and item ids are the game's own, like zombie or diamond_sword (chicken_jockey is Tokio's), and differ between the editions; an unknown one is refused. morph, unmorph and the meteor and laser hazards are the Tokio mod's, Java only. amount is how many (1 to the step's max). A command step is typed as in the game's chat and runs as the player.",
+      `A playrooms action takes only mod steps ({type: "mod", action, amount}), and Minecraft's never do. Playrooms actions run only while the game is connected through its Tokio mod (section playrooms). action is one of: ${PLAYROOMS_ACTIONS}. amount (1 to ${MOD_STEP_MAX_AMOUNT}) only on the ball ones; leave it out on the others.`,
       `Text in a command, a spawned mob's name and the overlay's texts can hold the trigger's variables: ${VARIABLES}.`,
       "overlay sets its row on the games overlay (overlayURL): show, image (a {name, file} from list minecraft_pictures, or null), event and name (empty for automatic texts) and column. steps replace whole when changed. Ask before adding hazards that can kill the player or wreck their world (tnt, lava_lake, hole, random_boss, clear_inventory).",
     ].join("\n"),
@@ -285,16 +367,14 @@ export const kinds: Kinds = {
       const { games, platforms } = await profileOf(handler);
       const stored = id === undefined ? undefined : findAction(games, id);
       if (id !== undefined && !stored) return noAction(id);
-      const edition = MinecraftActionSchema.shape.edition.safeParse(
-        changes.edition,
-      );
+      const edition = ActionSchema.shape.edition.safeParse(changes.edition);
       const base =
         stored ??
         createAction(
           edition.success ? edition.data : "bedrock",
           newRowTrigger(platforms),
         );
-      const parsed = MinecraftActionSchema.safeParse(
+      const parsed = ActionSchema.safeParse(
         deepMerge(base, { ...changes, id: base.id }),
       );
       if (!parsed.success) return invalid(parsed.error);
