@@ -159,6 +159,23 @@ describe("Playrooms' page", () => {
     ]);
   });
 
+  it("says which actions need the game's holiday event", async () => {
+    const { user } = await load([
+      action("p1", "playrooms", {
+        steps: [{ type: "mod", action: "gold_turn", amount: 1 }],
+      }),
+    ]);
+    const panel = within(panelElements()[0]);
+    const picker = panel.getAllByRole("combobox", { name: "Action" })[0];
+    expect(picker).toHaveTextContent("Balls turn gold (holiday event)");
+
+    await user.click(picker);
+    expect(
+      inList(panelElements()[0], "Rain golden balls (holiday event)"),
+    ).toBeTruthy();
+    expect(inList(panelElements()[0], "Rain balls")).toBeTruthy();
+  });
+
   it("gives Add time a seconds field, keeping it as the amount for the balls", async () => {
     const { user } = await load([
       action("p1", "playrooms", {
@@ -176,11 +193,11 @@ describe("Playrooms' page", () => {
     expect(panel.getByText("s")).toBeVisible();
 
     await user.click(panel.getByRole("combobox", { name: "Action" }));
-    await user.click(inList(panelElements()[0], "Rain golden balls")!);
+    await user.click(inList(panelElements()[0], "Rain rainbow balls")!);
     await wait(300);
     expect(panel.getByRole("spinbutton", { name: "Amount" })).toHaveValue(60);
     expect(saves().at(-1)!.actions[0].steps).toEqual([
-      { type: "mod", action: "rain_golden", amount: 60 },
+      { type: "mod", action: "rain_rainbow", amount: 60 },
     ]);
   });
 

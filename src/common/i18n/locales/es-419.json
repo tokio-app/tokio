@@ -1447,6 +1447,7 @@
   "games.mod.install": "Agrega <link>el mod de Tokio</link> para {game}.",
   "games.mod.start": "Abre {game}. Se conecta solo.",
   "games.modStep.action": "Acción",
+  "games.modStep.holiday": "evento festivo",
   "main.tray.open": "Abrir Tokio",
   "main.tray.quit": "Salir de Tokio",
   "main.failure.getAbout": "No se pudieron cargar las licencias de código abierto.",

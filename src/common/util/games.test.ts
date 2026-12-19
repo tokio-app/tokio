@@ -685,6 +685,20 @@ describe("Mod games", () => {
     expect(modAction("playrooms", "constructor")).toBeUndefined();
   });
 
+  it("marks the actions that need a run of the game's holiday event", () => {
+    expect(
+      MOD_ACTIONS.playrooms.filter((a) => a.holiday).map(({ id }) => id),
+    ).toEqual([
+      "rain_golden",
+      "gold_turn",
+      "fake_closing",
+      "gingerbread_swarm",
+      "gift_drop",
+      "elves",
+      "scare_elves",
+    ]);
+  });
+
   it("lists each action's id once, as the mod tells them apart by it", () => {
     const ids = MOD_ACTIONS.playrooms.map(({ id }) => id);
     expect(new Set(ids).size).toBe(ids.length);

@@ -1135,7 +1135,12 @@ function ModStepFields({
     () => MOD_ACTIONS[game].map(({ id, name }) => ({ value: id, label: name })),
     [game],
   );
-  const actions = useOptions(options);
+  const holiday = t("games.modStep.holiday");
+  const actions = useOptions(options).map((option) =>
+    modAction(game, option.value)?.holiday
+      ? { ...option, label: `${option.label} (${holiday})` }
+      : option,
+  );
   const amount = step.type === "mod" ? step.amount : 1;
   const picked = step.type === "mod" ? step.action : undefined;
   const known = picked === undefined ? undefined : modAction(game, picked);

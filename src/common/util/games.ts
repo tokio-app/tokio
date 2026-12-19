@@ -101,6 +101,9 @@ export type ModAction = {
   amount?: true;
   unit?: ModUnit;
   max?: number;
+  // Only in a run of the game's holiday event, the mod's rule (it answers not_now otherwise): the step
+  // picker says so
+  holiday?: true;
 };
 
 // Each mod game's actions, in the step picker's order. The ids are its mod's
@@ -122,6 +125,7 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
       id: "rain_golden",
       name: "mods.games.playrooms.actions.rain_golden",
       amount: true,
+      holiday: true,
     },
     {
       id: "rain_rainbow",
@@ -163,7 +167,11 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
       unit: "percent",
       max: 100,
     },
-    { id: "gold_turn", name: "mods.games.playrooms.actions.gold_turn" },
+    {
+      id: "gold_turn",
+      name: "mods.games.playrooms.actions.gold_turn",
+      holiday: true,
+    },
     // Money
     {
       id: "money_give",
@@ -200,7 +208,11 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
       max: 60,
     },
     { id: "restart_day", name: "mods.games.playrooms.actions.restart_day" },
-    { id: "fake_closing", name: "mods.games.playrooms.actions.fake_closing" },
+    {
+      id: "fake_closing",
+      name: "mods.games.playrooms.actions.fake_closing",
+      holiday: true,
+    },
     // The creature and scares
     {
       id: "creature_harmless",
@@ -234,19 +246,26 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
     {
       id: "gingerbread_swarm",
       name: "mods.games.playrooms.actions.gingerbread_swarm",
+      holiday: true,
     },
-    { id: "gift_drop", name: "mods.games.playrooms.actions.gift_drop" },
+    {
+      id: "gift_drop",
+      name: "mods.games.playrooms.actions.gift_drop",
+      holiday: true,
+    },
     {
       id: "elves",
       name: "mods.games.playrooms.actions.elves",
       amount: true,
       max: 3,
+      holiday: true,
     },
     {
       id: "scare_elves",
       name: "mods.games.playrooms.actions.scare_elves",
       amount: true,
       max: 3,
+      holiday: true,
     },
     // Foods
     { id: "coffee", name: "mods.games.playrooms.actions.coffee" },

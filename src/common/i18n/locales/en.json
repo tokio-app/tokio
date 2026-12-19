@@ -1447,6 +1447,7 @@
   "games.mod.install": "Add <link>the Tokio mod</link> for {game}.",
   "games.mod.start": "Start {game}. It connects by itself.",
   "games.modStep.action": "Action",
+  "games.modStep.holiday": "holiday event",
   "main.tray.open": "Open Tokio",
   "main.tray.quit": "Quit Tokio",
   "main.failure.getAbout": "Unable to load the open-source licenses.",
