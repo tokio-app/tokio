@@ -56,6 +56,38 @@ describe("Games cards", () => {
     expect(card("Minecraft")).toHaveAccessibleDescription(/Port in use\.$/);
   });
 
+  it("shows Playrooms after Minecraft, with its connection", async () => {
+    await renderApp("/games");
+    const playrooms = () => card("Playrooms");
+
+    expect(
+      screen
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href"))
+        .filter((href) => href?.startsWith("/games/")),
+    ).toEqual(["/games/minecraft", "/games/playrooms"]);
+    expect(playrooms()).toHaveAccessibleDescription(
+      "Ball rain, blackouts and the creature on your shift.",
+    );
+
+    await games();
+    expect(playrooms()).toHaveAccessibleDescription(/shift\. Off$/);
+
+    await games({ playrooms: { state: "waiting" } });
+    expect(playrooms()).toHaveAccessibleDescription(/Waiting for Playrooms$/);
+
+    await games({ playrooms: { state: "connected" } });
+    expect(playrooms()).toHaveAccessibleDescription(/Connected$/);
+
+    await games({ playrooms: { state: "error" } });
+    expect(playrooms()).toHaveAccessibleDescription(
+      /Playrooms can't connect\.$/,
+    );
+
+    await games({ playrooms: { state: "error", error: "Port in use." } });
+    expect(playrooms()).toHaveAccessibleDescription(/Port in use\.$/);
+  });
+
   // shortcut: skipped while SHOWN_GAMES hides the Roblox games' cards
   it.skip("says on a Roblox game's card whether the streamer is in it", async () => {
     await renderApp("/games");
