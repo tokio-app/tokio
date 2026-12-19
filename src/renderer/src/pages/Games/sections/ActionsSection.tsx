@@ -1173,7 +1173,7 @@ function ModStepFields({
         ? sentence(t(MOD_UNIT_FIELDS[known.unit].text), {
             [MOD_UNIT_FIELDS[known.unit].field]: (
               <NumberInput
-                className={styles.amount}
+                className={styles.mod_amount}
                 aria-label={t(MOD_UNIT_FIELDS[known.unit].label)}
                 integer
                 min={1}
@@ -1184,7 +1184,12 @@ function ModStepFields({
             ),
           })
         : known?.amount && (
-            <Amount value={amount} max={max} onChange={setAmount} />
+            <Amount
+              className={styles.mod_amount}
+              value={amount}
+              max={max}
+              onChange={setAmount}
+            />
           )}
     </>
   );
@@ -1285,10 +1290,12 @@ function Replace({
 function Amount({
   value,
   max = GAME_STEP_MAX_AMOUNT,
+  className = styles.amount,
   onChange,
 }: {
   value: number;
   max?: number;
+  className?: string;
   onChange: (value: number) => void;
 }) {
   const t = useT();
@@ -1296,7 +1303,7 @@ function Amount({
     <>
       <span className={styles.word}>×</span>
       <NumberInput
-        className={styles.amount}
+        className={className}
         aria-label={t("games.step.amount")}
         integer
         min={1}

@@ -178,12 +178,14 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
       name: "mods.games.playrooms.actions.money_give",
       amount: true,
       unit: "euros",
+      max: 100_000,
     },
     {
       id: "money_take",
       name: "mods.games.playrooms.actions.money_take",
       amount: true,
       unit: "euros",
+      max: 100_000,
     },
     // Time and lights
     {
@@ -191,12 +193,16 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
       name: "mods.games.playrooms.actions.add_time",
       amount: true,
       unit: "seconds",
+      // The game's clock is a float: far past this, a frame's step rounds
+      // away and it stops
+      max: 100_000,
     },
     {
       id: "remove_time",
       name: "mods.games.playrooms.actions.remove_time",
       amount: true,
       unit: "seconds",
+      max: 100_000,
     },
     { id: "sunrise", name: "mods.games.playrooms.actions.sunrise" },
     { id: "blackout", name: "mods.games.playrooms.actions.blackout" },

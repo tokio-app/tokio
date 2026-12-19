@@ -741,7 +741,10 @@ describe("Mod games", () => {
       unit: "seconds",
       max: 300,
     });
-    expect(modAction("playrooms", "money_give")?.max).toBeUndefined();
+    // The game caps money itself, and the clock's float stops far past a day
+    expect(modAction("playrooms", "money_give")?.max).toBe(100_000);
+    expect(modAction("playrooms", "add_time")?.max).toBe(100_000);
+    expect(modAction("playrooms", "rain_balls")?.max).toBeUndefined();
     expect(modAction("playrooms", "gold_turn")?.amount).toBeUndefined();
   });
 

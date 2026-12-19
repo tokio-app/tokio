@@ -138,7 +138,7 @@ describe("Playrooms' page", () => {
 
     const amount = panel.getByRole("spinbutton", { name: "Amount" });
     expect(amount).toHaveValue(20);
-    expect(amount).toHaveAttribute("max", "100000");
+    expect(amount).toHaveAttribute("max", "100000000");
     // No text field, so no variables
     expect(panel.queryByRole("textbox")).toBeNull();
 

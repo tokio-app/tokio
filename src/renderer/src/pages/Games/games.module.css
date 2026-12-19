@@ -442,6 +442,11 @@
   width: 72px;
 }
 
+/* A mod game's amount, which goes up to 100,000,000: nine digits fit */
+.mod_amount {
+  width: 112px;
+}
+
 .name {
   width: 200px;
 }

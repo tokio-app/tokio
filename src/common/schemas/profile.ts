@@ -253,9 +253,9 @@ export const GAME_STEP_MAX_AMOUNT = 100;
 export const ROBLOX_GIVE_MAX_AMOUNT = 10;
 
 // The most a mod game's step does at once, like the balls a rain drops: as
-// good as none (the user's call, as every gift and like runs), and the
-// game's own cap for money
-export const MOD_STEP_MAX_AMOUNT = 100_000;
+// good as none (the user's call, as every gift and like runs). Actions the
+// game caps lower say so with their own max.
+export const MOD_STEP_MAX_AMOUNT = 100_000_000;
 
 const GameAmountSchema = z
   .number()
