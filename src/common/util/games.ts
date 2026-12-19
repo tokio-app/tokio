@@ -1,6 +1,7 @@
 import { listOf, MessageKey, translate } from "@/common/i18n";
 import {
   GamesOverlaySchema,
+  MOD_GAMES,
   ROBLOX_GAMES,
   type GameAction,
   type GameEdition,
@@ -8,6 +9,7 @@ import {
   type GamesOverlay,
   type GameStep,
   type MinecraftEdition,
+  type ModGame,
   type Profile,
   type RobloxEffect,
   type RobloxGame,
@@ -32,9 +34,9 @@ type Time = Extract<GameStep, { type: "time" }>["time"];
 type Hazard = Extract<GameStep, { type: "hazard" }>["hazard"];
 type Help = Extract<GameStep, { type: "help" }>["help"];
 
-// How Tokio reaches a game: Minecraft's socket, or the relay to its Roblox
-// games
-export type GameKind = "minecraft" | "roblox";
+// How Tokio reaches a game: Minecraft's socket, the relay to its Roblox
+// games, or the socket a game's Tokio mod joins (MODS_PORT)
+export type GameKind = "minecraft" | "roblox" | "mod";
 
 export type GameEntry = {
   id: GameId;
@@ -47,7 +49,9 @@ export type GameEntry = {
 };
 
 // Every game Tokio drives, in the Games page's order. A new Roblox game is a
-// new ROBLOX_GAMES value with its locale keys. The renderer maps their art.
+// new ROBLOX_GAMES value with its locale keys; a new mod game a MOD_GAMES
+// value with its settings key, MOD_ACTIONS and locale keys. The renderer
+// maps their art.
 export const GAMES: readonly GameEntry[] = [
   {
     id: "minecraft",
@@ -63,21 +67,89 @@ export const GAMES: readonly GameEntry[] = [
     line: `roblox.games.${game}.line`,
     overlayPath: gameOverlayPath(game),
   })),
+  ...MOD_GAMES.map((game): GameEntry => ({
+    id: game,
+    kind: "mod",
+    name: `mods.games.${game}.name`,
+    line: `mods.games.${game}.line`,
+    overlayPath: gameOverlayPath(game),
+  })),
 ];
 
 export const isRobloxGame = (edition: string): edition is RobloxGame =>
   (ROBLOX_GAMES as readonly string[]).includes(edition);
 
+export const isModGame = (edition: string): edition is ModGame =>
+  (MOD_GAMES as readonly string[]).includes(edition);
+
 // The kind of game an action's edition runs in
 export const gameOf = (edition: GameEdition): GameKind =>
-  isRobloxGame(edition) ? "roblox" : "minecraft";
+  isRobloxGame(edition) ? "roblox" : isModGame(edition) ? "mod" : "minecraft";
 
 // The game whose page and overlay an action's edition belongs to
 export const gameIdOf = (edition: GameEdition): GameId =>
-  isRobloxGame(edition) ? edition : "minecraft";
+  isRobloxGame(edition) || isModGame(edition) ? edition : "minecraft";
 
-// A game's overlay look: Minecraft's in games.overlay, each Roblox game's in
-// games.looks, the defaults while it has none
+// What a mod game's step can do: the id its mod knows it by, the key of its
+// name, and whether it takes the step's amount
+export type ModAction = { id: string; name: MessageKey; amount?: true };
+
+// Each mod game's actions, in the step picker's order. The ids are its mod's
+// (tokio-app/game-mods), so a new one needs a release of the mod too.
+export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
+  playrooms: [
+    {
+      id: "rain_balls",
+      name: "mods.games.playrooms.actions.rain_balls",
+      amount: true,
+    },
+    {
+      id: "rain_balls_around",
+      name: "mods.games.playrooms.actions.rain_balls_around",
+      amount: true,
+    },
+    {
+      id: "clean_balls",
+      name: "mods.games.playrooms.actions.clean_balls",
+      amount: true,
+    },
+    {
+      id: "clean_balls_around",
+      name: "mods.games.playrooms.actions.clean_balls_around",
+      amount: true,
+    },
+    { id: "night", name: "mods.games.playrooms.actions.night" },
+    { id: "sunrise", name: "mods.games.playrooms.actions.sunrise" },
+    { id: "dusk", name: "mods.games.playrooms.actions.dusk" },
+    { id: "blackout", name: "mods.games.playrooms.actions.blackout" },
+    { id: "restart_day", name: "mods.games.playrooms.actions.restart_day" },
+    {
+      id: "creature_harmless",
+      name: "mods.games.playrooms.actions.creature_harmless",
+    },
+    {
+      id: "creature_dangerous",
+      name: "mods.games.playrooms.actions.creature_dangerous",
+    },
+    {
+      id: "creature_leaves",
+      name: "mods.games.playrooms.actions.creature_leaves",
+    },
+    { id: "coffee", name: "mods.games.playrooms.actions.coffee" },
+    { id: "apple", name: "mods.games.playrooms.actions.apple" },
+    { id: "banana", name: "mods.games.playrooms.actions.banana" },
+    { id: "lemon", name: "mods.games.playrooms.actions.lemon" },
+    { id: "pear", name: "mods.games.playrooms.actions.pear" },
+  ],
+};
+
+// The game's action with the id, undefined for one it doesn't list (a newer
+// Tokio's, or "constructor")
+export const modAction = (game: ModGame, id: string): ModAction | undefined =>
+  MOD_ACTIONS[game].find((action) => action.id === id);
+
+// A game's overlay look: Minecraft's in games.overlay, each Roblox or mod
+// game's in games.looks, the defaults while it has none
 export const gameLook = (
   games: Profile["games"],
   game: GameId,
@@ -341,22 +413,26 @@ export function gameEventCount({ trigger, likes_every }: GameAction) {
     : 0;
 }
 
-// The first mob or item the action makes, or its timed morph
-const firstCounted = (steps: GameStep[]) =>
+// The first mob or item the action makes, its timed morph, or its first mod
+// step whose action takes an amount
+const firstCounted = ({ edition, steps }: GameAction) =>
   steps.find(
     (step) =>
       step.type === "spawn" ||
       step.type === "give" ||
-      (step.type === "morph" && step.seconds !== null),
+      (step.type === "morph" && step.seconds !== null) ||
+      (step.type === "mod" &&
+        isModGame(edition) &&
+        modAction(edition, step.action)?.amount),
   );
 
 /**
- * How many of its first mob or item the action makes, or how long its morph
- * lasts, shown in its picture's corner like an inventory's stack: "5",
- * "30 s". "" for one, or none.
+ * How many of its first mob or item the action makes, how long its morph
+ * lasts, or its first counted mod step's amount, shown in its picture's
+ * corner like an inventory's stack: "5", "30 s". "" for one, or none.
  */
-export function gameCount({ steps }: GameAction, language: string) {
-  const first = firstCounted(steps);
+export function gameCount(action: GameAction, language: string) {
+  const first = firstCounted(action);
   if (first?.type === "morph") {
     return translate(language, "minecraft.seconds", {
       seconds: first.seconds ?? 0,
@@ -370,18 +446,22 @@ export function gameCount({ steps }: GameAction, language: string) {
  * What the action makes, the default of its name on the games overlay:
  * "Primed TNT", "Zombie ×5, Thunder". Mobs and items as the game names them
  * in English, a Roblox game's models and tools as its place names them,
- * Tokio's own steps in the language. Commands, messages and Roblox events
- * have none.
+ * Tokio's own steps and mod games' actions in the language. Commands,
+ * messages and Roblox events have none.
  * With `counted`, its picture shows the first mob's or item's count, so the
  * name leaves it out: "Zombie, Thunder".
  */
 export function gameStepsText(
-  { edition, steps }: GameAction,
+  action: GameAction,
   language: string,
   counted = false,
 ) {
-  const names = isRobloxGame(edition) ? undefined : MINECRAFT_NAMES[edition];
-  const first = counted ? firstCounted(steps) : undefined;
+  const { edition, steps } = action;
+  const names =
+    isRobloxGame(edition) || isModGame(edition)
+      ? undefined
+      : MINECRAFT_NAMES[edition];
+  const first = counted ? firstCounted(action) : undefined;
   const t = (key: MessageKey) => translate(language, key);
   // An id the list doesn't have names nothing, "constructor" included
   const named = (step: GameStep, name: string | undefined, amount: number) =>
@@ -433,6 +513,14 @@ export function gameStepsText(
         step.type === "heal"
       ) {
         return t(ROBLOX_STEP_NAMES[step.type]);
+      }
+      if (step.type === "mod") {
+        const known = isModGame(edition)
+          ? modAction(edition, step.action)
+          : undefined;
+        return known
+          ? named(step, t(known.name), known.amount ? step.amount : 1)
+          : [];
       }
       return [];
     })
@@ -501,7 +589,7 @@ export function gameOverlayRows(
         image: overlay.image ? mediaURL(overlay.image.file) : null,
         name,
         count,
-        timed: count !== "" && firstCounted(action.steps)?.type === "morph",
+        timed: count !== "" && firstCounted(action)?.type === "morph",
         column: Math.min(overlay.column, gameLook(games, game).columns),
       },
     ];
@@ -552,16 +640,26 @@ const NEW_STEPS: { [K in StepKind]: Step<K> } = {
   heal: { type: "heal" },
   message: { type: "message", text: "" },
   event: { type: "event", event: "", text: "" },
+  mod: { type: "mod", action: "", amount: 1 },
 };
 
 // A Roblox game's spawn and give start as Minecraft's zombie and diamond:
-// the page picks the place's first model or tool
+// the page picks the place's first model or tool. A mod game's step comes
+// from createModStep.
 export const createStep = (kind: StepKind): GameStep => ({
   ...NEW_STEPS[kind],
 });
 
-// A new game action: a follow spawns a zombie in Minecraft, and shows a
-// message in a Roblox game, whose models are the place's own
+// A new step of a mod game: its first action
+export const createModStep = (game: ModGame): GameStep => ({
+  type: "mod",
+  action: MOD_ACTIONS[game][0].id,
+  amount: 1,
+});
+
+// A new game action: a follow spawns a zombie in Minecraft, shows a message
+// in a Roblox game, whose models are the place's own, and does a mod game's
+// first action
 // type: the event it starts on, newRowTrigger's for the profile
 export function createAction(
   edition: GameEdition,
@@ -582,7 +680,11 @@ export function createAction(
       roles: [],
     },
     likes_every: 100,
-    steps: [createStep(isRobloxGame(edition) ? "message" : "spawn")],
+    steps: [
+      isModGame(edition)
+        ? createModStep(edition)
+        : createStep(isRobloxGame(edition) ? "message" : "spawn"),
+    ],
     overlay: { show: true, image: null, event: "", name: "", column: 1 },
   };
 }

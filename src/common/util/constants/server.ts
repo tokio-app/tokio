@@ -95,7 +95,8 @@ export const getMinecraftOverlayURL = (column?: number) =>
   `http://${APP_HOSTNAME}:${SERVER_PORT}/${MINECRAFT_OVERLAY_PATH}/${column ? `${column}/` : ""}`;
 
 // NOTE: DO NOT CHANGE. Each game's overlay, Minecraft's (MINECRAFT_OVERLAY_PATH)
-// and each Roblox game's: /games/<game>/, one column at /games/<game>/<column>/
+// and each Roblox or mod game's: /games/<game>/, one column at
+// /games/<game>/<column>/
 export const gameOverlayPath = (game: GameId) => `${GAMES_PATH}/${game}`;
 
 export const getGameOverlayURL = (game: GameId, column?: number) =>
@@ -109,6 +110,15 @@ export const MINECRAFT_PORT = 37892;
 // NOTE: DO NOT CHANGE. The Tokio mod for Java Edition offers this WebSocket
 // subprotocol, which tells Tokio the game is Java (see the mod's PROTOCOL.md).
 export const MINECRAFT_JAVA_PROTOCOL = "tokio.java.v1";
+
+// NOTE: DO NOT CHANGE. The mod games' Tokio mods (MOD_GAMES) have it built
+// in: each joins ws://<address>:37893/<game> by itself (tokio-app/game-mods's
+// PROTOCOL.md).
+export const MODS_PORT = 37893;
+
+// NOTE: DO NOT CHANGE. The WebSocket subprotocol every Tokio mod offers,
+// which names the protocol's version.
+export const MOD_PROTOCOL = "tokio.mod.v1";
 
 // Overlays connect here with their id to get the events meant for them.
 export const getOverlaySocketURL = (id: string) =>

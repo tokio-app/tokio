@@ -396,18 +396,21 @@ export function gamesReply(
   patch: {
     minecraft?: Partial<GamesData["status"]["minecraft"]>;
     roblox?: Partial<GamesData["status"]["roblox"]>;
+    playrooms?: Partial<GamesData["status"]["playrooms"]>;
     settings?: Partial<GamesData["settings"]>;
   } = {},
 ) {
   const minecraft = { state: "off" as const, ...patch.minecraft };
   const roblox = { state: "off" as const, games: {}, ...patch.roblox };
+  const playrooms = { state: "off" as const, ...patch.playrooms };
   const data: GamesData = {
     settings: {
       minecraft: { enabled: minecraft.state !== "off" },
       roblox: { enabled: roblox.state !== "off" },
+      playrooms: { enabled: playrooms.state !== "off" },
       ...patch.settings,
     },
-    status: { minecraft, roblox },
+    status: { minecraft, roblox, playrooms },
   };
   return { success: true, data };
 }

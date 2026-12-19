@@ -4,15 +4,17 @@ import {
   GamesOverlay,
   GamesSettings,
   MinecraftEdition,
+  ModGame,
   RobloxGame,
 } from "../schemas";
 
-// A game's connection: off, waiting for the game to connect, connected, or
-// unable to work, with why in error, for the user.
+// A game's connection, Minecraft's or a mod game's: off, waiting for the
+// game to connect, connected, or unable to work, with why in error, for the
+// user.
 export type GameStatus = {
   state: "off" | "waiting" | "connected" | "error";
   error?: string;
-  // The connected game's edition, only while connected
+  // Minecraft's connected edition, only while connected
   edition?: MinecraftEdition;
 };
 
@@ -51,8 +53,11 @@ export type RobloxStatus = {
   games: Partial<Record<RobloxGame, RobloxGameInfo>>;
 };
 
-// Keyed by game, like the settings
-export type GamesStatus = { minecraft: GameStatus; roblox: RobloxStatus };
+// Keyed by game, like the settings: one key per mod game
+export type GamesStatus = {
+  minecraft: GameStatus;
+  roblox: RobloxStatus;
+} & Record<ModGame, GameStatus>;
 
 // What main sends the Games page about the connections
 export type GamesData = {
@@ -105,8 +110,8 @@ export type GameOverlayRow = {
 export type GamesOverlayData = {
   // Minecraft's
   look: GamesOverlay;
-  // Each Roblox game's (gameLook), every one of them
-  looks: Partial<Record<RobloxGame, GamesOverlay>>;
+  // Each Roblox or mod game's (gameLook), every one of them
+  looks: Partial<Record<Exclude<GameId, "minecraft">, GamesOverlay>>;
   // Every game's: each page keeps its own game's (row.game)
   rows: GameOverlayRow[];
 };

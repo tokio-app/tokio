@@ -1,4 +1,4 @@
-import type { RobloxGame } from "../../schemas/profile";
+import type { ModGame, RobloxGame } from "../../schemas/profile";
 
 // Tokio's source, linked from the About page.
 export const REPOSITORY_URL = "https://github.com/tokio-app/tokio";
@@ -15,6 +15,11 @@ export const EULER_PRICING_URL = `${EULER_STREAM_URL}/pricing`;
 // How to install the Tokio mod for Minecraft Java Edition, linked from Games.
 export const MINECRAFT_MOD_DOCS_URL =
   "https://tokio.ialfaro.com/docs/features/games/#java-edition";
+
+// How to install each mod game's Tokio mod, linked from the game's page
+export const MOD_DOCS_URLS: Record<ModGame, string> = {
+  playrooms: "https://tokio.ialfaro.com/docs/features/games/#playrooms",
+};
 
 // NOTE: DO NOT CHANGE. Tokio's relay to its Roblox games (tokio-app/api's
 // API.md): every Tokio has it built in.

@@ -54,8 +54,16 @@ const status = (minecraft: GameStatus, enabled = minecraft.state !== "off") =>
   send(APP_EVENTS_RESPONSE.GAMES, {
     success: true,
     data: {
-      settings: { minecraft: { enabled }, roblox: { enabled: false } },
-      status: { minecraft, roblox: { state: "off", games: {} } },
+      settings: {
+        minecraft: { enabled },
+        roblox: { enabled: false },
+        playrooms: { enabled: false },
+      },
+      status: {
+        minecraft,
+        roblox: { state: "off", games: {} },
+        playrooms: { state: "off" },
+      },
     },
   });
 

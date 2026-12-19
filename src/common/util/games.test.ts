@@ -10,6 +10,7 @@ import { EMOTE_TRIGGER, TOKIO_EVENTS } from "../types/connector";
 import { CustomGift } from "../types/overlay";
 import {
   createAction,
+  createModStep,
   gameCount,
   GAMES,
   gameIdOf,
@@ -21,6 +22,9 @@ import {
   gameOverlayRows,
   gameStepsText,
   giftNames,
+  isModGame,
+  MOD_ACTIONS,
+  modAction,
 } from "./games";
 
 const gift = (value: number, label: string, img = `${label}.png`) =>
@@ -577,12 +581,13 @@ describe("Roblox games", () => {
       a.overlay.name = name;
     });
 
-  it("lists Minecraft, then each Roblox game with its overlay", () => {
+  it("lists Minecraft, each Roblox game, then each mod game, with overlays", () => {
     expect(
       GAMES.map(({ id, kind, overlayPath }) => [id, kind, overlayPath]),
     ).toEqual([
       ["minecraft", "minecraft", "games/minecraft"],
       ["runner", "roblox", "games/runner"],
+      ["playrooms", "mod", "games/playrooms"],
     ]);
     expect(gameOf("java")).toBe("minecraft");
     expect(gameOf("runner")).toBe("roblox");
@@ -639,5 +644,82 @@ describe("Roblox games", () => {
       "roblox.result.unknown_model",
     );
     expect(robloxResultKey("brand_new")).toBe("roblox.result.other");
+  });
+});
+
+describe("Mod games", () => {
+  const playrooms = (steps: GameAction["steps"], name = "") =>
+    action((a) => {
+      a.edition = "playrooms";
+      a.steps = steps;
+      a.overlay.name = name;
+    });
+  const step = (id: string, amount = 1) =>
+    ({ type: "mod", action: id, amount }) as const;
+
+  it("knows its games, and gives them their own page and overlay", () => {
+    expect(isModGame("playrooms")).toBe(true);
+    expect(isModGame("runner")).toBe(false);
+    expect(gameOf("playrooms")).toBe("mod");
+    expect(gameIdOf("playrooms")).toBe("playrooms");
+  });
+
+  it("starts an action with the game's first action", () => {
+    const first = MOD_ACTIONS.playrooms[0];
+    expect(createAction("playrooms").steps).toEqual([
+      { type: "mod", action: first.id, amount: 1 },
+    ]);
+    expect(createModStep("playrooms")).toEqual({
+      type: "mod",
+      action: first.id,
+      amount: 1,
+    });
+  });
+
+  it("finds an action by its id, and nothing for one it doesn't list", () => {
+    expect(modAction("playrooms", "rain_balls")).toMatchObject({
+      amount: true,
+    });
+    expect(modAction("playrooms", "night")?.amount).toBeUndefined();
+    expect(modAction("playrooms", "constructor")).toBeUndefined();
+  });
+
+  it("lists each action's id once, as the mod tells them apart by it", () => {
+    const ids = MOD_ACTIONS.playrooms.map(({ id }) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("names its actions in the language, counting only those with amounts", () => {
+    const a = playrooms([
+      step("night", 50),
+      step("rain_balls", 50),
+      step("pear"),
+      step("not_yet", 3),
+    ]);
+
+    expect(gameStepsText(a, "en")).toBe(
+      "Night falls, Rain balls ×50, Eat a pear",
+    );
+    expect(gameStepsText(a, "es-419")).toBe(
+      "Cae la noche, Lluvia de pelotas ×50, Comer una pera",
+    );
+    // The night's amount is a leftover of another action: the rain's counts
+    expect(gameCount(a, "en")).toBe("50");
+    expect(gameStepsText(a, "en", true)).toBe(
+      "Night falls, Rain balls, Eat a pear",
+    );
+  });
+
+  it("puts each row in its own look's columns", () => {
+    const shown = gameOverlayRows(
+      {
+        ...games([playrooms([step("clean_balls", 5)])]),
+        looks: { playrooms: GamesOverlaySchema.parse({ columns: 2 }) },
+      },
+      sources,
+    );
+    expect(shown).toMatchObject([
+      { game: "playrooms", name: "Clean up balls", count: "5", column: 1 },
+    ]);
   });
 });
