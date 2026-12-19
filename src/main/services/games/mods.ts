@@ -42,6 +42,7 @@ const CODES: Record<string, MessageKey> = {
   unknown_action: "main.mods.unknownAction",
   bad_amount: "main.mods.badAmount",
   failed: "main.mods.failed",
+  not_now: "main.mods.notNow",
 };
 
 // The mod logs Tokio's close reasons, so they stay English

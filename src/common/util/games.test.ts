@@ -25,6 +25,7 @@ import {
   isModGame,
   MOD_ACTIONS,
   modAction,
+  modStepName,
 } from "./games";
 
 const gift = (value: number, label: string, img = `${label}.png`) =>
@@ -687,6 +688,34 @@ describe("Mod games", () => {
   it("lists each action's id once, as the mod tells them apart by it", () => {
     const ids = MOD_ACTIONS.playrooms.map(({ id }) => id);
     expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        "rain_golden",
+        "rain_rainbow",
+        "ball_burst",
+        "add_time",
+        "remove_time",
+        "creature_kill",
+      ]),
+    );
+  });
+
+  it("says a seconds action's seconds, never ×, and counts them as a length", () => {
+    const a = playrooms([step("add_time", 60), step("rain_balls", 5)]);
+
+    expect(gameStepsText(a, "en")).toBe("Add time 60 s, Rain balls ×5");
+    expect(gameStepsText(a, "es-419")).toBe(
+      "Agregar tiempo 60 s, Lluvia de pelotas ×5",
+    );
+    expect(modStepName("playrooms", step("remove_time", 1), "en")).toBe(
+      "Remove time 1 s",
+    );
+    expect(gameCount(a, "en")).toBe("60 s");
+    expect(gameStepsText(a, "en", true)).toBe("Add time, Rain balls ×5");
+    expect(rows(a)[0]).toMatchObject({ count: "60 s", timed: true });
+    // A ball action first counts how many, not a length
+    const balls = playrooms([step("rain_balls", 5), step("add_time", 60)]);
+    expect(rows(balls)[0]).toMatchObject({ count: "5", timed: false });
   });
 
   it("names its actions in the language, counting only those with amounts", () => {

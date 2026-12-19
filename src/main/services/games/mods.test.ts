@@ -180,12 +180,14 @@ describe("ModConnection", () => {
       bad_amount: "El mod de Tokio rechazó la cantidad.",
       failed:
         "El juego no pudo hacerlo. Puede que una actualización del juego necesite un mod de Tokio nuevo.",
+      not_now: "El juego no puede hacer eso ahora.",
     };
     const keys: Record<string, string> = {
       not_in_game: "main.mods.notInGame",
       unknown_action: "main.mods.unknownAction",
       bad_amount: "main.mods.badAmount",
       failed: "main.mods.failed",
+      not_now: "main.mods.notNow",
     };
 
     for (const code of [...Object.keys(codes), "melted", "constructor"]) {

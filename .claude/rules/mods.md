@@ -19,15 +19,16 @@ Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Toki
 
 `tokio.mod.v1` is defined in `../tokio-game-mods/PROTOCOL.md`: change both together.
 
-- Tokio sends `{ id, action, amount? }` per step, `amount` only for an action with `amount: true` in `MOD_ACTIONS`. Every action id goes: a mod that doesn't know one answers `unknown_action`.
-- The mod answers `{ id, ok, code?, detail? }`. Each code has its `main.mods.*` key, and an unknown one counts as `failed`. `detail` is English, capped at 1000 characters, and reaches only the log, through `GameError.detail` when the notice goes out; Test results drop it.
+- Tokio sends `{ id, action, amount? }` per step, `amount` only for an action with `amount: true` in `MOD_ACTIONS`, in seconds for one with `seconds: true` too (Playrooms' `add_time`, `remove_time`). Every action id goes: a mod that doesn't know one answers `unknown_action`.
+- The mod answers `{ id, ok, code?, detail? }`. Each code has its `main.mods.*` key (`CODES`: `not_in_game`, `unknown_action`, `bad_amount`, `failed`, and `not_now` when the game can't do it at that moment), and an unknown one counts as `failed`. `detail` is English, capped at 1000 characters, and reaches only the log, through `GameError.detail` when the notice goes out; Test results drop it.
 - A run sends all its steps at once: the socket keeps their order and the mod runs them in order on the game's main thread. A step with no answer fails after 10 s (`main.mods.noAnswer`), and the mod skips work that waited over 9 s, so a step Tokio gave up on never runs late. A socket that closes fails its pending steps as `dropped`.
 - Both sides cap a message at 64 KiB (`maxPayload` here, close 1009 in the mod).
-- A step's `CommandResult.command` is `modStepName`: the action's name in the language, with `×N` for an amount over 1, or the raw id of an action Tokio doesn't list.
+- A step's `CommandResult.command` is `modStepName`: the action's name in the language, with `×N` for an amount over 1 (` N s` for a seconds action), or the raw id of an action Tokio doesn't list.
 
 ## A new game or action
 
 - A game: its `MOD_GAMES` value, `settings.games` key and default, its key in `GamesService.status()` (tsc asks for it), `MOD_ACTIONS`, `MOD_DOCS_URLS` (an anchor on the website's games page), locale names (`mods.games.<game>.*`), its `GameArt`, and MCP's `<game>` and `<game>_overlay` sections.
+- Playrooms' `creature_kill` runs the game's real death and is allowed in Hardcore, where it deletes the save (the user's call); MCP's notes ask first.
 - An action: its `MOD_ACTIONS` entry and locale names, the mod's catalog (`games/<game>/Actions.cs`) and a release of the mod, and its line in MCP's notes (`PLAYROOMS_ACTIONS` in `src/main/mcp/tools/games.ts`).
 
 ## Real-game check

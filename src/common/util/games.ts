@@ -91,8 +91,13 @@ export const gameIdOf = (edition: GameEdition): GameId =>
   isRobloxGame(edition) || isModGame(edition) ? edition : "minecraft";
 
 // What a mod game's step can do: the id its mod knows it by, the key of its
-// name, and whether it takes the step's amount
-export type ModAction = { id: string; name: MessageKey; amount?: true };
+// name, whether it takes the step's amount, and whether that's seconds
+export type ModAction = {
+  id: string;
+  name: MessageKey;
+  amount?: true;
+  seconds?: true;
+};
 
 // Each mod game's actions, in the step picker's order. The ids are its mod's
 // (tokio-app/game-mods), so a new one needs a release of the mod too.
@@ -109,6 +114,21 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
       amount: true,
     },
     {
+      id: "rain_golden",
+      name: "mods.games.playrooms.actions.rain_golden",
+      amount: true,
+    },
+    {
+      id: "rain_rainbow",
+      name: "mods.games.playrooms.actions.rain_rainbow",
+      amount: true,
+    },
+    {
+      id: "ball_burst",
+      name: "mods.games.playrooms.actions.ball_burst",
+      amount: true,
+    },
+    {
       id: "clean_balls",
       name: "mods.games.playrooms.actions.clean_balls",
       amount: true,
@@ -117,6 +137,18 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
       id: "clean_balls_around",
       name: "mods.games.playrooms.actions.clean_balls_around",
       amount: true,
+    },
+    {
+      id: "add_time",
+      name: "mods.games.playrooms.actions.add_time",
+      amount: true,
+      seconds: true,
+    },
+    {
+      id: "remove_time",
+      name: "mods.games.playrooms.actions.remove_time",
+      amount: true,
+      seconds: true,
     },
     { id: "night", name: "mods.games.playrooms.actions.night" },
     { id: "sunrise", name: "mods.games.playrooms.actions.sunrise" },
@@ -136,6 +168,10 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
       name: "mods.games.playrooms.actions.creature_leaves",
     },
     { id: "jumpscare", name: "mods.games.playrooms.actions.jumpscare" },
+    {
+      id: "creature_kill",
+      name: "mods.games.playrooms.actions.creature_kill",
+    },
     { id: "coffee", name: "mods.games.playrooms.actions.coffee" },
     { id: "apple", name: "mods.games.playrooms.actions.apple" },
     { id: "banana", name: "mods.games.playrooms.actions.banana" },
@@ -148,6 +184,13 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
 // Tokio's, or "constructor")
 export const modAction = (game: ModGame, id: string): ModAction | undefined =>
   MOD_ACTIONS[game].find((action) => action.id === id);
+
+const isTimedModStep = (edition: GameEdition, id: string) =>
+  isModGame(edition) && !!modAction(edition, id)?.seconds;
+
+// A seconds action's name with its amount: "Add time 60 s"
+const modSecondsName = (language: string, name: string, seconds: number) =>
+  `${name} ${translate(language, "minecraft.seconds", { seconds })}`;
 
 // A game's overlay look: Minecraft's in games.overlay, each Roblox or mod
 // game's in games.looks, the defaults while it has none
@@ -415,7 +458,7 @@ export function gameEventCount({ trigger, likes_every }: GameAction) {
 }
 
 // The first mob or item the action makes, its timed morph, or its first mod
-// step whose action takes an amount
+// step whose action takes an amount (seconds on a timed one)
 const firstCounted = ({ edition, steps }: GameAction) =>
   steps.find(
     (step) =>
@@ -439,9 +482,21 @@ export function gameCount(action: GameAction, language: string) {
       seconds: first.seconds ?? 0,
     });
   }
+  if (first?.type === "mod" && isTimedModStep(action.edition, first.action)) {
+    return translate(language, "minecraft.seconds", { seconds: first.amount });
+  }
   const amount = first && "amount" in first ? first.amount : 0;
   return amount > 1 ? String(amount) : "";
 }
+
+// Whether the picture's corner count is a length: a morph's or seconds'
+const isTimed = (action: GameAction) => {
+  const first = firstCounted(action);
+  return (
+    first?.type === "morph" ||
+    (first?.type === "mod" && isTimedModStep(action.edition, first.action))
+  );
+};
 
 /**
  * What the action makes, the default of its name on the games overlay:
@@ -519,9 +574,13 @@ export function gameStepsText(
         const known = isModGame(edition)
           ? modAction(edition, step.action)
           : undefined;
-        return known
-          ? named(step, t(known.name), known.amount ? step.amount : 1)
-          : [];
+        if (!known) return [];
+        if (known.seconds) {
+          return step === first
+            ? t(known.name)
+            : modSecondsName(language, t(known.name), step.amount);
+        }
+        return named(step, t(known.name), known.amount ? step.amount : 1);
       }
       return [];
     })
@@ -590,7 +649,7 @@ export function gameOverlayRows(
         image: overlay.image ? mediaURL(overlay.image.file) : null,
         name,
         count,
-        timed: count !== "" && firstCounted(action)?.type === "morph",
+        timed: count !== "" && isTimed(action),
         column: Math.min(overlay.column, gameLook(games, game).columns),
       },
     ];
@@ -692,7 +751,8 @@ export function createAction(
 
 /**
  * A mod step as the Games page and MCP show the step that ran: its action's
- * name, with " ×N" when it takes an amount above 1, or the id of one Tokio
+ * name, with " ×N" when it takes an amount above 1 (" N s" for seconds,
+ * whatever the amount), or the id of one Tokio
  * doesn't list.
  */
 export function modStepName(
@@ -703,5 +763,6 @@ export function modStepName(
   const known = modAction(game, action);
   if (!known) return action;
   const name = translate(language, known.name);
+  if (known.seconds) return modSecondsName(language, name, amount);
   return known.amount && amount > 1 ? `${name} ×${amount}` : name;
 }

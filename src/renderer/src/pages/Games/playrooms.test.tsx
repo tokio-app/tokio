@@ -159,6 +159,31 @@ describe("Playrooms' page", () => {
     ]);
   });
 
+  it("gives Add time a seconds field, keeping it as the amount for the balls", async () => {
+    const { user } = await load([
+      action("p1", "playrooms", {
+        steps: [{ type: "mod", action: "add_time", amount: 60 }],
+      }),
+    ]);
+    const panel = within(panelElements()[0]);
+
+    expect(panel.queryByRole("spinbutton", { name: "Amount" })).toBeNull();
+    expect(panel.queryByText("×")).toBeNull();
+    const seconds = panel.getByRole("spinbutton", {
+      name: "Duration in seconds",
+    });
+    expect(seconds).toHaveValue(60);
+    expect(panel.getByText("s")).toBeVisible();
+
+    await user.click(panel.getByRole("combobox", { name: "Action" }));
+    await user.click(inList(panelElements()[0], "Rain golden balls")!);
+    await wait(300);
+    expect(panel.getByRole("spinbutton", { name: "Amount" })).toHaveValue(60);
+    expect(saves().at(-1)!.actions[0].steps).toEqual([
+      { type: "mod", action: "rain_golden", amount: 60 },
+    ]);
+  });
+
   it("tests an action in the game, and counts its steps", async () => {
     const { user } = await load([
       action("p1", "playrooms", { steps: [rain(5)] }),

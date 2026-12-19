@@ -1114,6 +1114,12 @@ function ModStepFields({
   const actions = useOptions(options);
   const amount = step.type === "mod" ? step.amount : 1;
   const picked = step.type === "mod" ? step.action : undefined;
+  const known = picked === undefined ? undefined : modAction(game, picked);
+  const setAmount = (changed: number) => {
+    if (picked !== undefined) {
+      onChange({ type: "mod", action: picked, amount: changed });
+    }
+  };
   return (
     <>
       <Select
@@ -1123,15 +1129,27 @@ function ModStepFields({
         value={picked}
         onChange={(id) => onChange({ type: "mod", action: id, amount })}
       />
-      {picked !== undefined && modAction(game, picked)?.amount && (
-        <Amount
-          value={amount}
-          max={MOD_STEP_MAX_AMOUNT}
-          onChange={(changed) =>
-            onChange({ type: "mod", action: picked, amount: changed })
-          }
-        />
-      )}
+      {known?.seconds
+        ? sentence(t("games.step.seconds"), {
+            seconds: (
+              <NumberInput
+                className={styles.amount}
+                aria-label={t("common.durationSeconds")}
+                integer
+                min={1}
+                max={MOD_STEP_MAX_AMOUNT}
+                value={amount}
+                onChange={setAmount}
+              />
+            ),
+          })
+        : known?.amount && (
+            <Amount
+              value={amount}
+              max={MOD_STEP_MAX_AMOUNT}
+              onChange={setAmount}
+            />
+          )}
     </>
   );
 }
