@@ -467,6 +467,7 @@ function setup() {
     configure: vi.fn(
       async (..._args: Parameters<GamesService["configure"]>) => true,
     ),
+    status: vi.fn((): GamesStatus => gamesStatus()),
     onStatus: vi.fn((..._args: Parameters<GamesService["onStatus"]>) => {}),
     onError: vi.fn((..._args: Parameters<GamesService["onError"]>) => {}),
     onRun: vi.fn((..._args: Parameters<GamesService["onRun"]>) => {}),
@@ -1097,6 +1098,64 @@ describe("init events", () => {
       ]);
     });
 
+    it("warns at most once a minute that a mod game isn't connected, saying it connects by itself", async () => {
+      const s = await live();
+      const fail = s.gamesService.onError.mock.calls[0][0];
+      vi.useFakeTimers();
+      const playrooms = { ...action, edition: "playrooms" as const };
+      const offline = { offline: true, message: "Start Playrooms first." };
+
+      fail(playrooms, offline);
+      fail({ ...playrooms, id: "action-2" }, offline);
+      // Minecraft's has its own key
+      fail(action, offline);
+
+      expect(s.h.notices).toEqual([
+        expect.objectContaining({
+          code: FEEDBACK_CODES.GAME_NOT_CONNECTED,
+          message:
+            "Playrooms isn't connected, so the Follow action didn't run. Start the game with its Tokio mod and it connects by itself.",
+        }),
+        expect.objectContaining({ code: FEEDBACK_CODES.GAME_NOT_CONNECTED }),
+      ]);
+      expect(logWarn.mock.calls[0]).toEqual([
+        "<Games> The Follow action didn't run, Playrooms isn't connected.",
+        "games.log",
+      ]);
+    });
+
+    it("names the mod game a step failed in, logging the code's text and the mod's detail in English", async () => {
+      const s = await live();
+      setLanguage("es-419");
+      const fail = s.gamesService.onError.mock.calls[0][0];
+      const playrooms = { ...action, edition: "playrooms" as const };
+
+      fail(playrooms, {
+        offline: false,
+        message: "Todavía no estás en una partida.",
+        key: "main.mods.notInGame",
+        detail: "BallService missing",
+      });
+      fail(playrooms, { offline: false, full: true, message: "100 runs." });
+
+      expect(s.h.notices).toEqual([
+        expect.objectContaining({
+          code: FEEDBACK_CODES.GAME_COMMAND_FAILED,
+          message:
+            "Un paso de la acción “Seguir” falló en Playrooms: Todavía no estás en una partida.",
+        }),
+        expect.objectContaining({
+          code: FEEDBACK_CODES.GAME_BACKLOG_FULL,
+          message:
+            "La acción “Seguir” tiene 100 ejecuciones en espera, así que las nuevas se omiten hasta que Playrooms se ponga al día.",
+        }),
+      ]);
+      expect(logWarn.mock.calls[0]).toEqual([
+        "<Games> A step of the Follow action failed in Playrooms -- You're not in a game yet. (BallService missing)",
+        "games.log",
+      ]);
+    });
+
     it("pushes each status change with the settings, while the window is open", async () => {
       const s = await live();
       const status: GamesStatus = gamesStatus({
@@ -1288,7 +1347,10 @@ describe("init events", () => {
           expect(gamesSent(s, "tokio:games")).toEqual([
             {
               look: profile.games.overlay,
-              looks: { runner: profile.games.overlay },
+              looks: {
+                runner: profile.games.overlay,
+                playrooms: profile.games.overlay,
+              },
               rows: [
                 {
                   id: "action-1",
@@ -4830,6 +4892,9 @@ describe("init events", () => {
     it("warns when it can't listen for Minecraft, keeping the setting", async () => {
       const s = setup();
       s.gamesService.configure.mockResolvedValue(false);
+      s.gamesService.status.mockReturnValue(
+        gamesStatus({ minecraft: { state: "error", error: "In use" } }),
+      );
 
       await load(s);
 
@@ -4846,6 +4911,25 @@ describe("init events", () => {
       expect(s.settings.games.minecraft.enabled).toBe(true);
       expect(s.h.replies(APP_EVENTS_RESPONSE.LOAD_APP)).toEqual([
         { success: true },
+      ]);
+    });
+
+    it("warns when it can't listen for a mod game", async () => {
+      const s = setup();
+      s.gamesService.configure.mockResolvedValue(false);
+      s.gamesService.status.mockReturnValue(
+        gamesStatus({ playrooms: { state: "error", error: "In use" } }),
+      );
+
+      await load(s);
+
+      expect(noticesFor(s, FEEDBACK_CODES.GAME_LISTEN_FAILED)).toEqual([
+        expect.objectContaining({
+          level: "warning",
+          source: "games",
+          message:
+            "Tokio couldn't listen for Playrooms. Port 37893 may be in use.",
+        }),
       ]);
     });
 

@@ -1,4 +1,4 @@
-import { ROBLOX_GAMES } from "@/common/schemas";
+import { MOD_GAMES, ROBLOX_GAMES } from "@/common/schemas";
 import { GamesOverlayData } from "@/common/types";
 import {
   formatError,
@@ -53,7 +53,10 @@ export async function sendGamesOverlay({
     const data: GamesOverlayData = {
       look: profile.games.overlay,
       looks: Object.fromEntries(
-        ROBLOX_GAMES.map((game) => [game, gameLook(profile.games, game)]),
+        [...ROBLOX_GAMES, ...MOD_GAMES].map((game) => [
+          game,
+          gameLook(profile.games, game),
+        ]),
       ),
       rows: gameOverlayRows(profile.games, {
         gifts,

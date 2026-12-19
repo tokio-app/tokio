@@ -1080,7 +1080,10 @@ describe("settings events", () => {
           type: "tokio:games",
           data: {
             look: baseProfile.games.overlay,
-            looks: { runner: baseProfile.games.overlay },
+            looks: {
+              runner: baseProfile.games.overlay,
+              playrooms: baseProfile.games.overlay,
+            },
             rows: [
               {
                 id: "Stream",

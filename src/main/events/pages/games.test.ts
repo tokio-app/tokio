@@ -94,7 +94,10 @@ const overlay = () => ({
 
 const overlayData: GamesOverlayData = {
   look: defaultProfile.games.overlay,
-  looks: { runner: defaultProfile.games.overlay },
+  looks: {
+    runner: defaultProfile.games.overlay,
+    playrooms: defaultProfile.games.overlay,
+  },
   rows: [
     {
       id: "action-1",
