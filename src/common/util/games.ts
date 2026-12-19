@@ -135,6 +135,7 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
       id: "creature_leaves",
       name: "mods.games.playrooms.actions.creature_leaves",
     },
+    { id: "jumpscare", name: "mods.games.playrooms.actions.jumpscare" },
     { id: "coffee", name: "mods.games.playrooms.actions.coffee" },
     { id: "apple", name: "mods.games.playrooms.actions.apple" },
     { id: "banana", name: "mods.games.playrooms.actions.banana" },

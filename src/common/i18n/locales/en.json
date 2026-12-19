@@ -1905,6 +1905,7 @@
   "mods.games.playrooms.actions.creature_harmless": "Creature turns harmless",
   "mods.games.playrooms.actions.creature_dangerous": "Creature turns dangerous",
   "mods.games.playrooms.actions.creature_leaves": "Creature leaves for the night",
+  "mods.games.playrooms.actions.jumpscare": "Creature jumpscare",
   "mods.games.playrooms.actions.coffee": "Drink coffee",
   "mods.games.playrooms.actions.apple": "Eat an apple",
   "mods.games.playrooms.actions.banana": "Eat a banana",

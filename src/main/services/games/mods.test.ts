@@ -139,7 +139,7 @@ describe("ModConnection", () => {
       await connection.send("playrooms", { action: "night", amount: 5 }),
     ).toEqual({ command: "Night falls", ok: true, message: "" });
     // One Tokio doesn't list still goes, for the mod to answer
-    await connection.send("playrooms", { action: "jumpscare", amount: 1 });
+    await connection.send("playrooms", { action: "fly", amount: 1 });
     expect(
       await connection.send("playrooms", { action: "rain_balls", amount: 1 }),
     ).toMatchObject({ command: "Rain balls" });
@@ -147,7 +147,7 @@ describe("ModConnection", () => {
     expect(fake.requests).toEqual([
       { id: 1, action: "rain_balls", amount: 10 },
       { id: 2, action: "night" },
-      { id: 3, action: "jumpscare" },
+      { id: 3, action: "fly" },
       { id: 4, action: "rain_balls", amount: 1 },
     ]);
   });

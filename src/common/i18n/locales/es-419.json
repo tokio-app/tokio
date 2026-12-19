@@ -1905,6 +1905,7 @@
   "mods.games.playrooms.actions.creature_harmless": "La criatura se vuelve inofensiva",
   "mods.games.playrooms.actions.creature_dangerous": "La criatura se vuelve peligrosa",
   "mods.games.playrooms.actions.creature_leaves": "La criatura se va por esta noche",
+  "mods.games.playrooms.actions.jumpscare": "Susto de la criatura",
   "mods.games.playrooms.actions.coffee": "Tomar café",
   "mods.games.playrooms.actions.apple": "Comer una manzana",
   "mods.games.playrooms.actions.banana": "Comer un plátano",

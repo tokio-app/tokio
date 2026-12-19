@@ -33,4 +33,4 @@ Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Toki
 ## Real-game check
 
 - Build the mod (`../tokio-game-mods/AGENTS.md`), put `TokioPlayrooms.dll` in the game's `BepInEx\plugins`, start a shift, turn Playrooms on in **Games** and Test each action. The mod logs to `BepInEx\LogOutput.log`.
-- The mod also has `jumpscare`, left out of `MOD_ACTIONS` until it passes that check. Run it several times: the game picks its creep variant at random, and only that one cuts to black whatever the mod's flags say.
+- After a change to the mod's jumpscare, run it several times and check that the screen comes back and the player can move: the game picks its creep variant at random, and only that one cuts to black whatever the mod's flags say.

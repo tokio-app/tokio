@@ -312,6 +312,7 @@ const PLAYROOMS_ACTIONS = [
   "restart_day: starts the day over",
   "creature_harmless, creature_dangerous: the creature turns harmless or dangerous",
   "creature_leaves: the creature leaves for the night",
+  "jumpscare: the creature jumps at the player and screams, without killing them",
   "coffee, apple, banana, lemon, pear: the player has it, with its buff",
 ].join("; ");
 

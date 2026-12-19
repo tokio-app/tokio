@@ -393,8 +393,8 @@ describe("games MCP tools", () => {
     it.each([
       [
         "p1",
-        { steps: [{ type: "mod", action: "jumpscare" }] },
-        "jumpscare isn't a playrooms action: use one of rain_balls,",
+        { steps: [{ type: "mod", action: "fly" }] },
+        "fly isn't a playrooms action: use one of rain_balls,",
       ],
       [
         "p1",
