@@ -688,3 +688,19 @@ export function createAction(
     overlay: { show: true, image: null, event: "", name: "", column: 1 },
   };
 }
+
+/**
+ * A mod step as the Games page and MCP show the step that ran: its action's
+ * name, with " ×N" when it takes an amount above 1, or the id of one Tokio
+ * doesn't list.
+ */
+export function modStepName(
+  game: ModGame,
+  { action, amount }: { action: string; amount: number },
+  language: string,
+) {
+  const known = modAction(game, action);
+  if (!known) return action;
+  const name = translate(language, known.name);
+  return known.amount && amount > 1 ? `${name} ×${amount}` : name;
+}
