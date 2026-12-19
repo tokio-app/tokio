@@ -82,6 +82,7 @@ The trigger rows, their matching, minimums and roles are in `.claude/rules/trigg
 - Tests pass the cut through `AlertTestRequest`, which main ignores.
 - Videos are cut the same way (`AlertMediaSchema` spreads `CUT`; images ignore it). `setMedia` keeps the cut for the same file and drops it for another. `showMedia` refuses non-finite ones and clamps them.
 - The overlay page loads the video at `#t=<start>` and, from its first `playing`, hides it at `min(end, start + duration)` of `currentTime`, waiting again while the clock lags: a fragment's end is checked only every 250 ms. Its `duration` timer hides only media that isn't playing, since a video starts after its turn begins, which ended cuts early.
+- It draws the video into a canvas no one sees as it plays (`keepDrawn`), or a page the browser counts as hidden would show its picture frozen from 10 s in (`.claude/rules/studio-stage.md`, Video and sound).
 - The waveform (`SoundCut`) decodes `GET_SOUND_DATA { file }`'s bytes under the file's name, `ALERT_AUDIO`'s key, so the editor and the alert share one decode. `SOUND_DATA` echoes the file, failures included, with `notify: false`, as the tab shows the failure. A decode that ends after the tab's sound changed is dropped, its failure too.
 - `CutTrack` and `ResetCut` (`SoundCut.tsx`) are shared with the **Image or video** tab and Overlay Studio's video fields.
 

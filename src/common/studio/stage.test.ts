@@ -19,6 +19,7 @@ import {
   createStage,
   EXIT_MS,
   Figure,
+  KEEP_DRAWN_MS,
   playGrains,
   LIKE_QUEUE,
   shapePath,
@@ -1885,8 +1886,9 @@ describe("videos", () => {
     draw(view(clip("c", { start: 3 })));
     expect(video.loop).toBe(false);
     loaded(video, 10);
-    // Its end is the video's own, so no timer waits for it
-    expect(vi.getTimerCount()).toBe(0);
+    // Its end is the video's own, so no timer waits for it: the one there
+    // draws the stage's videos (keepDrawn)
+    expect(vi.getTimerCount()).toBe(1);
 
     ends(video);
     expect(video.currentTime).toBe(3);
@@ -1897,7 +1899,8 @@ describe("videos", () => {
     draw(view(clip("c", { start: 1 })));
     loaded(videoOf("c"), Infinity);
 
-    expect(vi.getTimerCount()).toBe(0);
+    // Only the one that draws the stage's videos (keepDrawn)
+    expect(vi.getTimerCount()).toBe(1);
   });
 
   it("without loop, stops at its cut's end until the cut or loop changes", () => {
@@ -1944,6 +1947,56 @@ describe("videos", () => {
     vi.advanceTimersByTime(EXIT_MS);
     expect(body("c").classList).toContain("studio-hidden");
     expect(video.paused).toBe(true);
+  });
+
+  // Chromium turns off the picture of a video in a hidden page unless the
+  // page drew it in the last 5 s (keepDrawn)
+  const canvas = () => {
+    const drawImage = vi.fn();
+    vi.stubGlobal("CanvasRenderingContext2D", class {});
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fake has what keepDrawn reaches
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      drawImage,
+    } as unknown as CanvasRenderingContext2D);
+    const frame = vi
+      .spyOn(HTMLMediaElement.prototype, "readyState", "get")
+      .mockReturnValue(HTMLMediaElement.HAVE_NOTHING);
+    return { drawImage, frame };
+  };
+
+  it("draws its videos while they wait and as they play, at most once a second, once they have a frame", () => {
+    const { drawImage, frame } = canvas();
+    draw(view(clip("c", { when: "event", loop: false })));
+    const video = videoOf("c");
+    vi.advanceTimersByTime(KEEP_DRAWN_MS);
+    expect(drawImage).not.toHaveBeenCalled();
+
+    frame.mockReturnValue(HTMLMediaElement.HAVE_CURRENT_DATA);
+    vi.advanceTimersByTime(KEEP_DRAWN_MS);
+    expect(drawImage).toHaveBeenCalledExactlyOnceWith(video, 0, 0, 1, 1);
+
+    // Its turn, within the second, draws it no more
+    stage.react({ element: "c" });
+    video.dispatchEvent(new Event("timeupdate"));
+    expect(drawImage).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(1000);
+    video.dispatchEvent(new Event("timeupdate"));
+    expect(drawImage).toHaveBeenCalledTimes(2);
+  });
+
+  it("draws nothing in the editor, and stops drawing once destroyed", () => {
+    const { drawImage, frame } = canvas();
+    frame.mockReturnValue(HTMLMediaElement.HAVE_ENOUGH_DATA);
+    stage.destroy();
+    expect(vi.getTimerCount()).toBe(0);
+
+    stage = createStage(root, { editing: true });
+    draw(view(clip("c", { when: "event", loop: false })));
+    stage.react({ element: "c" });
+    videoOf("c").dispatchEvent(new Event("timeupdate"));
+    vi.advanceTimersByTime(KEEP_DRAWN_MS * 3);
+    expect(drawImage).not.toHaveBeenCalled();
   });
 
   it("keeps an event's video playing when its last end arrives after a react, in the editor", () => {
@@ -2539,7 +2592,8 @@ describe("groups and motion", () => {
     draw(layered(grouped({ when: "event", seconds: 2 }, text("a"))));
     stage.react({ element: "g" });
     draw(layered());
-    expect(vi.getTimerCount()).toBe(0);
+    // Only the one that draws the stage's videos (keepDrawn)
+    expect(vi.getTimerCount()).toBe(1);
 
     draw(layered(grouped({ when: "event", seconds: 2 }, text("a"))));
     stage.react({ element: "g" });

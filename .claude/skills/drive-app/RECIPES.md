@@ -81,6 +81,7 @@ Playwright turns on Chromium's focus emulation for every page it drives, so `doc
 - Read the page's `webSocketDebuggerUrl` from `http://127.0.0.1:<port>/json/list`, and send `Runtime.evaluate` over Node's global `WebSocket`, with no Playwright attached.
 - Minimize or close the window from the page: `window.api.emit("app:window:req:minimize")` or `"app:window:req:close"`.
 - Hidden pages change only after about 5 minutes, so wait 6.
+- A hidden page's videos: count the frames decoded (`getVideoPlaybackQuality().totalVideoFrames`), not the clock. A video whose picture Chromium turned off still plays its sound and moves its clock (`.claude/rules/studio-stage.md`, Video and sound). A window shown, then minimized, with `backgroundThrottling` on reads hidden; one never shown, or with it off, stays visible.
 - To probe Tone.js in a bare page, evaluate `node_modules/tone/build/Tone.js` there first.
 
 ## Overlays
