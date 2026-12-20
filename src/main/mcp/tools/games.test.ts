@@ -1,8 +1,13 @@
-import { GamesOverlaySchema, type Profile } from "@/common/schemas";
+import {
+  GamesOverlaySchema,
+  type ModInstallGame,
+  type Profile,
+} from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
   type CommandResult,
+  type ModInstall,
   type Platform,
   TOKIO_EVENTS,
 } from "@/common/types";
@@ -48,6 +53,16 @@ const setup = () => {
   const getProfileData = vi.fn(async () => profile());
   const updateGamesSettings = vi.fn(async () => true);
   const sendToClient = vi.fn();
+  const modStatus = vi.fn(
+    async (game: ModInstallGame): Promise<ModInstall> => ({
+      game,
+      state: "install",
+      folder: "",
+      installed: null,
+      minecraft: null,
+      latest: null,
+    }),
+  );
   const h = createHandler(
     {
       storeManagerService: {
@@ -79,6 +94,7 @@ const setup = () => {
         getCustomGifts: async () => [],
       },
       serverService: { sendToClient },
+      modInstallService: { status: modStatus },
     },
     { stack: games },
   );
@@ -90,6 +106,7 @@ const setup = () => {
     getProfileData,
     test,
     sendToClient,
+    modStatus,
   };
 };
 
@@ -163,6 +180,39 @@ describe("games MCP tools", () => {
       minecraft: { enabled: true },
     });
     expect(h.pushed(APP_EVENTS_RESPONSE.GAMES)).toHaveLength(1);
+  });
+
+  it("reports Java Edition's mod with the Minecraft versions it's for", async () => {
+    const { h, modStatus } = setup();
+    modStatus.mockResolvedValue({
+      game: "minecraft",
+      state: "update",
+      folder: "C:\\mods",
+      installed: "0.2.0",
+      minecraft: "~26.2",
+      latest: {
+        game: "minecraft",
+        version: "0.3.0",
+        url: "https://github.com/tokio-app/game-mods/releases/download/x/y",
+        size: 1,
+        sha256: "0".repeat(64),
+        minecraft: "~26.3",
+      },
+    });
+    const { call } = await mcpClient(h.handler);
+
+    expect(
+      (await call("get_settings", { section: "minecraft" })).value,
+    ).toMatchObject({
+      mod: {
+        installed: "0.2.0",
+        latest: "0.3.0",
+        update_available: true,
+        minecraft: "~26.2",
+        latest_minecraft: "~26.3",
+      },
+    });
+    expect(modStatus).toHaveBeenCalledWith("minecraft");
   });
 
   describe("game_action", () => {
@@ -522,6 +572,47 @@ describe("games MCP tools", () => {
           await call("update_settings", {
             section: "playrooms",
             changes: { playrooms: { enabled: true, port: 1 } },
+          })
+        ).isError,
+      ).toBe(true);
+    });
+
+    it("reports its mod, read only", async () => {
+      const { h, modStatus } = setup();
+      modStatus.mockResolvedValue({
+        game: "playrooms",
+        state: "update",
+        folder: "D:\\Games\\Playrooms",
+        installed: "0.1.0",
+        minecraft: null,
+        latest: {
+          game: "playrooms",
+          version: "0.2.0",
+          url: "https://github.com/tokio-app/game-mods/releases/download/x/y",
+          size: 1,
+          sha256: "0".repeat(64),
+        },
+      });
+      const { call } = await mcpClient(h.handler);
+
+      const value = (await call("get_settings", { section: "playrooms" }))
+        .value;
+
+      expect(value).toMatchObject({
+        mod: {
+          installed: "0.1.0",
+          other_mod: false,
+          latest: "0.2.0",
+          update_available: true,
+        },
+      });
+      // Not even where it is
+      expect(JSON.stringify(value)).not.toContain("Games");
+      expect(
+        (
+          await call("update_settings", {
+            section: "playrooms",
+            changes: { mod: { installed: "0.2.0" } },
           })
         ).isError,
       ).toBe(true);

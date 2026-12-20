@@ -10,6 +10,7 @@ import {
   MOD_GAMES,
   MOD_STEP_MAX_AMOUNT,
   type ModGame,
+  type ModInstallGame,
   type Profile,
   TriggerSchema,
 } from "@/common/schemas";
@@ -226,6 +227,29 @@ const lookSection = (game: GameId, notes: string) =>
     notes: `${notes} ${LOOK_NOTES}`,
   });
 
+// The game's Tokio mod on this computer, read only: installing, updating and
+// removing it stay the streamer's, on the Games page
+const modInfo = async (
+  { modInstallService }: Handler,
+  game: ModInstallGame,
+) => {
+  const { state, installed, minecraft, latest } =
+    await modInstallService.status(game);
+  return {
+    installed,
+    other_mod: state === "other",
+    latest: latest?.version ?? null,
+    update_available: state === "update" || state === "breaking",
+    ...(game === "minecraft" && {
+      minecraft,
+      latest_minecraft: latest?.minecraft ?? null,
+    }),
+  };
+};
+
+const MOD_NOTES =
+  "mod (read only) is the game's Tokio mod on this computer: installed (its version, or null), other_mod (another mod's version.dll is where Tokio's goes), latest (the newest version Tokio offers, null when it can't read the list) and update_available. The streamer installs, updates and removes it on Tokio's Games page; Tokio also updates it by itself unless they turned that off in Settings.";
+
 export const sections: Sections = {
   games_overlay: lookSection(
     "minecraft",
@@ -261,12 +285,14 @@ export const sections: Sections = {
         })
       );
     },
-    info: ({ gamesService }) => {
-      const { state, edition, error } = gamesService.status().minecraft;
-      return { status: { state, edition, error } };
+    info: async (handler) => {
+      const { state, edition, error } = handler.gamesService.status().minecraft;
+      return {
+        status: { state, edition, error },
+        mod: await modInfo(handler, "minecraft"),
+      };
     },
-    notes:
-      "minecraft.enabled makes Tokio listen for Minecraft on port 37892, the same for every profile. Then the player joins from the game's chat: Bedrock with /connect localhost:37892 in a world with cheats on (after Settings → General → Network settings → Enable WebSockets); Java Edition with /tokio connect, from the Tokio mod. status.state is off, waiting (no game yet), connected (with its edition) or error.",
+    notes: `minecraft.enabled makes Tokio listen for Minecraft on port 37892, the same for every profile. Then the player joins from the game's chat: Bedrock with /connect localhost:37892 in a world with cheats on (after Settings → General → Network settings → Enable WebSockets); Java Edition with /tokio connect, from the Tokio mod. status.state is off, waiting (no game yet), connected (with its edition) or error. ${MOD_NOTES} For Java Edition's mod, minecraft and latest_minecraft are the Minecraft versions the installed and the newest jar are for, as Fabric writes them (~26.3).`,
   }),
   playrooms: defineSection({
     schema: z
@@ -292,12 +318,14 @@ export const sections: Sections = {
         ok({ status: status && { state: status.state, error: status.error } })
       );
     },
-    info: ({ gamesService }) => {
-      const { state, error } = gamesService.status().playrooms;
-      return { status: { state, error } };
+    info: async (handler) => {
+      const { state, error } = handler.gamesService.status().playrooms;
+      return {
+        status: { state, error },
+        mod: await modInfo(handler, "playrooms"),
+      };
     },
-    notes:
-      "playrooms.enabled makes Tokio listen for Playrooms on port 37893 while it's on, the same for every profile. The game joins by itself through the Tokio mod for Playrooms, a version.dll the player puts in the game's folder. status.state is off, waiting (no game yet), connected or error.",
+    notes: `playrooms.enabled makes Tokio listen for Playrooms on port 37893 while it's on, the same for every profile. The game joins by itself through the Tokio mod for Playrooms, a version.dll in the game's folder. status.state is off, waiting (no game yet), connected or error. ${MOD_NOTES}`,
   }),
   playrooms_overlay: lookSection(
     "playrooms",

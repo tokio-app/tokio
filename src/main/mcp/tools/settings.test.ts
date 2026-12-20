@@ -193,6 +193,20 @@ describe("settings MCP sections", () => {
       });
     });
 
+    it("leaves the game mods' automatic updates to the streamer", async () => {
+      const { h } = setup();
+      const invoke = vi.spyOn(h.handler, "invoke");
+      const { call } = await mcpClient(h.handler);
+
+      const res = await call("update_settings", {
+        section: "app",
+        changes: { mod_updates: false },
+      });
+
+      expect(res.isError).toBe(true);
+      expect(invoke).not.toHaveBeenCalled();
+    });
+
     it("saves only the changed ones, each through its handler", async () => {
       const { h, store } = setup();
       const invoke = vi.spyOn(h.handler, "invoke");
