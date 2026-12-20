@@ -5,7 +5,7 @@ paths:
 
 # Mod games' socket
 
-Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Tokio mod made for it in `tokio-app/game-mods` (`../tokio-game-mods`, with its own `AGENTS.md`): a file the player puts in the game's folder (Playrooms': `version.dll`, a native DLL), which joins Tokio by itself.
+Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Tokio mod made for it in `tokio-app/game-mods` (`../tokio-game-mods`, with its own `AGENTS.md`): a file in the game's folder (Playrooms': `version.dll`, a native DLL), which joins Tokio by itself. Tokio installs and updates it from the game's page (`.claude/rules/mod-installs.md`).
 
 ## Connection
 
@@ -33,7 +33,7 @@ Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Toki
 
 ## A new game or action
 
-- A game: its `MOD_GAMES` value, `settings.games` key and default, its key in `GamesService.status()` (tsc asks for it), `MOD_ACTIONS`, `MOD_DOCS_URLS` (an anchor on the website's games page), locale names (`mods.games.<game>.*`), its `GameArt`, and MCP's `<game>` and `<game>_overlay` sections.
+- A game: its `MOD_GAMES` value, `settings.games` key and default, its key in `GamesService.status()` (tsc asks for it), its `MOD_TARGETS` entry (Steam app id and exe, `services/games/install.ts`), `MOD_ACTIONS`, `MOD_DOCS_URLS` (an anchor on the website's games page), locale names (`mods.games.<game>.*`), its `GameArt`, and MCP's `<game>` section (with its `mod`) and `<game>_overlay`.
 - Playrooms' viewer effects (`robots`, `robot_strike`, `bag_hole`, `gold_turn`, `money_give`, `money_take`, `lights_out`, `fake_closing`, `vent_scare`, `noise`, `cage`, `gingerbread_swarm`, `gift_drop`, `elves`, `scare_elves`: the 15 the game made for its Twitch integration) are the game's own: it caps their amounts and announces each with `who`. Its queue runs them only during its holiday event, so the mod runs each at once, and answers `busy` while the game is busy (death, loading, the day changing) or the game says Retry or Defer: Tokio's backlog is their only pacing. Tokio's `max` mirrors the game's caps (`TwitchRules.MaxAmount` in the mod): a change there needs both. The holiday event's ones, and `rain_golden`, run only in a run of that event: the mod answers `not_now` otherwise (run anyway, the gold turn crashed the game), and their `holiday` flag makes the step picker say so. The flags mirror the mod's `holiday` effects (`native/playrooms/src/game/effects.rs`) and its golden rain check (`balls.rs`): change both together.
 - Playrooms' `creature_kill` runs the game's real death and is allowed in Hardcore, where it deletes the save (the user's call); MCP's notes ask first. One sent while the player is dying waits (`busy`) and kills again after the respawn (the user's call).
 - An action: its `MOD_ACTIONS` entry and locale names, the mod's catalog (Playrooms': `ACTIONS` in `native/playrooms/src/game/mod.rs`, the viewer effects in `effects.rs`) and a release of the mod, and its line in MCP's notes (`PLAYROOMS_ACTIONS` in `src/main/mcp/tools/games.ts`).
