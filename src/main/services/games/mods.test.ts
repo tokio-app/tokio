@@ -218,6 +218,7 @@ describe("ModConnection", () => {
       failed:
         "El juego no pudo hacerlo. Puede que una actualización del juego necesite un mod de Tokio nuevo.",
       not_now: "El juego no puede hacer eso ahora.",
+      busy: "El juego está ocupado. Vuelve a intentarlo en un momento.",
     };
     const keys: Record<string, string> = {
       not_in_game: "main.mods.notInGame",
@@ -225,6 +226,7 @@ describe("ModConnection", () => {
       bad_amount: "main.mods.badAmount",
       failed: "main.mods.failed",
       not_now: "main.mods.notNow",
+      busy: "main.mods.busy",
     };
 
     for (const code of [...Object.keys(codes), "melted", "constructor"]) {
@@ -238,6 +240,8 @@ describe("ModConnection", () => {
         ok: false,
         message: codes[known],
         key: keys[known],
+        // A run sends it again
+        ...(known === "busy" && { busy: true }),
         detail: "Boom",
       });
     }

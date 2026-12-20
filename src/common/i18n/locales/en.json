@@ -2188,6 +2188,7 @@
   "main.init.modBacklogFull": "The {label} action has {max} runs waiting, so new ones are skipped until {game} catches up.",
   "main.init.modListenFailed": "Tokio couldn't listen for {game}. Port {port} may be in use.",
   "main.mods.notNow": "The game can't do that right now.",
+  "main.mods.busy": "The game is busy. Try again in a moment.",
   "polls.setup.votesBoth": "Typing and sending",
   "polls.setup.votesBothHint": "Sending {sent} adds votes",
   "polls.setup.votesGifts": "Sending only",

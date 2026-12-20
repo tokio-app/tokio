@@ -26,6 +26,7 @@ import { SPAWN_GAP_MS } from "./commands";
 import {
   GamesService,
   MAX_BACKLOG,
+  MOD_RETRY_MS,
   RUN_GAP_MS,
   TEST_FIRST_READ_MS,
   TEST_WAIT_MS,
@@ -2217,6 +2218,70 @@ describe("GamesService with a mod game", () => {
     await vi.runAllTimersAsync();
     await Promise.all(runs);
     expect(mods.sent).toHaveLength(1);
+  });
+
+  const busy: ModResult = {
+    command: "Jumpscare",
+    ok: false,
+    message: "The game is busy. Try again in a moment.",
+    key: "main.mods.busy",
+    busy: true,
+  };
+
+  it("sends a step the game answers busy again every MOD_RETRY_MS until it takes it, the action's next runs waiting", async () => {
+    vi.useFakeTimers();
+    const mods = fakeMods();
+    let refusals = 2;
+    mods.answer = (request) =>
+      request.action === "jumpscare" && refusals-- > 0
+        ? busy
+        : { command: request.action, ok: true, message: "" };
+    const games = modService(mods);
+    const onError = vi.fn();
+    games.onError(onError);
+    const run = games.handle(TOKIO_EVENTS.GIFT, gift(2), {
+      actions: [
+        playrooms({
+          trigger: trigger(TOKIO_EVENTS.GIFT, { every_gift: true }),
+          steps: [modStep("jumpscare"), modStep("coffee")],
+        }),
+      ],
+    });
+    const sent = () => mods.sent.map((request) => request.action);
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent()).toEqual(["jumpscare", "coffee"]);
+    // Only the busy step goes again, and the next run waits for it
+    await vi.advanceTimersByTimeAsync(MOD_RETRY_MS);
+    expect(sent()).toEqual(["jumpscare", "coffee", "jumpscare"]);
+    await vi.advanceTimersByTimeAsync(MOD_RETRY_MS);
+    expect(sent()).toHaveLength(4);
+    await vi.advanceTimersByTimeAsync(RUN_GAP_MS);
+    expect(sent().slice(4)).toEqual(["jumpscare", "coffee"]);
+    await run;
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("stops sending a busy step again on stopRuns, quietly", async () => {
+    vi.useFakeTimers();
+    const mods = fakeMods();
+    mods.answer = () => busy;
+    const games = modService(mods);
+    const onError = vi.fn();
+    games.onError(onError);
+    const run = games.handle(
+      TOKIO_EVENTS.FOLLOW,
+      { user },
+      { actions: [playrooms({ steps: [modStep("jumpscare")] })] },
+    );
+
+    await vi.advanceTimersByTimeAsync(MOD_RETRY_MS * 3);
+    expect(mods.sent).toHaveLength(4);
+    games.stopRuns();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(mods.sent).toHaveLength(4);
+    expect(onError).not.toHaveBeenCalled();
   });
 
   describe("test", () => {

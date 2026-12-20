@@ -85,6 +85,9 @@ export const RUN_GAP_MS = 100;
 // The runs one action can have waiting, but on Gift and Like, whose every
 // gift and like count runs
 export const MAX_BACKLOG = 100;
+// How often a mod game's step it answered busy goes again, as the game's own
+// Twitch queue retries
+export const MOD_RETRY_MS = 1000;
 
 // The runs whose results Tokio still listens for, see _track
 const MAX_TRACKED = 1000;
@@ -760,6 +763,35 @@ export class GamesService extends Service {
     );
   }
 
+  // A step the game answers busy (a scare playing, the player dying, the next
+  // shift loading) goes again every MOD_RETRY_MS until the game takes it,
+  // with no time limit (the user's call), holding the action's backlog. The
+  // run's other steps don't wait for it. A pause, a switch or the action
+  // turned off stops it: what never ran is left out, as _send leaves out what
+  // it didn't send. A game that left answers the next try as not connected.
+  private async _sendModsUntilTaken(
+    game: ModGame,
+    batch: Batch,
+    stopped: () => boolean,
+  ) {
+    const steps = batch.mods ?? [];
+    const viewer = batch.viewer ?? {};
+    const results = await this._sendMods(game, steps, viewer);
+    let waiting = results.flatMap((result, i) => (result.busy ? [i] : []));
+    while (waiting.length > 0) {
+      await delay(MOD_RETRY_MS);
+      if (stopped()) return results.filter((result) => !result.busy);
+      const again = await this._sendMods(
+        game,
+        waiting.map((i) => steps[i]),
+        viewer,
+      );
+      waiting.forEach((step, i) => (results[step] = again[i]));
+      waiting = waiting.filter((step) => results[step].busy);
+    }
+    return results;
+  }
+
   // Adds the runs to the action's backlog, and starts its pump if it's idle.
   // Skips them when the backlog is full, but for gifts and likes.
   private _queue(
@@ -864,7 +896,13 @@ export class GamesService extends Service {
         const stale = () => batch.switches !== this._switches;
         this._onRun?.(action);
         const results: ModResult[] = isModGame(edition)
-          ? await this._sendMods(edition, batch.mods ?? [], batch.viewer ?? {})
+          ? await this._sendModsUntilTaken(
+              edition,
+              batch,
+              () =>
+                stale() ||
+                !this._games.actions.find((a) => a.id === id)?.enabled,
+            )
           : await this._send(batch.commands, edition, stale);
         const failed = results.find((r) => !r.ok);
         if (failed) {

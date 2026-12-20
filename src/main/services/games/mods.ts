@@ -42,8 +42,11 @@ const capped = (
   return value ? { [key]: value } : {};
 };
 
-/** A step's result, with the mod's English detail of a failure, for the log. */
-export type ModResult = CommandResult & { detail?: string };
+/**
+ * A step's result, with the mod's English detail of a failure, for the log.
+ * `busy` when the game will take it soon: a run sends it again.
+ */
+export type ModResult = CommandResult & { detail?: string; busy?: true };
 
 type Pending = {
   command: string;
@@ -68,6 +71,7 @@ const CODES: Record<string, MessageKey> = {
   bad_amount: "main.mods.badAmount",
   failed: "main.mods.failed",
   not_now: "main.mods.notNow",
+  busy: "main.mods.busy",
 };
 
 // The mod logs Tokio's close reasons, so they stay English
@@ -348,6 +352,7 @@ export class ModConnection {
     const key = Object.hasOwn(CODES, code) ? CODES[code] : CODES.failed;
     pending.resolve({
       ...failed(pending.command, key),
+      ...(key === CODES.busy && { busy: true }),
       // A game's exception can be long
       ...(typeof reply.detail === "string" && {
         detail: reply.detail.slice(0, 1000),

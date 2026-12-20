@@ -2188,6 +2188,7 @@
   "main.init.modBacklogFull": "La acción “{label}” tiene {max} ejecuciones en espera, así que las nuevas se omiten hasta que {game} se ponga al día.",
   "main.init.modListenFailed": "Tokio no pudo esperar conexiones de {game}. Puede que el puerto {port} esté en uso.",
   "main.mods.notNow": "El juego no puede hacer eso ahora.",
+  "main.mods.busy": "El juego está ocupado. Vuelve a intentarlo en un momento.",
   "polls.setup.votesBoth": "Escribiendo y enviando",
   "polls.setup.votesBothHint": "Enviar {sent} suma votos",
   "polls.setup.votesGifts": "Solo enviando",
