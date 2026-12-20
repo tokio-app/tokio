@@ -13,7 +13,7 @@ paths:
 
 # Games
 
-The **Games** page connects Minecraft to Tokio: Bedrock Edition by itself, Java Edition through the Tokio mod (`minecraft/` in `tokio-app/game-mods`, locally `../tokio-game-mods/minecraft`, with its own `AGENTS.md`). A game action is an Alerts-style trigger plus steps that run Minecraft commands, for one edition. The socket is in `.claude/rules/minecraft-connection.md`, the commands in `.claude/rules/minecraft-commands.md`, the overlay and the pictures library in `.claude/rules/games-overlay.md`. Mod games (`MOD_GAMES`, Playrooms first) join through their own Tokio mods, each its own edition with only `mod` steps: `.claude/rules/mods.md`.
+The **Games** page connects Minecraft to Tokio: Bedrock Edition by itself, Java Edition through the Tokio mod (`minecraft/` in `tokio-app/game-mods`, locally `../tokio-game-mods/minecraft`; that repo's `AGENTS.md` and its `minecraft*` rules cover it). A game action is an Alerts-style trigger plus steps that run Minecraft commands, for one edition. The socket is in `.claude/rules/minecraft-connection.md`, the commands in `.claude/rules/minecraft-commands.md`, the overlay and the pictures library in `.claude/rules/games-overlay.md`. Mod games (`MOD_GAMES`, Playrooms first) join through their own Tokio mods, each its own edition with only `mod` steps: `.claude/rules/mods.md`.
 
 ## Actions
 
