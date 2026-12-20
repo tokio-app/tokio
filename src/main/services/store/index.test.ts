@@ -889,6 +889,39 @@ describe("StoreManagerService", () => {
       });
     });
 
+    it("updates game mods on their own, with no folders, for stores saved before the settings", async () => {
+      const {
+        modUpdates: _modUpdates,
+        modFolders: _modFolders,
+        ...settings
+      } = defaultStoreData.settings;
+      await writeFile(
+        storeFile,
+        JSON.stringify({ ...defaultStoreData, settings }),
+      );
+
+      const store = await init();
+
+      expect(store.getSettings().modUpdates).toEqual({ auto: true });
+      expect(store.getSettings().modFolders).toEqual({});
+    });
+
+    it("saves the game mods setting and each game's mod folder", async () => {
+      const store = await init();
+
+      await store.updateModUpdatesSettings(false);
+      await store.setModFolder("playrooms", "D:\\Games\\Playrooms");
+      await store.setModFolder("minecraft", "C:\\mods");
+
+      const saved = (await readJSON(storeFile)).settings;
+      expect(saved.modUpdates).toEqual({ auto: false });
+      expect(saved.modFolders).toEqual({
+        playrooms: "D:\\Games\\Playrooms",
+        minecraft: "C:\\mods",
+      });
+      expect((await init()).getSettings().modUpdates).toEqual({ auto: false });
+    });
+
     it("has no install pending for stores saved before the field", async () => {
       const { installingVersion: _installing, ...settings } =
         defaultStoreData.settings;

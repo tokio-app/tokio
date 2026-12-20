@@ -1544,6 +1544,7 @@ const startApp = async (handler: AppHandlerVariables) => {
     fansService,
     historyService,
     gamesService,
+    modInstallService,
     studioService,
     translationService,
     ratesService,
@@ -1572,6 +1573,7 @@ const startApp = async (handler: AppHandlerVariables) => {
       fansService.setLogFile(files.logs.system);
       historyService.setLogFile(files.logs.system);
       gamesService.setLogFile(files.logs.games);
+      modInstallService.setLogFile(files.logs.games);
       studioService.setLogFile(files.logs.overlays);
       translationService.setLogFile(files.logs.translation);
       ratesService.setLogFile(files.logs.system);
@@ -1625,6 +1627,7 @@ const startApp = async (handler: AppHandlerVariables) => {
   }
   timerService.initialize({ store: storeManagerService });
   gamesService.initialize({ store: storeManagerService });
+  modInstallService.initialize(() => storeManagerService.getModFolders());
   fansService.initialize({
     json: jsonManagerService,
     folder: pathManagerService.folders.fansFolder,

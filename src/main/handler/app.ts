@@ -15,6 +15,7 @@ import { ConnectorService } from "@/services/connector";
 import { ControlsService } from "@/services/controls";
 import { FansService } from "@/services/fans";
 import { GamesService } from "@/services/games";
+import { ModInstallService } from "@/services/games/install";
 import { HistoryService } from "@/services/history";
 import { JSONManagerService } from "@/services/json";
 import { LicensesService } from "@/services/licenses";
@@ -84,6 +85,7 @@ export class AppHandler implements AppHandlerDeps {
   public readonly fansService: FansService;
   public readonly historyService: HistoryService;
   public readonly gamesService: GamesService;
+  public readonly modInstallService: ModInstallService;
   public readonly studioService: StudioService;
   public readonly trayService: TrayService;
   public readonly translationService: TranslationService;

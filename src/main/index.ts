@@ -18,6 +18,7 @@ import { ControlsService } from "@/services/controls";
 import { FansService } from "@/services/fans";
 import { GamesService } from "@/services/games";
 import { RobloxConnection } from "@/services/games/roblox";
+import { ModInstallService } from "@/services/games/install";
 import { HistoryService } from "@/services/history";
 import { JSONManagerService } from "@/services/json";
 import { LicensesService } from "@/services/licenses";
@@ -120,6 +121,7 @@ const services: AppServices = {
     undefined,
     new RobloxConnection({ dev: process.env.TOKIO_ROBLOX === "dev" }),
   ),
+  modInstallService: new ModInstallService(),
   studioService: new StudioService(),
   trayService: new TrayService(),
   translationService: new TranslationService(),
@@ -298,4 +300,5 @@ app.on("will-quit", (event) => {
   services.ttsService.dispose();
   services.updaterService.dispose();
   services.overlayService.dispose();
+  services.modInstallService.dispose();
 });

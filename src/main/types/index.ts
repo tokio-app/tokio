@@ -13,6 +13,7 @@ import { ConnectorService } from "@/services/connector";
 import { ControlsService } from "@/services/controls";
 import { FansService } from "@/services/fans";
 import { GamesService } from "@/services/games";
+import { ModInstallService } from "@/services/games/install";
 import { HistoryService } from "@/services/history";
 import { JSONManagerService } from "@/services/json";
 import { LicensesService } from "@/services/licenses";
@@ -72,6 +73,7 @@ export interface AppServices {
   readonly fansService: FansService;
   readonly historyService: HistoryService;
   readonly gamesService: GamesService;
+  readonly modInstallService: ModInstallService;
   readonly studioService: StudioService;
   readonly trayService: TrayService;
   readonly translationService: TranslationService;

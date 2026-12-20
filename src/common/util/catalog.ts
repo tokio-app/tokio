@@ -17,11 +17,25 @@ export function catalogState(
   const installed = overlays.find((o) => o.id === entry.id && !o.external);
   if (!installed) return "install";
   if (installed.version === entry.version) return "installed";
-  // NaN compares false, so a version without a leading number is breaking
-  return parseInt(entry.version, 10) <= parseInt(installed.version, 10)
-    ? "update"
-    : "breaking";
+  return isBreaking(installed.version, entry.version) ? "breaking" : "update";
 }
+
+/**
+ * Whether going from one version to a newer one is a breaking update: a new
+ * first version number, or a version that doesn't start with a number, so
+ * Tokio asks when it can't tell.
+ */
+export function isBreaking(from: string, to: string): boolean {
+  // NaN compares false, so a version without a leading number is breaking
+  return !(parseInt(to, 10) <= parseInt(from, 10));
+}
+
+/**
+ * The Minecraft version a Fabric version range names, for the user:
+ * "~26.3" is 26.3.
+ */
+export const minecraftVersion = (range: string) =>
+  range.replace(/^[\s~^>=<]+/, "");
 
 /**
  * How many installed official overlays have a new version in the catalog,

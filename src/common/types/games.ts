@@ -1,10 +1,12 @@
 import type { MessageKey } from "../i18n";
 import {
+  CatalogMod,
   GameId,
   GamesOverlay,
   GamesSettings,
   MinecraftEdition,
   ModGame,
+  ModInstallGame,
   RobloxGame,
 } from "../schemas";
 
@@ -58,6 +60,38 @@ export type GamesStatus = {
   minecraft: GameStatus;
   roblox: RobloxStatus;
 } & Record<ModGame, GameStatus>;
+
+// Where a game's Tokio mod stands on this computer:
+// - unsupported: Tokio can't install it here (a mod game off Windows)
+// - folder: Tokio doesn't know the game's folder (or Minecraft's mods
+//   folder) yet
+// - install: nothing of Tokio's there
+// - other: another mod's version.dll is there, replaced only once the
+//   streamer confirms
+// - installed: the catalog's version, or no catalog to compare with
+// - update, breaking: the catalog has a newer version; a breaking one (a
+//   new first number) never installs by itself
+export type ModInstallState =
+  | "unsupported"
+  | "folder"
+  | "install"
+  | "other"
+  | "installed"
+  | "update"
+  | "breaking";
+
+export type ModInstall = {
+  game: ModInstallGame;
+  state: ModInstallState;
+  // The folder the mod goes in, "" when unknown
+  folder: string;
+  // Tokio's version there, null when none
+  installed: string | null;
+  // Minecraft's only: the installed jar's depends.minecraft (~26.3)
+  minecraft: string | null;
+  // The catalog's version this Tokio runs, null without a catalog
+  latest: CatalogMod | null;
+};
 
 // What main sends the Games page about the connections
 export type GamesData = {

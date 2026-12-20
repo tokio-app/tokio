@@ -52,6 +52,7 @@ const SERVICES: (keyof AppServices)[] = [
   "fansService",
   "historyService",
   "gamesService",
+  "modInstallService",
   "studioService",
   "trayService",
   "translationService",

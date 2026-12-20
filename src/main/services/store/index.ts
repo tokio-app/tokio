@@ -464,6 +464,15 @@ export class StoreManagerService extends Service {
     return this._storeData!.settings.remote;
   }
 
+  /**
+   * The folder each game's Tokio mod goes in, picked by the streamer. Not
+   * cloned, so don't change what it returns.
+   */
+  public getModFolders(): Readonly<AppSettings["modFolders"]> {
+    this._ensureInitialized();
+    return this._storeData!.settings.modFolders;
+  }
+
   /** The active profile's file, without getSettings' copy. */
   public getActiveProfileFile(): string {
     this._ensureInitialized();
@@ -579,6 +588,22 @@ export class StoreManagerService extends Service {
   public async updateOverlayUpdatesSettings(auto: boolean): Promise<boolean> {
     this._ensureInitialized();
     this._storeData!.settings.overlayUpdates = { auto };
+    return this._queueSave();
+  }
+
+  public async updateModUpdatesSettings(auto: boolean): Promise<boolean> {
+    this._ensureInitialized();
+    this._storeData!.settings.modUpdates = { auto };
+    return this._queueSave();
+  }
+
+  // The folder a game's Tokio mod goes in, picked by the streamer
+  public async setModFolder(game: string, folder: string): Promise<boolean> {
+    this._ensureInitialized();
+    this._storeData!.settings.modFolders = {
+      ...this._storeData!.settings.modFolders,
+      [game]: folder,
+    };
     return this._queueSave();
   }
 

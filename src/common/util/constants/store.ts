@@ -42,6 +42,10 @@ export const defaultStoreData: StoreSchema = {
     overlayUpdates: {
       auto: true,
     },
+    modUpdates: {
+      auto: true,
+    },
+    modFolders: {},
     lastVersion: "",
     installingVersion: "",
     tray: {
