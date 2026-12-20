@@ -87,6 +87,7 @@ Notes for one area live in `.claude/rules/`. Claude Code loads each one when it 
 - `games.md`: the Games page, game actions and their runs
 - `minecraft-connection.md`: the Minecraft socket and its protocol, both editions
 - `mods.md`: the socket mod games' Tokio mods join, and its protocol
+- `mod-installs.md`: installing and updating the game mods from the game-mods repo's catalog
 - `minecraft-commands.md`: the commands game actions send: mobs, hazards and helps
 - `games-overlay.md`: the games overlay and the Minecraft pictures library
 - `overlays.md`: overlay previews, imports, official overlays and the overlays repo
