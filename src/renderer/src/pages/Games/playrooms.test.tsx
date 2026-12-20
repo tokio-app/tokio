@@ -83,12 +83,9 @@ describe("Playrooms' page", () => {
     await playrooms({ state: "waiting" });
 
     expect(header().getByText("Waiting for Playrooms")).toBeVisible();
-    for (const name of ["BepInEx 6", "the Tokio mod"]) {
-      expect(header().getByRole("link", { name })).toHaveAttribute(
-        "href",
-        MOD_DOCS_URLS.playrooms,
-      );
-    }
+    expect(
+      header().getByRole("link", { name: "the Tokio mod" }),
+    ).toHaveAttribute("href", MOD_DOCS_URLS.playrooms);
     expect(
       header().getByText("Start Playrooms. It connects by itself."),
     ).toBeVisible();
@@ -96,7 +93,7 @@ describe("Playrooms' page", () => {
     // Connected, the steps are done
     await playrooms({ state: "connected" });
     expect(header().getByText("Connected")).toBeVisible();
-    expect(header().queryByRole("link", { name: "BepInEx 6" })).toBeNull();
+    expect(header().queryByRole("link", { name: "the Tokio mod" })).toBeNull();
 
     await playrooms({ state: "error" });
     expect(header().getByText("Playrooms can't connect.")).toBeVisible();

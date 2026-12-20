@@ -297,7 +297,7 @@ export const sections: Sections = {
       return { status: { state, error } };
     },
     notes:
-      "playrooms.enabled makes Tokio listen for Playrooms on port 37893 while it's on, the same for every profile. The game joins by itself through the Tokio mod for Playrooms, a BepInEx plugin the player installs. status.state is off, waiting (no game yet), connected or error.",
+      "playrooms.enabled makes Tokio listen for Playrooms on port 37893 while it's on, the same for every profile. The game joins by itself through the Tokio mod for Playrooms, a version.dll the player puts in the game's folder. status.state is off, waiting (no game yet), connected or error.",
   }),
   playrooms_overlay: lookSection(
     "playrooms",

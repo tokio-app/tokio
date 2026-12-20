@@ -9,13 +9,9 @@ import styles from "../games.module.css";
 import { modStatusText } from "../helper";
 import { StatusLine } from "../StatusLine";
 
-// The way in, until the game connects: the first two link to the website's
+// The way in, until the game connects: the first links to the website's
 // install guide
-const SETUP: MessageKey[] = [
-  "games.mod.bepinex",
-  "games.mod.install",
-  "games.mod.start",
-];
+const SETUP: MessageKey[] = ["games.mod.install", "games.mod.start"];
 
 type Props = {
   game: ModGame;
