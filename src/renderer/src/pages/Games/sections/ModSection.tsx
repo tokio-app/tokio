@@ -8,10 +8,15 @@ import { ReactNode } from "react";
 import styles from "../games.module.css";
 import { modStatusText } from "../helper";
 import { StatusLine } from "../StatusLine";
+import { ModInstallRow, useModInstall } from "./ModInstallRow";
 
 // The way in, until the game connects: the first links to the website's
-// install guide
+// install guide, kept as the way by hand where Tokio installs the mod
 const SETUP: MessageKey[] = ["games.mod.install", "games.mod.start"];
+const SETUP_WITH_INSTALL: MessageKey[] = [
+  "games.mod.installStep",
+  "games.mod.start",
+];
 
 type Props = {
   game: ModGame;
@@ -42,6 +47,8 @@ function ModPanel({ game, games, onToggle }: Props & { games: GamesData }) {
   const language = useLanguage();
   const status = games.status[game];
   const name = t(`mods.games.${game}.name`);
+  const install = useModInstall(game);
+  const canInstall = !!install && install.state !== "unsupported";
   const link = (text: ReactNode) => (
     <a
       className={styles.link}
@@ -68,10 +75,12 @@ function ModPanel({ game, games, onToggle }: Props & { games: GamesData }) {
         />
       </div>
 
+      {install && <ModInstallRow install={install} name={name} />}
+
       {status.state !== "connected" && (
         <div className={styles.setup}>
           <ol className={styles.setup_steps}>
-            {SETUP.map((step) => (
+            {(canInstall ? SETUP_WITH_INSTALL : SETUP).map((step) => (
               <li key={step}>
                 <span>{rich(t(step, { game: name }), { link })}</span>
               </li>

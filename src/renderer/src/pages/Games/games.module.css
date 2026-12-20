@@ -294,6 +294,27 @@
   font-size: var(--font-sm);
 }
 
+/* GAME MODS: the mod's row reuses the pairing row's classes */
+
+/* A long path breaks anywhere rather than widen the page */
+.folder {
+  overflow-wrap: anywhere;
+}
+
+/* Change folder, after the folder it changes: a link that acts */
+.text_button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.text_button:hover {
+  text-decoration: underline;
+}
+
 /* ACTIONS */
 
 /* The section's title opens and closes it, like an accordion, so the

@@ -256,6 +256,13 @@ export function Settings() {
             });
             window.api.emit(APP_EVENTS.SET_OVERLAY_UPDATES, { enabled });
           }}
+          mods={store.settings.modUpdates.auto}
+          onModsChange={(enabled) => {
+            updateStore((s) => {
+              s.settings.modUpdates.auto = enabled;
+            });
+            window.api.emit(APP_EVENTS.SET_MOD_UPDATES, { enabled });
+          }}
         />
 
         <TraySection

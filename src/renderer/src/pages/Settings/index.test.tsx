@@ -210,6 +210,26 @@ describe("Settings", () => {
       ]);
       expect(sent(APP_EVENTS.SET_AUTO_UPDATES)).toEqual([]);
     });
+
+    it("turns automatic game mod updates off and on", async () => {
+      const { user } = await setup();
+      const mods = screen.getByRole("checkbox", {
+        name: "Update game mods automatically",
+      });
+      expect(mods).toBeChecked();
+
+      await user.click(mods);
+      expect(mods).not.toBeChecked();
+
+      await user.click(mods);
+      expect(mods).toBeChecked();
+
+      expect(sent(APP_EVENTS.SET_MOD_UPDATES)).toEqual([
+        { enabled: false },
+        { enabled: true },
+      ]);
+      expect(sent(APP_EVENTS.SET_OVERLAY_UPDATES)).toEqual([]);
+    });
   });
 
   describe("Tray", () => {

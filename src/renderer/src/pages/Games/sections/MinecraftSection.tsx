@@ -14,6 +14,7 @@ import { ReactNode, useState } from "react";
 import styles from "../games.module.css";
 import { connectCommand, EDITIONS, statusText } from "../helper";
 import { StatusLine } from "../StatusLine";
+import { ModInstallRow, useModInstall } from "./ModInstallRow";
 
 // Each edition's way in, side by side until a game connects
 const SETUP: Record<MinecraftEdition, MessageKey[]> = {
@@ -70,6 +71,8 @@ function MinecraftPanel({ games, onToggle }: Props & { games: GamesData }) {
   // them, so one command works from this PC and from another device.
   const [addresses, setAddresses] = useState<string[] | null>(null);
   const hosts = addresses?.length ? addresses : ["localhost"];
+  // Java Edition's Tokio mod, which Tokio installs in the mods folder
+  const install = useModInstall("minecraft");
 
   useIpcRequest(APP_EVENTS.GET_NETWORK_ADDRESSES);
   useIpcListener(APP_EVENTS_RESPONSE.GET_NETWORK_ADDRESSES, (res) => {
@@ -90,6 +93,8 @@ function MinecraftPanel({ games, onToggle }: Props & { games: GamesData }) {
           error={state === "error"}
         />
       </div>
+
+      {install && <ModInstallRow install={install} name="Minecraft" />}
 
       {state !== "connected" && (
         <div className={styles.setup}>
