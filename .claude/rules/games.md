@@ -13,7 +13,7 @@ paths:
 
 # Games
 
-The **Games** page connects Minecraft to Tokio: Bedrock Edition by itself, Java Edition through the Tokio mod (`tokio-app/minecraft-mod`, locally `../tokio-minecraft-mod`, with its own `AGENTS.md`). A game action is an Alerts-style trigger plus steps that run Minecraft commands, for one edition. The socket is in `.claude/rules/minecraft-connection.md`, the commands in `.claude/rules/minecraft-commands.md`, the overlay and the pictures library in `.claude/rules/games-overlay.md`. Mod games (`MOD_GAMES`, Playrooms first) join through their own Tokio mods, each its own edition with only `mod` steps: `.claude/rules/mods.md`.
+The **Games** page connects Minecraft to Tokio: Bedrock Edition by itself, Java Edition through the Tokio mod (`minecraft/` in `tokio-app/game-mods`, locally `../tokio-game-mods/minecraft`, with its own `AGENTS.md`). A game action is an Alerts-style trigger plus steps that run Minecraft commands, for one edition. The socket is in `.claude/rules/minecraft-connection.md`, the commands in `.claude/rules/minecraft-commands.md`, the overlay and the pictures library in `.claude/rules/games-overlay.md`. Mod games (`MOD_GAMES`, Playrooms first) join through their own Tokio mods, each its own edition with only `mod` steps: `.claude/rules/mods.md`.
 
 ## Actions
 
@@ -66,4 +66,4 @@ The **Games** page connects Minecraft to Tokio: Bedrock Edition by itself, Java 
 ## Real-game check
 
 - Drive the built app (`drive-app`), `/connect` with **Require Encrypted WebSockets** on, run each step kind, a bad command and a burst, then leave the world and come back.
-- For Java, run the mod's dev client (`./gradlew runClient` in `../tokio-minecraft-mod`), `/tokio connect`, and **Test** a Java action.
+- For Java, run the mod's dev client (`./gradlew runClient` in `../tokio-game-mods/minecraft`), `/tokio connect`, and **Test** a Java action.

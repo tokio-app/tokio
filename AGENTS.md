@@ -217,8 +217,7 @@ The website (`https://tokio.ialfaro.com`, repo `tokio-app/website`, locally `../
 Each has its own `AGENTS.md`, and the `sync-docs` skill says what a change needs there.
 
 - The official overlays, `tokio-app/overlays` (`../tokio-overlays`): their schema copy and catalog are in `.claude/rules/overlays.md`.
-- The Tokio mod, `tokio-app/minecraft-mod` (`../tokio-minecraft-mod`), Java Edition's way in: its `PROTOCOL.md` is in `.claude/rules/minecraft-connection.md`.
-- The game mods, `tokio-app/game-mods` (`../tokio-game-mods`), the mod games' way in: its `PROTOCOL.md` is in `.claude/rules/mods.md`.
+- The game mods, `tokio-app/game-mods` (`../tokio-game-mods`): the Tokio mod for Minecraft Java Edition in its `minecraft/` (its `PROTOCOL.md` is in `.claude/rules/minecraft-connection.md`), and the mod games' native mods (its root `PROTOCOL.md` is in `.claude/rules/mods.md`).
 - The overlay SDK, `@tokioapp/overlay` (`../tokio-event-loader`): the `live-event` skill.
 - The TikTok connector, `@tokioapp/connector` (`../tokio-connector`): `.claude/rules/connector.md`.
 - The ad blocker, `@tokioapp/adblock` (`../tokio-adblock`): `.claude/rules/music.md`.
