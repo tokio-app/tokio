@@ -18,6 +18,7 @@ import {
   MINECRAFT_CONNECT_COMMANDS,
   POLLS_MESSAGE,
   MINECRAFT_EDITION_NAMES,
+  ModInstall,
   Platform,
   PLATFORMS,
   TOKIO_EVENTS,
@@ -43,6 +44,7 @@ import {
   FAKE_LIVE,
   isModGame,
   isRobloxGame,
+  minecraftVersion,
 } from "@/common/util";
 import { pollsView } from "@/common/polls/view";
 import config from "@/config";
@@ -50,7 +52,7 @@ import { globalShortcut, systemPreferences } from "electron";
 import { profileReply } from "@/events/pages/settings";
 import { connectionState, createStack, replyFailure } from "@/helper/events";
 import { AppFailure, REPEAT_NOTICE_MS, saveFailure } from "@/helper/feedback";
-import { sendGamesOverlay, sendGamesRun } from "@/helper/games";
+import { modName, sendGamesOverlay, sendGamesRun } from "@/helper/games";
 import {
   fetchOverlayGifts,
   giftsFetched,
@@ -75,6 +77,7 @@ import { createMcpRoutes } from "@/mcp";
 import { mediaShow, type AlertAudio } from "@/services/alerts";
 import { FAN_EVENTS } from "@/services/fans";
 import { MAX_BACKLOG } from "@/services/games";
+import { ModUpdates } from "@/services/games/install";
 import { HISTORY_EVENTS } from "@/services/history";
 import { ACTIVITY_EVENTS } from "@/services/live";
 import { OverlayUpdates } from "@/services/overlay";
@@ -208,6 +211,74 @@ const reportOverlayUpdates = (
     );
   }
   if (!saved) notifier.report({ source: "overlays", error: saveFailure() });
+};
+
+// Game mods update in the background too, so main tells the user what
+// changed and what waits for them, as for the overlays.
+const reportModUpdates = async (
+  { modInstallService, win, notifier }: AppHandlerVariables,
+  { updated, breaking, waiting, failed }: ModUpdates,
+) => {
+  const names = (mods: ModInstall[]) =>
+    listOf(
+      language(),
+      mods.map((m) => modName(m.game)),
+    );
+  const games = t("nav.games");
+
+  if (updated.length > 0) {
+    notifier.info(
+      "games",
+      FEEDBACK_CODES.MODS_UPDATED,
+      t("main.mods.autoUpdated", {
+        count: updated.length,
+        names: names(updated),
+      }),
+    );
+    // The Games page gets the new versions
+    const data = await modInstallService.statuses();
+    if (!win.isDestroyed()) {
+      win.webContents.send(APP_EVENTS_RESPONSE.MOD_INSTALLS, {
+        success: true,
+        data,
+      });
+    }
+  }
+  // Once a day each, as every pass finds them again
+  for (const { game, latest } of breaking) {
+    const version = latest?.version ?? "";
+    notifier.info(
+      "games",
+      FEEDBACK_CODES.MOD_UPDATE_WAITING,
+      t("main.mods.updateWaiting", { game: modName(game), version, games }),
+      { key: `mod-update:${game}@${version}`, windowMs: UPDATE_NOTICE_MS },
+    );
+  }
+  for (const { game, latest } of waiting) {
+    const version = latest?.version ?? "";
+    notifier.info(
+      "games",
+      FEEDBACK_CODES.MOD_UPDATE_WAITING,
+      t("main.mods.minecraftWaiting", {
+        version,
+        minecraft: minecraftVersion(latest?.minecraft ?? ""),
+        games,
+      }),
+      { key: `mod-update:${game}@${version}`, windowMs: UPDATE_NOTICE_MS },
+    );
+  }
+  // install logged why
+  if (failed.length > 0) {
+    notifier.warn(
+      "games",
+      FEEDBACK_CODES.MOD_UPDATE_FAILED,
+      t("main.mods.autoUpdateFailed", {
+        count: failed.length,
+        names: names(failed),
+      }),
+      { key: "mod-update:failed", windowMs: UPDATE_NOTICE_MS },
+    );
+  }
 };
 
 // Live events reach TTS, music, alerts and the UI from here. No request waits
@@ -1902,6 +1973,10 @@ events.push(
       reportOverlayUpdates(handler, updates),
     );
     handler.overlayService.setAutoUpdate(settings.overlayUpdates.auto);
+    handler.modInstallService.onUpdates(
+      (updates) => void reportModUpdates(handler, updates).catch(() => {}),
+    );
+    handler.modInstallService.setAutoUpdate(settings.modUpdates.auto);
   },
   {
     failure: {

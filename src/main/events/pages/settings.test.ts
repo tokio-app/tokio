@@ -1987,6 +1987,68 @@ describe("settings events", () => {
     });
   });
 
+  describe("SET_MOD_UPDATES", () => {
+    it.each([
+      {
+        enabled: true,
+        level: "success",
+        code: FEEDBACK_CODES.MOD_UPDATES_ENABLED,
+        message: "Tokio updates game mods automatically.",
+      },
+      {
+        enabled: false,
+        level: "info",
+        code: FEEDBACK_CODES.MOD_UPDATES_DISABLED,
+        message: "Automatic mod updates are off. Update them from Games.",
+      },
+    ])(
+      "saves enabled: $enabled, tells the mod installer and notifies",
+      async ({ enabled, ...expected }) => {
+        const updateModUpdatesSettings = vi.fn(async () => true);
+        const setAutoUpdate = vi.fn();
+        const h = createHandler({
+          storeManagerService: { ...profileStore(), updateModUpdatesSettings },
+          modInstallService: { setAutoUpdate },
+        });
+
+        await h.invoke(settings, APP_EVENTS.SET_MOD_UPDATES, { enabled });
+
+        expect(updateModUpdatesSettings).toHaveBeenCalledWith(enabled);
+        expect(setAutoUpdate).toHaveBeenCalledWith(enabled);
+        expect(h.replies(APP_EVENTS_RESPONSE.SET_MOD_UPDATES)).toEqual([
+          { success: true },
+        ]);
+        expect(h.notices).toEqual([
+          expect.objectContaining({ source: "games", ...expected }),
+        ]);
+      },
+    );
+
+    it("reports a change the store couldn't write, without a success notice", async () => {
+      const h = createHandler({
+        storeManagerService: {
+          ...profileStore(),
+          updateModUpdatesSettings: async () => false,
+        },
+        modInstallService: { setAutoUpdate: vi.fn() },
+      });
+
+      await h.invoke(settings, APP_EVENTS.SET_MOD_UPDATES, { enabled: false });
+
+      expect(h.replies(APP_EVENTS_RESPONSE.SET_MOD_UPDATES)).toEqual([
+        {
+          success: false,
+          error: expect.objectContaining({
+            code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
+          }),
+        },
+      ]);
+      expect(h.notices).toEqual([
+        expect.objectContaining({ code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED }),
+      ]);
+    });
+  });
+
   describe("SET_OVERLAY_UPDATES", () => {
     const setup = () => {
       const updateOverlayUpdatesSettings = vi.fn(async () => true);

@@ -1,21 +1,26 @@
+import { MessageKey } from "@/common/i18n";
 import {
   GameActionSchema,
   GameStepSchema,
+  MOD_INSTALL_GAMES,
+  ModInstallGame,
   TriggerSchema,
 } from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
+  AppError,
   FEEDBACK_CODES,
 } from "@/common/types";
 import { IMAGE_EXTENSIONS } from "@/common/util";
 import { showOpenDialog } from "@/helper/dialog";
 import { createStack, replyFailure } from "@/helper/events";
 import { AppFailure, LoggedError, saveFailure } from "@/helper/feedback";
-import { sendGamesOverlay, sendGamesRun } from "@/helper/games";
+import { modName, sendGamesOverlay, sendGamesRun } from "@/helper/games";
 import { t } from "@/helper/i18n";
 import { importPictures } from "@/helper/library";
-import { AppHandlerVariables } from "@/types";
+import { MOD_TARGETS, ModFailure } from "@/services/games/install";
+import { AppHandlerVariables, ReplyEvent } from "@/types";
 import { z } from "zod";
 
 // No success notices: the switch shows its state, actions autosave, and the
@@ -375,6 +380,194 @@ events.push(
         data: storeManagerService.getMinecraftPictures(),
         error,
       }),
+  },
+);
+
+// GAME MODS
+// The page shows a failure under the game's mod, so these don't notify.
+
+const ModGameSchema = z.object({ game: z.enum(MOD_INSTALL_GAMES) });
+const InstallModSchema = ModGameSchema.extend({
+  version: z.string().max(100),
+  replace: z.boolean().optional(),
+});
+
+// Every game's mod as it stands now
+const replyMods = async (
+  { modInstallService }: AppHandlerVariables,
+  e: ReplyEvent,
+) =>
+  e.reply(APP_EVENTS_RESPONSE.MOD_INSTALLS, {
+    success: true,
+    data: await modInstallService.statuses(),
+  });
+
+// Each expected failure's text; "failed" is the action's own, logged
+const MOD_FAILURES: Record<Exclude<ModFailure, "failed">, MessageKey> = {
+  unsupported: "main.mods.unsupported",
+  folder: "main.mods.noFolder",
+  gone: "main.mods.gone",
+  other: "main.mods.other",
+  locked: "main.mods.locked",
+};
+
+const isExpected = (error?: string): error is keyof typeof MOD_FAILURES =>
+  !!error && error in MOD_FAILURES;
+
+const modFailure = (
+  code: FEEDBACK_CODES,
+  game: ModInstallGame,
+  error: string | undefined,
+  failed: MessageKey,
+) =>
+  isExpected(error)
+    ? new AppFailure(code, t(MOD_FAILURES[error], { game: modName(game) }), {
+        level: "warning",
+      })
+    : new AppFailure(code, t(failed, { game: modName(game) }), {
+        logged: true,
+      });
+
+const modResultFailure = (
+  e: ReplyEvent,
+  error: AppError,
+  { game }: { game: ModInstallGame },
+) => e.reply(APP_EVENTS_RESPONSE.MOD_RESULT, { success: false, game, error });
+
+events.push(
+  APP_EVENTS.GET_MOD_INSTALLS,
+  async (services, e) => replyMods(services, e),
+  {
+    notify: false,
+    failure: {
+      code: FEEDBACK_CODES.MOD_INSTALLS_LOAD_FAILED,
+      message: "main.failure.getModInstalls",
+    },
+    onError: (e, error) =>
+      e.reply(APP_EVENTS_RESPONSE.MOD_INSTALLS, {
+        success: false,
+        data: [],
+        error,
+      }),
+  },
+);
+
+events.push(
+  APP_EVENTS.INSTALL_MOD,
+  async (services, e, data) => {
+    const { game, version, replace } = InstallModSchema.parse(data);
+    const res = await services.modInstallService.install(
+      game,
+      version,
+      replace,
+    );
+    // A version the catalog moved past shows the new one
+    await replyMods(services, e);
+    if (!res.success) {
+      throw modFailure(
+        FEEDBACK_CODES.MOD_INSTALL_FAILED,
+        game,
+        res.error,
+        "main.mods.installFailed",
+      );
+    }
+    e.reply(APP_EVENTS_RESPONSE.MOD_RESULT, { success: true, game });
+    services.notifier.success(
+      "games",
+      FEEDBACK_CODES.MOD_INSTALLED,
+      t("main.mods.installed", { game: modName(game), version }),
+    );
+  },
+  {
+    notify: false,
+    failure: {
+      code: FEEDBACK_CODES.MOD_INSTALL_FAILED,
+      message: "main.failure.installMod",
+    },
+    onError: modResultFailure,
+  },
+);
+
+events.push(
+  APP_EVENTS.REMOVE_MOD,
+  async (services, e, data) => {
+    const { game } = ModGameSchema.parse(data);
+    const res = await services.modInstallService.remove(game);
+    await replyMods(services, e);
+    if (!res.success) {
+      throw modFailure(
+        FEEDBACK_CODES.MOD_REMOVE_FAILED,
+        game,
+        res.error,
+        "main.mods.removeFailed",
+      );
+    }
+    e.reply(APP_EVENTS_RESPONSE.MOD_RESULT, { success: true, game });
+    services.notifier.success(
+      "games",
+      FEEDBACK_CODES.MOD_REMOVED,
+      t("main.mods.removed", { game: modName(game) }),
+    );
+  },
+  {
+    notify: false,
+    failure: {
+      code: FEEDBACK_CODES.MOD_REMOVE_FAILED,
+      message: "main.failure.removeMod",
+    },
+    onError: modResultFailure,
+  },
+);
+
+// A mod game's folder must hold its exe. Minecraft's opens on its usual
+// mods folder the first time.
+events.push(
+  APP_EVENTS.PICK_MOD_FOLDER,
+  async (services, e, data) => {
+    const { win, modInstallService, storeManagerService, notifier } = services;
+    const { game } = ModGameSchema.parse(data);
+    const start =
+      (await modInstallService.folder(game)) ||
+      (await modInstallService.suggestedFolder(game));
+    const res = await showOpenDialog(win, {
+      title:
+        game === "minecraft"
+          ? t("main.dialog.selectModsFolder")
+          : t("main.dialog.selectGameFolder", { game: modName(game) }),
+      properties: ["openDirectory"],
+      // Left out without one, so the dialog opens in the last folder used
+      ...(start && { defaultPath: start }),
+    });
+    const folder = res.filePaths[0];
+    if (res.canceled || !folder) return;
+
+    if (!(await modInstallService.fits(game, folder))) {
+      throw new AppFailure(
+        FEEDBACK_CODES.MOD_FOLDER_FAILED,
+        t("main.mods.wrongFolder", {
+          game: modName(game),
+          exe: game === "minecraft" ? "" : MOD_TARGETS[game].exe,
+        }),
+        { level: "warning" },
+      );
+    }
+    const saved = await storeManagerService.setModFolder(game, folder);
+    await replyMods(services, e);
+    if (!saved) throw saveFailure();
+    e.reply(APP_EVENTS_RESPONSE.MOD_RESULT, { success: true, game });
+    notifier.success(
+      "games",
+      FEEDBACK_CODES.MOD_FOLDER_SET,
+      t("main.mods.folderSet", { game: modName(game), folder }),
+    );
+  },
+  {
+    notify: false,
+    failure: {
+      code: FEEDBACK_CODES.MOD_FOLDER_FAILED,
+      message: "main.failure.pickModFolder",
+    },
+    onError: modResultFailure,
   },
 );
 

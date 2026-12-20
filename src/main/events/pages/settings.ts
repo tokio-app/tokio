@@ -748,6 +748,42 @@ events.push(
 );
 
 events.push(
+  APP_EVENTS.SET_MOD_UPDATES,
+  async (
+    { storeManagerService, modInstallService, notifier },
+    e,
+    { enabled },
+  ) => {
+    const saved = await storeManagerService.updateModUpdatesSettings(enabled);
+    modInstallService.setAutoUpdate(enabled);
+    replySettings(e, storeManagerService);
+    if (!saved) throw saveFailure();
+    e.reply(APP_EVENTS_RESPONSE.SET_MOD_UPDATES, { success: true });
+    if (enabled) {
+      notifier.success(
+        "games",
+        FEEDBACK_CODES.MOD_UPDATES_ENABLED,
+        t("main.settings.modUpdatesOn"),
+      );
+    } else {
+      notifier.info(
+        "games",
+        FEEDBACK_CODES.MOD_UPDATES_DISABLED,
+        t("main.settings.modUpdatesOff", { games: t("nav.games") }),
+      );
+    }
+  },
+  {
+    source: "games",
+    failure: {
+      code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
+      message: "main.failure.setModUpdates",
+    },
+    onError: replyFailure(APP_EVENTS_RESPONSE.SET_MOD_UPDATES),
+  },
+);
+
+events.push(
   APP_EVENTS.SET_TRAY,
   async (
     { storeManagerService, trayService, notifier, win },

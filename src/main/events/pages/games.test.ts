@@ -14,6 +14,7 @@ import {
   FEEDBACK_CODES,
   GamesOverlayData,
   GamesStatus,
+  ModInstall,
   TOKIO_EVENTS,
 } from "@/common/types";
 import { defaultProfile, GAMES_PATH, IMAGE_EXTENSIONS } from "@/common/util";
@@ -913,6 +914,291 @@ describe("games events", () => {
       expect(h.notices).toEqual([
         expect.objectContaining({ level: "warning", ...error }),
       ]);
+    });
+  });
+
+  describe("game mods", () => {
+    const status = (changes: Partial<ModInstall> = {}): ModInstall => ({
+      game: "playrooms",
+      state: "install",
+      folder: "C:\\Games\\Playrooms",
+      installed: null,
+      minecraft: null,
+      latest: null,
+      ...changes,
+    });
+    const statuses = [status(), status({ game: "minecraft", state: "folder" })];
+
+    const setup = (result: ServiceResult = { success: true }, saved = true) => {
+      const modInstallService = {
+        statuses: vi.fn(async () => statuses),
+        install: vi.fn(async (..._args: unknown[]) => result),
+        remove: vi.fn(async (..._args: unknown[]) => result),
+        folder: vi.fn(async () => ""),
+        suggestedFolder: vi.fn(async () => "C:\\Users\\me\\.minecraft\\mods"),
+        fits: vi.fn(async () => true),
+      };
+      const storeManagerService = {
+        setModFolder: vi.fn(async () => saved),
+      };
+      const h = createHandler({ modInstallService, storeManagerService });
+      return { h, modInstallService, storeManagerService };
+    };
+
+    it("reads every game's mod, with no notice on failure", async () => {
+      const { h } = setup();
+      await h.invoke(games, APP_EVENTS.GET_MOD_INSTALLS);
+      expect(h.replies(APP_EVENTS_RESPONSE.MOD_INSTALLS)).toEqual([
+        { success: true, data: statuses },
+      ]);
+
+      const broken = createHandler({
+        modInstallService: {
+          statuses: async () => {
+            throw new Error("EACCES");
+          },
+        },
+      });
+      await broken.invoke(games, APP_EVENTS.GET_MOD_INSTALLS);
+      expect(broken.replies(APP_EVENTS_RESPONSE.MOD_INSTALLS)).toEqual([
+        {
+          success: false,
+          data: [],
+          error: {
+            code: FEEDBACK_CODES.MOD_INSTALLS_LOAD_FAILED,
+            message: "Unable to read the game mods.",
+          },
+        },
+      ]);
+      expect(broken.notices).toEqual([]);
+    });
+
+    it("installs the version the page showed, then sends the mods", async () => {
+      const { h, modInstallService } = setup();
+
+      await h.invoke(games, APP_EVENTS.INSTALL_MOD, {
+        game: "playrooms",
+        version: "0.2.0",
+        replace: true,
+      });
+
+      expect(modInstallService.install).toHaveBeenCalledWith(
+        "playrooms",
+        "0.2.0",
+        true,
+      );
+      expect(h.sent()).toEqual([
+        [APP_EVENTS_RESPONSE.MOD_INSTALLS, { success: true, data: statuses }],
+        [APP_EVENTS_RESPONSE.MOD_RESULT, { success: true, game: "playrooms" }],
+        [
+          "notice",
+          expect.objectContaining({
+            level: "success",
+            code: FEEDBACK_CODES.MOD_INSTALLED,
+            message: "Installed the Tokio mod 0.2.0 for Playrooms.",
+          }),
+        ],
+      ]);
+    });
+
+    it.each([
+      ["locked", "Close Playrooms and try again."],
+      ["other", "Another mod's version.dll is in the Playrooms folder."],
+      ["gone", "That version isn't available anymore. Try the one shown now."],
+      [
+        "folder",
+        "Tokio doesn't know where Playrooms is. Choose its folder first.",
+      ],
+    ])(
+      "tells the page why an install failed (%s), with no notice",
+      async (error, message) => {
+        const { h } = setup({ success: false, error });
+
+        await h.invoke(games, APP_EVENTS.INSTALL_MOD, {
+          game: "playrooms",
+          version: "0.2.0",
+        });
+
+        expect(h.replies(APP_EVENTS_RESPONSE.MOD_INSTALLS)).toHaveLength(1);
+        expect(h.replies(APP_EVENTS_RESPONSE.MOD_RESULT)).toEqual([
+          {
+            success: false,
+            game: "playrooms",
+            error: { code: FEEDBACK_CODES.MOD_INSTALL_FAILED, message },
+          },
+        ]);
+        expect(h.notices).toEqual([]);
+      },
+    );
+
+    it("doesn't log a failure the service logged", async () => {
+      const { h } = setup({ success: false, error: "failed" });
+      const error = vi.spyOn(Logger, "error");
+
+      await h.invoke(games, APP_EVENTS.INSTALL_MOD, {
+        game: "minecraft",
+        version: "0.3.0",
+      });
+
+      expect(h.replies(APP_EVENTS_RESPONSE.MOD_RESULT)).toEqual([
+        {
+          success: false,
+          game: "minecraft",
+          error: {
+            code: FEEDBACK_CODES.MOD_INSTALL_FAILED,
+            message: "Unable to install the Minecraft mod.",
+          },
+        },
+      ]);
+      expect(error).not.toHaveBeenCalled();
+    });
+
+    it("refuses a game it doesn't install", async () => {
+      const { h, modInstallService } = setup();
+
+      await h.invoke(games, APP_EVENTS.INSTALL_MOD, {
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- what a bad caller could send
+        game: "roblox" as never,
+        version: "1.0.0",
+      });
+
+      expect(modInstallService.install).not.toHaveBeenCalled();
+      expect(h.replies(APP_EVENTS_RESPONSE.MOD_RESULT)).toEqual([
+        expect.objectContaining({ success: false }),
+      ]);
+    });
+
+    it("removes the mod and says so", async () => {
+      const { h, modInstallService } = setup();
+
+      await h.invoke(games, APP_EVENTS.REMOVE_MOD, { game: "playrooms" });
+
+      expect(modInstallService.remove).toHaveBeenCalledWith("playrooms");
+      expect(h.replies(APP_EVENTS_RESPONSE.MOD_RESULT)).toEqual([
+        { success: true, game: "playrooms" },
+      ]);
+      expect(h.notices).toEqual([
+        expect.objectContaining({
+          code: FEEDBACK_CODES.MOD_REMOVED,
+          message: "Removed the Tokio mod from Playrooms.",
+        }),
+      ]);
+    });
+
+    it("tells the page the game holds its mod on a remove", async () => {
+      const { h } = setup({ success: false, error: "locked" });
+
+      await h.invoke(games, APP_EVENTS.REMOVE_MOD, { game: "minecraft" });
+
+      expect(h.replies(APP_EVENTS_RESPONSE.MOD_RESULT)).toEqual([
+        {
+          success: false,
+          game: "minecraft",
+          error: {
+            code: FEEDBACK_CODES.MOD_REMOVE_FAILED,
+            message: "Close Minecraft and try again.",
+          },
+        },
+      ]);
+    });
+
+    describe("PICK_MOD_FOLDER", () => {
+      it("does nothing when the dialog is canceled", async () => {
+        const { h, storeManagerService } = setup();
+
+        await h.invoke(games, APP_EVENTS.PICK_MOD_FOLDER, {
+          game: "playrooms",
+        });
+
+        expect(storeManagerService.setModFolder).not.toHaveBeenCalled();
+        expect(h.sent()).toEqual([]);
+      });
+
+      it("opens Minecraft's on its usual mods folder and saves the pick", async () => {
+        const { h, storeManagerService } = setup();
+        dialog.showOpenDialog.mockResolvedValue({
+          canceled: false,
+          filePaths: ["D:\\Prism\\mods"],
+        });
+
+        await h.invoke(games, APP_EVENTS.PICK_MOD_FOLDER, {
+          game: "minecraft",
+        });
+
+        expect(dialog.showOpenDialog.mock.calls[0][1]).toMatchObject({
+          title: "Choose Minecraft's mods folder",
+          properties: ["openDirectory"],
+          defaultPath: "C:\\Users\\me\\.minecraft\\mods",
+        });
+        expect(storeManagerService.setModFolder).toHaveBeenCalledWith(
+          "minecraft",
+          "D:\\Prism\\mods",
+        );
+        expect(h.sent()).toEqual([
+          [APP_EVENTS_RESPONSE.MOD_INSTALLS, { success: true, data: statuses }],
+          [
+            APP_EVENTS_RESPONSE.MOD_RESULT,
+            { success: true, game: "minecraft" },
+          ],
+          [
+            "notice",
+            expect.objectContaining({
+              code: FEEDBACK_CODES.MOD_FOLDER_SET,
+              message:
+                "Tokio will install the Minecraft mod in D:\\Prism\\mods.",
+            }),
+          ],
+        ]);
+      });
+
+      it("refuses a folder without the game's exe", async () => {
+        const { h, modInstallService, storeManagerService } = setup();
+        modInstallService.fits.mockResolvedValue(false);
+        dialog.showOpenDialog.mockResolvedValue({
+          canceled: false,
+          filePaths: ["D:\\Other"],
+        });
+
+        await h.invoke(games, APP_EVENTS.PICK_MOD_FOLDER, {
+          game: "playrooms",
+        });
+
+        expect(storeManagerService.setModFolder).not.toHaveBeenCalled();
+        expect(h.replies(APP_EVENTS_RESPONSE.MOD_RESULT)).toEqual([
+          {
+            success: false,
+            game: "playrooms",
+            error: {
+              code: FEEDBACK_CODES.MOD_FOLDER_FAILED,
+              message:
+                "That folder doesn't have Playrooms.exe. Choose the one Playrooms is installed in.",
+            },
+          },
+        ]);
+      });
+
+      it("reports a pick the store couldn't write", async () => {
+        const { h } = setup({ success: true }, false);
+        dialog.showOpenDialog.mockResolvedValue({
+          canceled: false,
+          filePaths: ["D:\\Games\\Playrooms"],
+        });
+
+        await h.invoke(games, APP_EVENTS.PICK_MOD_FOLDER, {
+          game: "playrooms",
+        });
+
+        expect(h.replies(APP_EVENTS_RESPONSE.MOD_INSTALLS)).toHaveLength(1);
+        expect(h.replies(APP_EVENTS_RESPONSE.MOD_RESULT)).toEqual([
+          expect.objectContaining({
+            success: false,
+            error: expect.objectContaining({
+              code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
+            }),
+          }),
+        ]);
+        expect(h.notices).toEqual([]);
+      });
     });
   });
 });
