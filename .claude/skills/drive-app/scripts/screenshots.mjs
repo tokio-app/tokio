@@ -874,21 +874,21 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
     }
     await option.click();
   };
-  for (const [name, id, follows, gift, gifts] of [
-    [
-      "Playrooms",
-      "playrooms",
-      ["Rain balls", "50"],
-      "Galaxy",
-      ["Creature jumpscare"],
-    ],
-    [
-      "Ball Picker",
-      "ballpicker",
-      ["Shake the camera", "10"],
-      "Rose",
-      ["Rain balls", "1000"],
-    ],
+  for (const { name, id, follow, gift, onGift } of [
+    {
+      name: "Playrooms",
+      id: "playrooms",
+      follow: { action: "Rain balls", amount: "50" },
+      gift: "Galaxy",
+      onGift: { action: "Creature jumpscare", amount: "" },
+    },
+    {
+      name: "Ball Picker",
+      id: "ballpicker",
+      follow: { action: "Shake the camera", amount: "10" },
+      gift: "Rose",
+      onGift: { action: "Rain balls", amount: "1000" },
+    },
   ]) {
     await openFrom(tr("Games"), name);
     // Main's own answer comes first
@@ -909,7 +909,7 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
     });
     if (id === "playrooms") await crop("games-mod", row);
     const list = section(tr("Actions"));
-    for (const [index, [action, amount]] of [follows, gifts].entries()) {
+    for (const [index, { action, amount }] of [follow, onGift].entries()) {
       await list.getByRole("button", { name: tr("Add action") }).click();
       const added = list.locator("ul > li").nth(index);
       if (index === 1) {
