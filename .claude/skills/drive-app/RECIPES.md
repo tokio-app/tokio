@@ -91,6 +91,11 @@ Playwright turns on Chromium's focus emulation for every page it drives, so `doc
 - **Watch what main sends overlays:** create an ID in Tools → Test overlays (placeholder "Overlay name", **Create ID**), then connect Node's global `WebSocket` to `ws://localhost:37891?id=<id>`. Messages are `{ type, data }`, `type` a `TOKIO_EVENTS` name. Each press of Test plays the next moment of that ID's test LIVE.
 - **The games overlay:** seed a `--home` with the profile's `games.actions`, the store's `minecraftPictures` and the server on. Then open `http://localhost:37891/games/minecraft/` in a separate browser, through a page that iframes it over a game-like backdrop, to see the pictures float over a game.
 
+## Game mods
+
+- Every start of the app, the e2e tests' included, updates the Tokio mods installed in this computer's games to the published ones, whatever its data folder: it finds the games through Steam. A mod you're testing with a lower version number gets replaced.
+- **A real install, update or remove:** seed a `--home` with `.tokio/settings/tokio.json`, `defaultStoreData` with `settings.modFolders` pointing at folders of your own, each with an empty file named as the game's exe (`MOD_TARGETS`), so the real games stay as they are. For a running game, load the installed `version.dll` in another process (Python's `ctypes.WinDLL`): Windows then refuses to replace or delete it.
+
 ## Gotchas
 
 - Sidebar link names repeat on Home: scope them with `page.getByRole("navigation")`.
