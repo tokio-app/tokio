@@ -2,7 +2,7 @@
 
 ## Project
 
-Tokio is an Electron desktop app for Windows, macOS and Linux that connects to a TikTok LIVE, a Twitch stream, a YouTube LIVE and a Kick stream, any of them at once, and reacts to their events with text-to-speech, music requests (Spotify/YouTube), alerts (sounds, images and videos), game actions (Minecraft commands, and games with a Tokio mod, Playrooms and Ball Picker), and browser-source overlays served over a local HTTP/WebSocket server.
+Tokio is an Electron desktop app for Windows, macOS and Linux that connects to a TikTok LIVE, a Twitch stream, a YouTube LIVE and a Kick stream, any of them at once, and reacts to their events with text-to-speech, music requests (Spotify/YouTube), alerts (sounds, images and videos), game actions (Minecraft commands, and games with a Tokio mod), and browser-source overlays served over a local HTTP/WebSocket server.
 
 Stack: Electron 45, electron-vite, React 19, TypeScript, TanStack Router, Express 5 + `ws`, Zod 4, Yarn 1, Node >= 24.
 
@@ -41,7 +41,7 @@ The `verify` skill picks the checks a change needs, the Linux run in WSL include
 - `test/`: Vitest setup, fakes, helpers and fixtures; `e2e/`: Playwright tests of the built app
 - `scripts/`: repo maintenance scripts (`edge-tts`, `release-notes`)
 - `LICENSES/`, `THIRD_PARTY_NOTICES.md`: third-party license texts and notices, shipped to the app's `resources/licenses`
-- `build/`: the app icons electron-builder uses, and `logo.svg`, the logo they're rendered from. Its other copies change with it: `resources/icon.png` (the windows' and tray's icon), the windows' `assets/logo.png` and `logo_32.png`, the README's screenshots, the website's icons and the Minecraft mod's `icon.png`
+- `build/`: the app icons electron-builder uses, and `logo.svg`, the logo they're rendered from. Its other copies change with it: `resources/icon.png`, the windows' `assets/logo.png` and `logo_32.png`, the README's screenshots, the website's icons and the Minecraft mod's `icon.png`
 
 Generated, don't edit: `out/`, `music-out/`, `dist/`.
 
@@ -92,10 +92,12 @@ Notes for one area live in `.claude/rules/`. Claude Code loads each one when it 
 - `games-overlay.md`: the games overlay and the Minecraft pictures library
 - `overlays.md`: overlay previews, imports, official overlays and the overlays repo
 - `timer.md`: the countdown timer, its overlay and its page in Tools
-- `polls.md`: polls and giveaways, their overlay at `/polls/` and the board that draws it
+- `polls.md`: polls, giveaways and the wheel: their settings, how votes, draws and spins count, and their page in Tools
+- `polls-board.md`: the board that draws the polls overlay at `/polls/`, on stream and in previews
 - `fans.md`: the fans each profile keeps, sent to overlays and listed in Tools → Fans
 - `history.md`: each profile's past LIVEs and gifters, LIVE history in Tools, and the top gifters overlays get
-- `studio.md`: Overlay Studio's data, reactions and live numbers
+- `studio.md`: Overlay Studio's data, its two views, its list page and its embeds
+- `studio-reactions.md`: how main turns live events into Overlay Studio's reactions, messages, lists and live numbers
 - `studio-stage.md`: the stage that draws Overlay Studio's overlays, on stream and in the editor
 - `studio-camera.md`: Overlay Studio's cameras, from capture to the page
 - `studio-editor.md`: Overlay Studio's editor
@@ -179,7 +181,7 @@ Main tells the renderer what failed so it can show notifications. Types are in `
 - When you change a schema, update its defaults in `src/common/util/constants`. Give every new saved field a `.default(...)` so older files still load.
 - `updateProfileData` throws until the store has loaded. It writes the active profile unless given a file.
 - What a profile collects that isn't settings, like its fans or its LIVEs, goes in its own file or folder named after the profile's (`fans/<profile file>`, `winners/<profile file>`, `history/<profile file without .json>/`), so a rename moves nothing: exports, clones and `GET_PROFILE` carry the whole profile.
-- Services that hold a profile's data in memory (the countdown timer, fans, history) take the file and the data before any `await`, so a save racing a profile switch lands in the file the data came from (the timer passes it to `updateProfileData`). They save on an interval and before a `SET_PROFILE` switch, which a failed save refuses, and never on quit (`shortcut:`): a quit or crash loses up to one interval. Giveaway winners save on each change, and a failed save again before a switch. A later `load` wins over one still reading. Fans and winners keep their file through `ProfileFile` (`src/main/services/shared/profileFile.ts`).
+- Services that hold a profile's data in memory (the countdown timer, fans, history) take the file and the data before any `await`, so a save racing a profile switch lands in the file the data came from (the timer passes it to `updateProfileData`). They save on an interval and before a `SET_PROFILE` switch, which a failed save refuses, and never on quit (`shortcut:`): a quit or crash loses up to one interval. A later `load` wins over one still reading. Fans and winners keep their file through `ProfileFile` (`src/main/services/shared/profileFile.ts`).
 - Provider keys (the Euler key, voice engine keys, Twitch's refresh token) are saved encrypted with `safeStorage`'s async calls. The store decrypts them once at startup and reads them from memory, so `getSettings` stays synchronous. Never log a provider key, and never ship a shared one.
 - Quitting waits up to 3s for IPC handlers and file writes still running (`track`/`settle`, `src/main/helper/quit.ts`, `.claude/rules/app-lifecycle.md`).
 - Write files through `writeFileAtomic` (`src/main/helper/fs.ts`) or the file managers, so a quit waits for them and a quit or crash midway leaves the old file whole. `writeFileAtomic` flushes the temp file to disk before the rename, so a power cut can't leave a file of NULs, and runs writes to one file in the order they came.
@@ -195,7 +197,6 @@ Tokio's source is MIT; treat license compliance as part of every change.
 - **react-icons:** only use the sets listed under Icons in `THIRD_PARTY_NOTICES.md`, and add a row for any new set.
 - **Keep the notices in sync** when licensed components or online services change: `THIRD_PARTY_NOTICES.md` and `LICENSES/`, the license banner in `electron.vite.config.ts` (the bundler strips header comments), and `COMPONENTS` and `SERVICES` in `src/renderer/src/pages/About/helper.ts`, which mirror the non-npm parts of `THIRD_PARTY_NOTICES.md`. `src/renderer/src/pages/About/notices.test.ts` fails when they drift; the `add-dependency` skill says what each change needs.
 - The About page shows the license notices; keep it reachable from the sidebar.
-- The MCP server SDK (`@modelcontextprotocol/server`) is Apache-2.0, with MIT for older contributions, and compiles other packages into its files. Their licenses are in `LICENSES/MCP-SDK-bundled.txt`, which an upgrade must update (the `add-dependency` skill).
 - Keep `"license": "MIT"` in `package.json`; it describes the repository's own code.
 
 ## CI and releases

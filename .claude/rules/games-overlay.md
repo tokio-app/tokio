@@ -28,13 +28,13 @@ Builds on `.claude/rules/games.md`. The **Overlay** section builds the games ove
 - Several pictures crossfade every `ROTATE_MS`. In one at a time, a row's gifts start from the first as its turn begins, which lasts `max(TURN_MS, gifts × ROTATE_MS)` so each shows (the page's `turnMs`, the preview's `usePictureTurn(currentId)`).
 - **Chat** has `withText`: its side never gets `has-picture` and its message shows by its bubble, with **Pictures only** too. Its text is the `event` override, else the keyword quoted, else none (no empty span). Its builder row keeps the event text field.
 - Likes show `gameEventCount` (when `likes_every` is over 1) on the heart's corner, styled as the Minecraft side's `games-count`.
-- With a picture, the first mob's or item's amount (`gameCount`) goes on its corner like a stack and leaves the automatic name; without one it stays in the name.
-- A timed morph before any mob or item counts too: its seconds go on the picture's corner and never in the name, so without a picture they don't show (the user's call). In Sticker they sit top right, since bottom right runs under the sticker (`games-timed` on the `li`, the user's call); amounts stay bottom right.
+- With a picture, the first mob's, item's or mod step's amount (`gameCount`) goes on its corner like a stack and leaves the automatic name; without one it stays in the name.
+- A timed morph before any mob or item counts too: its seconds go on the picture's corner and never in the name, so without a picture they don't show (the user's call). In Sticker they, and a mod step's seconds, sit top right, since bottom right runs under the sticker (`games-timed` on the `li`, the user's call); amounts stay bottom right.
 - Rows carry both texts. **Pictures only** is the look's job: it hides a text next to a picture, and a side without a picture keeps its text.
 
 ## Page and pushes
 
-- `ServerService` serves `/games/minecraft{/:column}` like `/timer/`, a column only when it's digits, so the pictures' folder passes on.
+- `ServerService` serves `/games/:game{/:column}`, a column only when it's digits, so the pictures' folder passes on.
 - A picture that fails to load is hidden. `--fit` shrinks the rows until they all fit; a column's page keeps only its own.
 - `sendGamesOverlay(services)` (`src/main/helper/games.ts`) sends `tokio:games` `{ look, rows }` to `GAMES_PATH` clients. It logs a failure and never throws, so it can't fail the change that called it.
 - Send it when a games page connects and after anything that changes the rows: the active profile's games, the TikTok or custom gifts, its emotes, the pictures library, the active profile, the language. Never after a failed save.
@@ -66,7 +66,7 @@ Builds on `.claude/rules/games.md`. The **Overlay** section builds the games ove
 
 ## Pictures library
 
-- One library for every game, Minecraft's and Roblox's rows alike (the user's call), shared by all profiles. Its names keep Minecraft's (they predate the Roblox games, and MCP's `minecraft_pictures` kind is a tool contract): `settings.minecraftPictures` (`{ name, file }[]`), files in `Folders.minecraftFolder` (`~/.tokio/games/minecraft`), named by a hash of their content.
+- One library for every game (the user's call), shared by all profiles. Its names keep Minecraft's, since MCP's `minecraft_pictures` kind is a tool contract: `settings.minecraftPictures` (`{ name, file }[]`), files in `Folders.minecraftFolder` (`~/.tokio/games/minecraft`), named by a hash of their content.
 - A rebuilt store recovers the folder with `_findFiles`, named from the actions' `image`s, else "Recovered picture N".
 - Imports go through `importFile` (`src/main/helper/library.ts`, shared with `AlertsService`).
 - The overlay server mounts the folder at `MINECRAFT_PICTURES_PATH` (`/games/minecraft/pictures/`). The windows load `tokio-media:///games/minecraft/<file>` (`getPicturePreviewURL`); `mediaFile` serves only images right in that folder.
