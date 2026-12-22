@@ -43,10 +43,10 @@ Tokio installs, updates and removes the Tokio game mods itself (`ModInstallServi
 
 ## MCP
 
-Status only (the user's call): the `minecraft` and `playrooms` sections' `mod` (`modInfo` in `src/main/mcp/tools/games.ts`). The installs, removes, folder picks and `modUpdates` are on `.claude/rules/mcp.md`'s "Never exposed" list.
+Status only (the user's call): the `mod` of the `minecraft` section and of each mod game's (`modInfo` in `src/main/mcp/tools/games.ts`). The installs, removes, folder picks and `modUpdates` are on `.claude/rules/mcp.md`'s "Never exposed" list.
 
 ## Coupling
 
 - The mod repo's release workflow writes `mods.json` and the marker; its zips hold `version.dll` alone. Change them with `CatalogModSchema`, `dllFromZip` and `readModMarker`.
 - A new mod game's MCP section needs its `mod: await modInfo(handler, game)`.
-- The website's install steps say Tokio installs the mod from Games, with the zip as the way by hand.
+- The website's install steps say Tokio installs the mod from **Games**, with the zip or the jar as the way by hand.

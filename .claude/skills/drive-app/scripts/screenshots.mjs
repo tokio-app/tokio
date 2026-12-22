@@ -672,8 +672,18 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
   const games = (state) => ({
     success: true,
     data: {
-      settings: { minecraft: { enabled: true } },
-      status: { minecraft: { state } },
+      settings: {
+        minecraft: { enabled: true },
+        playrooms: { enabled: false },
+        ballpicker: { enabled: false },
+        roblox: { enabled: false },
+      },
+      status: {
+        minecraft: { state },
+        playrooms: { state: "off" },
+        ballpicker: { state: "off" },
+        roblox: { state: "off", games: {} },
+      },
     },
   });
   await push("app:games:res:games", games("waiting"));

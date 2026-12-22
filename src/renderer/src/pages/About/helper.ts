@@ -150,7 +150,7 @@ export const SERVICES: { name: string; note: string }[] = [
   },
   {
     name: "GitHub",
-    note: "Update checks and downloads, from Tokio's releases, and the official overlays (their list, previews and downloads), from the releases of tokio-app/overlays.",
+    note: "Update checks and downloads, from Tokio's releases, and the official overlays (their list, previews and downloads), from the releases of tokio-app/overlays, and the game mods (their list and downloads), from the releases of tokio-app/game-mods.",
   },
   {
     name: "MyInstants",
