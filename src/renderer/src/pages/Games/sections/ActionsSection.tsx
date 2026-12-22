@@ -1114,6 +1114,11 @@ const MOD_UNIT_FIELDS: Record<
     field: "amount",
     label: "mods.amount.eurosLabel",
   },
+  dollars: {
+    text: "mods.amount.dollars",
+    field: "amount",
+    label: "mods.amount.dollarsLabel",
+  },
   percent: {
     text: "mods.amount.percent",
     field: "amount",

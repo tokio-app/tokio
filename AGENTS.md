@@ -2,7 +2,7 @@
 
 ## Project
 
-Tokio is an Electron desktop app for Windows, macOS and Linux that connects to a TikTok LIVE, a Twitch stream, a YouTube LIVE and a Kick stream, any of them at once, and reacts to their events with text-to-speech, music requests (Spotify/YouTube), alerts (sounds, images and videos), game actions (Minecraft commands, and games with a Tokio mod such as Playrooms), and browser-source overlays served over a local HTTP/WebSocket server.
+Tokio is an Electron desktop app for Windows, macOS and Linux that connects to a TikTok LIVE, a Twitch stream, a YouTube LIVE and a Kick stream, any of them at once, and reacts to their events with text-to-speech, music requests (Spotify/YouTube), alerts (sounds, images and videos), game actions (Minecraft commands, and games with a Tokio mod, Playrooms and Ball Picker), and browser-source overlays served over a local HTTP/WebSocket server.
 
 Stack: Electron 45, electron-vite, React 19, TypeScript, TanStack Router, Express 5 + `ws`, Zod 4, Yarn 1, Node >= 24.
 

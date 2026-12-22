@@ -42,6 +42,7 @@ describe("sendGamesOverlay", () => {
     expect(message.data.looks).toEqual({
       runner: runnerLook,
       playrooms: GamesOverlaySchema.parse({}),
+      ballpicker: GamesOverlaySchema.parse({}),
     });
     expect(
       message.data.rows.map(
@@ -63,6 +64,7 @@ describe("sendGamesOverlay", () => {
     expect(message.data.looks).toEqual({
       runner: GamesOverlaySchema.parse({}),
       playrooms: GamesOverlaySchema.parse({}),
+      ballpicker: GamesOverlaySchema.parse({}),
     });
   });
 });

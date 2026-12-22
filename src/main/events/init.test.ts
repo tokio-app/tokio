@@ -1364,6 +1364,7 @@ describe("init events", () => {
               looks: {
                 runner: profile.games.overlay,
                 playrooms: profile.games.overlay,
+                ballpicker: profile.games.overlay,
               },
               rows: [
                 {

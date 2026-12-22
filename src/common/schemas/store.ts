@@ -120,6 +120,7 @@ export const GamesSettingsSchema = z
     // A key per mod game (MOD_GAMES): Tokio listens on MODS_PORT while any
     // is on, and the game's Tokio mod joins by itself
     playrooms: z.object({ enabled: z.boolean().default(false) }).prefault({}),
+    ballpicker: z.object({ enabled: z.boolean().default(false) }).prefault({}),
   })
   .prefault({});
 

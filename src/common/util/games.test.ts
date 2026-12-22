@@ -589,6 +589,7 @@ describe("Roblox games", () => {
       ["minecraft", "minecraft", "games/minecraft"],
       ["runner", "roblox", "games/runner"],
       ["playrooms", "mod", "games/playrooms"],
+      ["ballpicker", "mod", "games/ballpicker"],
     ]);
     expect(gameOf("java")).toBe("minecraft");
     expect(gameOf("runner")).toBe("roblox");
@@ -735,6 +736,41 @@ describe("Mod games", () => {
     expect(modStepName("playrooms", step("robots", 3), "en")).toBe(
       "Robot vacuums ×3",
     );
+  });
+
+  it("gives Ball Picker its own actions, with money in dollars", () => {
+    const yard = action((a) => {
+      a.edition = "ballpicker";
+      a.steps = [step("money_give", 500), step("rain_balls", 1000)];
+    });
+
+    expect(gameIdOf("ballpicker")).toBe("ballpicker");
+    expect(gameStepsText(yard, "en")).toBe("Give money $500, Rain balls ×1000");
+    expect(gameStepsText(yard, "es-419")).toBe(
+      "Dar dinero $500, Lluvia de pelotas ×1000",
+    );
+    // The ids of the mod's ACTIONS (native/ballpicker/src/game/mod.rs), and
+    // which of them take an amount
+    expect(
+      MOD_ACTIONS.ballpicker
+        .map(({ id, amount }) => `${id}${amount ? "+" : ""}`)
+        .sort(),
+    ).toEqual([
+      "camera_shake+",
+      "cart_kick",
+      "cart_recall",
+      "empty_bag",
+      "fast_walk+",
+      "fly+",
+      "money_give+",
+      "money_take+",
+      "rain_balls+",
+      "slow_walk+",
+      "spin",
+      "super_collect+",
+      "teleport",
+      "tiny_bag+",
+    ]);
   });
 
   it("gives each viewer effect its game's cap", () => {

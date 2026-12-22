@@ -19,6 +19,7 @@ export const MINECRAFT_MOD_DOCS_URL =
 // How to install each mod game's Tokio mod, linked from the game's page
 export const MOD_DOCS_URLS: Record<ModGame, string> = {
   playrooms: "https://tokio.ialfaro.com/docs/features/games/#playrooms",
+  ballpicker: "https://tokio.ialfaro.com/docs/features/games/#ball-picker",
 };
 
 // NOTE: DO NOT CHANGE. Tokio's relay to its Roblox games (tokio-app/api's

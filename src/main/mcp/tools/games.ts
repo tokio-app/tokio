@@ -250,6 +250,42 @@ const modInfo = async (
 const MOD_NOTES =
   "mod (read only) is the game's Tokio mod on this computer: installed (its version, or null), other_mod (another mod's version.dll is where Tokio's goes), latest (the newest version Tokio offers, null when it can't read the list) and update_available. The streamer installs, updates and removes it on Tokio's Games page; Tokio also updates it by itself unless they turned that off in Settings.";
 
+const modSection = (game: ModGame, name: string) =>
+  defineSection({
+    schema: z
+      .object({ [game]: z.object({ enabled: z.boolean() }).strict() })
+      .strict(),
+    read: ({ storeManagerService }) => ({
+      [game]: {
+        enabled: storeManagerService.getSettings().games[game].enabled,
+      },
+    }),
+    write: async (handler, values) => {
+      const { error, data } = await invokeOk(
+        handler,
+        APP_EVENTS.SET_GAMES_SETTINGS,
+        { settings: { [game]: { enabled: values[game].enabled } } },
+        APP_EVENTS_RESPONSE.GAMES,
+      );
+      const status = data?.data?.status[game];
+      return (
+        error ??
+        ok({ status: status && { state: status.state, error: status.error } })
+      );
+    },
+    info: async (handler) => {
+      const { state, error } = handler.gamesService.status()[game];
+      return { status: { state, error }, mod: await modInfo(handler, game) };
+    },
+    notes: `${game}.enabled makes Tokio listen for ${name} on port 37893 while it's on, the same for every profile. The game joins by itself through the Tokio mod for ${name}, a version.dll in the game's folder. status.state is off, waiting (no game yet), connected or error. ${MOD_NOTES}`,
+  });
+
+const modLookSection = (game: ModGame, name: string) =>
+  lookSection(
+    game,
+    `How the games overlay of ${name} looks, for the active profile. Each ${name} game action is a row: the event's pictures or text, an arrow, then the action's picture and name (each action's own \`overlay\` field sets those).`,
+  );
+
 export const sections: Sections = {
   games_overlay: lookSection(
     "minecraft",
@@ -294,43 +330,10 @@ export const sections: Sections = {
     },
     notes: `minecraft.enabled makes Tokio listen for Minecraft on port 37892, the same for every profile. Then the player joins from the game's chat: Bedrock with /connect localhost:37892 in a world with cheats on (after Settings → General → Network settings → Enable WebSockets); Java Edition with /tokio connect, from the Tokio mod. status.state is off, waiting (no game yet), connected (with its edition) or error. ${MOD_NOTES} For Java Edition's mod, minecraft and latest_minecraft are the Minecraft versions the installed and the newest jar are for, as Fabric writes them (~26.3).`,
   }),
-  playrooms: defineSection({
-    schema: z
-      .object({
-        playrooms: z.object({ enabled: z.boolean() }).strict(),
-      })
-      .strict(),
-    read: ({ storeManagerService }) => ({
-      playrooms: {
-        enabled: storeManagerService.getSettings().games.playrooms.enabled,
-      },
-    }),
-    write: async (handler, values) => {
-      const { error, data } = await invokeOk(
-        handler,
-        APP_EVENTS.SET_GAMES_SETTINGS,
-        { settings: { playrooms: { enabled: values.playrooms.enabled } } },
-        APP_EVENTS_RESPONSE.GAMES,
-      );
-      const status = data?.data?.status.playrooms;
-      return (
-        error ??
-        ok({ status: status && { state: status.state, error: status.error } })
-      );
-    },
-    info: async (handler) => {
-      const { state, error } = handler.gamesService.status().playrooms;
-      return {
-        status: { state, error },
-        mod: await modInfo(handler, "playrooms"),
-      };
-    },
-    notes: `playrooms.enabled makes Tokio listen for Playrooms on port 37893 while it's on, the same for every profile. The game joins by itself through the Tokio mod for Playrooms, a version.dll in the game's folder. status.state is off, waiting (no game yet), connected or error. ${MOD_NOTES}`,
-  }),
-  playrooms_overlay: lookSection(
-    "playrooms",
-    "How Playrooms' games overlay looks, for the active profile. Each Playrooms game action is a row: the event's pictures or text, an arrow, then the action's picture and name (each action's own `overlay` field sets those).",
-  ),
+  playrooms: modSection("playrooms", "Playrooms"),
+  playrooms_overlay: modLookSection("playrooms", "Playrooms"),
+  ballpicker: modSection("ballpicker", "Ball Picker"),
+  ballpicker_overlay: modLookSection("ballpicker", "Ball Picker"),
 };
 
 // What each Playrooms action does, for the kind's notes
@@ -367,6 +370,21 @@ const PLAYROOMS_ACTIONS = [
   "coffee, apple, banana, lemon, pear: the player has it, with its buff",
 ].join("; ");
 
+// And each Ball Picker action
+const BALLPICKER_ACTIONS = [
+  "rain_balls: real balls from the far yards fall around the player, to collect and be paid for (amount: how many). It changes the save: the player's yard has that many more to clean. Thousands at once can slow the game down",
+  "empty_bag: the bag's balls are lost, unpaid",
+  "super_collect: picks up more balls, faster and from farther away (amount: seconds)",
+  "tiny_bag: the bag holds a tenth (amount: seconds)",
+  "money_give, money_take: gives or takes money (amount: dollars)",
+  "camera_shake: the camera shakes (amount: seconds)",
+  "spin: the player turns once around",
+  "fly: the player flies, through walls too (amount: seconds)",
+  "fast_walk, slow_walk: the player walks twice as fast, or at under half speed (amount: seconds)",
+  "teleport: the player and the cart go back to where they start",
+  "cart_kick: gets the player out of the cart; cart_recall: sends the empty cart back to its start",
+].join("; ");
+
 export const kinds: Kinds = {
   game_action: defineKind({
     // The saved action without its id. Steps as they're saved (the stored
@@ -375,10 +393,11 @@ export const kinds: Kinds = {
       .extend({ trigger: ActionTriggerSchema })
       .strict(),
     notes: [
-      "What a LIVE event does in a game, in the active profile: when its trigger fires, its steps run in order, in a game of its edition (bedrock or java for Minecraft, or playrooms) that's connected. trigger works as an alert's: type is the event, gifts are gift ids (list gifts) with every_gift to run once per gift instead of once per streak, emotes are emote ids (list emotes), keyword is the chat's. On like, the action runs once every likes_every likes from all viewers.",
+      "What a LIVE event does in a game, in the active profile: when its trigger fires, its steps run in order, in a game of its edition (bedrock or java for Minecraft, or a mod game: playrooms or ballpicker) that's connected. trigger works as an alert's: type is the event, gifts are gift ids (list gifts) with every_gift to run once per gift instead of once per streak, emotes are emote ids (list emotes), keyword is the chat's. On like, the action runs once every likes_every likes from all viewers.",
       PLATFORM_NOTE,
       "Mob and item ids are the game's own, like zombie or diamond_sword (chicken_jockey is Tokio's), and differ between the editions; an unknown one is refused. morph, unmorph and the meteor and laser hazards are the Tokio mod's, Java only. amount is how many (1 to the step's max). A command step is typed as in the game's chat and runs as the player.",
       `A playrooms action takes only mod steps ({type: "mod", action, amount}), and Minecraft's never do. Playrooms actions run only while the game is connected through its Tokio mod (section playrooms). action is one of: ${PLAYROOMS_ACTIONS}. amount (1 to ${MOD_STEP_MAX_AMOUNT}, or the action's "at most") is a count, seconds, euros or percent as each action says; leave it out on the actions without one. The holiday event ones work only while the game's holiday event runs; the game refuses them otherwise. Ask before adding creature_kill or restart_day: creature_kill runs the game's real death, which in Hardcore ends the run and deletes the save; restart_day starts the day over.`,
+      `A ballpicker action works the same way, through section ballpicker, with amount a count, seconds or dollars. action is one of: ${BALLPICKER_ACTIONS}. The cart's two are refused until the player has a cart.`,
       `Text in a command, a spawned mob's name and the overlay's texts can hold the trigger's variables: ${VARIABLES}.`,
       "overlay sets its row on the games overlay (overlayURL): show, image (a {name, file} from list minecraft_pictures, or null), event and name (empty for automatic texts) and column. steps replace whole when changed. Ask before adding hazards that can kill the player or wreck their world (tnt, lava_lake, hole, random_boss, clear_inventory).",
     ].join("\n"),

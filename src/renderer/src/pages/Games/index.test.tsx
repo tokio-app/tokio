@@ -58,11 +58,13 @@ const status = (minecraft: GameStatus, enabled = minecraft.state !== "off") =>
         minecraft: { enabled },
         roblox: { enabled: false },
         playrooms: { enabled: false },
+        ballpicker: { enabled: false },
       },
       status: {
         minecraft,
         roblox: { state: "off", games: {} },
         playrooms: { state: "off" },
+        ballpicker: { state: "off" },
       },
     },
   });

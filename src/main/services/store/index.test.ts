@@ -1106,6 +1106,7 @@ describe("StoreManagerService", () => {
         minecraft: { enabled: false },
         roblox: { enabled: false },
         playrooms: { enabled: false },
+        ballpicker: { enabled: false },
       });
     });
 
@@ -1120,11 +1121,13 @@ describe("StoreManagerService", () => {
         minecraft: { enabled: true },
         roblox: { enabled: false },
         playrooms: { enabled: false },
+        ballpicker: { enabled: false },
       });
       expect((await init()).getSettings().games).toEqual({
         minecraft: { enabled: true },
         roblox: { enabled: false },
         playrooms: { enabled: false },
+        ballpicker: { enabled: false },
       });
     });
 
@@ -1139,6 +1142,7 @@ describe("StoreManagerService", () => {
         minecraft: { enabled: true },
         roblox: { enabled: true },
         playrooms: { enabled: true },
+        ballpicker: { enabled: false },
       });
     });
 
@@ -1153,6 +1157,7 @@ describe("StoreManagerService", () => {
         minecraft: { enabled: false },
         roblox: { enabled: false },
         playrooms: { enabled: false },
+        ballpicker: { enabled: false },
       });
       // Later saves still pass the store's schema
       expect(await store.updateTraySettings(false)).toBe(true);

@@ -11,6 +11,23 @@ const BALLS = [
     99,
   ]),
 ].flat();
+// The yard's heap from its top, then the ones still falling on it
+const HEAP = [
+  ...[1, 3, 5, 8, 11, 14].flatMap((count, row) =>
+    Array.from({ length: count }, (_, i) => [
+      160 + (i - (count - 1) / 2) * 9,
+      67 + row * 8,
+    ]),
+  ),
+  ...[
+    [118, 14],
+    [150, 30],
+    [171, 10],
+    [186, 40],
+    [205, 22],
+    [134, 46],
+  ],
+];
 const BALL_SHADES = [styles.art_grass, styles.art_leaves, styles.art_moon];
 
 // Our own drawings, in Tokio's ink and paper: no game's logo or screenshot.
@@ -128,6 +145,55 @@ const ART: Record<GameId, () => JSX.Element> = {
         width="104"
         height="2"
       />
+    </>
+  ),
+  // A golf yard: balls falling on their heap, the cart waiting on one side and
+  // a hole's flag on the other
+  ballpicker: () => (
+    <>
+      <g shapeRendering="auto">
+        <path
+          className={styles.art_far}
+          d="M0 128V78Q50 58 104 76T206 70T320 64V128Z"
+        />
+        <path className={styles.art_track} d="M0 128V98Q160 84 320 98V128Z" />
+      </g>
+      {/* The flag, its hole at its foot */}
+      <ellipse
+        className={styles.art_door}
+        shapeRendering="auto"
+        cx="263"
+        cy="108"
+        rx="8"
+        ry="2.5"
+      />
+      <rect className={styles.art_moon} x="262" y="46" width="2" height="62" />
+      <path
+        className={styles.art_leaves}
+        shapeRendering="auto"
+        d="M264 46L288 54L264 62Z"
+      />
+      {/* The cart: roof, posts, body and seat, wheels */}
+      <path
+        className={styles.art_leaves}
+        d="M40 62h44v4H40zM44 66h2v22h-2zM76 66h2v22h-2z"
+      />
+      <path className={styles.art_grass} d="M36 88h54v14H36zM50 78h6v10h-6z" />
+      <g className={styles.art_moon} shapeRendering="auto">
+        <circle cx="47" cy="104" r="6" />
+        <circle cx="79" cy="104" r="6" />
+      </g>
+      <g shapeRendering="auto">
+        {HEAP.map(([cx, cy], i) => (
+          <circle
+            key={i}
+            className={BALL_SHADES[(i * 2 + (i % 5)) % BALL_SHADES.length]}
+            cx={cx}
+            cy={cy}
+            r="4.5"
+          />
+        ))}
+      </g>
     </>
   ),
 };

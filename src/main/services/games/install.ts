@@ -24,9 +24,10 @@ import { CHECK_INTERVAL_MS, STARTUP_DELAY_MS } from "../updater";
 import { fetchModsCatalog, MODS_RELEASES_PREFIX } from "./modCatalog";
 
 // Where each mod game is and its mod goes: the catalog never says. A new
-// game is one entry (Ball Picker: Steam app 5035380, BallPicker.exe).
+// game is one entry.
 export const MOD_TARGETS: Record<ModGame, { steam: number; exe: string }> = {
   playrooms: { steam: 5037510, exe: "Playrooms.exe" },
+  ballpicker: { steam: 5035380, exe: "BallPicker.exe" },
 };
 // A Unity game loads it from beside its exe
 export const MOD_FILE = "version.dll";

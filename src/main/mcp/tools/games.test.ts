@@ -393,6 +393,29 @@ describe("games MCP tools", () => {
     });
   });
 
+  it("turns Ball Picker on and takes only its own actions", async () => {
+    const { h, updateGamesSettings } = setup();
+    const { call } = await mcpClient(h.handler);
+
+    await call("update_settings", {
+      section: "ballpicker",
+      changes: { ballpicker: { enabled: true } },
+    });
+    expect(updateGamesSettings).toHaveBeenCalledWith({
+      ballpicker: { enabled: true },
+    });
+
+    const save = (action: string) =>
+      call("save_item", {
+        kind: "game_action",
+        changes: { edition: "ballpicker", steps: [{ type: "mod", action }] },
+      });
+    expect((await save("tiny_bag")).isError).toBe(false);
+    expect((await save("jumpscare")).text).toContain(
+      "jumpscare isn't a ballpicker action: use one of rain_balls,",
+    );
+  });
+
   describe("Playrooms", () => {
     // The setup's games with a Playrooms action, p1
     const withPlayrooms = () => {

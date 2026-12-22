@@ -334,6 +334,7 @@ export class GamesService extends Service {
       roblox: this._roblox.status,
       // One key per mod game: tsc asks for a new one's
       playrooms: this._mods.status("playrooms"),
+      ballpicker: this._mods.status("ballpicker"),
     };
   }
 

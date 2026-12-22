@@ -94,7 +94,7 @@ export const gameIdOf = (edition: GameEdition): GameId =>
 // name, whether it takes the step's amount, in what unit (none: a count,
 // shown with ×), and its most (MOD_STEP_MAX_AMOUNT without one). The maxima
 // mirror the game's own caps.
-export type ModUnit = "seconds" | "euros" | "percent";
+export type ModUnit = "seconds" | "euros" | "dollars" | "percent";
 export type ModAction = {
   id: string;
   name: MessageKey;
@@ -284,6 +284,70 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
     { id: "lemon", name: "mods.games.playrooms.actions.lemon" },
     { id: "pear", name: "mods.games.playrooms.actions.pear" },
   ],
+  ballpicker: [
+    // Balls
+    {
+      id: "rain_balls",
+      name: "mods.games.ballpicker.actions.rain_balls",
+      amount: true,
+    },
+    { id: "empty_bag", name: "mods.games.ballpicker.actions.empty_bag" },
+    {
+      id: "super_collect",
+      name: "mods.games.ballpicker.actions.super_collect",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "tiny_bag",
+      name: "mods.games.ballpicker.actions.tiny_bag",
+      amount: true,
+      unit: "seconds",
+    },
+    // Money
+    {
+      id: "money_give",
+      name: "mods.games.ballpicker.actions.money_give",
+      amount: true,
+      unit: "dollars",
+    },
+    {
+      id: "money_take",
+      name: "mods.games.ballpicker.actions.money_take",
+      amount: true,
+      unit: "dollars",
+    },
+    // The player
+    {
+      id: "camera_shake",
+      name: "mods.games.ballpicker.actions.camera_shake",
+      amount: true,
+      unit: "seconds",
+    },
+    { id: "spin", name: "mods.games.ballpicker.actions.spin" },
+    {
+      id: "fly",
+      name: "mods.games.ballpicker.actions.fly",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "fast_walk",
+      name: "mods.games.ballpicker.actions.fast_walk",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "slow_walk",
+      name: "mods.games.ballpicker.actions.slow_walk",
+      amount: true,
+      unit: "seconds",
+    },
+    { id: "teleport", name: "mods.games.ballpicker.actions.teleport" },
+    // The cart
+    { id: "cart_kick", name: "mods.games.ballpicker.actions.cart_kick" },
+    { id: "cart_recall", name: "mods.games.ballpicker.actions.cart_recall" },
+  ],
 };
 
 // The game's action with the id, undefined for one it doesn't list (a newer
@@ -294,10 +358,11 @@ export const modAction = (game: ModGame, id: string): ModAction | undefined =>
 const MOD_UNIT_TEXTS: Record<ModUnit, MessageKey> = {
   seconds: "minecraft.seconds",
   euros: "mods.amount.euros",
+  dollars: "mods.amount.dollars",
   percent: "mods.amount.percent",
 };
 
-// An amount in its unit: "60 s", "500 €", "50 %"
+// An amount in its unit: "60 s", "500 €", "$500", "50 %"
 export const modAmountText = (
   language: string,
   unit: ModUnit,

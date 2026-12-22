@@ -1917,13 +1917,18 @@ const fakeMods = (state: GameStatus["state"] = "connected") => {
       ok: true,
       message: "",
     }),
-    status: vi.fn((_game: ModGame) => fake.state),
+    // Playrooms' state, the other mod games off
+    status: vi.fn((game: ModGame): GameStatus =>
+      game === "playrooms" ? fake.state : { state: "off" },
+    ),
     onStatus: (
       l: (game: ModGame, status: GameStatus, cause?: string) => void,
     ) => (listener = l),
     setLogFile: vi.fn(),
-    setEnabled: vi.fn(async (_game: ModGame, enabled: boolean) => {
-      fake.set({ state: enabled ? "waiting" : "off" });
+    setEnabled: vi.fn(async (game: ModGame, enabled: boolean) => {
+      if (game === "playrooms") {
+        fake.set({ state: enabled ? "waiting" : "off" });
+      }
       return true;
     }),
     send: vi.fn(
@@ -1969,12 +1974,13 @@ describe("GamesService with a mod game", () => {
     expect(await games.configure(gamesSettings({ playrooms: true }))).toBe(
       true,
     );
-    expect(mods.setEnabled).toHaveBeenLastCalledWith("playrooms", true);
+    expect(mods.setEnabled).toHaveBeenCalledWith("playrooms", true);
     expect(games.status()).toEqual(
       gamesStatus({ playrooms: { state: "waiting" } }),
     );
+    expect(mods.setEnabled).toHaveBeenCalledWith("ballpicker", false);
     await games.configure(gamesSettings());
-    expect(mods.setEnabled).toHaveBeenLastCalledWith("playrooms", false);
+    expect(mods.setEnabled).toHaveBeenCalledWith("playrooms", false);
     expect(listener).toHaveBeenLastCalledWith(gamesStatus());
   });
 

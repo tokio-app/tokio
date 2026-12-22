@@ -65,7 +65,7 @@ describe("Games cards", () => {
         .getAllByRole("link")
         .map((link) => link.getAttribute("href"))
         .filter((href) => href?.startsWith("/games/")),
-    ).toEqual(["/games/minecraft", "/games/playrooms"]);
+    ).toEqual(["/games/minecraft", "/games/playrooms", "/games/ballpicker"]);
     expect(playrooms()).toHaveAccessibleDescription(
       "Ball rain, blackouts and the creature on your shift.",
     );

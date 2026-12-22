@@ -14,7 +14,7 @@ Tokio installs, updates and removes the Tokio game mods itself (`ModInstallServi
 - `mods.json` from `tokio-app/game-mods`' latest release (`MODS_CATALOG_URL`), which that repo's release workflow builds from all its releases, of every game: `{ mods: [{ game, version, url, size, sha256, tokio?, versions?, minecraft? }] }`. A field renamed or removed there needs `CatalogModSchema` and `parseModsCatalog` to read both.
 - `parseModsCatalog` picks `versions`/`tokio` as `parseCatalog` does (it reuses `versionsOf`), drops entries that don't parse or whose `url` isn't under `MODS_RELEASES_PREFIX`, and leaves out, without counting them as dropped, a game this Tokio doesn't know (`MOD_INSTALL_GAMES`) and a game listed twice. Only that prefix is ever fetched (`downloadChecked`, shared with the overlays).
 - Minecraft's `minecraft` is the jar's raw `depends.minecraft` from its `fabric.mod.json` (`~26.3`), compared as a string with the installed jar's. The UI and notices show it through `minecraftVersion` (`26.3`).
-- The catalog never says where a file goes: `MOD_TARGETS` (Steam app id and exe per mod game) does, so a new mod game is its `MOD_GAMES` value plus one entry there (Ball Picker: Steam 5035380, `BallPicker.exe`).
+- The catalog never says where a file goes: `MOD_TARGETS` (Steam app id and exe per mod game) does, so a new mod game is its `MOD_GAMES` value plus one entry there.
 - `getCatalog` keeps it `MODS_CATALOG_TTL_MS`, shares one fetch, and keeps no failure, as the overlays' does.
 
 ## On disk

@@ -98,6 +98,7 @@ const overlayData: GamesOverlayData = {
   looks: {
     runner: defaultProfile.games.overlay,
     playrooms: defaultProfile.games.overlay,
+    ballpicker: defaultProfile.games.overlay,
   },
   rows: [
     {

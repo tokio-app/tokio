@@ -474,7 +474,7 @@ export const ROBLOX_GAMES = ["runner"] as const;
 // Games Tokio drives through a Tokio mod made for each (tokio-app/game-mods),
 // which joins Tokio's socket on MODS_PORT by itself. Each is its own edition
 // of a game action, and has its overlay at /games/<game>/.
-export const MOD_GAMES = ["playrooms"] as const;
+export const MOD_GAMES = ["playrooms", "ballpicker"] as const;
 
 // What a game action runs in: a Minecraft edition, one of Tokio's Roblox
 // games or a mod game. Older Tokio versions can't load an action of a newer

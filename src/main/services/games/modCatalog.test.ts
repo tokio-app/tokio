@@ -68,7 +68,7 @@ describe("parseModsCatalog", () => {
     const { mods, dropped } = parseModsCatalog(
       {
         mods: [
-          entry({ game: "ballpicker" }),
+          entry({ game: "not_yet" }),
           entry(),
           entry({ version: "9.0.0" }),
         ],

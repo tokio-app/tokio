@@ -51,7 +51,7 @@ The **Games** page connects Minecraft to Tokio: Bedrock Edition by itself, Java 
 
 ## Renderer
 
-- The Java steps link to `MINECRAFT_MOD_DOCS_URL`, the website's `#java-edition` anchor, and a mod game's setup to its `MOD_DOCS_URLS` anchor (`#playrooms`): keep those headings there.
+- The Java steps link to `MINECRAFT_MOD_DOCS_URL`, the website's `#java-edition` anchor, and a mod game's setup to its `MOD_DOCS_URLS` anchor (`#playrooms`, `#ball-picker`): keep those headings there.
 - A mod game's page and the Java part of Minecraft's show `ModInstallRow`, Tokio's install of the mod (`.claude/rules/mod-installs.md`); where Tokio can install, a mod game's first setup step says so (`games.mod.installStep`). A mod game's page is `ModSection`, for any of them. Its step rows show one select of `MOD_ACTIONS[game]` in place of the kind select, with the amount (to `MOD_STEP_MAX_AMOUNT`) only for actions that take one, kept when the action changes. It has no edition tabs, and its Test counts steps. `isMinecraftEdition` (the page's `helper.ts`) guards what fits only Minecraft: the edition select, the tabs, `withEdition`.
 - The mod's README's commands must match the page's (`MINECRAFT_CONNECT_COMMANDS`).
 - The trigger picker offers `GAME_TRIGGERS`: `TRIGGER_OPTIONS` without Super Fan join, Member join, Envelope, Super Fan Box and Music change (the user's call). The schema still takes them, so an action saved with one keeps running.
