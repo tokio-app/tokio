@@ -139,6 +139,7 @@
 
 .status_row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
 }
@@ -294,25 +295,20 @@
   font-size: var(--font-sm);
 }
 
-/* GAME MODS: the mod's row reuses the pairing row's classes */
+/* GAME MODS: the status row's right side, under it when narrow */
 
-/* A long path breaks anywhere rather than widen the page */
-.folder {
-  overflow-wrap: anywhere;
+.mod {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-left: auto;
 }
 
-/* Change folder, after the folder it changes: a link that acts */
-.text_button {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--accent-primary);
-  font: inherit;
-  cursor: pointer;
-}
-
-.text_button:hover {
-  text-decoration: underline;
+.mod_name {
+  color: var(--font-secondary);
+  font-size: var(--font-md);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ACTIONS */

@@ -5,15 +5,23 @@ import { Btn, DeleteModModal, Modal } from "@/components";
 import { useIpcListener, useIpcRequest } from "@/hooks";
 import { useT } from "@/ui/i18n";
 import { useState } from "react";
+import { FiTrash2 } from "react-icons/fi";
+import { LuFolder } from "react-icons/lu";
 import styles from "../games.module.css";
 
-/** The game's mod as main last sent it, null until then. */
-export function useModInstall(game: ModInstallGame): ModInstall | null {
-  const [install, setInstall] = useState<ModInstall | null>(null);
+/**
+ * The game's mod as main last sent it: null until main answers, undefined when
+ * it couldn't say.
+ */
+export function useModInstall(
+  game: ModInstallGame,
+): ModInstall | null | undefined {
+  const [install, setInstall] = useState<ModInstall | null | undefined>(null);
   useIpcRequest(APP_EVENTS.GET_MOD_INSTALLS);
   useIpcListener(APP_EVENTS_RESPONSE.MOD_INSTALLS, (res) => {
     const mine = res?.data.find((m) => m.game === game);
-    if (mine) setInstall(mine);
+    // A later failure keeps what the page shows
+    setInstall((shown) => mine ?? shown ?? undefined);
   });
   return install;
 }
@@ -25,9 +33,8 @@ type Props = {
 };
 
 /**
- * Where the game's Tokio mod stands, with what Tokio can do about it:
- * install, update, replace another mod's version.dll, remove, or change the
- * folder. Laid out like Roblox's pairing row.
+ * The status row's right side: the game's Tokio mod, with only what can be
+ * done about it now. What failed goes on a line of its own under the row.
  */
 export function ModInstallRow({ install, name }: Props) {
   const t = useT();
@@ -67,9 +74,10 @@ export function ModInstallRow({ install, name }: Props) {
       : state === "other"
         ? t("games.modInstall.other")
         : install.installed
-          ? t("games.modInstall.version", { mod, version: install.installed })
+          ? `${mod} ${install.installed}`
           : t("games.modInstall.none", { mod });
-  // Minecraft's update waits for the streamer when it's for another version
+  // Minecraft's update waits for the streamer when it's for another version,
+  // which may not be the one they play
   const target =
     game === "minecraft" &&
     latest?.minecraft &&
@@ -79,64 +87,64 @@ export function ModInstallRow({ install, name }: Props) {
       : null;
 
   return (
-    <div className={styles.paired}>
-      <p className={styles.paired_name}>{title}</p>
-
-      {state === "folder" ? (
-        <Btn onClick={pickFolder}>
-          {t(
-            game === "minecraft"
-              ? "games.modInstall.chooseModsFolder"
-              : "games.modInstall.chooseFolder",
-          )}
-        </Btn>
-      ) : (
-        <>
-          {latest && state === "install" && (
-            <Btn
-              variant="accent"
-              loading={busy}
-              onClick={() => installLatest()}
-            >
-              {t("games.modInstall.install", { version: latest.version })}
-            </Btn>
-          )}
-          {latest && (state === "update" || state === "breaking") && (
-            <Btn
-              variant="accent"
-              loading={busy}
-              onClick={() => installLatest()}
-            >
-              {t("games.modInstall.update", { version: latest.version })}
-            </Btn>
-          )}
-          {latest && state === "other" && (
-            <Btn loading={busy} onClick={() => setAsking("replace")}>
-              {t("games.modInstall.replace")}
-            </Btn>
-          )}
-          {install.installed && (
-            <Btn disabled={busy} onClick={() => setAsking("remove")}>
-              {t("common.remove")}
-            </Btn>
-          )}
-        </>
-      )}
-
-      {folder && (
-        <p className={styles.join}>
-          <span className={styles.folder}>{folder}</span>{" "}
-          <button
-            type="button"
-            className={styles.text_button}
+    <>
+      <div className={styles.mod}>
+        <p className={styles.mod_name} title={folder || undefined}>
+          {title}
+        </p>
+        {state === "folder" && (
+          <Btn onClick={pickFolder}>
+            {t(
+              game === "minecraft"
+                ? "games.modInstall.chooseModsFolder"
+                : "games.modInstall.chooseFolder",
+            )}
+          </Btn>
+        )}
+        {latest && state === "install" && (
+          <Btn variant="accent" loading={busy} onClick={() => installLatest()}>
+            {t("games.modInstall.install", { version: latest.version })}
+          </Btn>
+        )}
+        {latest && (state === "update" || state === "breaking") && (
+          <Btn
+            variant={target ? "default" : "accent"}
+            loading={busy}
+            onClick={() => installLatest()}
+          >
+            {t("games.modInstall.update", { version: latest.version })}
+          </Btn>
+        )}
+        {latest && state === "other" && (
+          <Btn loading={busy} onClick={() => setAsking("replace")}>
+            {t("games.modInstall.replace")}
+          </Btn>
+        )}
+        {folder && (
+          <Btn
+            variant="icon"
+            title={t("games.modInstall.changeFolder")}
             onClick={pickFolder}
           >
-            {t("games.modInstall.changeFolder")}
-          </button>
+            <LuFolder size={20} />
+          </Btn>
+        )}
+        {install.installed && (
+          <Btn
+            variant="icon"
+            title={t("games.modInstall.remove")}
+            disabled={busy}
+            onClick={() => setAsking("remove")}
+          >
+            <FiTrash2 size={20} />
+          </Btn>
+        )}
+      </div>
+
+      {error && (
+        <p className={styles.pair_error} role="alert">
+          {error}
         </p>
-      )}
-      {!latest && state !== "folder" && (
-        <p className={styles.join}>{t("games.modInstall.offline")}</p>
       )}
       {target && latest && (
         <p className={styles.join}>
@@ -144,14 +152,6 @@ export function ModInstallRow({ install, name }: Props) {
             version: latest.version,
             minecraft: target,
           })}
-        </p>
-      )}
-      {game === "minecraft" && !install.installed && (
-        <p className={styles.join}>{t("games.modInstall.fabric")}</p>
-      )}
-      {error && (
-        <p className={styles.pair_error} role="alert">
-          {error}
         </p>
       )}
 
@@ -177,6 +177,6 @@ export function ModInstallRow({ install, name }: Props) {
           onClose={() => setAsking(null)}
         />
       )}
-    </div>
+    </>
   );
 }

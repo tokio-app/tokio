@@ -63,14 +63,12 @@ describe("Playrooms' mod", () => {
   it("installs the catalog's version in the folder Tokio found", async () => {
     const { user } = await load("playrooms", [playrooms(), minecraft()]);
 
-    expect(screen.getByText("The Tokio mod isn't installed.")).toBeVisible();
-    expect(screen.getByText(FOLDER)).toBeVisible();
+    expect(screen.getByText("Tokio mod not installed")).toHaveAttribute(
+      "title",
+      FOLDER,
+    );
     // The way by hand stays
-    expect(
-      screen.getByRole("link", {
-        name: "put it in the Playrooms folder yourself",
-      }),
-    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "add it yourself" })).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Install 0.2.0" }));
     expect(sent(APP_EVENTS.INSTALL_MOD)).toEqual([
@@ -108,7 +106,7 @@ describe("Playrooms' mod", () => {
       playrooms({ state: "update", installed: "0.1.0" }),
     ]);
 
-    expect(screen.getByText("The Tokio mod, version 0.1.0")).toBeVisible();
+    expect(screen.getByText("Tokio mod 0.1.0")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Update to 0.2.0" }));
     expect(sent(APP_EVENTS.INSTALL_MOD)).toEqual([
       { game: "playrooms", version: "0.2.0", replace: false },
@@ -118,7 +116,7 @@ describe("Playrooms' mod", () => {
       success: true,
       game: "playrooms",
     });
-    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await user.click(screen.getByRole("button", { name: "Remove the mod" }));
     const dialog = screen.getByRole("dialog", {
       name: "Remove the Tokio mod?",
     });
@@ -132,9 +130,16 @@ describe("Playrooms' mod", () => {
       playrooms({ state: "installed", installed: "0.2.0" }),
     ]);
 
-    expect(screen.getByText("The Tokio mod, version 0.2.0")).toBeVisible();
+    expect(screen.getByText("Tokio mod 0.2.0")).toBeVisible();
     expect(screen.queryByRole("button", { name: /Install|Update/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "Remove" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Remove the mod" }),
+    ).toBeVisible();
+    // Nothing tells them to install it again
+    expect(
+      screen.getByText("Start Playrooms. It connects by itself."),
+    ).toBeVisible();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
   it("replaces another mod's version.dll only once the streamer confirms", async () => {
@@ -143,7 +148,7 @@ describe("Playrooms' mod", () => {
     expect(
       screen.getByText("Another mod's version.dll is in this folder."),
     ).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove the mod" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Replace" }));
     const dialog = screen.getByRole("dialog", { name: "Replace version.dll?" });
     expect(sent(APP_EVENTS.INSTALL_MOD)).toEqual([]);
@@ -171,33 +176,35 @@ describe("Playrooms' mod", () => {
     expect(sent(APP_EVENTS.PICK_MOD_FOLDER)).toHaveLength(2);
   });
 
-  it("says when the list of mods can't be reached", async () => {
+  it("says the mod can't be downloaded only while it isn't installed", async () => {
     await load("playrooms", [playrooms({ latest: null })]);
+    const offline = () => screen.queryByText(/Can't download the mod/);
 
-    expect(
-      screen.getByText("Can't reach the list of mods right now."),
-    ).toBeVisible();
+    expect(offline()).toBeVisible();
     expect(screen.queryByRole("button", { name: /Install/ })).toBeNull();
+
+    await send(APP_EVENTS_RESPONSE.MOD_INSTALLS, {
+      success: true,
+      data: [
+        playrooms({ state: "installed", installed: "0.2.0", latest: null }),
+      ],
+    });
+    expect(offline()).toBeNull();
   });
 
   it("keeps only the steps by hand where Tokio can't install it", async () => {
     await load("playrooms", [playrooms({ state: "unsupported", folder: "" })]);
 
-    expect(screen.queryByText("The Tokio mod isn't installed.")).toBeNull();
+    expect(screen.queryByText("Tokio mod not installed")).toBeNull();
     expect(screen.getByRole("link", { name: "the Tokio mod" })).toBeVisible();
   });
 });
 
 describe("Minecraft's mod", () => {
-  it("asks for the mods folder first and says what else it needs", async () => {
+  it("asks for the mods folder first", async () => {
     const { user } = await load("minecraft", [playrooms(), minecraft()]);
 
-    expect(
-      screen.getByText("The Tokio mod for Java Edition isn't installed."),
-    ).toBeVisible();
-    expect(
-      screen.getByText("Needs Fabric Loader and Fabric API."),
-    ).toBeVisible();
+    expect(screen.getByText("Java mod not installed")).toBeVisible();
     await user.click(
       screen.getByRole("button", { name: "Choose mods folder" }),
     );
@@ -214,9 +221,7 @@ describe("Minecraft's mod", () => {
       }),
     ]);
 
-    expect(
-      screen.getByText("The Tokio mod for Java Edition, version 0.2.0"),
-    ).toBeVisible();
+    expect(screen.getByText("Java mod 0.2.0")).toBeVisible();
     expect(screen.getByText("0.3.0 is for Minecraft 26.3.")).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Update to 0.3.0" }),

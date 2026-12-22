@@ -83,6 +83,8 @@ describe("Playrooms' page", () => {
     await playrooms({ state: "waiting" });
 
     expect(header().getByText("Waiting for Playrooms")).toBeVisible();
+    // Main couldn't read the mods: the steps by hand
+    await send(APP_EVENTS_RESPONSE.MOD_INSTALLS, { success: false, data: [] });
     expect(
       header().getByRole("link", { name: "the Tokio mod" }),
     ).toHaveAttribute("href", MOD_DOCS_URLS.playrooms);

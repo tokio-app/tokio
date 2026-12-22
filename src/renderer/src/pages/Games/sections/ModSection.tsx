@@ -1,6 +1,6 @@
 import { MessageKey } from "@/common/i18n";
 import { ModGame } from "@/common/schemas";
-import { GamesData } from "@/common/types";
+import { GamesData, ModInstall } from "@/common/types";
 import { MOD_DOCS_URLS } from "@/common/util";
 import { BackButton, Section, Toggle } from "@/components";
 import { rich, useLanguage, useT } from "@/ui/i18n";
@@ -10,13 +10,19 @@ import { modStatusText } from "../helper";
 import { StatusLine } from "../StatusLine";
 import { ModInstallRow, useModInstall } from "./ModInstallRow";
 
-// The way in, until the game connects: the first links to the website's
-// install guide, kept as the way by hand where Tokio installs the mod
+// The way in by hand, where Tokio can't install the mod
 const SETUP: MessageKey[] = ["games.mod.install", "games.mod.start"];
-const SETUP_WITH_INSTALL: MessageKey[] = [
-  "games.mod.installStep",
-  "games.mod.start",
-];
+
+// What to do next to connect the game, none when the row's button says it all
+const nextStep = (
+  { state, installed, latest }: ModInstall,
+  enabled: boolean,
+): MessageKey | null => {
+  if (installed) return enabled ? "games.mod.start" : "games.mod.turnOn";
+  if (state === "folder") return "games.mod.addFolder";
+  if (!latest) return "games.mod.addOffline";
+  return state === "install" ? "games.mod.add" : null;
+};
 
 type Props = {
   game: ModGame;
@@ -48,7 +54,9 @@ function ModPanel({ game, games, onToggle }: Props & { games: GamesData }) {
   const status = games.status[game];
   const name = t(`mods.games.${game}.name`);
   const install = useModInstall(game);
+  const { enabled } = games.settings[game];
   const canInstall = !!install && install.state !== "unsupported";
+  const next = canInstall ? nextStep(install, enabled) : null;
   const link = (text: ReactNode) => (
     <a
       className={styles.link}
@@ -65,7 +73,7 @@ function ModPanel({ game, games, onToggle }: Props & { games: GamesData }) {
       <div className={styles.status_row}>
         <Toggle
           aria-label={t("games.mod.listen", { game: name })}
-          checked={games.settings[game].enabled}
+          checked={enabled}
           onChange={(e) => onToggle(e.target.checked)}
         />
         <StatusLine
@@ -73,14 +81,18 @@ function ModPanel({ game, games, onToggle }: Props & { games: GamesData }) {
           live={status.state === "connected"}
           error={status.state === "error"}
         />
+        {install && <ModInstallRow install={install} name={name} />}
+        {next && status.state !== "connected" && (
+          <p className={styles.join}>
+            {rich(t(next, { game: name }), { link })}
+          </p>
+        )}
       </div>
 
-      {install && <ModInstallRow install={install} name={name} />}
-
-      {status.state !== "connected" && (
+      {install !== null && !canInstall && status.state !== "connected" && (
         <div className={styles.setup}>
           <ol className={styles.setup_steps}>
-            {(canInstall ? SETUP_WITH_INSTALL : SETUP).map((step) => (
+            {SETUP.map((step) => (
               <li key={step}>
                 <span>{rich(t(step, { game: name }), { link })}</span>
               </li>

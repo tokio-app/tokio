@@ -92,9 +92,8 @@ function MinecraftPanel({ games, onToggle }: Props & { games: GamesData }) {
           live={state === "connected"}
           error={state === "error"}
         />
+        {install && <ModInstallRow install={install} name="Minecraft" />}
       </div>
-
-      {install && <ModInstallRow install={install} name="Minecraft" />}
 
       {state !== "connected" && (
         <div className={styles.setup}>
