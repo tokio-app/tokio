@@ -7,6 +7,7 @@ import {
   GameEdition,
   GameStep,
   GamesSettings,
+  ModInstallGame,
   OverlayConfig,
   Profile,
   Shortcuts,
@@ -78,6 +79,7 @@ export enum APP_EVENTS {
   SET_SERVER = "app:settings:set:server",
   SET_AUTO_UPDATES = "app:settings:set:updates",
   SET_OVERLAY_UPDATES = "app:settings:set:overlay-updates",
+  SET_MOD_UPDATES = "app:settings:set:mod-updates",
   SET_TRAY = "app:settings:set:tray",
   SET_LOGS = "app:settings:set:logs",
   SET_LANGUAGE = "app:settings:set:language",
@@ -181,6 +183,12 @@ export enum APP_EVENTS {
   TEST_GAMES_OVERLAY = "app:games:test:overlay",
   PAIR_ROBLOX = "app:games:roblox:pair",
   UNPAIR_ROBLOX = "app:games:roblox:unpair",
+
+  // GAME MODS
+  GET_MOD_INSTALLS = "app:games:mods:get",
+  INSTALL_MOD = "app:games:mods:install",
+  REMOVE_MOD = "app:games:mods:remove",
+  PICK_MOD_FOLDER = "app:games:mods:folder",
 
   // MINECRAFT PICTURES
   GET_MINECRAFT_PICTURES = "app:games:pictures:get",
@@ -344,6 +352,9 @@ export interface AppEventsMap {
     enabled: boolean;
   };
   [APP_EVENTS.SET_OVERLAY_UPDATES]: {
+    enabled: boolean;
+  };
+  [APP_EVENTS.SET_MOD_UPDATES]: {
     enabled: boolean;
   };
   [APP_EVENTS.SET_TRAY]: {
@@ -601,6 +612,24 @@ export interface AppEventsMap {
   };
   // Forgets the paired player, answered by the GAMES push
   [APP_EVENTS.UNPAIR_ROBLOX]: void;
+
+  // GAME MODS
+  // Each game's Tokio mod on this computer, answered by MOD_INSTALLS, which
+  // every change below also sends
+  [APP_EVENTS.GET_MOD_INSTALLS]: void;
+  // Installs or updates to the version the page shows, which main looks up
+  // in its own catalog. `replace` is the streamer's OK to replace another
+  // mod's version.dll. Answered by MOD_RESULT.
+  [APP_EVENTS.INSTALL_MOD]: {
+    game: ModInstallGame;
+    version: string;
+    replace?: boolean;
+  };
+  // Deletes Tokio's own mod file, answered by MOD_RESULT
+  [APP_EVENTS.REMOVE_MOD]: { game: ModInstallGame };
+  // Browses for the folder the mod goes in, answered by MOD_RESULT unless
+  // the dialog is canceled
+  [APP_EVENTS.PICK_MOD_FOLDER]: { game: ModInstallGame };
 
   // MINECRAFT PICTURES
   [APP_EVENTS.GET_MINECRAFT_PICTURES]: void;

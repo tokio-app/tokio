@@ -8,6 +8,9 @@ interface Props {
   // Official overlays update in the background too
   overlays: boolean;
   onOverlaysChange: (enabled: boolean) => void;
+  // And the game mods Tokio installed
+  mods: boolean;
+  onModsChange: (enabled: boolean) => void;
 }
 
 export function UpdatesSection({
@@ -15,6 +18,8 @@ export function UpdatesSection({
   onChange,
   overlays,
   onOverlaysChange,
+  mods,
+  onModsChange,
 }: Props) {
   const t = useT();
   return (
@@ -32,6 +37,11 @@ export function UpdatesSection({
         label={t("settings.updates.overlays")}
         checked={overlays}
         onChange={(e) => onOverlaysChange(e.target.checked)}
+      />
+      <Check
+        label={t("settings.updates.mods")}
+        checked={mods}
+        onChange={(e) => onModsChange(e.target.checked)}
       />
     </Section>
   );

@@ -39,7 +39,11 @@ describe("sendGamesOverlay", () => {
 
     expect(id).toBe(GAMES_PATH);
     expect(message.data.look).toEqual(defaultProfile.games.overlay);
-    expect(message.data.looks).toEqual({ runner: runnerLook });
+    expect(message.data.looks).toEqual({
+      runner: runnerLook,
+      playrooms: GamesOverlaySchema.parse({}),
+      ballpicker: GamesOverlaySchema.parse({}),
+    });
     expect(
       message.data.rows.map(
         ({ id, game, column }: Record<string, unknown>) => ({
@@ -54,11 +58,13 @@ describe("sendGamesOverlay", () => {
     ]);
   });
 
-  it("gives a Roblox game without a look of its own the defaults", async () => {
+  it("gives a Roblox or mod game without a look of its own the defaults", async () => {
     const [, message] = await send(defaultProfile.games);
 
     expect(message.data.looks).toEqual({
       runner: GamesOverlaySchema.parse({}),
+      playrooms: GamesOverlaySchema.parse({}),
+      ballpicker: GamesOverlaySchema.parse({}),
     });
   });
 });

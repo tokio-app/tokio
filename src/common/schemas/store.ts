@@ -117,6 +117,10 @@ export const GamesSettingsSchema = z
     // Tokio's Roblox games, all of them at once, through Tokio's relay
     // (ROBLOX_API_URL) once paired (accounts.roblox)
     roblox: z.object({ enabled: z.boolean().default(false) }).prefault({}),
+    // A key per mod game (MOD_GAMES): Tokio listens on MODS_PORT while any
+    // is on, and the game's Tokio mod joins by itself
+    playrooms: z.object({ enabled: z.boolean().default(false) }).prefault({}),
+    ballpicker: z.object({ enabled: z.boolean().default(false) }).prefault({}),
   })
   .prefault({});
 
@@ -158,6 +162,16 @@ const AppSettingsSchema = z.object({
       auto: z.boolean(),
     })
     .default({ auto: true }),
+  modUpdates: z
+    .object({
+      // Installs new versions of the game mods Tokio installed, in the
+      // background, except a breaking one, which waits for the user
+      auto: z.boolean(),
+    })
+    .default({ auto: true }),
+  // The folder each game's Tokio mod goes in, by MOD_INSTALL_GAMES id, when
+  // the streamer picked it: a mod game's own folder, Minecraft's mods folder
+  modFolders: z.record(z.string(), z.string()).default({}),
   // The version Tokio last ran as, to show what's new after an update. "" in
   // stores from before it was kept.
   lastVersion: z.string().default(""),

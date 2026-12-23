@@ -3,6 +3,7 @@ import {
   GameStep,
   GameStepSchema,
   MinecraftEdition,
+  ModGame,
   Trigger,
 } from "@/common/schemas";
 import {
@@ -25,10 +26,12 @@ import { SPAWN_GAP_MS } from "./commands";
 import {
   GamesService,
   MAX_BACKLOG,
+  MOD_RETRY_MS,
   RUN_GAP_MS,
   TEST_FIRST_READ_MS,
   TEST_WAIT_MS,
 } from "./index";
+import type { ModRequest, ModResult, ModViewer } from "./mods";
 import type { PublishResult, RobloxResult } from "./roblox";
 import { RobloxRunMessage } from "./roblox-steps";
 
@@ -1897,6 +1900,485 @@ describe("GamesService with Roblox", () => {
         error: "Join Runner on Roblox first.",
       });
       expect(roblox.publish).not.toHaveBeenCalled();
+    });
+  });
+});
+
+// Stands in for the mods' socket: records each step sent, answers with
+// `answer`. Connected, Playrooms' mod is.
+const fakeMods = (state: GameStatus["state"] = "connected") => {
+  let listener:
+    ((game: ModGame, status: GameStatus, cause?: string) => void) | undefined;
+  const fake = {
+    state: { state } as GameStatus,
+    sent: [] as ModRequest[],
+    answer: (request: ModRequest): ModResult => ({
+      command: request.action,
+      ok: true,
+      message: "",
+    }),
+    // Playrooms' state, the other mod games off
+    status: vi.fn((game: ModGame): GameStatus =>
+      game === "playrooms" ? fake.state : { state: "off" },
+    ),
+    onStatus: (
+      l: (game: ModGame, status: GameStatus, cause?: string) => void,
+    ) => (listener = l),
+    setLogFile: vi.fn(),
+    setEnabled: vi.fn(async (game: ModGame, enabled: boolean) => {
+      if (game === "playrooms") {
+        fake.set({ state: enabled ? "waiting" : "off" });
+      }
+      return true;
+    }),
+    send: vi.fn(
+      async (_game: ModGame, request: ModRequest, _viewer?: ModViewer) => {
+        fake.sent.push(request);
+        return fake.answer(request);
+      },
+    ),
+    set: (status: GameStatus, cause?: string) => {
+      fake.state = status;
+      listener?.("playrooms", status, cause);
+    },
+  };
+  return fake;
+};
+
+const modStep = (action: string, amount = 1): GameStep => ({
+  type: "mod",
+  action,
+  amount,
+});
+
+const playrooms = (overrides: Partial<GameAction> = {}): GameAction =>
+  action({
+    id: "playrooms-1",
+    edition: "playrooms",
+    steps: [modStep("rain_balls", 10), modStep("sunrise")],
+    ...overrides,
+  });
+
+describe("GamesService with a mod game", () => {
+  afterEach(() => vi.useRealTimers());
+
+  const modService = (mods = fakeMods(), minecraft = fakeMinecraft("off")) =>
+    new GamesService(minecraft, fakeRoblox("off"), mods);
+
+  it("turns each mod game on and off with its setting, and adds its status", async () => {
+    const mods = fakeMods("off");
+    const games = modService(mods);
+    const listener = vi.fn();
+    games.onStatus(listener);
+
+    expect(await games.configure(gamesSettings({ playrooms: true }))).toBe(
+      true,
+    );
+    expect(mods.setEnabled).toHaveBeenCalledWith("playrooms", true);
+    expect(games.status()).toEqual(
+      gamesStatus({ playrooms: { state: "waiting" } }),
+    );
+    expect(mods.setEnabled).toHaveBeenCalledWith("ballpicker", false);
+    await games.configure(gamesSettings());
+    expect(mods.setEnabled).toHaveBeenCalledWith("playrooms", false);
+    expect(listener).toHaveBeenLastCalledWith(gamesStatus());
+  });
+
+  it("says it couldn't listen when the mods' port is taken", async () => {
+    const mods = fakeMods("off");
+    mods.setEnabled.mockResolvedValue(false);
+    expect(
+      await modService(mods).configure(gamesSettings({ playrooms: true })),
+    ).toBe(false);
+  });
+
+  it("logs each mod game's status in English", () => {
+    const debug = vi.spyOn(Logger, "debug");
+    const warn = vi.spyOn(Logger, "warn");
+    const mods = fakeMods("off");
+    modService(mods).setLogFile("games.log");
+    expect(mods.setLogFile).toHaveBeenCalledWith("games.log");
+
+    mods.set({ state: "connected" });
+    mods.set(
+      { state: "error", error: "El puerto 37893 está en uso." },
+      "listen EADDRINUSE",
+    );
+
+    expect(debug).toHaveBeenCalledWith(
+      "<Games> Playrooms is connected.",
+      "games.log",
+    );
+    expect(warn).toHaveBeenCalledWith(
+      "<Games> Playrooms can't work: listen EADDRINUSE",
+      "games.log",
+    );
+  });
+
+  it("sends a run's mod steps in order, as the steps hold them", async () => {
+    const mods = fakeMods();
+    const games = modService(mods);
+    const onRun = vi.fn();
+    games.onRun(onRun);
+    const rain = playrooms({
+      steps: [
+        modStep("rain_balls", 10),
+        { type: "command", command: "say hi" },
+        modStep("sunrise", 5),
+      ],
+    });
+
+    await games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions: [rain] });
+
+    const viewer = { who: "Viewer", cause: "Follow" };
+    expect(mods.send.mock.calls).toEqual([
+      ["playrooms", modStep("rain_balls", 10), viewer],
+      ["playrooms", modStep("sunrise", 5), viewer],
+    ]);
+    expect(onRun).toHaveBeenCalledExactlyOnceWith(rain);
+  });
+
+  it("runs a mod game's actions only while it's connected, quietly while it's off", async () => {
+    const mods = fakeMods("off");
+    const minecraft = fakeMinecraft();
+    const games = modService(mods, minecraft);
+    const onError = vi.fn();
+    games.onError(onError);
+    const actions = { actions: [playrooms(), action({ id: "mc" })] };
+
+    await games.handle(TOKIO_EVENTS.FOLLOW, { user }, actions);
+    expect(mods.send).not.toHaveBeenCalled();
+    expect(minecraft.sent).toHaveLength(1);
+    expect(onError).not.toHaveBeenCalled();
+
+    mods.set({ state: "waiting" });
+    await games.handle(TOKIO_EVENTS.FOLLOW, { user }, actions);
+    expect(mods.send).not.toHaveBeenCalled();
+    expect(onError.mock.calls).toEqual([
+      [
+        actions.actions[0],
+        {
+          offline: true,
+          message:
+            "Start Playrooms with its Tokio mod first. It connects by itself.",
+        },
+      ],
+    ]);
+  });
+
+  it("handles events while only a mod game is on", async () => {
+    const mods = fakeMods();
+    const games = new GamesService(
+      fakeMinecraft("off"),
+      fakeRoblox("off"),
+      mods,
+    );
+    await games.handle(
+      TOKIO_EVENTS.FOLLOW,
+      { user },
+      { actions: [playrooms()] },
+    );
+    expect(mods.sent).toHaveLength(2);
+  });
+
+  it("goes on to the next step after a refused one, reporting it with the mod's detail", async () => {
+    const mods = fakeMods();
+    mods.answer = (request) =>
+      request.action === "rain_balls"
+        ? {
+            command: "Rain balls ×10",
+            ok: false,
+            message: "You're not in a game yet.",
+            key: "main.mods.notInGame",
+            detail: "BallService missing",
+          }
+        : { command: request.action, ok: true, message: "" };
+    const games = modService(mods);
+    const onError = vi.fn();
+    games.onError(onError);
+    const rain = playrooms();
+
+    await games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions: [rain] });
+
+    expect(mods.sent.map((r) => r.action)).toEqual(["rain_balls", "sunrise"]);
+    expect(onError.mock.calls).toEqual([
+      [
+        rain,
+        {
+          offline: false,
+          message: "You're not in a game yet.",
+          key: "main.mods.notInGame",
+          detail: "BallService missing",
+        },
+      ],
+    ]);
+  });
+
+  it("serves a mod game's backlog one run every RUN_GAP_MS, and drops it when the game leaves", async () => {
+    vi.useFakeTimers();
+    const mods = fakeMods();
+    const games = modService(mods);
+    const onError = vi.fn();
+    games.onError(onError);
+    const every = playrooms({
+      trigger: trigger(TOKIO_EVENTS.GIFT, { every_gift: true }),
+      steps: [modStep("coffee")],
+    });
+    const run = games.handle(TOKIO_EVENTS.GIFT, gift(300), {
+      actions: [every],
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mods.sent).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(RUN_GAP_MS);
+    expect(mods.sent).toHaveLength(2);
+    // The game leaves: its pending steps drop
+    mods.answer = (request) => {
+      mods.set({ state: "waiting" });
+      return {
+        command: request.action,
+        ok: false,
+        message: "The game disconnected.",
+        key: "main.mods.disconnected",
+        dropped: true,
+      };
+    };
+    await vi.runAllTimersAsync();
+    await run;
+
+    expect(mods.sent).toHaveLength(3);
+    expect(onError.mock.calls).toEqual([
+      [
+        every,
+        {
+          offline: true,
+          message: "The game disconnected.",
+          key: "main.mods.disconnected",
+          detail: undefined,
+        },
+      ],
+    ]);
+  });
+
+  it("goes on quietly when a new copy of the game replaced the old midway", async () => {
+    vi.useFakeTimers();
+    const mods = fakeMods();
+    mods.send.mockImplementationOnce(async (_game, request) => {
+      mods.sent.push(request);
+      return {
+        command: request.action,
+        ok: false,
+        message: "The game disconnected.",
+        key: "main.mods.disconnected",
+        dropped: true,
+      };
+    });
+    const games = modService(mods);
+    const onError = vi.fn();
+    games.onError(onError);
+    const run = games.handle(TOKIO_EVENTS.GIFT, gift(3), {
+      actions: [
+        playrooms({
+          trigger: trigger(TOKIO_EVENTS.GIFT, { every_gift: true }),
+          steps: [modStep("apple")],
+        }),
+      ],
+    });
+    await vi.runAllTimersAsync();
+    await run;
+
+    expect(mods.sent).toHaveLength(3);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("stops a mod game's backlog on stopRuns and skips past MAX_BACKLOG", async () => {
+    vi.useFakeTimers();
+    const mods = fakeMods();
+    let answerFirst = () => {};
+    mods.send.mockImplementationOnce(
+      (_game, request) =>
+        new Promise((resolve) => {
+          mods.sent.push(request);
+          answerFirst = () =>
+            resolve({ command: request.action, ok: true, message: "" });
+        }),
+    );
+    const games = modService(mods);
+    const onError = vi.fn();
+    games.onError(onError);
+    const follow = playrooms({ steps: [modStep("pear")] });
+    const actions = { actions: [follow] };
+    const runs = Array.from({ length: MAX_BACKLOG }, () =>
+      games.handle(TOKIO_EVENTS.FOLLOW, { user }, actions),
+    );
+
+    await games.handle(TOKIO_EVENTS.FOLLOW, { user }, actions);
+    expect(onError).toHaveBeenCalledExactlyOnceWith(follow, {
+      offline: false,
+      full: true,
+      message: `${MAX_BACKLOG} runs are waiting.`,
+    });
+
+    games.stopRuns();
+    answerFirst();
+    await vi.runAllTimersAsync();
+    await Promise.all(runs);
+    expect(mods.sent).toHaveLength(1);
+  });
+
+  const busy: ModResult = {
+    command: "Jumpscare",
+    ok: false,
+    message: "The game is busy. Try again in a moment.",
+    key: "main.mods.busy",
+    busy: true,
+  };
+
+  it("sends a step the game answers busy again every MOD_RETRY_MS until it takes it, the action's next runs waiting", async () => {
+    vi.useFakeTimers();
+    const mods = fakeMods();
+    let refusals = 2;
+    mods.answer = (request) =>
+      request.action === "jumpscare" && refusals-- > 0
+        ? busy
+        : { command: request.action, ok: true, message: "" };
+    const games = modService(mods);
+    const onError = vi.fn();
+    games.onError(onError);
+    const run = games.handle(TOKIO_EVENTS.GIFT, gift(2), {
+      actions: [
+        playrooms({
+          trigger: trigger(TOKIO_EVENTS.GIFT, { every_gift: true }),
+          steps: [modStep("jumpscare"), modStep("coffee")],
+        }),
+      ],
+    });
+    const sent = () => mods.sent.map((request) => request.action);
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent()).toEqual(["jumpscare", "coffee"]);
+    // Only the busy step goes again, and the next run waits for it
+    await vi.advanceTimersByTimeAsync(MOD_RETRY_MS);
+    expect(sent()).toEqual(["jumpscare", "coffee", "jumpscare"]);
+    await vi.advanceTimersByTimeAsync(MOD_RETRY_MS);
+    expect(sent()).toHaveLength(4);
+    await vi.advanceTimersByTimeAsync(RUN_GAP_MS);
+    expect(sent().slice(4)).toEqual(["jumpscare", "coffee"]);
+    await run;
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("stops sending a busy step again on stopRuns, quietly", async () => {
+    vi.useFakeTimers();
+    const mods = fakeMods();
+    mods.answer = () => busy;
+    const games = modService(mods);
+    const onError = vi.fn();
+    games.onError(onError);
+    const run = games.handle(
+      TOKIO_EVENTS.FOLLOW,
+      { user },
+      { actions: [playrooms({ steps: [modStep("jumpscare")] })] },
+    );
+
+    await vi.advanceTimersByTimeAsync(MOD_RETRY_MS * 3);
+    expect(mods.sent).toHaveLength(4);
+    games.stopRuns();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(mods.sent).toHaveLength(4);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  describe("test", () => {
+    const test = (steps: GameStep[]): Parameters<GamesService["test"]>[0] => ({
+      edition: "playrooms" as const,
+      trigger: TOKIO_EVENTS.FOLLOW,
+      steps,
+    });
+
+    it("runs the mod steps once and returns each one's result, without the mod's detail", async () => {
+      const mods = fakeMods();
+      mods.answer = (request) =>
+        request.action === "sunrise"
+          ? {
+              command: "Sunrise",
+              ok: false,
+              message: "The game couldn't do it.",
+              key: "main.mods.failed",
+              detail: "NullReferenceException",
+            }
+          : { command: "Rain balls ×10", ok: true, message: "" };
+
+      expect(await modService(mods).test(test(playrooms().steps))).toEqual({
+        success: true,
+        data: [
+          { command: "Rain balls ×10", ok: true, message: "" },
+          {
+            command: "Sunrise",
+            ok: false,
+            message: "The game couldn't do it.",
+            key: "main.mods.failed",
+          },
+        ],
+      });
+    });
+
+    it("sends who sent a gift and the gift's name, the sample's on Test", async () => {
+      const mods = fakeMods();
+      const games = modService(mods);
+      const rose = playrooms({
+        steps: [modStep("robots", 2)],
+        trigger: { ...playrooms().trigger, type: TOKIO_EVENTS.GIFT },
+      });
+
+      await games.handle(TOKIO_EVENTS.GIFT, gift(1, true), {
+        actions: [rose],
+      });
+      expect(mods.send).toHaveBeenLastCalledWith(
+        "playrooms",
+        modStep("robots", 2),
+        { who: "Viewer", cause: "Rose" },
+      );
+
+      // A handle stands in for an empty name
+      await games.handle(
+        TOKIO_EVENTS.FOLLOW,
+        { user: { ...user, username: " " } },
+        { actions: [playrooms({ steps: [modStep("sunrise")] })] },
+      );
+      expect(mods.send.mock.lastCall?.[2]).toEqual({
+        who: "viewer",
+        cause: "Follow",
+      });
+
+      await games.test(test([modStep("sunrise")]));
+      expect(mods.send.mock.lastCall?.[2]).toMatchObject({
+        who: expect.any(String),
+        cause: "Follow",
+      });
+    });
+
+    it("fails while the game is off or not connected, sending nothing", async () => {
+      const mods = fakeMods("off");
+      const games = modService(mods);
+
+      expect(await games.test(test([modStep("sunrise")]))).toEqual({
+        success: false,
+        error: "Turn on Playrooms on Games first.",
+      });
+      mods.set({ state: "waiting" });
+      expect(await games.test(test([modStep("sunrise")]))).toEqual({
+        success: false,
+        error:
+          "Start Playrooms with its Tokio mod first. It connects by itself.",
+      });
+      mods.set({ state: "error", error: "Port 37893 is in use." });
+      expect(await games.test(test([modStep("sunrise")]))).toEqual({
+        success: false,
+        error: "Port 37893 is in use.",
+      });
+      expect(mods.send).not.toHaveBeenCalled();
     });
   });
 });

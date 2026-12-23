@@ -42,6 +42,10 @@ export const defaultStoreData: StoreSchema = {
     overlayUpdates: {
       auto: true,
     },
+    modUpdates: {
+      auto: true,
+    },
+    modFolders: {},
     lastVersion: "",
     installingVersion: "",
     tray: {
@@ -76,6 +80,8 @@ export const defaultStoreData: StoreSchema = {
     games: {
       minecraft: { enabled: false },
       roblox: { enabled: false },
+      playrooms: { enabled: false },
+      ballpicker: { enabled: false },
     },
     shortcuts: {
       skipSong: "",

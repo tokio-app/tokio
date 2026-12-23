@@ -11,8 +11,8 @@ paths:
 
 ## Chat commands
 
-- `MusicService._match` matches a control's command with `startsWithCommand` (`src/main/helper/chat.ts`): in any case and width, alone or followed by a space, and its args start where `startsWithTrigger` cuts. Chat translation uses it too, to leave music commands untranslated (`.claude/rules/translation.md`), so a change there changes both.
-- One request per viewer and Limit controls' own-song checks key viewers by `viewerKey` (`src/main/helper/chat.ts`), not by handle: the same handle on two platforms is two viewers. The host check stays by handle, and MCP's requests carry the host's handle as their `by`.
+- `MusicService._match` matches a control's command with `startsWithCommand` (`src/main/helper/chat.ts`): in any case and width, alone or followed by a space. Chat translation uses it too, to leave music commands untranslated (`.claude/rules/translation.md`), so a change there changes both.
+- One request per viewer and Limit controls' own-song checks key viewers by `viewerKey`, not by handle: the same handle on two platforms is two viewers. The host check stays by handle, and MCP's requests carry the host's handle as their `by`.
 - `!next` skips only to a waiting request; the live controls' skip also presses the player's own Next (`.claude/rules/controls.md`).
 
 ## YouTube's player

@@ -227,6 +227,44 @@ describe("ProfileSchema", () => {
     ).toBe(2);
   });
 
+  it("loads mod game actions and looks, an amount only within bounds", () => {
+    const saved = structuredClone(defaultProfile);
+    const games = (step: object, looks = {}) =>
+      ProfileSchema.safeParse({
+        ...saved,
+        games: {
+          ...saved.games,
+          looks,
+          actions: [
+            {
+              id: "p1",
+              enabled: true,
+              edition: "playrooms",
+              trigger: { type: TOKIO_EVENTS.FOLLOW, gifts: [] },
+              steps: [step],
+            },
+          ],
+        },
+      }).data?.games;
+
+    expect(games({ type: "mod", action: "sunrise" })?.actions[0]).toMatchObject(
+      {
+        edition: "playrooms",
+        steps: [{ type: "mod", action: "sunrise", amount: 1 }],
+      },
+    );
+    expect(
+      games({ type: "mod", action: "rain_balls", amount: 100_000_000 }),
+    ).toBeDefined();
+    expect(
+      games({ type: "mod", action: "rain_balls", amount: 100_000_001 }),
+    ).toBeUndefined();
+    expect(
+      games({ type: "mod", action: "sunrise" }, { playrooms: { columns: 3 } })
+        ?.looks.playrooms?.columns,
+    ).toBe(3);
+  });
+
   it("gives games saved before the overlay its default look", () => {
     const saved = structuredClone(defaultProfile);
     const games: Partial<Profile["games"]> = saved.games;

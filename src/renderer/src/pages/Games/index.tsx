@@ -1,6 +1,12 @@
 import { GameId, MediaFile } from "@/common/schemas";
 import { APP_EVENTS, APP_EVENTS_RESPONSE, GamesData } from "@/common/types";
-import { defaultProfile, gameIdOf, GAMES, isRobloxGame } from "@/common/util";
+import {
+  defaultProfile,
+  gameIdOf,
+  GAMES,
+  isModGame,
+  isRobloxGame,
+} from "@/common/util";
 import { Page, Section } from "@/components";
 import { PlatformsContext } from "@/context/platforms";
 import {
@@ -15,10 +21,16 @@ import { Link, Navigate, useParams } from "@tanstack/react-router";
 import { ReactNode, useId, useRef, useState } from "react";
 import { GameArt } from "./GameArt";
 import styles from "./games.module.css";
-import { inRobloxGame, robloxStatusText, statusText } from "./helper";
+import {
+  inRobloxGame,
+  modStatusText,
+  robloxStatusText,
+  statusText,
+} from "./helper";
 import { PicturePicker } from "./PicturePicker";
 import { ActionsSection } from "./sections/ActionsSection";
 import { MinecraftSection } from "./sections/MinecraftSection";
+import { ModSection } from "./sections/ModSection";
 import { OverlaySection } from "./sections/OverlaySection";
 import { RobloxSection } from "./sections/RobloxSection";
 import { StatusLine } from "./StatusLine";
@@ -101,6 +113,16 @@ function GameCard({
         text={robloxStatusText(roblox, game, language)}
         live={inRobloxGame(roblox, game)}
         error={roblox.state === "error"}
+      />
+    );
+  } else if (games && isModGame(game)) {
+    const mod = games.status[game];
+    status = (
+      <StatusLine
+        id={`${id}-status`}
+        text={modStatusText(mod, game, language)}
+        live={mod.state === "connected"}
+        error={mod.state === "error"}
       />
     );
   }
@@ -204,6 +226,14 @@ export function GamePage({ game }: { game: GameId }) {
     });
   });
 
+  // Only the game's switch, so the others stay as saved
+  const setEnabled = (changed: Partial<GamesData["settings"]>) => {
+    if (!games) return;
+    window.api.emit(APP_EVENTS.SET_GAMES_SETTINGS, { settings: changed });
+    // Main's push brings the status
+    setGames({ ...games, settings: { ...games.settings, ...changed } });
+  };
+
   const pictureAction = settings.actions.find((a) => a.id === pictureFor);
   const actions = settings.actions.filter(
     (action) => gameIdOf(action.edition) === game,
@@ -216,32 +246,18 @@ export function GamePage({ game }: { game: GameId }) {
           <RobloxSection
             game={game}
             games={games}
-            onToggle={(enabled) => {
-              if (!games) return;
-              // Only this switch, so the others stay as saved
-              window.api.emit(APP_EVENTS.SET_GAMES_SETTINGS, {
-                settings: { roblox: { enabled } },
-              });
-              // Main's push brings the status
-              setGames({
-                ...games,
-                settings: { ...games.settings, roblox: { enabled } },
-              });
-            }}
+            onToggle={(enabled) => setEnabled({ roblox: { enabled } })}
+          />
+        ) : isModGame(game) ? (
+          <ModSection
+            game={game}
+            games={games}
+            onToggle={(enabled) => setEnabled({ [game]: { enabled } })}
           />
         ) : (
           <MinecraftSection
             games={games}
-            onToggle={(enabled) => {
-              if (!games) return;
-              window.api.emit(APP_EVENTS.SET_GAMES_SETTINGS, {
-                settings: { minecraft: { enabled } },
-              });
-              setGames({
-                ...games,
-                settings: { ...games.settings, minecraft: { enabled } },
-              });
-            }}
+            onToggle={(enabled) => setEnabled({ minecraft: { enabled } })}
           />
         )}
 

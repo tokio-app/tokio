@@ -14,6 +14,7 @@ import {
   AlertSound,
   CatalogOverlay,
   MediaFile,
+  ModInstallGame,
   OverlayConfig,
   Profile,
   SavedEmote,
@@ -22,7 +23,7 @@ import {
   TestOverlay,
 } from "../../schemas";
 import { AppNotification, Reply } from "../feedback";
-import { CommandResult, GamesData } from "../games";
+import { CommandResult, GamesData, ModInstall } from "../games";
 import {
   Gifter,
   LiveHistory,
@@ -91,6 +92,7 @@ export enum APP_EVENTS_RESPONSE {
   SET_SERVER = "app:settings:res:set:server",
   SET_AUTO_UPDATES = "app:settings:res:set:updates",
   SET_OVERLAY_UPDATES = "app:settings:res:set:overlay-updates",
+  SET_MOD_UPDATES = "app:settings:res:set:mod-updates",
   SET_TRAY = "app:settings:res:set:tray",
   SET_LOGS = "app:settings:res:set:logs",
   LANGUAGE = "app:settings:res:language",
@@ -167,6 +169,10 @@ export enum APP_EVENTS_RESPONSE {
   UPDATE_GAMES_SETTINGS = "app:games:res:update:settings",
   TEST_GAME_ACTION = "app:games:res:test",
   ROBLOX_PAIRED = "app:games:res:roblox:paired",
+
+  // GAME MODS
+  MOD_INSTALLS = "app:games:res:mods",
+  MOD_RESULT = "app:games:res:mods:result",
 
   // MINECRAFT PICTURES
   MINECRAFT_PICTURES = "app:games:res:pictures",
@@ -311,6 +317,7 @@ export interface AppEventsResponseMap {
 
   [APP_EVENTS_RESPONSE.SET_AUTO_UPDATES]: Reply;
   [APP_EVENTS_RESPONSE.SET_OVERLAY_UPDATES]: Reply;
+  [APP_EVENTS_RESPONSE.SET_MOD_UPDATES]: Reply;
   [APP_EVENTS_RESPONSE.SET_TRAY]: Reply;
   [APP_EVENTS_RESPONSE.SET_LOGS]: Reply;
   // The language the windows show, resolved from the setting
@@ -603,6 +610,17 @@ export interface AppEventsResponseMap {
     // The request's, failures included
     request: number;
     name?: string;
+  }>;
+
+  // GAME MODS
+  // Every game's mod, in MOD_INSTALL_GAMES' order: GET_MOD_INSTALLS' reply,
+  // sent after each change too, and pushed after automatic updates
+  [APP_EVENTS_RESPONSE.MOD_INSTALLS]: Reply<{
+    data: ModInstall[];
+  }>;
+  // How an INSTALL_MOD, REMOVE_MOD or PICK_MOD_FOLDER for the game went
+  [APP_EVENTS_RESPONSE.MOD_RESULT]: Reply<{
+    game: ModInstallGame;
   }>;
 
   // MINECRAFT PICTURES

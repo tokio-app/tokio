@@ -9,7 +9,7 @@ import {
   STUDIO_PATH,
   TIMER_PATH,
 } from "../util/constants/server";
-import { knownPlatforms } from "./profile";
+import { knownPlatforms, MOD_GAMES } from "./profile";
 
 // Paths Tokio serves itself: the phone remote and its API at /remote/, and
 // the MCP server at /mcp
@@ -59,3 +59,38 @@ export const CatalogOverlaySchema = z.object({
 });
 
 export type CatalogOverlay = z.infer<typeof CatalogOverlaySchema>;
+
+// What Tokio installs from the game mods' catalog: each mod game's Tokio mod,
+// and Minecraft Java Edition's
+export const MOD_INSTALL_GAMES = [...MOD_GAMES, "minecraft"] as const;
+export type ModInstallGame = (typeof MOD_INSTALL_GAMES)[number];
+
+export const isModInstallGame = (game: unknown): game is ModInstallGame =>
+  MOD_INSTALL_GAMES.some((known) => known === game);
+
+/**
+ * A game's Tokio mod in the catalog that tokio-app/game-mods publishes with
+ * every release (mods.json). Only the fields Tokio reads. It never says where
+ * the file goes: Tokio decides that per game.
+ */
+export const CatalogModSchema = z.object({
+  // A MOD_INSTALL_GAMES id. parseModsCatalog leaves out one this Tokio
+  // doesn't know.
+  game: z.string(),
+  version: z.string(),
+  // A zip holding version.dll, or Minecraft's bare jar, with its size in
+  // bytes and its SHA-256
+  url: z.string(),
+  size: z.number().int().positive(),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/i),
+  // Minecraft's only: its jar's depends.minecraft, as written there (~26.3)
+  minecraft: z.string().optional(),
+  // The first Tokio version that runs it, as in the overlays' catalog.
+  // parseModsCatalog picks by it and leaves it out.
+  tokio: z.string().optional(),
+});
+
+export type CatalogMod = Omit<
+  z.infer<typeof CatalogModSchema>,
+  "game" | "tokio"
+> & { game: ModInstallGame };

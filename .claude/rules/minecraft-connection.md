@@ -22,7 +22,7 @@ Builds on `.claude/rules/games.md`.
 
 ## Protocol
 
-Measured against the real game (see Tests); unit tests can't re-derive these. The mod's side is `../tokio-minecraft-mod/PROTOCOL.md`: change both together.
+Measured against the real game (see Tests); unit tests can't re-derive these. The mod's side is `../tokio-game-mods/minecraft/PROTOCOL.md`: change both together.
 
 - Java has no encryption: it counts as connected when the socket opens, and the same `commandRequest` / `commandResponse` frames go as plain text (`statusCode` 0 ok, -1 failed).
 - The mod reads only `header.requestId` and `body.commandLine`, answers a Bedrock `enableencryption` with -1 ("Update Tokio to use the Java mod."), and fails a command while the host isn't in the world.

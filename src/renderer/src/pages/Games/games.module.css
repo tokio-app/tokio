@@ -114,6 +114,17 @@
   fill: color-mix(in srgb, var(--font-primary) 78%, var(--background-tertiary));
 }
 
+/* A doorway darker than the panel, the room's only dark */
+.art_door {
+  fill: var(--background-primary);
+}
+
+/* The ceiling light's fall on the wall and the floor */
+.art_glow {
+  fill: var(--font-primary);
+  opacity: 0.05;
+}
+
 /* MINECRAFT */
 
 .panel {
@@ -128,6 +139,7 @@
 
 .status_row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
 }
@@ -283,6 +295,22 @@
   font-size: var(--font-sm);
 }
 
+/* GAME MODS: the status row's right side, under it when narrow */
+
+.mod {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-left: auto;
+}
+
+.mod_name {
+  color: var(--font-secondary);
+  font-size: var(--font-md);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ACTIONS */
 
 /* The section's title opens and closes it, like an accordion, so the
@@ -420,8 +448,20 @@
   width: 200px;
 }
 
+/* A mod game's action, in the kind's place: the longest, Spanish "Lluvia de
+   pelotas por todos lados", fits whole */
+.mod_action {
+  width: 296px;
+  max-width: 100%;
+}
+
 .amount {
   width: 72px;
+}
+
+/* A mod game's amount, which goes up to 100,000,000: nine digits fit */
+.mod_amount {
+  width: 112px;
 }
 
 .name {

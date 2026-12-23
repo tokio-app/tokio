@@ -1,4 +1,9 @@
-import { AlertSound, MediaFile, StudioOverlay } from "@/common/schemas";
+import {
+  AlertSound,
+  MediaFile,
+  ModInstallGame,
+  StudioOverlay,
+} from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
@@ -79,6 +84,33 @@ export function DeletePictureModal({ item, onClose }: Props<MediaFile>) {
         window.api.emit(APP_EVENTS.REMOVE_MINECRAFT_PICTURE, {
           file: item.file,
         });
+        onClose();
+      }}
+    />
+  );
+}
+
+// A game's Tokio mod, deleted from the folder it's in. Its settings stay.
+export function DeleteModModal({
+  item,
+  onClose,
+  onDelete,
+}: Props<{ game: ModInstallGame; folder: string }> & {
+  // Runs before the request, e.g. to show the row busy
+  onDelete?: () => void;
+}) {
+  const t = useT();
+  return (
+    <Modal
+      title={t("components.deleteModals.modTitle")}
+      description={t("components.deleteModals.modDescription", {
+        folder: item.folder,
+      })}
+      confirmText={t("common.remove")}
+      onClose={onClose}
+      onConfirm={() => {
+        onDelete?.();
+        window.api.emit(APP_EVENTS.REMOVE_MOD, { game: item.game });
         onClose();
       }}
     />

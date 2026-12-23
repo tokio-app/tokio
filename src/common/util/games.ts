@@ -1,6 +1,7 @@
 import { listOf, MessageKey, translate } from "@/common/i18n";
 import {
   GamesOverlaySchema,
+  MOD_GAMES,
   ROBLOX_GAMES,
   type GameAction,
   type GameEdition,
@@ -8,6 +9,7 @@ import {
   type GamesOverlay,
   type GameStep,
   type MinecraftEdition,
+  type ModGame,
   type Profile,
   type RobloxEffect,
   type RobloxGame,
@@ -32,9 +34,9 @@ type Time = Extract<GameStep, { type: "time" }>["time"];
 type Hazard = Extract<GameStep, { type: "hazard" }>["hazard"];
 type Help = Extract<GameStep, { type: "help" }>["help"];
 
-// How Tokio reaches a game: Minecraft's socket, or the relay to its Roblox
-// games
-export type GameKind = "minecraft" | "roblox";
+// How Tokio reaches a game: Minecraft's socket, the relay to its Roblox
+// games, or the socket a game's Tokio mod joins (MODS_PORT)
+export type GameKind = "minecraft" | "roblox" | "mod";
 
 export type GameEntry = {
   id: GameId;
@@ -47,7 +49,9 @@ export type GameEntry = {
 };
 
 // Every game Tokio drives, in the Games page's order. A new Roblox game is a
-// new ROBLOX_GAMES value with its locale keys. The renderer maps their art.
+// new ROBLOX_GAMES value with its locale keys; a new mod game a MOD_GAMES
+// value with its settings key, MOD_ACTIONS and locale keys. The renderer
+// maps their art.
 export const GAMES: readonly GameEntry[] = [
   {
     id: "minecraft",
@@ -63,21 +67,313 @@ export const GAMES: readonly GameEntry[] = [
     line: `roblox.games.${game}.line`,
     overlayPath: gameOverlayPath(game),
   })),
+  ...MOD_GAMES.map((game): GameEntry => ({
+    id: game,
+    kind: "mod",
+    name: `mods.games.${game}.name`,
+    line: `mods.games.${game}.line`,
+    overlayPath: gameOverlayPath(game),
+  })),
 ];
 
 export const isRobloxGame = (edition: string): edition is RobloxGame =>
   (ROBLOX_GAMES as readonly string[]).includes(edition);
 
+export const isModGame = (edition: string): edition is ModGame =>
+  (MOD_GAMES as readonly string[]).includes(edition);
+
 // The kind of game an action's edition runs in
 export const gameOf = (edition: GameEdition): GameKind =>
-  isRobloxGame(edition) ? "roblox" : "minecraft";
+  isRobloxGame(edition) ? "roblox" : isModGame(edition) ? "mod" : "minecraft";
 
 // The game whose page and overlay an action's edition belongs to
 export const gameIdOf = (edition: GameEdition): GameId =>
-  isRobloxGame(edition) ? edition : "minecraft";
+  isRobloxGame(edition) || isModGame(edition) ? edition : "minecraft";
 
-// A game's overlay look: Minecraft's in games.overlay, each Roblox game's in
-// games.looks, the defaults while it has none
+// What a mod game's step can do: the id its mod knows it by, the key of its
+// name, whether it takes the step's amount, in what unit (none: a count,
+// shown with ×), and its most (MOD_STEP_MAX_AMOUNT without one). The maxima
+// mirror the game's own caps.
+export type ModUnit = "seconds" | "euros" | "dollars" | "percent";
+export type ModAction = {
+  id: string;
+  name: MessageKey;
+  amount?: true;
+  unit?: ModUnit;
+  max?: number;
+  // Only in a run of the game's holiday event, the mod's rule (it answers not_now otherwise): the step
+  // picker says so
+  holiday?: true;
+};
+
+// Each mod game's actions, in the step picker's order. The ids are its mod's
+// (tokio-app/game-mods), so a new one needs a release of the mod too.
+export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
+  playrooms: [
+    // Balls
+    {
+      id: "rain_balls",
+      name: "mods.games.playrooms.actions.rain_balls",
+      amount: true,
+    },
+    {
+      id: "rain_balls_around",
+      name: "mods.games.playrooms.actions.rain_balls_around",
+      amount: true,
+    },
+    {
+      id: "rain_golden",
+      name: "mods.games.playrooms.actions.rain_golden",
+      amount: true,
+      holiday: true,
+    },
+    {
+      id: "rain_rainbow",
+      name: "mods.games.playrooms.actions.rain_rainbow",
+      amount: true,
+    },
+    {
+      id: "ball_burst",
+      name: "mods.games.playrooms.actions.ball_burst",
+      amount: true,
+    },
+    {
+      id: "clean_balls",
+      name: "mods.games.playrooms.actions.clean_balls",
+      amount: true,
+    },
+    {
+      id: "clean_balls_around",
+      name: "mods.games.playrooms.actions.clean_balls_around",
+      amount: true,
+    },
+    {
+      id: "robots",
+      name: "mods.games.playrooms.actions.robots",
+      amount: true,
+      max: 3,
+    },
+    {
+      id: "robot_strike",
+      name: "mods.games.playrooms.actions.robot_strike",
+      amount: true,
+      unit: "seconds",
+      max: 120,
+    },
+    {
+      id: "bag_hole",
+      name: "mods.games.playrooms.actions.bag_hole",
+      amount: true,
+      unit: "percent",
+      max: 100,
+    },
+    {
+      id: "gold_turn",
+      name: "mods.games.playrooms.actions.gold_turn",
+      holiday: true,
+    },
+    // Money
+    {
+      id: "money_give",
+      name: "mods.games.playrooms.actions.money_give",
+      amount: true,
+      unit: "euros",
+      max: 100_000,
+    },
+    {
+      id: "money_take",
+      name: "mods.games.playrooms.actions.money_take",
+      amount: true,
+      unit: "euros",
+      max: 100_000,
+    },
+    // Time and lights
+    {
+      id: "add_time",
+      name: "mods.games.playrooms.actions.add_time",
+      amount: true,
+      unit: "seconds",
+      // The game's clock is a float: far past this, a frame's step rounds
+      // away and it stops
+      max: 100_000,
+    },
+    {
+      id: "remove_time",
+      name: "mods.games.playrooms.actions.remove_time",
+      amount: true,
+      unit: "seconds",
+      max: 100_000,
+    },
+    { id: "sunrise", name: "mods.games.playrooms.actions.sunrise" },
+    { id: "blackout", name: "mods.games.playrooms.actions.blackout" },
+    {
+      id: "lights_out",
+      name: "mods.games.playrooms.actions.lights_out",
+      amount: true,
+      unit: "seconds",
+      max: 60,
+    },
+    { id: "restart_day", name: "mods.games.playrooms.actions.restart_day" },
+    {
+      id: "fake_closing",
+      name: "mods.games.playrooms.actions.fake_closing",
+      holiday: true,
+    },
+    // The creature and scares
+    {
+      id: "creature_harmless",
+      name: "mods.games.playrooms.actions.creature_harmless",
+    },
+    {
+      id: "creature_dangerous",
+      name: "mods.games.playrooms.actions.creature_dangerous",
+    },
+    {
+      id: "creature_leaves",
+      name: "mods.games.playrooms.actions.creature_leaves",
+    },
+    { id: "jumpscare", name: "mods.games.playrooms.actions.jumpscare" },
+    { id: "creature_kill", name: "mods.games.playrooms.actions.creature_kill" },
+    { id: "vent_scare", name: "mods.games.playrooms.actions.vent_scare" },
+    {
+      id: "noise",
+      name: "mods.games.playrooms.actions.noise",
+      amount: true,
+      max: 4,
+      // Its bell's sounds are the event's
+      holiday: true,
+    },
+    {
+      id: "cage",
+      name: "mods.games.playrooms.actions.cage",
+      amount: true,
+      unit: "seconds",
+      max: 300,
+      // It releases itself outside a run of the event
+      holiday: true,
+    },
+    // The game's holiday event
+    {
+      id: "gingerbread_swarm",
+      name: "mods.games.playrooms.actions.gingerbread_swarm",
+      holiday: true,
+    },
+    {
+      id: "gift_drop",
+      name: "mods.games.playrooms.actions.gift_drop",
+      holiday: true,
+    },
+    {
+      id: "elves",
+      name: "mods.games.playrooms.actions.elves",
+      amount: true,
+      max: 3,
+      holiday: true,
+    },
+    {
+      id: "scare_elves",
+      name: "mods.games.playrooms.actions.scare_elves",
+      amount: true,
+      max: 3,
+      holiday: true,
+    },
+    // Foods
+    { id: "coffee", name: "mods.games.playrooms.actions.coffee" },
+    { id: "apple", name: "mods.games.playrooms.actions.apple" },
+    { id: "banana", name: "mods.games.playrooms.actions.banana" },
+    { id: "lemon", name: "mods.games.playrooms.actions.lemon" },
+    { id: "pear", name: "mods.games.playrooms.actions.pear" },
+  ],
+  ballpicker: [
+    // Balls
+    {
+      id: "rain_balls",
+      name: "mods.games.ballpicker.actions.rain_balls",
+      amount: true,
+    },
+    { id: "empty_bag", name: "mods.games.ballpicker.actions.empty_bag" },
+    {
+      id: "super_collect",
+      name: "mods.games.ballpicker.actions.super_collect",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "tiny_bag",
+      name: "mods.games.ballpicker.actions.tiny_bag",
+      amount: true,
+      unit: "seconds",
+    },
+    // Money
+    {
+      id: "money_give",
+      name: "mods.games.ballpicker.actions.money_give",
+      amount: true,
+      unit: "dollars",
+    },
+    {
+      id: "money_take",
+      name: "mods.games.ballpicker.actions.money_take",
+      amount: true,
+      unit: "dollars",
+    },
+    // The player
+    {
+      id: "camera_shake",
+      name: "mods.games.ballpicker.actions.camera_shake",
+      amount: true,
+      unit: "seconds",
+    },
+    { id: "spin", name: "mods.games.ballpicker.actions.spin" },
+    {
+      id: "fly",
+      name: "mods.games.ballpicker.actions.fly",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "fast_walk",
+      name: "mods.games.ballpicker.actions.fast_walk",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "slow_walk",
+      name: "mods.games.ballpicker.actions.slow_walk",
+      amount: true,
+      unit: "seconds",
+    },
+    { id: "teleport", name: "mods.games.ballpicker.actions.teleport" },
+    // The cart
+    { id: "cart_kick", name: "mods.games.ballpicker.actions.cart_kick" },
+    { id: "cart_recall", name: "mods.games.ballpicker.actions.cart_recall" },
+  ],
+};
+
+// The game's action with the id, undefined for one it doesn't list (a newer
+// Tokio's, or "constructor")
+export const modAction = (game: ModGame, id: string): ModAction | undefined =>
+  MOD_ACTIONS[game].find((action) => action.id === id);
+
+const MOD_UNIT_TEXTS: Record<ModUnit, MessageKey> = {
+  seconds: "minecraft.seconds",
+  euros: "mods.amount.euros",
+  dollars: "mods.amount.dollars",
+  percent: "mods.amount.percent",
+};
+
+// An amount in its unit: "60 s", "500 €", "$500", "50 %"
+export const modAmountText = (
+  language: string,
+  unit: ModUnit,
+  amount: number,
+) => translate(language, MOD_UNIT_TEXTS[unit], { seconds: amount, amount });
+
+const modUnitOf = (edition: GameEdition, id: string) =>
+  isModGame(edition) ? modAction(edition, id)?.unit : undefined;
+
+// A game's overlay look: Minecraft's in games.overlay, each Roblox or mod
+// game's in games.looks, the defaults while it has none
 export const gameLook = (
   games: Profile["games"],
   game: GameId,
@@ -341,47 +637,69 @@ export function gameEventCount({ trigger, likes_every }: GameAction) {
     : 0;
 }
 
-// The first mob or item the action makes, or its timed morph
-const firstCounted = (steps: GameStep[]) =>
+// The first mob or item the action makes, its timed morph, or its first mod
+// step whose action takes an amount
+const firstCounted = ({ edition, steps }: GameAction) =>
   steps.find(
     (step) =>
       step.type === "spawn" ||
       step.type === "give" ||
-      (step.type === "morph" && step.seconds !== null),
+      (step.type === "morph" && step.seconds !== null) ||
+      (step.type === "mod" &&
+        isModGame(edition) &&
+        modAction(edition, step.action)?.amount),
   );
 
 /**
- * How many of its first mob or item the action makes, or how long its morph
- * lasts, shown in its picture's corner like an inventory's stack: "5",
- * "30 s". "" for one, or none.
+ * How many of its first mob or item the action makes, how long its morph
+ * lasts, or its first counted mod step's amount, shown in its picture's
+ * corner like an inventory's stack: "5", "30 s". "" for one, or none.
  */
-export function gameCount({ steps }: GameAction, language: string) {
-  const first = firstCounted(steps);
+export function gameCount(action: GameAction, language: string) {
+  const first = firstCounted(action);
   if (first?.type === "morph") {
     return translate(language, "minecraft.seconds", {
       seconds: first.seconds ?? 0,
     });
   }
+  const unit = first?.type === "mod" && modUnitOf(action.edition, first.action);
+  if (first?.type === "mod" && unit) {
+    return modAmountText(language, unit, first.amount);
+  }
   const amount = first && "amount" in first ? first.amount : 0;
   return amount > 1 ? String(amount) : "";
 }
+
+// Whether the picture's corner count is a length: a morph's or seconds'
+const isTimed = (action: GameAction) => {
+  const first = firstCounted(action);
+  return (
+    first?.type === "morph" ||
+    (first?.type === "mod" &&
+      modUnitOf(action.edition, first.action) === "seconds")
+  );
+};
 
 /**
  * What the action makes, the default of its name on the games overlay:
  * "Primed TNT", "Zombie ×5, Thunder". Mobs and items as the game names them
  * in English, a Roblox game's models and tools as its place names them,
- * Tokio's own steps in the language. Commands, messages and Roblox events
- * have none.
+ * Tokio's own steps and mod games' actions in the language. Commands,
+ * messages and Roblox events have none.
  * With `counted`, its picture shows the first mob's or item's count, so the
  * name leaves it out: "Zombie, Thunder".
  */
 export function gameStepsText(
-  { edition, steps }: GameAction,
+  action: GameAction,
   language: string,
   counted = false,
 ) {
-  const names = isRobloxGame(edition) ? undefined : MINECRAFT_NAMES[edition];
-  const first = counted ? firstCounted(steps) : undefined;
+  const { edition, steps } = action;
+  const names =
+    isRobloxGame(edition) || isModGame(edition)
+      ? undefined
+      : MINECRAFT_NAMES[edition];
+  const first = counted ? firstCounted(action) : undefined;
   const t = (key: MessageKey) => translate(language, key);
   // An id the list doesn't have names nothing, "constructor" included
   const named = (step: GameStep, name: string | undefined, amount: number) =>
@@ -433,6 +751,18 @@ export function gameStepsText(
         step.type === "heal"
       ) {
         return t(ROBLOX_STEP_NAMES[step.type]);
+      }
+      if (step.type === "mod") {
+        const known = isModGame(edition)
+          ? modAction(edition, step.action)
+          : undefined;
+        if (!known) return [];
+        if (known.unit) {
+          return step === first
+            ? t(known.name)
+            : `${t(known.name)} ${modAmountText(language, known.unit, step.amount)}`;
+        }
+        return named(step, t(known.name), known.amount ? step.amount : 1);
       }
       return [];
     })
@@ -501,7 +831,7 @@ export function gameOverlayRows(
         image: overlay.image ? mediaURL(overlay.image.file) : null,
         name,
         count,
-        timed: count !== "" && firstCounted(action.steps)?.type === "morph",
+        timed: count !== "" && isTimed(action),
         column: Math.min(overlay.column, gameLook(games, game).columns),
       },
     ];
@@ -552,16 +882,26 @@ const NEW_STEPS: { [K in StepKind]: Step<K> } = {
   heal: { type: "heal" },
   message: { type: "message", text: "" },
   event: { type: "event", event: "", text: "" },
+  mod: { type: "mod", action: "", amount: 1 },
 };
 
 // A Roblox game's spawn and give start as Minecraft's zombie and diamond:
-// the page picks the place's first model or tool
+// the page picks the place's first model or tool. A mod game's step comes
+// from createModStep.
 export const createStep = (kind: StepKind): GameStep => ({
   ...NEW_STEPS[kind],
 });
 
-// A new game action: a follow spawns a zombie in Minecraft, and shows a
-// message in a Roblox game, whose models are the place's own
+// A new step of a mod game: its first action
+export const createModStep = (game: ModGame): GameStep => ({
+  type: "mod",
+  action: MOD_ACTIONS[game][0].id,
+  amount: 1,
+});
+
+// A new game action: a follow spawns a zombie in Minecraft, shows a message
+// in a Roblox game, whose models are the place's own, and does a mod game's
+// first action
 // type: the event it starts on, newRowTrigger's for the profile
 export function createAction(
   edition: GameEdition,
@@ -582,7 +922,31 @@ export function createAction(
       roles: [],
     },
     likes_every: 100,
-    steps: [createStep(isRobloxGame(edition) ? "message" : "spawn")],
+    steps: [
+      isModGame(edition)
+        ? createModStep(edition)
+        : createStep(isRobloxGame(edition) ? "message" : "spawn"),
+    ],
     overlay: { show: true, image: null, event: "", name: "", column: 1 },
   };
+}
+
+/**
+ * A mod step as the Games page and MCP show the step that ran: its action's
+ * name, with " ×N" when it takes an amount above 1 (" 60 s", " 500 €" or
+ * " 50 %" in its unit, whatever the amount), or the id of one Tokio
+ * doesn't list.
+ */
+export function modStepName(
+  game: ModGame,
+  { action, amount }: { action: string; amount: number },
+  language: string,
+) {
+  const known = modAction(game, action);
+  if (!known) return action;
+  const name = translate(language, known.name);
+  if (known.unit) {
+    return `${name} ${modAmountText(language, known.unit, amount)}`;
+  }
+  return known.amount && amount > 1 ? `${name} ×${amount}` : name;
 }

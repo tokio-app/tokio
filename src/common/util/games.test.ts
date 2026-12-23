@@ -10,6 +10,7 @@ import { EMOTE_TRIGGER, TOKIO_EVENTS } from "../types/connector";
 import { CustomGift } from "../types/overlay";
 import {
   createAction,
+  createModStep,
   gameCount,
   GAMES,
   gameIdOf,
@@ -21,6 +22,10 @@ import {
   gameOverlayRows,
   gameStepsText,
   giftNames,
+  isModGame,
+  MOD_ACTIONS,
+  modAction,
+  modStepName,
 } from "./games";
 
 const gift = (value: number, label: string, img = `${label}.png`) =>
@@ -577,12 +582,14 @@ describe("Roblox games", () => {
       a.overlay.name = name;
     });
 
-  it("lists Minecraft, then each Roblox game with its overlay", () => {
+  it("lists Minecraft, each Roblox game, then each mod game, with overlays", () => {
     expect(
       GAMES.map(({ id, kind, overlayPath }) => [id, kind, overlayPath]),
     ).toEqual([
       ["minecraft", "minecraft", "games/minecraft"],
       ["runner", "roblox", "games/runner"],
+      ["playrooms", "mod", "games/playrooms"],
+      ["ballpicker", "mod", "games/ballpicker"],
     ]);
     expect(gameOf("java")).toBe("minecraft");
     expect(gameOf("runner")).toBe("roblox");
@@ -639,5 +646,193 @@ describe("Roblox games", () => {
       "roblox.result.unknown_model",
     );
     expect(robloxResultKey("brand_new")).toBe("roblox.result.other");
+  });
+});
+
+describe("Mod games", () => {
+  const playrooms = (steps: GameAction["steps"], name = "") =>
+    action((a) => {
+      a.edition = "playrooms";
+      a.steps = steps;
+      a.overlay.name = name;
+    });
+  const step = (id: string, amount = 1) =>
+    ({ type: "mod", action: id, amount }) as const;
+
+  it("knows its games, and gives them their own page and overlay", () => {
+    expect(isModGame("playrooms")).toBe(true);
+    expect(isModGame("runner")).toBe(false);
+    expect(gameOf("playrooms")).toBe("mod");
+    expect(gameIdOf("playrooms")).toBe("playrooms");
+  });
+
+  it("starts an action with the game's first action", () => {
+    const first = MOD_ACTIONS.playrooms[0];
+    expect(createAction("playrooms").steps).toEqual([
+      { type: "mod", action: first.id, amount: 1 },
+    ]);
+    expect(createModStep("playrooms")).toEqual({
+      type: "mod",
+      action: first.id,
+      amount: 1,
+    });
+  });
+
+  it("finds an action by its id, and nothing for one it doesn't list", () => {
+    expect(modAction("playrooms", "rain_balls")).toMatchObject({
+      amount: true,
+    });
+    expect(modAction("playrooms", "sunrise")?.amount).toBeUndefined();
+    expect(modAction("playrooms", "constructor")).toBeUndefined();
+  });
+
+  it("marks the actions that need a run of the game's holiday event", () => {
+    expect(
+      MOD_ACTIONS.playrooms.filter((a) => a.holiday).map(({ id }) => id),
+    ).toEqual([
+      "rain_golden",
+      "gold_turn",
+      "fake_closing",
+      "noise",
+      "cage",
+      "gingerbread_swarm",
+      "gift_drop",
+      "elves",
+      "scare_elves",
+    ]);
+  });
+
+  it("lists each action's id once, as the mod tells them apart by it", () => {
+    const ids = MOD_ACTIONS.playrooms.map(({ id }) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        "rain_golden",
+        "rain_rainbow",
+        "ball_burst",
+        "add_time",
+        "remove_time",
+        "creature_kill",
+      ]),
+    );
+  });
+
+  it("says euros and percent in their unit, which aren't lengths", () => {
+    const money = playrooms([step("money_give", 500), step("bag_hole", 50)]);
+
+    expect(gameStepsText(money, "en")).toBe(
+      "Give money 500 €, Hole in the bag 50 %",
+    );
+    expect(gameStepsText(money, "es-419")).toBe(
+      "Dar dinero 500 €, Agujero en la bolsa 50 %",
+    );
+    expect(modStepName("playrooms", step("money_take", 1), "es-419")).toBe(
+      "Quitar dinero 1 €",
+    );
+    expect(rows(money)[0]).toMatchObject({ count: "500 €", timed: false });
+    const hole = playrooms([step("bag_hole", 50)]);
+    expect(rows(hole)[0]).toMatchObject({ count: "50 %", timed: false });
+    // A count without a unit keeps its ×
+    expect(modStepName("playrooms", step("robots", 3), "en")).toBe(
+      "Robot vacuums ×3",
+    );
+  });
+
+  it("gives Ball Picker its own actions, with money in dollars", () => {
+    const yard = action((a) => {
+      a.edition = "ballpicker";
+      a.steps = [step("money_give", 500), step("rain_balls", 1000)];
+    });
+
+    expect(gameIdOf("ballpicker")).toBe("ballpicker");
+    expect(gameStepsText(yard, "en")).toBe("Give money $500, Rain balls ×1000");
+    expect(gameStepsText(yard, "es-419")).toBe(
+      "Dar dinero $500, Lluvia de pelotas ×1000",
+    );
+    // The ids of the mod's ACTIONS (native/ballpicker/src/game/mod.rs), and
+    // which of them take an amount
+    expect(
+      MOD_ACTIONS.ballpicker
+        .map(({ id, amount }) => `${id}${amount ? "+" : ""}`)
+        .sort(),
+    ).toEqual([
+      "camera_shake+",
+      "cart_kick",
+      "cart_recall",
+      "empty_bag",
+      "fast_walk+",
+      "fly+",
+      "money_give+",
+      "money_take+",
+      "rain_balls+",
+      "slow_walk+",
+      "spin",
+      "super_collect+",
+      "teleport",
+      "tiny_bag+",
+    ]);
+  });
+
+  it("gives each viewer effect its game's cap", () => {
+    expect(modAction("playrooms", "robots")).toMatchObject({ max: 3 });
+    expect(modAction("playrooms", "cage")).toMatchObject({
+      unit: "seconds",
+      max: 300,
+    });
+    // The game caps money itself, and the clock's float stops far past a day
+    expect(modAction("playrooms", "money_give")?.max).toBe(100_000);
+    expect(modAction("playrooms", "add_time")?.max).toBe(100_000);
+    expect(modAction("playrooms", "rain_balls")?.max).toBeUndefined();
+    expect(modAction("playrooms", "gold_turn")?.amount).toBeUndefined();
+  });
+
+  it("says a seconds action's seconds, never ×, and counts them as a length", () => {
+    const a = playrooms([step("add_time", 60), step("rain_balls", 5)]);
+
+    expect(gameStepsText(a, "en")).toBe("Add time 60 s, Rain balls ×5");
+    expect(gameStepsText(a, "es-419")).toBe(
+      "Agregar tiempo 60 s, Lluvia de pelotas ×5",
+    );
+    expect(modStepName("playrooms", step("remove_time", 1), "en")).toBe(
+      "Remove time 1 s",
+    );
+    expect(gameCount(a, "en")).toBe("60 s");
+    expect(gameStepsText(a, "en", true)).toBe("Add time, Rain balls ×5");
+    expect(rows(a)[0]).toMatchObject({ count: "60 s", timed: true });
+    // A ball action first counts how many, not a length
+    const balls = playrooms([step("rain_balls", 5), step("add_time", 60)]);
+    expect(rows(balls)[0]).toMatchObject({ count: "5", timed: false });
+  });
+
+  it("names its actions in the language, counting only those with amounts", () => {
+    const a = playrooms([
+      step("sunrise", 50),
+      step("rain_balls", 50),
+      step("pear"),
+      step("not_yet", 3),
+    ]);
+
+    expect(gameStepsText(a, "en")).toBe("Sunrise, Rain balls ×50, Eat a pear");
+    expect(gameStepsText(a, "es-419")).toBe(
+      "Amanecer, Lluvia de pelotas ×50, Comer una pera",
+    );
+    // The night's amount is a leftover of another action: the rain's counts
+    expect(gameCount(a, "en")).toBe("50");
+    expect(gameStepsText(a, "en", true)).toBe(
+      "Sunrise, Rain balls, Eat a pear",
+    );
+  });
+
+  it("puts each row in its own look's columns", () => {
+    const shown = gameOverlayRows(
+      {
+        ...games([playrooms([step("clean_balls", 5)])]),
+        looks: { playrooms: GamesOverlaySchema.parse({ columns: 2 }) },
+      },
+      sources,
+    );
+    expect(shown).toMatchObject([
+      { game: "playrooms", name: "Clean up balls", count: "5", column: 1 },
+    ]);
   });
 });

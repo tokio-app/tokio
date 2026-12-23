@@ -4,8 +4,10 @@ import {
   GAME_HAZARDS,
   GAME_HELPS,
   GameAction,
+  GameEdition,
   GameStep,
   MinecraftEdition,
+  ModGame,
   ROBLOX_EFFECTS,
   RobloxGame,
 } from "@/common/schemas";
@@ -31,6 +33,7 @@ import {
   HELP_NAMES,
   JAVA_ONLY_HAZARDS,
   JAVA_ONLY_STEPS,
+  isModGame,
   isRobloxGame,
   MINECRAFT_NAMES,
   MINECRAFT_PORT,
@@ -42,6 +45,11 @@ import {
   WEATHER_NAMES,
 } from "@/common/util";
 import { SelectOption, TRIGGER_OPTIONS } from "@/components";
+
+// A Minecraft edition, not a Roblox or mod game, which are one edition each
+export const isMinecraftEdition = (
+  edition: GameEdition,
+): edition is MinecraftEdition => !isRobloxGame(edition) && !isModGame(edition);
 
 export const EDITIONS: SelectOption<MinecraftEdition>[] = [
   { value: "bedrock", label: "Bedrock" },
@@ -204,7 +212,7 @@ export function withEdition(
 ): GameAction {
   const from = action.edition;
   // An action never changes game: only Minecraft's switch editions
-  if (from === edition || isRobloxGame(from)) return action;
+  if (from === edition || !isMinecraftEdition(from)) return action;
   const kept =
     edition === "bedrock"
       ? action.steps.filter((step) => !JAVA_ONLY_STEPS.includes(step.type))
@@ -284,30 +292,30 @@ export function createRobloxStep(
   return step;
 }
 
-// How a test went, in a few words: a Roblox game runs steps, Minecraft
-// commands
+// How a test went, in a few words: Roblox and mod games run steps,
+// Minecraft commands
 export function testSummary(
   results: CommandResult[],
   language: string,
-  roblox = false,
+  steps = false,
 ) {
   const failed = results.filter((result) => !result.ok).length;
   const count = results.length;
   if (failed === 0)
     return translate(
       language,
-      roblox ? "games.test.stepsRan" : "games.test.ran",
+      steps ? "games.test.stepsRan" : "games.test.ran",
       { count },
     );
   if (failed === count)
     return translate(
       language,
-      roblox ? "games.test.stepsFailed" : "games.test.failed",
+      steps ? "games.test.stepsFailed" : "games.test.failed",
       { count },
     );
   return translate(
     language,
-    roblox ? "games.test.someStepsFailed" : "games.test.someFailed",
+    steps ? "games.test.someStepsFailed" : "games.test.someFailed",
     { count, failed: String(failed) },
   );
 }
@@ -328,6 +336,26 @@ export function statusText(status: GameStatus, language: string) {
   return (
     (status.state === "error" && status.error) ||
     translate(language, STATUS_TEXT[status.state])
+  );
+}
+
+const MOD_STATUS_TEXT: Record<GameStatus["state"], MessageKey> = {
+  ...STATUS_TEXT,
+  waiting: "games.mod.status.waiting",
+  error: "games.mod.status.error",
+};
+
+// A mod game's status, naming the game: an error says why
+export function modStatusText(
+  status: GameStatus,
+  game: ModGame,
+  language: string,
+) {
+  return (
+    (status.state === "error" && status.error) ||
+    translate(language, MOD_STATUS_TEXT[status.state], {
+      game: translate(language, `mods.games.${game}.name`),
+    })
   );
 }
 

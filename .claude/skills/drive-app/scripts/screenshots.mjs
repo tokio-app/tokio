@@ -130,6 +130,13 @@ function tone(file, hz) {
 
 const user = (name, handle) => ({ handle, name, picture: "" });
 
+// The mod games' actions in the pictures, by the id their name's key ends in
+const ACTION_IDS = {
+  "Rain balls": "rain_balls",
+  "Creature jumpscare": "jumpscare",
+  "Shake the camera": "camera_shake",
+};
+
 // LIVE history's and Fans' data, sent as main's replies: the LIVEs newest first
 // (days ago, minutes after 8 PM, hours, coins, gifts), the top gifters and
 // the fans
@@ -666,14 +673,44 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
     .check();
   await crop("music-protection", body(tr("Protection")));
 
-  // Games: no Minecraft to join, so push what main would. Waiting shows the
+  // A page opened from another one, a game's card or a tool's row. Its
+  // heading's name starts with the back button's title, so it's found by how
+  // it ends.
+  const toolHeading = (name) =>
+    page.getByRole("heading", {
+      name: new RegExp(`${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
+    });
+  const openFrom = async (list, name) => {
+    await open(list, list);
+    await page
+      .getByRole("main")
+      .getByRole("link", { name, exact: true })
+      .click();
+    await toolHeading(name).waitFor();
+  };
+  const toolSection = (name) =>
+    page.locator("section").filter({ has: toolHeading(name) });
+
+  // Games: no game to join, so push what main would. Waiting shows the
   // setup, connected the actions.
-  await open(tr("Games"), "Minecraft");
+  await open(tr("Games"), tr("Games"));
+  await crop("games-cards", section(tr("Games")));
+  await openFrom(tr("Games"), "Minecraft");
   const games = (state) => ({
     success: true,
     data: {
-      settings: { minecraft: { enabled: true } },
-      status: { minecraft: { state } },
+      settings: {
+        minecraft: { enabled: true },
+        playrooms: { enabled: false },
+        ballpicker: { enabled: false },
+        roblox: { enabled: false },
+      },
+      status: {
+        minecraft: { state },
+        playrooms: { state: "off" },
+        ballpicker: { state: "off" },
+        roblox: { state: "off", games: {} },
+      },
     },
   });
   await push("app:games:res:games", games("waiting"));
@@ -683,7 +720,7 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
     ["Bedrock", "/connect 192.168.1.20:37892"],
     ["Java", "/tokio connect 192.168.1.20:37892"],
   ]) {
-    const copies = section("Minecraft").getByTitle(
+    const copies = toolSection("Minecraft").getByTitle(
       tr(`Copy the ${edition} command`, "games.minecraft.copyCommand", {
         edition,
       }),
@@ -698,7 +735,7 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
   for (const edition of ["Bedrock", "Java"]) {
     await crop(
       `games-connect-${edition.toLowerCase()}`,
-      section("Minecraft")
+      toolSection("Minecraft")
         .getByRole("heading", { name: `${edition} Edition` })
         .locator(".."),
       { pad: 16 },
@@ -794,15 +831,18 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
   await page
     .getByRole("option", { name: tr("Anvil drop"), exact: true })
     .click();
-  // The page autosaves 300 ms after a change; the reply needs the action's id
-  await page.waitForTimeout(1000);
-  const saved = join(home, ".tokio", "profiles");
-  const [{ id }] = JSON.parse(
-    readFileSync(join(saved, readdirSync(saved)[0]), "utf8"),
-  ).games.actions;
+  // Main would answer that no game is connected, so it doesn't get the
+  // request. The row takes only the reply with its request's number, the
+  // window's first.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeAllListeners("app:games:test");
+  });
+  await follow
+    .getByRole("button", { name: tr("Test", "common.test"), exact: true })
+    .click();
   await push("app:games:res:test", {
     success: true,
-    id,
+    request: 1,
     results: [
       {
         command: 'summon zombie "Cosmic Gamer" ~ ~ ~',
@@ -823,22 +863,79 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
   });
   await crop("games-test", follow, { pad: 12 });
 
-  // A tool, opened from its row on Tools. Its heading's name starts with
-  // the back button's title, so it's found by how it ends.
-  const toolHeading = (name) =>
-    page.getByRole("heading", {
-      name: new RegExp(`${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
-    });
-  const tool = async (name) => {
-    await open(tr("Tools"), tr("Tools"));
-    await page
-      .getByRole("main")
-      .getByRole("link", { name, exact: true })
-      .click();
-    await toolHeading(name).waitFor();
+  // The mod games: the mod's row before it's installed, whatever this
+  // computer has, then two actions of each
+  // A long list draws only what shows, so the arrows bring the option in
+  const pickOption = async (combobox, name) => {
+    await combobox.click();
+    const option = page.getByRole("option", { name, exact: true });
+    for (let i = 0; i < 60 && !(await option.isVisible()); i++) {
+      await combobox.press("ArrowDown");
+    }
+    await option.click();
   };
-  const toolSection = (name) =>
-    page.locator("section").filter({ has: toolHeading(name) });
+  for (const { name, id, follow, gift, onGift } of [
+    {
+      name: "Playrooms",
+      id: "playrooms",
+      follow: { action: "Rain balls", amount: "50" },
+      gift: "Galaxy",
+      onGift: { action: "Creature jumpscare", amount: "" },
+    },
+    {
+      name: "Ball Picker",
+      id: "ballpicker",
+      follow: { action: "Shake the camera", amount: "10" },
+      gift: "Rose",
+      onGift: { action: "Rain balls", amount: "1000" },
+    },
+  ]) {
+    await openFrom(tr("Games"), name);
+    // Main's own answer comes first
+    const row = toolSection(name);
+    await row.locator('[class*="_mod_"], ol').first().waitFor();
+    await push("app:games:res:mods", {
+      success: true,
+      data: [
+        {
+          game: id,
+          state: "install",
+          folder: `C:\\Games\\${name}`,
+          installed: null,
+          minecraft: null,
+          latest: { game: id, version: "0.1.1", url: "", size: 1, sha256: "" },
+        },
+      ],
+    });
+    if (id === "playrooms") await crop("games-mod", row);
+    const list = section(tr("Actions"));
+    for (const [index, { action, amount }] of [follow, onGift].entries()) {
+      await list.getByRole("button", { name: tr("Add action") }).click();
+      const added = list.locator("ul > li").nth(index);
+      if (index === 1) {
+        await pickOption(
+          added.getByRole("combobox", { name: tr("Trigger") }),
+          tr("Gift"),
+        );
+        await added
+          .getByRole("button", { name: tr("Any gift"), exact: true })
+          .click();
+        await dialog.getByTitle(gift, { exact: true }).click();
+        await dialog.getByRole("button", { name: tr("Done") }).click();
+        await dialog.waitFor({ state: "detached" });
+      }
+      await pickOption(
+        added.getByRole("combobox", {
+          name: tr("Action", "games.modStep.action"),
+        }),
+        tr(action, `mods.games.${id}.actions.${ACTION_IDS[action]}`),
+      );
+      if (amount) await added.getByRole("spinbutton").fill(amount);
+    }
+    await crop(`${id}-actions`, list);
+  }
+
+  const tool = (name) => openFrom(tr("Tools"), name);
 
   // Countdown
   await tool(tr("Countdown"));

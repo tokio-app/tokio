@@ -1,8 +1,13 @@
-import { GamesOverlaySchema, type Profile } from "@/common/schemas";
+import {
+  GamesOverlaySchema,
+  type ModInstallGame,
+  type Profile,
+} from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
   type CommandResult,
+  type ModInstall,
   type Platform,
   TOKIO_EVENTS,
 } from "@/common/types";
@@ -48,6 +53,16 @@ const setup = () => {
   const getProfileData = vi.fn(async () => profile());
   const updateGamesSettings = vi.fn(async () => true);
   const sendToClient = vi.fn();
+  const modStatus = vi.fn(
+    async (game: ModInstallGame): Promise<ModInstall> => ({
+      game,
+      state: "install",
+      folder: "",
+      installed: null,
+      minecraft: null,
+      latest: null,
+    }),
+  );
   const h = createHandler(
     {
       storeManagerService: {
@@ -79,6 +94,7 @@ const setup = () => {
         getCustomGifts: async () => [],
       },
       serverService: { sendToClient },
+      modInstallService: { status: modStatus },
     },
     { stack: games },
   );
@@ -90,6 +106,7 @@ const setup = () => {
     getProfileData,
     test,
     sendToClient,
+    modStatus,
   };
 };
 
@@ -163,6 +180,39 @@ describe("games MCP tools", () => {
       minecraft: { enabled: true },
     });
     expect(h.pushed(APP_EVENTS_RESPONSE.GAMES)).toHaveLength(1);
+  });
+
+  it("reports Java Edition's mod with the Minecraft versions it's for", async () => {
+    const { h, modStatus } = setup();
+    modStatus.mockResolvedValue({
+      game: "minecraft",
+      state: "update",
+      folder: "C:\\mods",
+      installed: "0.2.0",
+      minecraft: "~26.2",
+      latest: {
+        game: "minecraft",
+        version: "0.3.0",
+        url: "https://github.com/tokio-app/game-mods/releases/download/x/y",
+        size: 1,
+        sha256: "0".repeat(64),
+        minecraft: "~26.3",
+      },
+    });
+    const { call } = await mcpClient(h.handler);
+
+    expect(
+      (await call("get_settings", { section: "minecraft" })).value,
+    ).toMatchObject({
+      mod: {
+        installed: "0.2.0",
+        latest: "0.3.0",
+        update_available: true,
+        minecraft: "~26.2",
+        latest_minecraft: "~26.3",
+      },
+    });
+    expect(modStatus).toHaveBeenCalledWith("minecraft");
   });
 
   describe("game_action", () => {
@@ -340,6 +390,279 @@ describe("games MCP tools", () => {
       expect(value).not.toHaveProperty("action.trigger.min_coins");
       expect(value).not.toHaveProperty("action.trigger.roles");
       expect(value).toHaveProperty("action.trigger.type");
+    });
+  });
+
+  it("turns Ball Picker on and takes only its own actions", async () => {
+    const { h, updateGamesSettings } = setup();
+    const { call } = await mcpClient(h.handler);
+
+    await call("update_settings", {
+      section: "ballpicker",
+      changes: { ballpicker: { enabled: true } },
+    });
+    expect(updateGamesSettings).toHaveBeenCalledWith({
+      ballpicker: { enabled: true },
+    });
+
+    const save = (action: string) =>
+      call("save_item", {
+        kind: "game_action",
+        changes: { edition: "ballpicker", steps: [{ type: "mod", action }] },
+      });
+    expect((await save("tiny_bag")).isError).toBe(false);
+    expect((await save("jumpscare")).text).toContain(
+      "jumpscare isn't a ballpicker action: use one of rain_balls,",
+    );
+  });
+
+  describe("Playrooms", () => {
+    // The setup's games with a Playrooms action, p1
+    const withPlayrooms = () => {
+      const s = setup();
+      const night = {
+        ...createAction("playrooms"),
+        id: "p1",
+        steps: [{ type: "mod" as const, action: "sunrise", amount: 1 }],
+      };
+      s.state.games = {
+        ...s.state.games,
+        actions: [...s.state.games.actions, night],
+      };
+      return s;
+    };
+
+    it("creates an action with mod steps", async () => {
+      const { h, state } = setup();
+      const { call } = await mcpClient(h.handler);
+
+      const res = await call("save_item", {
+        kind: "game_action",
+        changes: {
+          edition: "playrooms",
+          steps: [
+            { type: "mod", action: "rain_balls", amount: 50 },
+            { type: "mod", action: "blackout" },
+            { type: "mod", action: "add_time", amount: 60 },
+            { type: "mod", action: "money_give", amount: 500 },
+          ],
+        },
+      });
+
+      expect(res.isError).toBe(false);
+      const created = state.games.actions[2];
+      expect(res.value).toEqual({
+        id: created.id,
+        game: "playrooms",
+        overlayURL: "http://tokio-app.local:37891/games/playrooms/",
+      });
+      expect(created).toMatchObject({
+        edition: "playrooms",
+        steps: [
+          { type: "mod", action: "rain_balls", amount: 50 },
+          { type: "mod", action: "blackout", amount: 1 },
+          { type: "mod", action: "add_time", amount: 60 },
+          { type: "mod", action: "money_give", amount: 500 },
+        ],
+      });
+    });
+
+    it.each([
+      [
+        "p1",
+        { steps: [{ type: "mod", action: "fly" }] },
+        "fly isn't a playrooms action: use one of rain_balls,",
+      ],
+      [
+        "p1",
+        { steps: [{ type: "mod", action: "sunrise", amount: 5 }] },
+        "sunrise takes no amount.",
+      ],
+      [
+        "p1",
+        { steps: [{ type: "mod", action: "creature_kill", amount: 2 }] },
+        "creature_kill takes no amount.",
+      ],
+      [
+        "p1",
+        { steps: [{ type: "mod", action: "robots", amount: 4 }] },
+        "robots takes at most 3.",
+      ],
+      [
+        "p1",
+        { steps: [{ type: "spawn", mob: "zombie", amount: 1 }] },
+        "only mod steps, not spawn",
+      ],
+      // A Minecraft action changed to Playrooms keeps its zombie
+      ["a1", { edition: "playrooms" }, "only mod steps, not spawn"],
+      [
+        "p1",
+        { steps: [{ type: "mod", action: "rain_balls", amount: 100_000_001 }] },
+        "Invalid",
+      ],
+      [
+        undefined,
+        { edition: "java", steps: [{ type: "mod", action: "sunrise" }] },
+        "not Minecraft",
+      ],
+    ])("refuses %s %j", async (id, changes, message) => {
+      const { h, updateProfileData } = withPlayrooms();
+      const { call } = await mcpClient(h.handler);
+
+      const res = await call("save_item", {
+        kind: "game_action",
+        id,
+        changes,
+      });
+
+      expect(res.isError).toBe(true);
+      expect(res.text).toContain(message);
+      expect(updateProfileData).not.toHaveBeenCalled();
+    });
+
+    it("lists and reads its actions", async () => {
+      const { h } = withPlayrooms();
+      const { call } = await mcpClient(h.handler);
+
+      expect((await call("list", { kind: "game_action" })).value).toEqual({
+        total: 2,
+        actions: [
+          expect.objectContaining({ id: "a1" }),
+          {
+            id: "p1",
+            enabled: true,
+            edition: "playrooms",
+            trigger: TOKIO_EVENTS.FOLLOW,
+            does: "Sunrise",
+            shown: true,
+          },
+        ],
+      });
+      expect(
+        (await call("get", { kind: "game_action", id: "p1" })).value,
+      ).toMatchObject({
+        action: { id: "p1", steps: [{ type: "mod", action: "sunrise" }] },
+        game: "playrooms",
+        overlayURL: "http://tokio-app.local:37891/games/playrooms/",
+      });
+    });
+
+    it("tests and removes one", async () => {
+      const { h, state, test } = withPlayrooms();
+      const { call } = await mcpClient(h.handler);
+
+      expect(
+        (await call("test", { kind: "game_action", id: "p1" })).isError,
+      ).toBe(false);
+      expect(test).toHaveBeenCalledWith(
+        expect.objectContaining({
+          edition: "playrooms",
+          steps: [{ type: "mod", action: "sunrise", amount: 1 }],
+        }),
+      );
+      expect(h.pushed(APP_EVENTS_RESPONSE.TEST_GAME_ACTION)).toEqual([]);
+      expect(
+        (await call("remove", { kind: "game_action", id: "p1" })).text,
+      ).toBe("Removed.");
+      expect(state.games.actions.map((a) => a.id)).toEqual(["a1", "r1"]);
+    });
+
+    it("turns it on through SET_GAMES_SETTINGS, with its status", async () => {
+      const { h, state, updateGamesSettings } = setup();
+      state.status = gamesStatus({
+        playrooms: { state: "error", error: "Port taken." },
+      });
+      const { call } = await mcpClient(h.handler);
+
+      expect(
+        (await call("get_settings", { section: "playrooms" })).value,
+      ).toMatchObject({
+        values: { playrooms: { enabled: false } },
+        status: { state: "error", error: "Port taken." },
+      });
+      state.status = gamesStatus({ playrooms: { state: "waiting" } });
+      const res = await call("update_settings", {
+        section: "playrooms",
+        changes: { playrooms: { enabled: true } },
+      });
+
+      expect(res.value).toEqual({ status: { state: "waiting" } });
+      expect(updateGamesSettings).toHaveBeenCalledWith({
+        playrooms: { enabled: true },
+      });
+      expect(
+        (
+          await call("update_settings", {
+            section: "playrooms",
+            changes: { playrooms: { enabled: true, port: 1 } },
+          })
+        ).isError,
+      ).toBe(true);
+    });
+
+    it("reports its mod, read only", async () => {
+      const { h, modStatus } = setup();
+      modStatus.mockResolvedValue({
+        game: "playrooms",
+        state: "update",
+        folder: "D:\\Games\\Playrooms",
+        installed: "0.1.0",
+        minecraft: null,
+        latest: {
+          game: "playrooms",
+          version: "0.2.0",
+          url: "https://github.com/tokio-app/game-mods/releases/download/x/y",
+          size: 1,
+          sha256: "0".repeat(64),
+        },
+      });
+      const { call } = await mcpClient(h.handler);
+
+      const value = (await call("get_settings", { section: "playrooms" }))
+        .value;
+
+      expect(value).toMatchObject({
+        mod: {
+          installed: "0.1.0",
+          other_mod: false,
+          latest: "0.2.0",
+          update_available: true,
+        },
+      });
+      // Not even where it is
+      expect(JSON.stringify(value)).not.toContain("Games");
+      expect(
+        (
+          await call("update_settings", {
+            section: "playrooms",
+            changes: { mod: { installed: "0.2.0" } },
+          })
+        ).isError,
+      ).toBe(true);
+    });
+
+    it("saves its overlay's look in looks", async () => {
+      const { h, state } = setup();
+      const { call } = await mcpClient(h.handler);
+
+      const res = await call("update_settings", {
+        section: "playrooms_overlay",
+        changes: { columns: 2 },
+      });
+
+      expect(res).toMatchObject({ isError: false, text: "Saved." });
+      expect(state.games.looks.playrooms?.columns).toBe(2);
+      expect(state.games.overlay.columns).toBe(1);
+      expect(
+        (await call("get_settings", { section: "playrooms_overlay" })).value,
+      ).toMatchObject({
+        values: { columns: 2 },
+        overlayURL: "http://tokio-app.local:37891/games/playrooms/",
+        columnURLs: [
+          "http://tokio-app.local:37891/games/playrooms/1/",
+          "http://tokio-app.local:37891/games/playrooms/2/",
+        ],
+      });
     });
   });
 

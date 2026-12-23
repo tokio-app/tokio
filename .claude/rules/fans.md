@@ -18,7 +18,7 @@ paths:
   - Their records have `platform`, `fanLevel` 0, `fanBadge` "" and `superfan` true.
   - `months` is the most known of the record's own, the badge's (`UserData.subMonths`, `.claude/rules/platforms.md`) and a sub's `months`: YouTube's badge says only its milestone.
 - A new live event with a `user` goes in `FAN_EVENTS`, and in `SUPERFAN` when it tells whether they're a Super Fan. Kick's Kicks stay out, as Twitch's cheers do: their viewer comes without badges, so they'd record nothing.
-- Up to `MAX_FANS` per platform in each profile, when recording a new fan and when loading: a known fan seen again adds none, so it skips the trim's full scan. Each platform drops its own fan not seen for the longest first, in the `Map`'s order, which the file keeps.
+- Up to `MAX_FANS` per platform in each profile, when recording a new fan and when loading. Each platform drops its own fan not seen for the longest first, in the `Map`'s order, which the file keeps.
 - No profile pictures (the user's call): TikTok signs their links (`x-expires`) and they expire about 2 days after they're sent. An overlay takes a fan's picture from their live events.
 - `fanBadge` is the fan badge's picture (`getFanBadge` in the connector): TikTok's fixed, unsigned file, one per 10 levels and with no number, so overlays draw `fanLevel` next to it.
 
@@ -27,7 +27,7 @@ paths:
 - `fans/<profile file>` in the app folder (`folders.fansFolder`). Clones and imports start with no fans.
 - `load(file)` runs at startup even when the profile didn't load. A file that's there but doesn't load (held at startup too) is left as it is, and nothing is recorded for that profile until a later load. `load` then gives false, and startup and a profile switch warn (`FANS_LOAD_FAILED`).
 - Saved when it changed, as Persistence in `AGENTS.md` describes, and also on `DISCONNECTED`. A failed background save warns once per `REPEAT_NOTICE_MS` (`FANS_SAVE_FAILED`).
-- With nothing to save, `save()` returns how the last save went, so a switch waits for one still writing. A `load` waits for a save still writing too (`ProfileFile`, shared with the giveaway winners).
+- With nothing to save, `save()` returns how the last save went, so a switch waits for one still writing. A `load` waits for one too.
 
 ## Overlays
 
@@ -38,7 +38,7 @@ paths:
 
 ## The Fans page
 
-- `GET_FANS` replies `FANS` with every platform's fans (`all()`), in `PLATFORMS` order. Nothing is pushed: Tools' list and the page ask again on each `GET_PROFILE` reply (a profile switch), a failed one too. The page reads its platforms with `useProfilePlatforms` and asks for the fans on each of its `GET_PROFILE` replies.
+- `GET_FANS` replies `FANS` with every platform's fans (`all()`), in `PLATFORMS` order. Nothing is pushed: Tools' list and the page ask again on each `GET_PROFILE` reply (a profile switch), a failed one too.
 - **Tabs** (the user's call), as LIVE history's: the profile's platforms plus any a saved fan is on, then All with two or more. With one platform there's no tab row.
 - **Twitch's, YouTube's and Kick's tabs** show no Super Fan word, since every one of them is a subscriber or member.
 - **All:** the most recently seen first, each row with its platform's icon. Nothing is ranked across platforms (the user's call).

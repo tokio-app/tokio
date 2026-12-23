@@ -29,6 +29,7 @@ import {
   Folders,
   GamesStatus,
   Gift,
+  ModInstall,
   GiftEvent,
   Gifter,
   LikeEvent,
@@ -57,6 +58,7 @@ import type { AlertAudio, AlertsService } from "@/services/alerts";
 import { ControlsService } from "@/services/controls";
 import { FAN_EVENTS, type FansService } from "@/services/fans";
 import type { GamesService } from "@/services/games";
+import type { ModInstallService } from "@/services/games/install";
 import { HISTORY_EVENTS, type HistoryService } from "@/services/history";
 import { LiveService } from "@/services/live";
 import type { MusicService } from "@/services/music";
@@ -225,6 +227,7 @@ function setup() {
     server: { enabled: true },
     updates: { auto: false },
     overlayUpdates: { auto: true },
+    modUpdates: { auto: true },
     // The fake app's version
     lastVersion: "1.0.0",
     installingVersion: "",
@@ -467,6 +470,7 @@ function setup() {
     configure: vi.fn(
       async (..._args: Parameters<GamesService["configure"]>) => true,
     ),
+    status: vi.fn((): GamesStatus => gamesStatus()),
     onStatus: vi.fn((..._args: Parameters<GamesService["onStatus"]>) => {}),
     onError: vi.fn((..._args: Parameters<GamesService["onError"]>) => {}),
     onRun: vi.fn((..._args: Parameters<GamesService["onRun"]>) => {}),
@@ -479,6 +483,15 @@ function setup() {
     onRobloxUnpaired: vi.fn(
       (..._args: Parameters<GamesService["onRobloxUnpaired"]>) => {},
     ),
+  };
+  const modInstallService = {
+    setLogFile: vi.fn(),
+    initialize: vi.fn(),
+    statuses: vi.fn(async (): Promise<ModInstall[]> => []),
+    onUpdates: vi.fn(
+      (..._args: Parameters<ModInstallService["onUpdates"]>) => {},
+    ),
+    setAutoUpdate: vi.fn((_auto: boolean) => {}),
   };
   const yamlManagerService = { setLogFile: vi.fn() };
   const studioService = new StudioService();
@@ -525,6 +538,7 @@ function setup() {
     fansService,
     historyService,
     gamesService,
+    modInstallService,
     studioService,
     trayService,
     yamlManagerService,
@@ -558,6 +572,7 @@ function setup() {
     fansService,
     historyService,
     gamesService,
+    modInstallService,
     studioService,
     studio,
     stats,
@@ -1097,6 +1112,64 @@ describe("init events", () => {
       ]);
     });
 
+    it("warns at most once a minute that a mod game isn't connected, saying it connects by itself", async () => {
+      const s = await live();
+      const fail = s.gamesService.onError.mock.calls[0][0];
+      vi.useFakeTimers();
+      const playrooms = { ...action, edition: "playrooms" as const };
+      const offline = { offline: true, message: "Start Playrooms first." };
+
+      fail(playrooms, offline);
+      fail({ ...playrooms, id: "action-2" }, offline);
+      // Minecraft's has its own key
+      fail(action, offline);
+
+      expect(s.h.notices).toEqual([
+        expect.objectContaining({
+          code: FEEDBACK_CODES.GAME_NOT_CONNECTED,
+          message:
+            "Playrooms isn't connected, so the Follow action didn't run. Start the game with its Tokio mod and it connects by itself.",
+        }),
+        expect.objectContaining({ code: FEEDBACK_CODES.GAME_NOT_CONNECTED }),
+      ]);
+      expect(logWarn.mock.calls[0]).toEqual([
+        "<Games> The Follow action didn't run, Playrooms isn't connected.",
+        "games.log",
+      ]);
+    });
+
+    it("names the mod game a step failed in, logging the code's text and the mod's detail in English", async () => {
+      const s = await live();
+      setLanguage("es-419");
+      const fail = s.gamesService.onError.mock.calls[0][0];
+      const playrooms = { ...action, edition: "playrooms" as const };
+
+      fail(playrooms, {
+        offline: false,
+        message: "Todavía no estás en una partida.",
+        key: "main.mods.notInGame",
+        detail: "BallService missing",
+      });
+      fail(playrooms, { offline: false, full: true, message: "100 runs." });
+
+      expect(s.h.notices).toEqual([
+        expect.objectContaining({
+          code: FEEDBACK_CODES.GAME_COMMAND_FAILED,
+          message:
+            "Un paso de la acción “Seguir” falló en Playrooms: Todavía no estás en una partida.",
+        }),
+        expect.objectContaining({
+          code: FEEDBACK_CODES.GAME_BACKLOG_FULL,
+          message:
+            "La acción “Seguir” tiene 100 ejecuciones en espera, así que las nuevas se omiten hasta que Playrooms se ponga al día.",
+        }),
+      ]);
+      expect(logWarn.mock.calls[0]).toEqual([
+        "<Games> A step of the Follow action failed in Playrooms -- You're not in a game yet. (BallService missing)",
+        "games.log",
+      ]);
+    });
+
     it("pushes each status change with the settings, while the window is open", async () => {
       const s = await live();
       const status: GamesStatus = gamesStatus({
@@ -1288,7 +1361,11 @@ describe("init events", () => {
           expect(gamesSent(s, "tokio:games")).toEqual([
             {
               look: profile.games.overlay,
-              looks: { runner: profile.games.overlay },
+              looks: {
+                runner: profile.games.overlay,
+                playrooms: profile.games.overlay,
+                ballpicker: profile.games.overlay,
+              },
               rows: [
                 {
                   id: "action-1",
@@ -4830,6 +4907,9 @@ describe("init events", () => {
     it("warns when it can't listen for Minecraft, keeping the setting", async () => {
       const s = setup();
       s.gamesService.configure.mockResolvedValue(false);
+      s.gamesService.status.mockReturnValue(
+        gamesStatus({ minecraft: { state: "error", error: "In use" } }),
+      );
 
       await load(s);
 
@@ -4846,6 +4926,25 @@ describe("init events", () => {
       expect(s.settings.games.minecraft.enabled).toBe(true);
       expect(s.h.replies(APP_EVENTS_RESPONSE.LOAD_APP)).toEqual([
         { success: true },
+      ]);
+    });
+
+    it("warns when it can't listen for a mod game", async () => {
+      const s = setup();
+      s.gamesService.configure.mockResolvedValue(false);
+      s.gamesService.status.mockReturnValue(
+        gamesStatus({ playrooms: { state: "error", error: "In use" } }),
+      );
+
+      await load(s);
+
+      expect(noticesFor(s, FEEDBACK_CODES.GAME_LISTEN_FAILED)).toEqual([
+        expect.objectContaining({
+          level: "warning",
+          source: "games",
+          message:
+            "Tokio couldn't listen for Playrooms. Port 37893 may be in use.",
+        }),
       ]);
     });
 
@@ -5089,6 +5188,131 @@ describe("init events", () => {
 
         expect(s.h.notices).toEqual([]);
         expect(s.h.pushed(APP_EVENTS_RESPONSE.GET_OVERLAYS)).toEqual([]);
+      });
+    });
+
+    describe("game mod updates", () => {
+      const mod = (
+        game: ModInstall["game"],
+        version: string,
+        minecraft?: string,
+      ): ModInstall => ({
+        game,
+        state: "update",
+        folder: "C:\\Games",
+        installed: "0.1.0",
+        minecraft: null,
+        latest: {
+          game,
+          version,
+          url: `https://github.com/tokio-app/game-mods/releases/download/${game}-v${version}/x`,
+          size: 1,
+          sha256: "0".repeat(64),
+          minecraft,
+        },
+      });
+      const none = { updated: [], breaking: [], waiting: [], failed: [] };
+
+      async function report() {
+        const s = await live();
+        const [listener] = s.modInstallService.onUpdates.mock.calls[0];
+        return { s, listener };
+      }
+
+      it("starts them as saved, after the overlays'", async () => {
+        const s = await live();
+
+        expect(s.modInstallService.setAutoUpdate).toHaveBeenCalledWith(true);
+        expect(
+          s.overlayService.setAutoUpdate.mock.invocationCallOrder[0],
+        ).toBeLessThan(
+          s.modInstallService.onUpdates.mock.invocationCallOrder[0],
+        );
+      });
+
+      it("pushes the mods and names the updated games", async () => {
+        const { s, listener } = await report();
+        const statuses = [mod("playrooms", "0.2.0")];
+        s.modInstallService.statuses.mockResolvedValue(statuses);
+
+        listener({
+          ...none,
+          updated: [mod("playrooms", "0.2.0"), mod("minecraft", "0.3.0")],
+        });
+
+        await vi.waitFor(() =>
+          expect(s.h.pushed(APP_EVENTS_RESPONSE.MOD_INSTALLS)).toEqual([
+            { success: true, data: statuses },
+          ]),
+        );
+        expect(s.h.notices).toEqual([
+          expect.objectContaining({
+            level: "info",
+            source: "games",
+            code: FEEDBACK_CODES.MODS_UPDATED,
+            message: "Updated the Tokio mods for Playrooms and Minecraft.",
+          }),
+        ]);
+      });
+
+      it("tells about a breaking version and Minecraft's for another version once a day", async () => {
+        const { s, listener } = await report();
+        vi.useFakeTimers();
+        const updates = {
+          ...none,
+          breaking: [mod("playrooms", "1.0.0")],
+          waiting: [mod("minecraft", "0.3.0", "~26.4")],
+        };
+
+        listener(updates);
+        listener(updates);
+
+        expect(s.h.notices).toEqual([
+          expect.objectContaining({
+            code: FEEDBACK_CODES.MOD_UPDATE_WAITING,
+            message:
+              "The Playrooms mod 1.0.0 is a big change, so Tokio didn't install it. Update it from Games when you're ready.",
+          }),
+          expect.objectContaining({
+            code: FEEDBACK_CODES.MOD_UPDATE_WAITING,
+            message:
+              "The Tokio mod 0.3.0 is for Minecraft 26.4, so Tokio didn't install it. Update it from Games once you play that version.",
+          }),
+        ]);
+
+        vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+        listener(updates);
+        expect(s.h.notices).toHaveLength(4);
+      });
+
+      it("warns about the updates that failed, with its own key", async () => {
+        const { s, listener } = await report();
+
+        listener({ ...none, failed: [mod("playrooms", "0.2.0")] });
+        s.h.handler.notifier.error(
+          "games",
+          FEEDBACK_CODES.MOD_UPDATE_FAILED,
+          "Unable to install the mod.",
+        );
+
+        expect(s.h.notices).toEqual([
+          expect.objectContaining({
+            level: "warning",
+            code: FEEDBACK_CODES.MOD_UPDATE_FAILED,
+            message:
+              "Unable to update the Tokio mod for Playrooms. Tokio will try again later.",
+          }),
+          expect.objectContaining({ message: "Unable to install the mod." }),
+        ]);
+      });
+
+      it("says nothing when nothing changed", async () => {
+        const { s, listener } = await report();
+
+        listener(none);
+
+        expect(s.h.notices).toEqual([]);
+        expect(s.modInstallService.statuses).not.toHaveBeenCalled();
       });
     });
 

@@ -1,4 +1,4 @@
-import { ROBLOX_GAMES } from "@/common/schemas";
+import { MOD_GAMES, ModInstallGame, ROBLOX_GAMES } from "@/common/schemas";
 import { GamesOverlayData } from "@/common/types";
 import {
   formatError,
@@ -7,7 +7,7 @@ import {
   gameOverlayRows,
   MINECRAFT_PICTURES_PATH,
 } from "@/common/util";
-import { language } from "@/helper/i18n";
+import { language, t } from "@/helper/i18n";
 import Logger from "@/logger";
 import { AppHandlerVariables } from "@/types";
 
@@ -53,7 +53,10 @@ export async function sendGamesOverlay({
     const data: GamesOverlayData = {
       look: profile.games.overlay,
       looks: Object.fromEntries(
-        ROBLOX_GAMES.map((game) => [game, gameLook(profile.games, game)]),
+        [...ROBLOX_GAMES, ...MOD_GAMES].map((game) => [
+          game,
+          gameLook(profile.games, game),
+        ]),
       ),
       rows: gameOverlayRows(profile.games, {
         gifts,
@@ -71,3 +74,7 @@ export async function sendGamesOverlay({
     );
   }
 }
+
+// A game whose mod Tokio installs, by its name in the app's language
+export const modName = (game: ModInstallGame) =>
+  game === "minecraft" ? "Minecraft" : t(`mods.games.${game}.name`);

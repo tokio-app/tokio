@@ -82,7 +82,7 @@ export function parseCatalog(
 }
 
 // An entry's `versions`, each over the entry's own fields, then the entry.
-function versionsOf(value: unknown): unknown[] {
+export function versionsOf(value: unknown): unknown[] {
   if (typeof value !== "object" || value === null || !("versions" in value)) {
     return [value];
   }
@@ -100,28 +100,37 @@ function versionsOf(value: unknown): unknown[] {
  * Downloads an overlay's zip and checks its size and SHA-256 against the
  * catalog. Throws when it can't be downloaded or doesn't match.
  */
-export async function downloadOverlay(
-  overlay: CatalogOverlay,
+export function downloadOverlay(overlay: CatalogOverlay): Promise<Uint8Array> {
+  return downloadChecked(overlay, RELEASES_PREFIX, MAX_ZIP_BYTES, overlay.id);
+}
+
+/**
+ * Downloads a catalog's file, only from under `prefix`, and checks its size
+ * and SHA-256 against the catalog. Throws when it can't be downloaded or
+ * doesn't match. `name` names it in the error.
+ */
+export async function downloadChecked(
+  file: { url: string; size: number; sha256: string },
+  prefix: string,
+  maxBytes: number,
+  name: string,
 ): Promise<Uint8Array> {
-  if (!isReleaseURL(overlay.url)) {
-    throw new Error(`Refusing to download ${overlay.url}, it isn't a release.`);
+  if (!isUnder(file.url, prefix)) {
+    throw new Error(`Refusing to download ${file.url}, it isn't a release.`);
   }
-  if (overlay.size > MAX_ZIP_BYTES) {
-    throw new Error(`Refusing to download ${overlay.url}, it's too big.`);
+  if (file.size > maxBytes) {
+    throw new Error(`Refusing to download ${file.url}, it's too big.`);
   }
 
-  const res = await fetch(overlay.url, {
+  const res = await fetch(file.url, {
     signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`GitHub responded with status: ${res.status}`);
 
   const data = new Uint8Array(await res.arrayBuffer());
   const sha256 = createHash("sha256").update(data).digest("hex");
-  if (
-    data.byteLength !== overlay.size ||
-    sha256 !== overlay.sha256.toLowerCase()
-  ) {
-    throw new Error(`The download of ${overlay.id} doesn't match the catalog.`);
+  if (data.byteLength !== file.size || sha256 !== file.sha256.toLowerCase()) {
+    throw new Error(`The download of ${name} doesn't match the catalog.`);
   }
   return data;
 }
@@ -164,10 +173,12 @@ export async function extractZip(
   }
 }
 
-// Whether a URL points at a file of the overlays repo's releases. Parsed, so
-// dot segments can't leave it.
-function isReleaseURL(url: string): boolean {
-  return URL.canParse(url) && new URL(url).href.startsWith(RELEASES_PREFIX);
+// Whether a URL points at a file of the overlays repo's releases.
+const isReleaseURL = (url: string) => isUnder(url, RELEASES_PREFIX);
+
+// Whether a URL sits under a prefix. Parsed, so dot segments can't leave it.
+export function isUnder(url: string, prefix: string): boolean {
+  return URL.canParse(url) && new URL(url).href.startsWith(prefix);
 }
 
 function entryName(value: unknown, index: number): string {

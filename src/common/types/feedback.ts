@@ -189,6 +189,18 @@ export enum FEEDBACK_CODES {
   ROBLOX_PAIR_FAILED = "roblox_pair_failed",
   ROBLOX_UNPAIRED = "roblox_unpaired",
   ROBLOX_UNPAIR_FAILED = "roblox_unpair_failed",
+  MOD_INSTALLED = "mod_installed",
+  MODS_UPDATED = "mods_updated",
+  MOD_UPDATE_WAITING = "mod_update_waiting",
+  MOD_REMOVED = "mod_removed",
+  MOD_FOLDER_SET = "mod_folder_set",
+  MOD_UPDATES_ENABLED = "mod_updates_enabled",
+  MOD_UPDATES_DISABLED = "mod_updates_disabled",
+  MOD_INSTALLS_LOAD_FAILED = "mod_installs_load_failed",
+  MOD_INSTALL_FAILED = "mod_install_failed",
+  MOD_UPDATE_FAILED = "mod_update_failed",
+  MOD_REMOVE_FAILED = "mod_remove_failed",
+  MOD_FOLDER_FAILED = "mod_folder_failed",
 }
 
 export type FeedbackLevel = "success" | "info" | "warning" | "error";

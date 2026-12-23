@@ -252,6 +252,11 @@ export const GAME_STEP_MAX_AMOUNT = 100;
 // when its action moves; the page, MCP and main cap Roblox's.
 export const ROBLOX_GIVE_MAX_AMOUNT = 10;
 
+// The most a mod game's step does at once, like the balls a rain drops: as
+// good as none (the user's call, as every gift and like runs). Actions the
+// game caps lower say so with their own max.
+export const MOD_STEP_MAX_AMOUNT = 100_000_000;
+
 const GameAmountSchema = z
   .number()
   .int()
@@ -325,6 +330,7 @@ export const ROBLOX_EFFECTS = [
 // names of its place's models and tools. Text can hold the trigger's
 // variables, see ALERT_MESSAGE_VARIABLES. The Roblox kinds, after help, are
 // the kit's steps (its PROTOCOL.md), offered only on Roblox (ROBLOX_STEPS).
+// The last, mod, is the only kind a mod game takes.
 export const GameStepSchema = z.discriminatedUnion("type", [
   // Typed as in the game's chat, with or without the slash
   z.object({ type: z.literal("command"), command: z.string() }),
@@ -415,6 +421,13 @@ export const GameStepSchema = z.discriminatedUnion("type", [
     event: z.string().default(""),
     text: z.string().default(""),
   }),
+  // One of the game's MOD_ACTIONS, by the id its mod knows it by. amount is
+  // only for the actions that take one, and stays when the action changes.
+  z.object({
+    type: z.literal("mod"),
+    action: z.string(),
+    amount: z.number().int().min(1).max(MOD_STEP_MAX_AMOUNT).default(1),
+  }),
 ]);
 
 // Before release, the creeper's hiss was a hazard and other armor sets were
@@ -458,9 +471,19 @@ export const MINECRAFT_EDITIONS = ["bedrock", "java"] as const;
 // its own edition of a game action, and has its overlay at /games/<game>/.
 export const ROBLOX_GAMES = ["runner"] as const;
 
-// What a game action runs in: a Minecraft edition or one of Tokio's Roblox
-// games. Older Tokio versions can't load an action of a newer value.
-const GAME_EDITIONS = [...MINECRAFT_EDITIONS, ...ROBLOX_GAMES] as const;
+// Games Tokio drives through a Tokio mod made for each (tokio-app/game-mods),
+// which joins Tokio's socket on MODS_PORT by itself. Each is its own edition
+// of a game action, and has its overlay at /games/<game>/.
+export const MOD_GAMES = ["playrooms", "ballpicker"] as const;
+
+// What a game action runs in: a Minecraft edition, one of Tokio's Roblox
+// games or a mod game. Older Tokio versions can't load an action of a newer
+// value.
+const GAME_EDITIONS = [
+  ...MINECRAFT_EDITIONS,
+  ...ROBLOX_GAMES,
+  ...MOD_GAMES,
+] as const;
 
 // Not trimmed, like the timer's title: main's echo of a save would drop a
 // space being typed
@@ -644,9 +667,12 @@ export const ProfileSchema = z.object({
       actions: z.array(GameActionSchema).default([]),
       // Minecraft's look; older versions read it
       overlay: GamesOverlaySchema.prefault({}),
-      // Each Roblox game's look, the defaults while it has none
+      // Each Roblox or mod game's look, the defaults while it has none
       looks: z
-        .partialRecord(z.enum(ROBLOX_GAMES), GamesOverlaySchema)
+        .partialRecord(
+          z.enum([...ROBLOX_GAMES, ...MOD_GAMES]),
+          GamesOverlaySchema,
+        )
         .default({}),
     })
     .prefault({}),
@@ -662,9 +688,11 @@ export type GameStep = z.infer<typeof GameStepSchema>;
 export type GameAction = z.infer<typeof GameActionSchema>;
 export type MinecraftEdition = (typeof MINECRAFT_EDITIONS)[number];
 export type RobloxGame = (typeof ROBLOX_GAMES)[number];
+export type ModGame = (typeof MOD_GAMES)[number];
 export type GameEdition = GameAction["edition"];
-// A game with its own page and overlay: Minecraft, or a Roblox game
-export type GameId = "minecraft" | RobloxGame;
+// A game with its own page and overlay: Minecraft, a Roblox game or a mod
+// game
+export type GameId = "minecraft" | RobloxGame | ModGame;
 export type RobloxEffect = (typeof ROBLOX_EFFECTS)[number];
 export type GameOverlayItem = GameAction["overlay"];
 export type GamesOverlay = Profile["games"]["overlay"];

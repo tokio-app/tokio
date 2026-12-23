@@ -4,6 +4,7 @@ import {
   AppSettings,
   CatalogOverlay,
   GOAL_TRIGGER,
+  MOD_GAMES,
 } from "@/common/schemas";
 import {
   ALERT_TRIGGER_LABELS,
@@ -17,6 +18,7 @@ import {
   MINECRAFT_CONNECT_COMMANDS,
   POLLS_MESSAGE,
   MINECRAFT_EDITION_NAMES,
+  ModInstall,
   Platform,
   PLATFORMS,
   TOKIO_EVENTS,
@@ -33,13 +35,16 @@ import {
   GAMES_PATH,
   MINECRAFT_PICTURES_PATH,
   MINECRAFT_PORT,
+  MODS_PORT,
   SERVER_PORT,
   PLATFORM_LABELS,
   TIMER_PATH,
   POLLS_PATH,
   timerTriggers,
   FAKE_LIVE,
+  isModGame,
   isRobloxGame,
+  minecraftVersion,
 } from "@/common/util";
 import { pollsView } from "@/common/polls/view";
 import config from "@/config";
@@ -47,7 +52,7 @@ import { globalShortcut, systemPreferences } from "electron";
 import { profileReply } from "@/events/pages/settings";
 import { connectionState, createStack, replyFailure } from "@/helper/events";
 import { AppFailure, REPEAT_NOTICE_MS, saveFailure } from "@/helper/feedback";
-import { sendGamesOverlay, sendGamesRun } from "@/helper/games";
+import { modName, sendGamesOverlay, sendGamesRun } from "@/helper/games";
 import {
   fetchOverlayGifts,
   giftsFetched,
@@ -72,6 +77,7 @@ import { createMcpRoutes } from "@/mcp";
 import { mediaShow, type AlertAudio } from "@/services/alerts";
 import { FAN_EVENTS } from "@/services/fans";
 import { MAX_BACKLOG } from "@/services/games";
+import { ModUpdates } from "@/services/games/install";
 import { HISTORY_EVENTS } from "@/services/history";
 import { ACTIVITY_EVENTS } from "@/services/live";
 import { OverlayUpdates } from "@/services/overlay";
@@ -205,6 +211,74 @@ const reportOverlayUpdates = (
     );
   }
   if (!saved) notifier.report({ source: "overlays", error: saveFailure() });
+};
+
+// Game mods update in the background too, so main tells the user what
+// changed and what waits for them, as for the overlays.
+const reportModUpdates = async (
+  { modInstallService, win, notifier }: AppHandlerVariables,
+  { updated, breaking, waiting, failed }: ModUpdates,
+) => {
+  const names = (mods: ModInstall[]) =>
+    listOf(
+      language(),
+      mods.map((m) => modName(m.game)),
+    );
+  const games = t("nav.games");
+
+  if (updated.length > 0) {
+    notifier.info(
+      "games",
+      FEEDBACK_CODES.MODS_UPDATED,
+      t("main.mods.autoUpdated", {
+        count: updated.length,
+        names: names(updated),
+      }),
+    );
+    // The Games page gets the new versions
+    const data = await modInstallService.statuses();
+    if (!win.isDestroyed()) {
+      win.webContents.send(APP_EVENTS_RESPONSE.MOD_INSTALLS, {
+        success: true,
+        data,
+      });
+    }
+  }
+  // Once a day each, as every pass finds them again
+  for (const { game, latest } of breaking) {
+    const version = latest?.version ?? "";
+    notifier.info(
+      "games",
+      FEEDBACK_CODES.MOD_UPDATE_WAITING,
+      t("main.mods.updateWaiting", { game: modName(game), version, games }),
+      { key: `mod-update:${game}@${version}`, windowMs: UPDATE_NOTICE_MS },
+    );
+  }
+  for (const { game, latest } of waiting) {
+    const version = latest?.version ?? "";
+    notifier.info(
+      "games",
+      FEEDBACK_CODES.MOD_UPDATE_WAITING,
+      t("main.mods.minecraftWaiting", {
+        version,
+        minecraft: minecraftVersion(latest?.minecraft ?? ""),
+        games,
+      }),
+      { key: `mod-update:${game}@${version}`, windowMs: UPDATE_NOTICE_MS },
+    );
+  }
+  // install logged why
+  if (failed.length > 0) {
+    notifier.warn(
+      "games",
+      FEEDBACK_CODES.MOD_UPDATE_FAILED,
+      t("main.mods.autoUpdateFailed", {
+        count: failed.length,
+        names: names(failed),
+      }),
+      { key: "mod-update:failed", windowMs: UPDATE_NOTICE_MS },
+    );
+  }
 };
 
 // Live events reach TTS, music, alerts and the UI from here. No request waits
@@ -866,9 +940,16 @@ const registerGames = (handler: AppHandlerVariables) => {
     });
   });
   // Logged once per notice, as they can repeat on every event
-  games.onError((action, { offline, full, message, key, params }) => {
-    const roblox = isRobloxGame(action.edition)
-      ? t(`roblox.games.${action.edition}.name`)
+  games.onError((action, { offline, full, message, key, params, detail }) => {
+    const { edition } = action;
+    const roblox = isRobloxGame(edition)
+      ? t(`roblox.games.${edition}.name`)
+      : undefined;
+    const mod = isModGame(edition)
+      ? t(`mods.games.${edition}.name`)
+      : undefined;
+    const modLogged = isModGame(edition)
+      ? translate(DEFAULT_LANGUAGE, `mods.games.${edition}.name`)
       : undefined;
     const label = t(ALERT_TRIGGER_LABELS[action.trigger.type]);
     // Logs stay English
@@ -881,7 +962,16 @@ const registerGames = (handler: AppHandlerVariables) => {
         notifier.warn(
           "games",
           FEEDBACK_CODES.GAME_BACKLOG_FULL,
-          t("main.init.gameBacklogFull", { label, max: String(MAX_BACKLOG) }),
+          mod
+            ? t("main.init.modBacklogFull", {
+                label,
+                max: String(MAX_BACKLOG),
+                game: mod,
+              })
+            : t("main.init.gameBacklogFull", {
+                label,
+                max: String(MAX_BACKLOG),
+              }),
           { key: `game:${action.id}:full`, windowMs: REPEAT_NOTICE_MS },
         )
       ) {
@@ -901,6 +991,20 @@ const registerGames = (handler: AppHandlerVariables) => {
       ) {
         Logger.warn(
           `<Games> The ${logged} action didn't run, the player isn't in the ${action.edition} game.`,
+          paths.files.logs.games,
+        );
+      }
+    } else if (offline && mod) {
+      if (
+        notifier.warn(
+          "games",
+          FEEDBACK_CODES.GAME_NOT_CONNECTED,
+          t("main.init.modNotConnected", { game: mod, label }),
+          { key: `game:${edition}:offline`, windowMs: 60_000 },
+        )
+      ) {
+        Logger.warn(
+          `<Games> The ${logged} action didn't run, ${modLogged} isn't connected.`,
           paths.files.logs.games,
         );
       }
@@ -932,12 +1036,16 @@ const registerGames = (handler: AppHandlerVariables) => {
         FEEDBACK_CODES.GAME_COMMAND_FAILED,
         roblox
           ? t("main.init.robloxStepFailed", { label, game: roblox, message })
-          : t("main.init.gameCommandFailed", { label, message }),
+          : mod
+            ? t("main.init.modStepFailed", { label, game: mod, message })
+            : t("main.init.gameCommandFailed", { label, message }),
         { key: `game:${action.id}`, windowMs: REPEAT_NOTICE_MS },
       )
     ) {
+      // A mod's detail is English, often the game's exception
+      const why = `${key ? translate(DEFAULT_LANGUAGE, key, params) : message}${detail ? ` (${detail})` : ""}`;
       Logger.warn(
-        `<Games> A ${roblox ? "step" : "command"} of the ${logged} action failed -- ${key ? translate(DEFAULT_LANGUAGE, key, params) : message}`,
+        `<Games> A ${roblox || mod ? "step" : "command"} of the ${logged} action failed${modLogged ? ` in ${modLogged}` : ""} -- ${why}`,
         paths.files.logs.games,
       );
     }
@@ -1507,6 +1615,7 @@ const startApp = async (handler: AppHandlerVariables) => {
     fansService,
     historyService,
     gamesService,
+    modInstallService,
     studioService,
     translationService,
     ratesService,
@@ -1535,6 +1644,7 @@ const startApp = async (handler: AppHandlerVariables) => {
       fansService.setLogFile(files.logs.system);
       historyService.setLogFile(files.logs.system);
       gamesService.setLogFile(files.logs.games);
+      modInstallService.setLogFile(files.logs.games);
       studioService.setLogFile(files.logs.overlays);
       translationService.setLogFile(files.logs.translation);
       ratesService.setLogFile(files.logs.system);
@@ -1588,6 +1698,7 @@ const startApp = async (handler: AppHandlerVariables) => {
   }
   timerService.initialize({ store: storeManagerService });
   gamesService.initialize({ store: storeManagerService });
+  modInstallService.initialize(() => storeManagerService.getModFolders());
   fansService.initialize({
     json: jsonManagerService,
     folder: pathManagerService.folders.fansFolder,
@@ -1727,14 +1838,35 @@ const startApp = async (handler: AppHandlerVariables) => {
 
   // Unlike the server, the setting stays on: the page shows the status.
   if (!(await gamesService.configure(settings.games))) {
-    notifier.report({
-      source: "games",
-      error: new AppFailure(
+    const status = gamesService.status();
+    if (status.minecraft.state === "error") {
+      notifier.report({
+        source: "games",
+        error: new AppFailure(
+          FEEDBACK_CODES.GAME_LISTEN_FAILED,
+          t("main.init.minecraftListenFailed", {
+            port: String(MINECRAFT_PORT),
+          }),
+          { level: "warning" },
+        ),
+      });
+    }
+    // GamesService logged why, with the error status
+    const mods = MOD_GAMES.filter((game) => status[game].state === "error");
+    if (mods.length > 0) {
+      notifier.warn(
+        "games",
         FEEDBACK_CODES.GAME_LISTEN_FAILED,
-        t("main.init.minecraftListenFailed", { port: String(MINECRAFT_PORT) }),
-        { level: "warning" },
-      ),
-    });
+        t("main.init.modListenFailed", {
+          game: listOf(
+            language(),
+            mods.map((game) => t(`mods.games.${game}.name`)),
+          ),
+          port: String(MODS_PORT),
+        }),
+        { key: "games:mods:listen" },
+      );
+    }
   }
 
   return settings;
@@ -1841,6 +1973,10 @@ events.push(
       reportOverlayUpdates(handler, updates),
     );
     handler.overlayService.setAutoUpdate(settings.overlayUpdates.auto);
+    handler.modInstallService.onUpdates(
+      (updates) => void reportModUpdates(handler, updates).catch(() => {}),
+    );
+    handler.modInstallService.setAutoUpdate(settings.modUpdates.auto);
   },
   {
     failure: {

@@ -5,10 +5,13 @@ import {
   GameStep,
   MediaFile,
   MinecraftEdition,
+  MOD_GAMES,
+  ModGame,
   Profile,
   RobloxGame,
 } from "@/common/schemas";
 import {
+  ALERT_TRIGGER_LABELS,
   AlertTrigger,
   AppEvents,
   CommandResult,
@@ -23,10 +26,10 @@ import {
   delay,
   formatAlertMessage,
   formatError,
-  gameOf,
   GameKind,
   generateTriggerSample,
   IMAGE_EXTENSIONS,
+  isModGame,
   isRobloxGame,
   ROBLOX_STEP_NAMES,
   robloxResultKey,
@@ -43,6 +46,7 @@ import { MEDIA_MAX_BYTES } from "../alerts";
 import { Service, type ServiceResult } from "../shared";
 import { commandValue, GameCommand, gameCommands } from "./commands";
 import { MinecraftConnection } from "./minecraft";
+import { ModConnection, ModResult, ModViewer, nameOf } from "./mods";
 import {
   RobloxConnection,
   type RobloxResult,
@@ -71,6 +75,8 @@ type GameError = {
   message: string;
   key?: MessageKey;
   params?: Record<string, string>;
+  // A mod's English detail of its failure, for the log
+  detail?: string;
 };
 
 // The wait between two runs of an action, so a burst doesn't flood the game
@@ -79,6 +85,9 @@ export const RUN_GAP_MS = 100;
 // The runs one action can have waiting, but on Gift and Like, whose every
 // gift and like count runs
 export const MAX_BACKLOG = 100;
+// How often a mod game's step it answered busy goes again, as the game's own
+// Twitch queue retries
+export const MOD_RETRY_MS = 1000;
 
 // The runs whose results Tokio still listens for, see _track
 const MAX_TRACKED = 1000;
@@ -96,12 +105,53 @@ export const TEST_FIRST_READ_MS = 400;
 // One Roblox run: the kit's steps, and how long it plays
 type RobloxRun = { steps: RobloxStep[]; ms: number };
 
+type ModStep = Extract<GameStep, { type: "mod" }>;
+
+const modSteps = (steps: GameStep[]) =>
+  steps.filter((step): step is ModStep => step.type === "mod");
+
+// The mod's detail stays in the log
+const withoutDetail = (results: ModResult[]): CommandResult[] =>
+  results.map(({ command, ok, message, dropped, key }) => ({
+    command,
+    ok,
+    message,
+    ...(dropped && { dropped }),
+    ...(key && { key }),
+  }));
+
+// Who set a mod game's run off, by name, and what they did: the gift's name,
+// else the trigger's label in the app's language. ModConnection trims and cuts
+// them.
+const modViewer = (
+  type: AlertTrigger,
+  payload: TokioEventMap[AppEvents],
+): ModViewer => {
+  const label = t(ALERT_TRIGGER_LABELS[type]);
+  // Music change sends the queue, with no viewer
+  if (
+    typeof payload !== "object" ||
+    payload === null ||
+    Array.isArray(payload)
+  ) {
+    return { cause: label };
+  }
+  const user = "user" in payload ? payload.user : undefined;
+  const gift = "gift" in payload ? payload.gift.name.trim() : "";
+  return {
+    who: user?.username.trim() || user?.handle,
+    cause: gift || label,
+  };
+};
+
 // Runs of one action for one event, filled with its values, waiting their
-// turn: Minecraft's commands, or a Roblox game's run
+// turn: Minecraft's commands, a Roblox game's run, or a mod game's steps
 type Batch = {
   edition: GameEdition;
   commands: GameCommand[];
   run?: RobloxRun;
+  mods?: ModStep[];
+  viewer?: ModViewer;
   times: number;
   // _switches when it was queued: a batch from before a switch or a pause
   // is dropped
@@ -136,6 +186,12 @@ type Roblox = Pick<
   | "stop"
   | "pair"
   | "unpair"
+>;
+
+// And of the mod games' one
+type Mods = Pick<
+  ModConnection,
+  "status" | "onStatus" | "setLogFile" | "setEnabled" | "send"
 >;
 
 // A Roblox run whose result Tokio listens for: a live run's action, or a
@@ -180,8 +236,12 @@ export class GamesService extends Service {
   constructor(
     private readonly _minecraft: Connection = new MinecraftConnection(),
     private readonly _roblox: Roblox = new RobloxConnection(),
+    private readonly _mods: Mods = new ModConnection(),
   ) {
     super();
+    _mods.onStatus((game, status, cause) =>
+      this._logStatus(nameOf(game), status.state, cause),
+    );
     _roblox.onStatus((status, cause) =>
       this._logStatus(
         "Roblox",
@@ -222,6 +282,7 @@ export class GamesService extends Service {
   public override setLogFile(logFile: string): void {
     super.setLogFile(logFile);
     this._roblox.setLogFile(logFile);
+    this._mods.setLogFile(logFile);
   }
 
   /** The store, once loaded, which keeps the Roblox pairing. */
@@ -252,18 +313,28 @@ export class GamesService extends Service {
   }
 
   /**
-   * Turns the connections on or off. False when Minecraft can't listen:
-   * Roblox's never waits for the network.
+   * Turns the connections on or off. False when Minecraft or the mod games'
+   * port can't listen (status says which): Roblox's never waits for the
+   * network.
    */
-  public configure(settings: GamesSettings): Promise<boolean> {
+  public async configure(settings: GamesSettings): Promise<boolean> {
     this._roblox.setEnabled(settings.roblox.enabled);
-    return this._minecraft.setEnabled(settings.minecraft.enabled);
+    const listened = await Promise.all([
+      this._minecraft.setEnabled(settings.minecraft.enabled),
+      ...MOD_GAMES.map((game) =>
+        this._mods.setEnabled(game, settings[game].enabled),
+      ),
+    ]);
+    return listened.every(Boolean);
   }
 
   public status(): GamesStatus {
     return {
       minecraft: this._minecraft.status,
       roblox: this._roblox.status,
+      // One key per mod game: tsc asks for a new one's
+      playrooms: this._mods.status("playrooms"),
+      ballpicker: this._mods.status("ballpicker"),
     };
   }
 
@@ -342,7 +413,7 @@ export class GamesService extends Service {
     games: Pick<Profile["games"], "actions">,
   ) {
     this._games = games;
-    if (this._unusable("minecraft") && this._unusable("roblox")) return;
+    if (this._allUnusable()) return;
 
     // Once per event, whichever actions it runs
     const { added, total, values } = streakOf(this._streaks, type, payload);
@@ -351,7 +422,7 @@ export class GamesService extends Service {
     for (const action of games.actions) {
       if (!action.enabled || action.steps.length === 0) continue;
       // Before _times, so a Like action of a game turned off counts nothing
-      if (this._unusable(gameOf(action.edition))) continue;
+      if (this._unusable(action.edition)) continue;
       // The Games page has no minimum or roles: ones MCP saved before it
       // refused them would skip events for a reason no one can see
       const trigger = { ...action.trigger, min_coins: 0, roles: [] };
@@ -367,7 +438,7 @@ export class GamesService extends Service {
   // Counts a live event that a pause holds back, so the gifts of a streak
   // sent during it don't run once it ends
   public skip<K extends AppEvents>(type: K, payload: TokioEventMap[K]) {
-    if (this._unusable("minecraft") && this._unusable("roblox")) return;
+    if (this._allUnusable()) return;
     streakOf(this._streaks, type, payload);
   }
 
@@ -390,6 +461,14 @@ export class GamesService extends Service {
     if (isRobloxGame(edition)) return this._testRoblox(edition, steps, sample);
     const unreachable = this._unreachable(edition);
     if (unreachable) return { success: false, error: unreachable };
+    if (isModGame(edition)) {
+      const results = await this._sendMods(
+        edition,
+        modSteps(steps),
+        modViewer(trigger, sample),
+      );
+      return { success: true, data: withoutDetail(results) };
+    }
     const commands = this._commands(steps, sample, edition);
     return { success: true, data: await this._send(commands, edition) };
   }
@@ -500,15 +579,26 @@ export class GamesService extends Service {
     return 1;
   }
 
-  // Nothing could reach the game: Minecraft off, or its port taken; Roblox
-  // off, unpaired, or a kit newer than Tokio. Its runs drop quietly.
-  private _unusable(game: GameKind) {
-    if (game === "roblox") {
+  // Nothing could reach the game of the edition or kind: Minecraft off, or
+  // its port taken; Roblox off, unpaired, or a kit newer than Tokio; a mod
+  // game off, or the mods' port taken. Its runs drop quietly.
+  private _unusable(game: GameEdition | Exclude<GameKind, "mod">) {
+    if (game === "roblox" || isRobloxGame(game)) {
       const { state } = this._roblox.status;
       return state === "off" || state === "unpaired" || state === "error";
     }
-    const { state } = this._minecraft.status;
+    const { state } = isModGame(game)
+      ? this._mods.status(game)
+      : this._minecraft.status;
     return state === "off" || state === "error";
+  }
+
+  private _allUnusable() {
+    return (
+      this._unusable("minecraft") &&
+      this._unusable("roblox") &&
+      MOD_GAMES.every((game) => this._unusable(game))
+    );
   }
 
   // Why Roblox is unusable, for a Test
@@ -535,6 +625,15 @@ export class GamesService extends Service {
         status.error ??
         t("main.games.joinRoblox", { game: t(`roblox.games.${edition}.name`) })
       );
+    }
+    if (isModGame(edition)) {
+      const status = this._mods.status(edition);
+      const game = t(`mods.games.${edition}.name`);
+      if (status.state === "connected") return undefined;
+      if (status.state === "off") {
+        return t("main.games.modOff", { game, games: t("nav.games") });
+      }
+      return status.error ?? t("main.games.modNotConnected", { game });
     }
     const status = this._minecraft.status;
     if (status.state !== "connected")
@@ -657,6 +756,43 @@ export class GamesService extends Service {
     return results;
   }
 
+  // One request per step, all sent at once: the mod does them in order. A
+  // refused step doesn't stop the ones after it.
+  private _sendMods(game: ModGame, steps: ModStep[], viewer: ModViewer) {
+    return Promise.all(
+      steps.map((step) => this._mods.send(game, step, viewer)),
+    );
+  }
+
+  // A step the game answers busy (a scare playing, the player dying, the next
+  // shift loading) goes again every MOD_RETRY_MS until the game takes it,
+  // with no time limit (the user's call), holding the action's backlog. The
+  // run's other steps don't wait for it. A pause, a switch or the action
+  // turned off stops it: what never ran is left out, as _send leaves out what
+  // it didn't send. A game that left answers the next try as not connected.
+  private async _sendModsUntilTaken(
+    game: ModGame,
+    batch: Batch,
+    stopped: () => boolean,
+  ) {
+    const steps = batch.mods ?? [];
+    const viewer = batch.viewer ?? {};
+    const results = await this._sendMods(game, steps, viewer);
+    let waiting = results.flatMap((result, i) => (result.busy ? [i] : []));
+    while (waiting.length > 0) {
+      await delay(MOD_RETRY_MS);
+      if (stopped()) return results.filter((result) => !result.busy);
+      const again = await this._sendMods(
+        game,
+        waiting.map((i) => steps[i]),
+        viewer,
+      );
+      waiting.forEach((step, i) => (results[step] = again[i]));
+      waiting = waiting.filter((step) => results[step].busy);
+    }
+    return results;
+  }
+
   // Adds the runs to the action's backlog, and starts its pump if it's idle.
   // Skips them when the backlog is full, but for gifts and likes.
   private _queue(
@@ -668,10 +804,13 @@ export class GamesService extends Service {
     const run = isRobloxGame(edition)
       ? this._robloxRun(action.steps, payload)
       : undefined;
-    const commands = isRobloxGame(edition)
-      ? []
-      : this._commands(action.steps, payload, edition);
-    if (run ? run.steps.length === 0 : commands.length === 0) {
+    const mods = isModGame(edition) ? modSteps(action.steps) : undefined;
+    const viewer = mods && modViewer(action.trigger.type, payload);
+    const commands =
+      isRobloxGame(edition) || isModGame(edition)
+        ? []
+        : this._commands(action.steps, payload, edition);
+    if ((run?.steps ?? mods ?? commands).length === 0) {
       return Promise.resolve();
     }
     const { type } = action.trigger;
@@ -696,6 +835,8 @@ export class GamesService extends Service {
         edition,
         commands,
         run,
+        mods,
+        viewer,
         times,
         switches: this._switches,
         resolve,
@@ -717,9 +858,10 @@ export class GamesService extends Service {
         if (!first) await delay(RUN_GAP_MS);
         // A Bedrock game that took over in the gap is still in its handshake,
         // and a Roblox player who just joined isn't in the last heartbeat
+        // A mod game has no handshake
         const next = backlog[0].edition;
         if (isRobloxGame(next)) await this._roblox.settled(next);
-        else await this._minecraft.settled();
+        else if (!isModGame(next)) await this._minecraft.settled();
         // Stopped when the latest profile removed or disabled the action; runs
         // it accepted keep their commands if only steps changed
         const action = this._games.actions.find((a) => a.id === id);
@@ -736,7 +878,7 @@ export class GamesService extends Service {
         const batch = backlog[0];
         if (!batch) break;
         // Turned off: dropped quietly, as handle skips everything then
-        if (this._unusable(gameOf(batch.edition))) break;
+        if (this._unusable(batch.edition)) break;
         // The batch's edition is the action's, the loop above made sure
         const unreachable = this._unreachable(batch.edition);
         if (unreachable) {
@@ -754,14 +896,23 @@ export class GamesService extends Service {
         }
         const stale = () => batch.switches !== this._switches;
         this._onRun?.(action);
-        const failed = (await this._send(batch.commands, edition, stale)).find(
-          (r) => !r.ok,
-        );
+        const results: ModResult[] = isModGame(edition)
+          ? await this._sendModsUntilTaken(
+              edition,
+              batch,
+              () =>
+                stale() ||
+                !this._games.actions.find((a) => a.id === id)?.enabled,
+            )
+          : await this._send(batch.commands, edition, stale);
+        const failed = results.find((r) => !r.ok);
         if (failed) {
           // A Bedrock game that took over is connected once its handshake ends
-          if (failed.dropped) await this._minecraft.settled();
+          if (failed.dropped && !isModGame(edition)) {
+            await this._minecraft.settled();
+          }
           // Turned off midway, which failed what the game hadn't answered
-          if (this._unusable("minecraft")) break;
+          if (this._unusable(edition)) break;
           // A game that left or was replaced midway fails the commands it
           // hadn't answered, and drops the rest. Replaced by a game of its
           // edition, the run counts as done and the rest go to the new one.
@@ -771,6 +922,7 @@ export class GamesService extends Service {
               offline,
               message: failed.message,
               key: failed.key,
+              detail: failed.detail,
             });
           }
           if (offline) break;
