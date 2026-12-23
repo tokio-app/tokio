@@ -1,6 +1,6 @@
 {
   "name": "tokio",
-  "version": "0.5.2-beta.1",
+  "version": "0.6.0-beta.1",
   "description": "Make your live stream react to chat, gifts, likes and more",
   "main": "./out/main/index.js",
   "type": "module",
