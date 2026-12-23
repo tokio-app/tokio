@@ -31,7 +31,7 @@ Quit Tokio first if it's installed (closing its window keeps it running in the t
 
 To work without going LIVE, run `yarn dev:live`: **Connect** then connects every platform to a made-up LIVE, with viewers, chat, gifts and the rest. It keeps its data in `~/.tokio-dev`, apart from your own.
 
-Start making changes, commit and push to your fork and [submit a pull request][pr].
+Start a branch from `dev`, the primary branch, make your changes, commit and push to your fork, and [submit a pull request][pr] against `dev`. `main` is the last release.
 
 [pr]: https://github.com/tokio-app/tokio/compare
 

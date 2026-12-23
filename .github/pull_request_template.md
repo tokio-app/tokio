@@ -16,7 +16,7 @@ Before submitting a PR, please read https://github.com/tokio-app/tokio/blob/main
     - fix bugs
 
 2. Ensure there is a related issue and it is referenced in the PR Description.
-3. Open as a draft PR if your work is still in progress. The CI won't run all steps, but you can add '[ci]' to a commit message to force it to.
+3. Open it against `dev`, as a draft PR if your work is still in progress.
 -->
 
 ## Description
