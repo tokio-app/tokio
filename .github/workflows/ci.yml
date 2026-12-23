@@ -1,10 +1,11 @@
 name: CI
 
+# Pull requests get the tests. dev, where they're merged, gets them again and also packages the
+# app. main only moves to a release's commit, which dev tested and release.yml packages.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [main]
+    branches: [dev]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -103,38 +104,9 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
 
-  # Packaged builds run on pushes and ready PRs. Draft PRs only get the checks, unless the
-  # latest commit message contains [ci] (see .github/pull_request_template.md). Release commits
-  # (chore(release): ...) skip them: their tag runs release.yml, which packages the same commit.
-  gate:
-    runs-on: ubuntu-latest
-    outputs:
-      build: ${{ steps.gate.outputs.build }}
-    steps:
-      - uses: actions/checkout@v4
-        if: github.event_name == 'pull_request' && github.event.pull_request.draft
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 1
-
-      - id: gate
-        env:
-          EVENT: ${{ github.event_name }}
-          DRAFT: ${{ github.event.pull_request.draft }}
-          PUSHED_MESSAGE: ${{ github.event.head_commit.message }}
-        run: |
-          if [ "$EVENT" = "push" ] && [[ "$PUSHED_MESSAGE" == "chore(release)"* ]]; then
-            build=false
-          elif [ "$EVENT" != "pull_request" ] || [ "$DRAFT" != "true" ]; then
-            build=true
-          elif git log -1 --format=%B | grep -qF "[ci]"; then
-            build=true
-          else
-            build=false
-          fi
-          echo "build=$build" >> "$GITHUB_OUTPUT"
-
+  # The packaged apps, after each merge into dev. A release commit (chore(release): ...) skips
+  # them: its tag runs release.yml, which packages the same commit.
   build:
-    needs: [checks, gate]
-    if: needs.gate.outputs.build == 'true'
+    needs: checks
+    if: github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(release)')
     uses: ./.github/workflows/build-app.yml

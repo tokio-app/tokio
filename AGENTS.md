@@ -201,7 +201,8 @@ Tokio's source is MIT; treat license compliance as part of every change.
 
 ## CI and releases
 
-- `ci.yml` runs Prettier, lint, typecheck and the tests on Linux, Windows and macOS, and the e2e tests; on pull requests, `commitlint` checks every commit message. Non-draft PRs, `main`, and draft PRs whose latest commit contains `[ci]` also package the app. The rest is in `.claude/rules/ci.md`.
+- `dev` is the primary branch, GitHub's default: branch from it, and open pull requests against it. `main` is the last release, and only a release moves it, straight to `dev`'s commit (the user's call).
+- `ci.yml` runs Prettier, lint, typecheck and the tests on Linux, Windows and macOS, and the e2e tests, on pull requests and on `dev`. On pull requests, `commitlint` also checks every commit message. Only `dev` packages the app, after each merge (the user's call). The rest is in `.claude/rules/ci.md`.
 - To release, use the `release` skill (`/release`). A release reaches auto-updates as soon as the workflow publishes it.
 
 ## Website
@@ -231,7 +232,7 @@ Each has its own `AGENTS.md`, and the `sync-docs` skill says what a change needs
 - Keep a commit's subject under 100 characters and wrap its body at 72 columns. CI's commitlint fails a pull request on any longer line (`header-max-length`, `body-max-line-length`).
   - The hook doesn't run on `git cherry-pick`, nor in a checkout installed with `--ignore-scripts` until `npx husky` runs there.
   - So check a branch with `npx commitlint --from <base> --to HEAD` before pushing it.
-- Pull requests: a Conventional Commits title, which is their line in the release notes, and the sections of `.github/pull_request_template.md`. Merge them with a merge commit, not a squash or rebase: the notes find pull requests by it (`.claude/rules/ci.md`).
+- Pull requests: a Conventional Commits title, which is their line in the release notes, and the sections of `.github/pull_request_template.md`. Merge them into `dev` with a merge commit, not a squash or rebase: the notes find pull requests by it (`.claude/rules/ci.md`).
 - Keep these stable; overlays, browser sources and saved data depend on them:
   - the server port (`37891`), the Minecraft port (`MINECRAFT_PORT`, 37892) and its Java subprotocol (`MINECRAFT_JAVA_PROTOCOL`, `tokio.java.v1`), the mods port (`MODS_PORT`, 37893) and its subprotocol (`MOD_PROTOCOL`, `tokio.mod.v1`)
   - the alerts' overlay path (`/alerts/<alert id>/`), the countdown timer's (`/timer/`), the polls overlay's (`/polls/`, socket id `polls`), Minecraft's overlay (`/games/minecraft/` and `/games/minecraft/<column>/`, its pictures under `/games/minecraft/pictures/`), every other game's (`/games/<game>/`, a mod game's mod joining `/<game>` on the mods port), Overlay Studio's (`/studio/<id>/`, its `?view=portrait|landscape`, socket id `studio:<id>`), the phone remote's (`/remote/`) and its API's routes (`/remote/api/state`, `/remote/api/<action>`), which Stream Deck setups call, and the MCP server's (`/mcp`)

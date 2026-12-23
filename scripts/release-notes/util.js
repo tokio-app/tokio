@@ -124,7 +124,7 @@ export function parsePull(message) {
  */
 export function readPulls(from, to) {
   const range = from ? `${from}..${to}` : to;
-  // On the first-parent line: what was merged into main, not into the branches
+  // On the first-parent line: what was merged into dev, not into the branches
   const log = git([
     "log",
     "--merges",
