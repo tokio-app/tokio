@@ -12,6 +12,9 @@ export default defineConfig({
   test: {
     restoreMocks: true,
     unstubGlobals: true,
+    // The slowest tests, like the ones that render the whole app, outlast the 5s default on a busy
+    // or slow machine, like GitHub's Intel Macs
+    testTimeout: 15_000,
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
@@ -68,8 +71,6 @@ export default defineConfig({
           pool: "vmThreads",
           include: ["src/{renderer,ui,music}/**/*.test.{ts,tsx}"],
           setupFiles: ["test/renderer/setup.ts"],
-          // Tests that render the whole app outlast the 5s default on a busy machine, like a CI runner
-          testTimeout: 15_000,
         },
       },
     ],

@@ -19,7 +19,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # shortcut: Intel Macs, while GitHub is short of the Apple silicon ones. Back to
+        # macos-latest once it isn't (around February 2027), see .claude/rules/ci.md
+        os: [ubuntu-latest, windows-latest, macos-26-intel]
     name: checks (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     steps:

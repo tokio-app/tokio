@@ -211,6 +211,8 @@ describe("TimerService", () => {
     });
 
     it("waits for an end further than a timeout can, in steps", () => {
+      // Without the save interval: 30 days of saves take seconds to run
+      vi.clearAllTimers();
       ready(settings({ start: 30 * 24 * 60 }));
 
       vi.advanceTimersByTime(2 ** 31);
