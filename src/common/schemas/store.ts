@@ -122,6 +122,9 @@ export const GamesSettingsSchema = z
     playrooms: z.object({ enabled: z.boolean().default(false) }).prefault({}),
     ballpicker: z.object({ enabled: z.boolean().default(false) }).prefault({}),
     peak: z.object({ enabled: z.boolean().default(false) }).prefault({}),
+    onemillioncoins: z
+      .object({ enabled: z.boolean().default(false) })
+      .prefault({}),
   })
   .prefault({});
 

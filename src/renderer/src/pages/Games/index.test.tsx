@@ -60,6 +60,7 @@ const status = (minecraft: GameStatus, enabled = minecraft.state !== "off") =>
         playrooms: { enabled: false },
         ballpicker: { enabled: false },
         peak: { enabled: false },
+        onemillioncoins: { enabled: false },
       },
       status: {
         minecraft,
@@ -67,6 +68,7 @@ const status = (minecraft: GameStatus, enabled = minecraft.state !== "off") =>
         playrooms: { state: "off" },
         ballpicker: { state: "off" },
         peak: { state: "off" },
+        onemillioncoins: { state: "off" },
       },
     },
   });

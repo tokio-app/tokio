@@ -336,6 +336,7 @@ export class GamesService extends Service {
       playrooms: this._mods.status("playrooms"),
       ballpicker: this._mods.status("ballpicker"),
       peak: this._mods.status("peak"),
+      onemillioncoins: this._mods.status("onemillioncoins"),
     };
   }
 

@@ -591,6 +591,7 @@ describe("Roblox games", () => {
       ["playrooms", "mod", "games/playrooms"],
       ["ballpicker", "mod", "games/ballpicker"],
       ["peak", "mod", "games/peak"],
+      ["onemillioncoins", "mod", "games/onemillioncoins"],
     ]);
     expect(gameOf("java")).toBe("minecraft");
     expect(gameOf("runner")).toBe("roblox");
@@ -800,6 +801,26 @@ describe("Mod games", () => {
     expect(MOD_ACTIONS.peak).toHaveLength(70);
     expect(new Set([...ids(true), ...ids(false)]).size).toBe(70);
     expect(ids(true)).toHaveLength(33);
+  });
+
+  it("gives One Million Coins its own actions, in coins and seconds", () => {
+    const vault = action((a) => {
+      a.edition = "onemillioncoins";
+      a.steps = [step("coins", 500), step("freeze", 5), step("push", 1)];
+    });
+
+    expect(gameStepsText(vault, "en")).toBe(
+      "Coins to the bank ×500, Freeze 5 s, Push",
+    );
+    expect(gameStepsText(vault, "es-419")).toBe(
+      "Monedas al banco ×500, Congelar 5 s, Empujar",
+    );
+    // No cap: how many coins a gift is worth is up to the streamer
+    expect(modAction("onemillioncoins", "coins")?.max).toBeUndefined();
+    // The ids of the mod's catalog, and which of them take an amount
+    const all = MOD_ACTIONS.onemillioncoins;
+    expect(new Set(all.map((a) => a.id)).size).toBe(30);
+    expect(all.filter((a) => a.amount)).toHaveLength(22);
   });
 
   it("gives each viewer effect its game's cap", () => {

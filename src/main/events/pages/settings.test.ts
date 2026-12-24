@@ -1085,6 +1085,7 @@ describe("settings events", () => {
               playrooms: baseProfile.games.overlay,
               ballpicker: baseProfile.games.overlay,
               peak: baseProfile.games.overlay,
+              onemillioncoins: baseProfile.games.overlay,
             },
             rows: [
               {

@@ -612,6 +612,151 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
     { id: "fog", name: "mods.games.peak.actions.fog" },
     { id: "next_area", name: "mods.games.peak.actions.next_area" },
   ],
+  onemillioncoins: [
+    // The coins
+    {
+      id: "coins",
+      name: "mods.games.onemillioncoins.actions.coins",
+      amount: true,
+    },
+    {
+      id: "coins_back",
+      name: "mods.games.onemillioncoins.actions.coins_back",
+      amount: true,
+    },
+    { id: "fill_bag", name: "mods.games.onemillioncoins.actions.fill_bag" },
+    { id: "spill_bag", name: "mods.games.onemillioncoins.actions.spill_bag" },
+    {
+      id: "robbery",
+      name: "mods.games.onemillioncoins.actions.robbery",
+      amount: true,
+    },
+    {
+      id: "skill_points",
+      name: "mods.games.onemillioncoins.actions.skill_points",
+      amount: true,
+    },
+    // Help
+    {
+      id: "super_collect",
+      name: "mods.games.onemillioncoins.actions.super_collect",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "big_bag",
+      name: "mods.games.onemillioncoins.actions.big_bag",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "fast_walk",
+      name: "mods.games.onemillioncoins.actions.fast_walk",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "high_jump",
+      name: "mods.games.onemillioncoins.actions.high_jump",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "low_gravity",
+      name: "mods.games.onemillioncoins.actions.low_gravity",
+      amount: true,
+      unit: "seconds",
+    },
+    // Pranks
+    {
+      id: "slow_walk",
+      name: "mods.games.onemillioncoins.actions.slow_walk",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "reverse_controls",
+      name: "mods.games.onemillioncoins.actions.reverse_controls",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "freeze",
+      name: "mods.games.onemillioncoins.actions.freeze",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "slippery",
+      name: "mods.games.onemillioncoins.actions.slippery",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "jumping",
+      name: "mods.games.onemillioncoins.actions.jumping",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "tiny_bag",
+      name: "mods.games.onemillioncoins.actions.tiny_bag",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "bare_hands",
+      name: "mods.games.onemillioncoins.actions.bare_hands",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "tool_jam",
+      name: "mods.games.onemillioncoins.actions.tool_jam",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "random_tool",
+      name: "mods.games.onemillioncoins.actions.random_tool",
+    },
+    { id: "launch", name: "mods.games.onemillioncoins.actions.launch" },
+    { id: "push", name: "mods.games.onemillioncoins.actions.push" },
+    { id: "spin", name: "mods.games.onemillioncoins.actions.spin" },
+    { id: "teleport", name: "mods.games.onemillioncoins.actions.teleport" },
+    { id: "to_start", name: "mods.games.onemillioncoins.actions.to_start" },
+    // The view
+    {
+      id: "upside_down",
+      name: "mods.games.onemillioncoins.actions.upside_down",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "tunnel_vision",
+      name: "mods.games.onemillioncoins.actions.tunnel_vision",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "dizzy",
+      name: "mods.games.onemillioncoins.actions.dizzy",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "blackout",
+      name: "mods.games.onemillioncoins.actions.blackout",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "earthquake",
+      name: "mods.games.onemillioncoins.actions.earthquake",
+      amount: true,
+      unit: "seconds",
+    },
+  ],
 };
 
 // The game's action with the id, undefined for one it doesn't list (a newer

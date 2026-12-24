@@ -399,6 +399,7 @@ export function gamesReply(
     playrooms?: Partial<GamesData["status"]["playrooms"]>;
     ballpicker?: Partial<GamesData["status"]["ballpicker"]>;
     peak?: Partial<GamesData["status"]["peak"]>;
+    onemillioncoins?: Partial<GamesData["status"]["onemillioncoins"]>;
     settings?: Partial<GamesData["settings"]>;
   } = {},
 ) {
@@ -407,6 +408,7 @@ export function gamesReply(
   const playrooms = { state: "off" as const, ...patch.playrooms };
   const ballpicker = { state: "off" as const, ...patch.ballpicker };
   const peak = { state: "off" as const, ...patch.peak };
+  const onemillioncoins = { state: "off" as const, ...patch.onemillioncoins };
   const data: GamesData = {
     settings: {
       minecraft: { enabled: minecraft.state !== "off" },
@@ -414,9 +416,10 @@ export function gamesReply(
       playrooms: { enabled: playrooms.state !== "off" },
       ballpicker: { enabled: ballpicker.state !== "off" },
       peak: { enabled: peak.state !== "off" },
+      onemillioncoins: { enabled: onemillioncoins.state !== "off" },
       ...patch.settings,
     },
-    status: { minecraft, roblox, playrooms, ballpicker, peak },
+    status: { minecraft, roblox, playrooms, ballpicker, peak, onemillioncoins },
   };
   return { success: true, data };
 }

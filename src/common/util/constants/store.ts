@@ -83,6 +83,7 @@ export const defaultStoreData: StoreSchema = {
       playrooms: { enabled: false },
       ballpicker: { enabled: false },
       peak: { enabled: false },
+      onemillioncoins: { enabled: false },
     },
     shortcuts: {
       skipSong: "",

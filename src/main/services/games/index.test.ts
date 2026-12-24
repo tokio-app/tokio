@@ -1980,6 +1980,7 @@ describe("GamesService with a mod game", () => {
     );
     expect(mods.setEnabled).toHaveBeenCalledWith("ballpicker", false);
     expect(mods.setEnabled).toHaveBeenCalledWith("peak", false);
+    expect(mods.setEnabled).toHaveBeenCalledWith("onemillioncoins", false);
     await games.configure(gamesSettings());
     expect(mods.setEnabled).toHaveBeenCalledWith("playrooms", false);
     expect(listener).toHaveBeenLastCalledWith(gamesStatus());

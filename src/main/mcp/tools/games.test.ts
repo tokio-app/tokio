@@ -440,6 +440,34 @@ describe("games MCP tools", () => {
     );
   });
 
+  it("turns One Million Coins on and takes any number of coins", async () => {
+    const { h, updateGamesSettings } = setup();
+    const { call } = await mcpClient(h.handler);
+
+    await call("update_settings", {
+      section: "onemillioncoins",
+      changes: { onemillioncoins: { enabled: true } },
+    });
+    expect(updateGamesSettings).toHaveBeenCalledWith({
+      onemillioncoins: { enabled: true },
+    });
+
+    const save = (step: object) =>
+      call("save_item", {
+        kind: "game_action",
+        changes: {
+          edition: "onemillioncoins",
+          steps: [{ type: "mod", ...step }],
+        },
+      });
+    expect((await save({ action: "coins", amount: 1_000_000 })).isError).toBe(
+      false,
+    );
+    expect((await save({ action: "rain_balls" })).text).toContain(
+      "rain_balls isn't a onemillioncoins action: use one of coins,",
+    );
+  });
+
   describe("Playrooms", () => {
     // The setup's games with a Playrooms action, p1
     const withPlayrooms = () => {
