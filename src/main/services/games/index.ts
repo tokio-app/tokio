@@ -335,6 +335,7 @@ export class GamesService extends Service {
       // One key per mod game: tsc asks for a new one's
       playrooms: this._mods.status("playrooms"),
       ballpicker: this._mods.status("ballpicker"),
+      peak: this._mods.status("peak"),
     };
   }
 

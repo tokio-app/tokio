@@ -29,13 +29,14 @@ Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Toki
 ## A new game or action
 
 - A game: its `MOD_GAMES` value, `settings.games` key and default, its key in `GamesService.status()` (tsc asks for it), its `MOD_TARGETS` entry (Steam app id and exe, `services/games/install.ts`), `MOD_ACTIONS`, `MOD_DOCS_URLS` (an anchor on the website's games page), locale names (`mods.games.<game>.*`), its `GameArt`, and MCP's `<game>` section (`modSection`) and `<game>_overlay`.
-- An action: its `MOD_ACTIONS` entry and locale names, the mod's catalog (`ACTIONS` in `native/<game>/src/game/mod.rs`, Playrooms' viewer effects in `effects.rs`) and a release of the mod, and its line in MCP's notes (`PLAYROOMS_ACTIONS` or `BALLPICKER_ACTIONS` in `src/main/mcp/tools/games.ts`).
+- An action: its `MOD_ACTIONS` entry and locale names, the mod's catalog (`ACTIONS` in `native/<game>/src/game/mod.rs`, Playrooms' viewer effects in `effects.rs`) and a release of the mod, and its line in MCP's notes (`PLAYROOMS_ACTIONS`, `BALLPICKER_ACTIONS` or `PEAK_ACTIONS` in `src/main/mcp/tools/games.ts`).
 - Playrooms:
   - No action makes night or dusk fall: night comes only when the shift's clock runs out (the user's call), and `remove_time` stops 10 s short of the day's end.
   - Its viewer effects, the 15 the game made for its Twitch integration, are capped by the game: a `max` in `MOD_ACTIONS` mirrors `TwitchRules.MaxAmount`, so a change there needs both. The mod runs each at once, so Tokio's backlog is their only pacing.
   - `holiday` marks what runs only in a run of the game's holiday event: the mod answers `not_now` otherwise (run anyway, the gold turn crashed the game), and the step picker says so. The flags mirror the mod's `holiday` effects (`native/playrooms/src/game/effects.rs`) and its golden rain check (`balls.rs`): change both together.
   - `creature_kill` runs the game's real death and is allowed in Hardcore, where it deletes the save (the user's call); MCP's notes ask first. One sent while the player is dying waits (`busy`) and kills again after the respawn (the user's call).
 - Ball Picker's `rain_balls` has no `max` (the user's call: it's up to the streamer). The balls are real and stay in the save.
+- PEAK's statuses are percent of its stamina bar, `max` 100. Its creatures and items stop at 10, since each is a network object of the lobby. `trip` comes first in the list: a new action starts on it, and 1 % of a status shows nothing in the game.
 
 ## Real-game check
 

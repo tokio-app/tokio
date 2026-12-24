@@ -9,16 +9,19 @@ export const gamesSettings = ({
   roblox = false,
   playrooms = false,
   ballpicker = false,
+  peak = false,
 }: {
   minecraft?: boolean;
   roblox?: boolean;
   playrooms?: boolean;
   ballpicker?: boolean;
+  peak?: boolean;
 } = {}): GamesSettings => ({
   minecraft: { enabled: minecraft },
   roblox: { enabled: roblox },
   playrooms: { enabled: playrooms },
   ballpicker: { enabled: ballpicker },
+  peak: { enabled: peak },
 });
 
 export const gamesStatus = ({
@@ -26,14 +29,17 @@ export const gamesStatus = ({
   roblox = {},
   playrooms = {},
   ballpicker = {},
+  peak = {},
 }: {
   minecraft?: Partial<GameStatus>;
   roblox?: Partial<RobloxStatus>;
   playrooms?: Partial<GameStatus>;
   ballpicker?: Partial<GameStatus>;
+  peak?: Partial<GameStatus>;
 } = {}): GamesStatus => ({
   minecraft: { state: "off", ...minecraft },
   roblox: { state: "off", games: {}, ...roblox },
   playrooms: { state: "off", ...playrooms },
   ballpicker: { state: "off", ...ballpicker },
+  peak: { state: "off", ...peak },
 });

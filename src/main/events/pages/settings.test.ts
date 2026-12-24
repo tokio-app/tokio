@@ -1084,6 +1084,7 @@ describe("settings events", () => {
               runner: baseProfile.games.overlay,
               playrooms: baseProfile.games.overlay,
               ballpicker: baseProfile.games.overlay,
+              peak: baseProfile.games.overlay,
             },
             rows: [
               {

@@ -28,6 +28,37 @@ const HEAP = [
     [134, 46],
   ],
 ];
+// The sea of clouds under the peak, the far bank first: each top's center and
+// radii
+const CLOUDS = [
+  {
+    y: 112,
+    tone: styles.art_dirt,
+    tops: [
+      [22, 26, 9],
+      [58, 20, 13],
+      [96, 26, 8],
+      [224, 24, 9],
+      [262, 22, 14],
+      [300, 28, 9],
+    ],
+  },
+  {
+    y: 121,
+    tone: styles.art_grass,
+    tops: [
+      [6, 24, 8],
+      [42, 22, 12],
+      [80, 26, 7],
+      [122, 20, 11],
+      [156, 24, 7],
+      [196, 26, 10],
+      [238, 22, 6],
+      [280, 24, 11],
+      [316, 20, 7],
+    ],
+  },
+];
 const BALL_SHADES = [styles.art_grass, styles.art_leaves, styles.art_moon];
 
 // Our own drawings, in Tokio's ink and paper: no game's logo or screenshot.
@@ -192,6 +223,52 @@ const ART: Record<GameId, () => JSX.Element> = {
             cy={cy}
             r="4.5"
           />
+        ))}
+      </g>
+    </>
+  ),
+  // One peak over a sea of clouds, and a rope from the camp on its ledge up to
+  // the flag
+  peak: () => (
+    <>
+      <g shapeRendering="auto">
+        <path
+          className={styles.art_far}
+          d="M0 128V92L30 70L52 82L84 56L112 80L214 74L246 48L274 72L296 62L320 80V128Z"
+        />
+        {/* Its lit side, then the one in the shade */}
+        <path
+          className={styles.art_trunk}
+          d="M188 12L170 32L163 31L142 60L118 62L104 86L88 90L62 128H196L204 92L190 64L200 40Z"
+        />
+        <path
+          className={styles.art_track}
+          d="M188 12L200 40L190 64L204 92L196 128H306L284 98L272 94L250 62L238 58L216 28L207 27Z"
+        />
+        {/* The rope, slack between its pitons */}
+        <path
+          className={styles.art_rope}
+          d="M128 61Q146 58 150 46T166 33T186 14"
+        />
+      </g>
+      <path
+        className={styles.art_runner}
+        d="M125 56h3v5h-3zM123 59h7v3h-7zM187 2h2v12h-2z"
+      />
+      <path
+        className={styles.art_runner}
+        shapeRendering="auto"
+        d="M189 2L204 6L189 10Z"
+      />
+      <path className={styles.art_moon} d="M149 45h3v3h-3zM165 32h3v3h-3z" />
+      <g shapeRendering="auto">
+        {CLOUDS.map(({ y, tone, tops }) => (
+          <g key={y} className={tone}>
+            <rect x="0" y={y} width="320" height="40" />
+            {tops.map(([cx, rx, ry]) => (
+              <ellipse key={cx} cx={cx} cy={y} rx={rx} ry={ry} />
+            ))}
+          </g>
         ))}
       </g>
     </>

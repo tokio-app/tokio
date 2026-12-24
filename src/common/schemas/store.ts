@@ -121,6 +121,7 @@ export const GamesSettingsSchema = z
     // is on, and the game's Tokio mod joins by itself
     playrooms: z.object({ enabled: z.boolean().default(false) }).prefault({}),
     ballpicker: z.object({ enabled: z.boolean().default(false) }).prefault({}),
+    peak: z.object({ enabled: z.boolean().default(false) }).prefault({}),
   })
   .prefault({});
 

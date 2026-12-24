@@ -43,6 +43,7 @@ describe("sendGamesOverlay", () => {
       runner: runnerLook,
       playrooms: GamesOverlaySchema.parse({}),
       ballpicker: GamesOverlaySchema.parse({}),
+      peak: GamesOverlaySchema.parse({}),
     });
     expect(
       message.data.rows.map(
@@ -65,6 +66,7 @@ describe("sendGamesOverlay", () => {
       runner: GamesOverlaySchema.parse({}),
       playrooms: GamesOverlaySchema.parse({}),
       ballpicker: GamesOverlaySchema.parse({}),
+      peak: GamesOverlaySchema.parse({}),
     });
   });
 });

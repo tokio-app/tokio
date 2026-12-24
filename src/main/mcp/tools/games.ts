@@ -334,6 +334,8 @@ export const sections: Sections = {
   playrooms_overlay: modLookSection("playrooms", "Playrooms"),
   ballpicker: modSection("ballpicker", "Ball Picker"),
   ballpicker_overlay: modLookSection("ballpicker", "Ball Picker"),
+  peak: modSection("peak", "PEAK"),
+  peak_overlay: modLookSection("peak", "PEAK"),
 };
 
 // What each Playrooms action does, for the kind's notes
@@ -385,6 +387,23 @@ const BALLPICKER_ACTIONS = [
   "cart_kick: gets the player out of the cart; cart_recall: sends the empty cart back to its start",
 ].join("; ");
 
+// And each PEAK action
+const PEAK_ACTIONS = [
+  "trip, launch: the scout falls over, or flies up as from a cannon",
+  "balloons: ties balloons to them (amount, at most 10)",
+  "low_gravity, fast, slow, reverse_controls, upside_down, tunnel_vision, blind, camera_shake, skeleton: for a while (amount: seconds). reverse_controls swaps the keyboard's movement keys only",
+  "pass_out: they faint for a few seconds; kill: they die",
+  "revive: wakes a passed-out scout, or brings a dead one back while a friend still climbs; checkpoint: an extra life, a flag where they stand that their next death returns them to",
+  "warp_camp, warp_friend: back to the last campfire, or to a random friend",
+  "heal: clears every status but curse and stone; bonus_stamina (amount: percent); infinite_stamina, invincible (amount: seconds); drain_stamina: they let go of the wall",
+  "poison, cold, heat, drowsy, hunger, injury, spores, curse, petrify: adds that status (amount: percent of the stamina bar, at most 100; a full bar makes them pass out; curse and petrify last)",
+  "thorns: thorns to pull out (amount, at most 20); web: a spider's web to struggle out of; shuffle_status: random statuses; numb: hides the stamina bar (amount: seconds)",
+  "random_item, random_food, mystery_mushroom (poisonous half the time), and give_energy_drink, give_lollipop, give_first_aid, give_cure_all, give_rope, give_rope_cannon, give_magic_bean, give_scout_cannon, give_jetpack, give_glider, give_parachute, give_checkpoint, give_bing_bong, give_pandoras_box, give_cursed_skull: puts it in their hands",
+  "drop_items: they drop everything; luggage: a closed luggage appears",
+  "banana_peels, dynamite (lit), bees, scorpions, beetles, zombies, tumbleweeds: around them, for the whole lobby (amount, at most 10); tornado: follows them; scoutmaster: hunts them (amount: seconds)",
+  "storm (amount: seconds; where the area has storms), night, day, fog (it rises now), next_area (everyone to the next campfire): only when the streamer hosts the lobby",
+].join("; ");
+
 export const kinds: Kinds = {
   game_action: defineKind({
     // The saved action without its id. Steps as they're saved (the stored
@@ -393,11 +412,12 @@ export const kinds: Kinds = {
       .extend({ trigger: ActionTriggerSchema })
       .strict(),
     notes: [
-      "What a LIVE event does in a game, in the active profile: when its trigger fires, its steps run in order, in a game of its edition (bedrock or java for Minecraft, or a mod game: playrooms or ballpicker) that's connected. trigger works as an alert's: type is the event, gifts are gift ids (list gifts) with every_gift to run once per gift instead of once per streak, emotes are emote ids (list emotes), keyword is the chat's. On like, the action runs once every likes_every likes from all viewers.",
+      "What a LIVE event does in a game, in the active profile: when its trigger fires, its steps run in order, in a game of its edition (bedrock or java for Minecraft, or a mod game: playrooms, ballpicker or peak) that's connected. trigger works as an alert's: type is the event, gifts are gift ids (list gifts) with every_gift to run once per gift instead of once per streak, emotes are emote ids (list emotes), keyword is the chat's. On like, the action runs once every likes_every likes from all viewers.",
       PLATFORM_NOTE,
       "Mob and item ids are the game's own, like zombie or diamond_sword (chicken_jockey is Tokio's), and differ between the editions; an unknown one is refused. morph, unmorph and the meteor and laser hazards are the Tokio mod's, Java only. amount is how many (1 to the step's max). A command step is typed as in the game's chat and runs as the player.",
       `A playrooms action takes only mod steps ({type: "mod", action, amount}), and Minecraft's never do. Playrooms actions run only while the game is connected through its Tokio mod (section playrooms). action is one of: ${PLAYROOMS_ACTIONS}. amount (1 to ${MOD_STEP_MAX_AMOUNT}, or the action's "at most") is a count, seconds, euros or percent as each action says; leave it out on the actions without one. The holiday event ones work only while the game's holiday event runs; the game refuses them otherwise. Ask before adding creature_kill or restart_day: creature_kill runs the game's real death, which in Hardcore ends the run and deletes the save; restart_day starts the day over.`,
       `A ballpicker action works the same way, through section ballpicker, with amount a count, seconds or dollars. action is one of: ${BALLPICKER_ACTIONS}. The cart's two are refused until the player has a cart.`,
+      `A peak action works the same way, through section peak, with amount a count, seconds or percent. action is one of: ${PEAK_ACTIONS}. They run only on the island, and wait while the player is dead or passed out. Ask before adding kill, which ends the climb of someone playing alone, or next_area, which skips part of it for everyone.`,
       `Text in a command, a spawned mob's name and the overlay's texts can hold the trigger's variables: ${VARIABLES}.`,
       "overlay sets its row on the games overlay (overlayURL): show, image (a {name, file} from list minecraft_pictures, or null), event and name (empty for automatic texts) and column. steps replace whole when changed. Ask before adding hazards that can kill the player or wreck their world (tnt, lava_lake, hole, random_boss, clear_inventory).",
     ].join("\n"),

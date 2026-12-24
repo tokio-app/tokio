@@ -40,7 +40,7 @@ Tokio is a desktop app for Windows, macOS and Linux. It connects to one platform
   <tr>
     <td width="50%" valign="top">
       <img src=".github/screenshots/games.png" alt="Games actions for Bedrock: a follow that spawns a zombie named after the viewer, and a Rose that runs a say command" />
-      <p><a href="https://tokio.ialfaro.com/docs/features/games/"><b>Games</b></a>: gifts and chat spawn mobs and run commands in Minecraft, Bedrock or Java with the Tokio mod, rain balls or set off jumpscares in Playrooms, and pour balls on the yard in Ball Picker, each with its Tokio mod.</p>
+      <p><a href="https://tokio.ialfaro.com/docs/features/games/"><b>Games</b></a>: gifts and chat spawn mobs and run commands in Minecraft, Bedrock or Java with the Tokio mod, rain balls or set off jumpscares in Playrooms, pour balls on the yard in Ball Picker, and poison or launch you in PEAK, each with its Tokio mod.</p>
     </td>
     <td width="50%" valign="top">
       <img src=".github/screenshots/countdown-timer.png" alt="The countdown running" />

@@ -28,6 +28,7 @@ import { fetchModsCatalog, MODS_RELEASES_PREFIX } from "./modCatalog";
 export const MOD_TARGETS: Record<ModGame, { steam: number; exe: string }> = {
   playrooms: { steam: 5037510, exe: "Playrooms.exe" },
   ballpicker: { steam: 5035380, exe: "BallPicker.exe" },
+  peak: { steam: 3527290, exe: "PEAK.exe" },
 };
 // A Unity game loads it from beside its exe
 export const MOD_FILE = "version.dll";

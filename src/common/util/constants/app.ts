@@ -20,6 +20,7 @@ export const MINECRAFT_MOD_DOCS_URL =
 export const MOD_DOCS_URLS: Record<ModGame, string> = {
   playrooms: "https://tokio.ialfaro.com/docs/features/games/#playrooms",
   ballpicker: "https://tokio.ialfaro.com/docs/features/games/#ball-picker",
+  peak: "https://tokio.ialfaro.com/docs/features/games/#peak",
 };
 
 // NOTE: DO NOT CHANGE. Tokio's relay to its Roblox games (tokio-app/api's

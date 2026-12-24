@@ -1160,6 +1160,7 @@ function ModStepFields({
       <Select
         className={styles.mod_action}
         aria-label={t("games.modStep.action")}
+        searchable
         options={actions}
         value={picked}
         onChange={(id) =>

@@ -114,6 +114,17 @@
   fill: color-mix(in srgb, var(--font-primary) 78%, var(--background-tertiary));
 }
 
+/* A climbing rope, a hairline on any card */
+.art_rope {
+  fill: none;
+  stroke: color-mix(
+    in srgb,
+    var(--font-primary) 62%,
+    var(--background-tertiary)
+  );
+  stroke-width: 1.2;
+}
+
 /* A doorway darker than the panel, the room's only dark */
 .art_door {
   fill: var(--background-primary);
