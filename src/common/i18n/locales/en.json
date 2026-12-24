@@ -1282,6 +1282,7 @@
   "games.test.failed#other": "{count} commands failed",
   "games.test.someFailed#one": "{failed} of {count} command failed",
   "games.test.someFailed#other": "{failed} of {count} commands failed",
+  "games.test.waiting": "Waiting for the game. Go back to it to run this.",
   "games.test.lastShown": "Showing the last {shown}.",
   "games.test.okLabel": "Ran",
   "games.test.failedLabel": "Failed",

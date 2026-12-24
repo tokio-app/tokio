@@ -58,6 +58,29 @@ afterEach(() => {
 });
 
 describe("Playrooms' page", () => {
+  it("says when a test waits for a paused game, until it answers", async () => {
+    const { user } = await load([
+      action("a1", "playrooms", { steps: [rain(5)] }),
+    ]);
+    await playrooms({ state: "connected" });
+    const panel = within(panelElements()[0]);
+    const waiting = "Waiting for the game. Go back to it to run this.";
+
+    await user.click(panel.getByRole("button", { name: "Test" }));
+    expect(panel.queryByText(waiting)).not.toBeInTheDocument();
+    await wait(1500);
+    expect(panel.getByText(waiting)).toHaveRole("status");
+
+    await send(APP_EVENTS_RESPONSE.TEST_GAME_ACTION, {
+      success: true,
+      id: "a1",
+      request: sent(APP_EVENTS.TEST_GAME_ACTION).at(-1)!.request,
+      results: [{ command: "Rain balls ×5", ok: true, message: "" }],
+    });
+    expect(panel.queryByText(waiting)).not.toBeInTheDocument();
+    expect(panel.getByText("Rain balls ×5")).toBeInTheDocument();
+  });
+
   it("turns Playrooms on, sending only its own switch", async () => {
     const { user } = await load();
     expect(

@@ -23,7 +23,7 @@ Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Toki
 - `who` (the viewer's name) and `cause` (the gift's name, else the trigger's label) are for the game's own notice, cut to 50 and 60 characters.
 - Each code the mod answers has its text in `CODES`, and an unknown one counts as `failed`. `not_now` is final; `busy` means the game will take it soon. `detail` is English, capped at 1000 characters, and reaches only the log.
 - A run sends all its steps at once, and the mod runs them in order. A step with no answer fails after 10 s, and the mod skips work that waited over 9 s, so a step Tokio gave up on never runs late.
-- A step answered `busy` goes again every `MOD_RETRY_MS`, with no time limit, until the game takes it (`_sendModsUntilTaken`): one queue per action, and nothing dropped for a busy game (the user's call). Its action's next runs wait; other actions and the run's other steps don't. A pause, a switch or the action turned off stops it. Test sends once, so its result can say busy.
+- A step answered `busy` goes again every `MOD_RETRY_MS`, with no time limit, until the game takes it (`_sendModsUntilTaken`): one queue per action, and nothing dropped for a busy game (the user's call). Its action's next runs wait; other actions and the run's other steps don't. A pause, a switch or the action turned off stops it. Test keeps trying for `MOD_TEST_WAIT_MS`, then its result says busy: One Million Coins pauses when the streamer leaves its window to press it, unless its own **Allow background play** is on.
 - Both sides cap a message at 64 KiB (`maxPayload` here, close 1009 in the mod).
 
 ## A new game or action

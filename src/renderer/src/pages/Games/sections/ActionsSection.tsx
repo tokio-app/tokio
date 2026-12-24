@@ -63,7 +63,15 @@ import {
 } from "@/hooks";
 import { MessageKey } from "@/common/i18n";
 import { rich, useLanguage, useOptions, useT } from "@/ui/i18n";
-import { ReactNode, Ref, useId, useMemo, useRef, useState } from "react";
+import {
+  ReactNode,
+  Ref,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   FiCheck,
   FiChevronRight,
@@ -297,6 +305,10 @@ type TestResult = { results: CommandResult[]; error?: string };
 // A test sends up to 100 commands; the last ones are enough to read
 const RESULTS_SHOWN = 25;
 
+// A mod game answers in milliseconds. After this it's paused or busy, and main
+// keeps trying for a while (MOD_TEST_WAIT_MS)
+const WAITING_MS = 1500;
+
 // Numbers each Test across mounts, so a reply from before leaving the page
 // can't match a new one
 let requests = 0;
@@ -338,6 +350,18 @@ function ActionItem({
   const [result, setResult] = useState<TestResult | null>(null);
   // The Test waiting for its reply
   const asked = useRef<number | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    if (!testing || !mod) return undefined;
+    const timer = setTimeout(() => {
+      setWaiting(true);
+      setResult(null);
+    }, WAITING_MS);
+    return () => {
+      clearTimeout(timer);
+      setWaiting(false);
+    };
+  }, [testing, mod]);
   // The text field the variables go into: the last one focused, or the first
   const [focused, setFocused] = useState(-1);
   const textRef = useRef<HTMLInputElement>(null);
@@ -554,6 +578,11 @@ function ActionItem({
         )}
       </div>
 
+      {waiting && (
+        <p className={styles.results} role="status">
+          {t("games.test.waiting")}
+        </p>
+      )}
       {result && (
         <div className={styles.results}>
           {result.error && (

@@ -1282,6 +1282,7 @@
   "games.test.failed#other": "Fallaron {count} comandos",
   "games.test.someFailed#one": "{failed} de {count} comando falló",
   "games.test.someFailed#other": "{failed} de {count} comandos fallaron",
+  "games.test.waiting": "Esperando al juego. Vuelve a él para ejecutar esto.",
   "games.test.lastShown": "Se muestran los últimos {shown}.",
   "games.test.okLabel": "Ejecutado",
   "games.test.failedLabel": "Falló",
