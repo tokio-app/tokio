@@ -37,6 +37,7 @@ Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Toki
   - `creature_kill` runs the game's real death and is allowed in Hardcore, where it deletes the save (the user's call); MCP's notes ask first. One sent while the player is dying waits (`busy`) and kills again after the respawn (the user's call).
 - Ball Picker's `rain_balls` has no `max` (the user's call: it's up to the streamer). The balls are real and stay in the save.
 - PEAK's statuses are percent of its stamina bar, `max` 100. Its creatures and items stop at 10, since each is a network object of the lobby. `trip` comes first in the list: a new action starts on it, and 1 % of a status shows nothing in the game.
+- Shred a Billion's `bills`, `bills_back`, `money_rain` and `avalanche` have no `max` (the user's call), and its tools go on and off with an action each.
 - One Million Coins' `coins` and `coins_back` have no `max` either. The vault holds a million coins, so that many bank all of it but the last one, which the player delivers.
 
 ## Real-game check

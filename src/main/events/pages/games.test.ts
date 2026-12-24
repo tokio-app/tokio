@@ -101,6 +101,7 @@ const overlayData: GamesOverlayData = {
     ballpicker: defaultProfile.games.overlay,
     peak: defaultProfile.games.overlay,
     onemillioncoins: defaultProfile.games.overlay,
+    shredabillion: defaultProfile.games.overlay,
   },
   rows: [
     {

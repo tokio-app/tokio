@@ -30,6 +30,7 @@ export const MOD_TARGETS: Record<ModGame, { steam: number; exe: string }> = {
   ballpicker: { steam: 5035380, exe: "BallPicker.exe" },
   peak: { steam: 3527290, exe: "PEAK.exe" },
   onemillioncoins: { steam: 5258340, exe: "One Million Coins.exe" },
+  shredabillion: { steam: 5472080, exe: "ShredABillion.exe" },
 };
 // A Unity game loads it from beside its exe
 export const MOD_FILE = "version.dll";

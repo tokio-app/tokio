@@ -11,6 +11,7 @@ export const gamesSettings = ({
   ballpicker = false,
   peak = false,
   onemillioncoins = false,
+  shredabillion = false,
 }: {
   minecraft?: boolean;
   roblox?: boolean;
@@ -18,6 +19,7 @@ export const gamesSettings = ({
   ballpicker?: boolean;
   peak?: boolean;
   onemillioncoins?: boolean;
+  shredabillion?: boolean;
 } = {}): GamesSettings => ({
   minecraft: { enabled: minecraft },
   roblox: { enabled: roblox },
@@ -25,6 +27,7 @@ export const gamesSettings = ({
   ballpicker: { enabled: ballpicker },
   peak: { enabled: peak },
   onemillioncoins: { enabled: onemillioncoins },
+  shredabillion: { enabled: shredabillion },
 });
 
 export const gamesStatus = ({
@@ -34,6 +37,7 @@ export const gamesStatus = ({
   ballpicker = {},
   peak = {},
   onemillioncoins = {},
+  shredabillion = {},
 }: {
   minecraft?: Partial<GameStatus>;
   roblox?: Partial<RobloxStatus>;
@@ -41,6 +45,7 @@ export const gamesStatus = ({
   ballpicker?: Partial<GameStatus>;
   peak?: Partial<GameStatus>;
   onemillioncoins?: Partial<GameStatus>;
+  shredabillion?: Partial<GameStatus>;
 } = {}): GamesStatus => ({
   minecraft: { state: "off", ...minecraft },
   roblox: { state: "off", games: {}, ...roblox },
@@ -48,4 +53,5 @@ export const gamesStatus = ({
   ballpicker: { state: "off", ...ballpicker },
   peak: { state: "off", ...peak },
   onemillioncoins: { state: "off", ...onemillioncoins },
+  shredabillion: { state: "off", ...shredabillion },
 });

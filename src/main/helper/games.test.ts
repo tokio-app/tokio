@@ -45,6 +45,7 @@ describe("sendGamesOverlay", () => {
       ballpicker: GamesOverlaySchema.parse({}),
       peak: GamesOverlaySchema.parse({}),
       onemillioncoins: GamesOverlaySchema.parse({}),
+      shredabillion: GamesOverlaySchema.parse({}),
     });
     expect(
       message.data.rows.map(
@@ -69,6 +70,7 @@ describe("sendGamesOverlay", () => {
       ballpicker: GamesOverlaySchema.parse({}),
       peak: GamesOverlaySchema.parse({}),
       onemillioncoins: GamesOverlaySchema.parse({}),
+      shredabillion: GamesOverlaySchema.parse({}),
     });
   });
 });

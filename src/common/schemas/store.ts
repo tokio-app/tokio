@@ -125,6 +125,9 @@ export const GamesSettingsSchema = z
     onemillioncoins: z
       .object({ enabled: z.boolean().default(false) })
       .prefault({}),
+    shredabillion: z
+      .object({ enabled: z.boolean().default(false) })
+      .prefault({}),
   })
   .prefault({});
 

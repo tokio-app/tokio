@@ -61,6 +61,7 @@ const status = (minecraft: GameStatus, enabled = minecraft.state !== "off") =>
         ballpicker: { enabled: false },
         peak: { enabled: false },
         onemillioncoins: { enabled: false },
+        shredabillion: { enabled: false },
       },
       status: {
         minecraft,
@@ -69,6 +70,7 @@ const status = (minecraft: GameStatus, enabled = minecraft.state !== "off") =>
         ballpicker: { state: "off" },
         peak: { state: "off" },
         onemillioncoins: { state: "off" },
+        shredabillion: { state: "off" },
       },
     },
   });

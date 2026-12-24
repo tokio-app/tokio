@@ -479,6 +479,7 @@ export const MOD_GAMES = [
   "ballpicker",
   "peak",
   "onemillioncoins",
+  "shredabillion",
 ] as const;
 
 // What a game action runs in: a Minecraft edition, one of Tokio's Roblox

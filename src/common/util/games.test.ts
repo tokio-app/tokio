@@ -592,6 +592,7 @@ describe("Roblox games", () => {
       ["ballpicker", "mod", "games/ballpicker"],
       ["peak", "mod", "games/peak"],
       ["onemillioncoins", "mod", "games/onemillioncoins"],
+      ["shredabillion", "mod", "games/shredabillion"],
     ]);
     expect(gameOf("java")).toBe("minecraft");
     expect(gameOf("runner")).toBe("roblox");
@@ -821,6 +822,31 @@ describe("Mod games", () => {
     const all = MOD_ACTIONS.onemillioncoins;
     expect(new Set(all.map((a) => a.id)).size).toBe(30);
     expect(all.filter((a) => a.amount)).toHaveLength(22);
+  });
+
+  it("gives Shred a Billion its own actions, in bills, percent and seconds", () => {
+    const vault = action((a) => {
+      a.edition = "shredabillion";
+      a.steps = [
+        step("bills", 5000),
+        step("robbery", 30),
+        step("fly", 10),
+        step("vacuum_off", 1),
+      ];
+    });
+
+    expect(gameStepsText(vault, "en")).toBe(
+      "Money to the shredder ×5000, Steal cash 30 %, Fly 10 s, Disable the vacuum",
+    );
+    expect(gameStepsText(vault, "es-419")).toContain(
+      "Desactivar la aspiradora",
+    );
+    // No cap: how much money a gift is worth is up to the streamer
+    expect(modAction("shredabillion", "bills")?.max).toBeUndefined();
+    // The ids of the mod's catalog, and which of them take an amount
+    const all = MOD_ACTIONS.shredabillion;
+    expect(new Set(all.map((a) => a.id)).size).toBe(58);
+    expect(all.filter((a) => a.amount)).toHaveLength(37);
   });
 
   it("gives each viewer effect its game's cap", () => {

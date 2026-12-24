@@ -59,6 +59,35 @@ const CLOUDS = [
     ],
   },
 ];
+// The heap of bundles beside the shredder, the other side its mirror image: each
+// one's corner
+const BUNDLES = [
+  [-6, 51],
+  [-22, 63],
+  [10, 63],
+  [-6, 75],
+  [26, 75],
+  [-22, 87],
+  [10, 87],
+  [42, 87],
+  [-6, 99],
+  [26, 99],
+  [58, 99],
+].flatMap(([x, y]) => [
+  [x, y],
+  [290 - x, y],
+]);
+// The strips that come out of the shredder: how long each one is
+const STRIPS = [17, 23, 14, 25, 19, 26, 16, 24, 18, 25, 15, 21, 17];
+// The bills in the air: each one's place and tilt
+const LOOSE = [
+  [74, 20, -24],
+  [50, 38, 32],
+  [92, 34, 12],
+  [246, 18, 26],
+  [272, 40, -36],
+  [226, 32, -10],
+];
 // The vault's stacks of coins, the back row first: each one's middle, foot and
 // number of coins
 const STACKS = [
@@ -368,6 +397,70 @@ const ART: Record<GameId, () => JSX.Element> = {
             transform={`rotate(${tilt} ${cx} ${cy})`}
           />
         ))}
+      </g>
+    </>
+  ),
+  // A shredder with a banknote going in, between two heaps of banded bundles
+  shredabillion: () => (
+    <>
+      <path className={styles.art_track} d="M0 110H320V128H0Z" />
+      {BUNDLES.map(([x, y], i) => (
+        <g key={`${x} ${y}`}>
+          <path
+            className={i % 4 < 2 ? styles.art_trunk : styles.art_grass}
+            d={`M${x} ${y}h30v11h-30z`}
+          />
+          <path className={styles.art_moon} d={`M${x + 11} ${y}h8v11h-8z`} />
+        </g>
+      ))}
+      <g shapeRendering="auto">
+        {LOOSE.map(([x, y, tilt], i) => (
+          <path
+            key={x}
+            className={i % 2 ? styles.art_leaves : styles.art_moon}
+            d={`M${x - 9} ${y - 4.5}h18v9h-18z`}
+            transform={`rotate(${tilt} ${x} ${y})`}
+          />
+        ))}
+        {STRIPS.map((length, i) => (
+          <path
+            key={i}
+            className={i % 2 ? styles.art_moon : styles.art_runner}
+            d={`M${103 + i * 9} 98h5l${i % 3 ? 2 : -2} ${length}h-5z`}
+          />
+        ))}
+      </g>
+      {/* The banknote: its frame, its middle and its corners */}
+      <path className={styles.art_moon} d="M124 2H196V52H124Z" />
+      <path className={styles.art_door} d="M128 6H192V52H188V10H132V52H128Z" />
+      <g shapeRendering="auto">
+        <circle className={styles.art_grass} cx="160" cy="29" r="13" />
+        <path
+          className={styles.art_runner}
+          d="M157 21h6v16h-6zM154 23h4v3h-4z"
+        />
+      </g>
+      <path
+        className={styles.art_grass}
+        d="M136 14h6v6h-6zM178 14h6v6h-6zM136 38h6v6h-6zM178 38h6v6h-6z"
+      />
+      {/* The shredder: its mouth, its body, and its teeth behind a window */}
+      <g shapeRendering="auto">
+        <path className={styles.art_leaves} d="M88 48H232L222 60H98Z" />
+        <path className={styles.art_grass} d="M98 60H222V98H98Z" />
+      </g>
+      <path className={styles.art_door} d="M112 66H208V86H112Z" />
+      <g shapeRendering="auto">
+        <path
+          className={styles.art_leaves}
+          d={`M112 66${"l4 9l4-9".repeat(12)}z`}
+        />
+        <path
+          className={styles.art_moon}
+          d={`M112 86${"l4-9l4 9".repeat(12)}z`}
+        />
+        <circle className={styles.art_runner} cx="116" cy="92" r="2" />
+        <circle className={styles.art_trunk} cx="124" cy="92" r="2" />
       </g>
     </>
   ),

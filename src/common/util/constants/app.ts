@@ -23,6 +23,8 @@ export const MOD_DOCS_URLS: Record<ModGame, string> = {
   peak: "https://tokio.ialfaro.com/docs/features/games/#peak",
   onemillioncoins:
     "https://tokio.ialfaro.com/docs/features/games/#one-million-coins",
+  shredabillion:
+    "https://tokio.ialfaro.com/docs/features/games/#shred-a-billion",
 };
 
 // NOTE: DO NOT CHANGE. Tokio's relay to its Roblox games (tokio-app/api's

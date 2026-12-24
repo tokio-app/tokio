@@ -341,6 +341,8 @@ export const sections: Sections = {
     "onemillioncoins",
     "One Million Coins",
   ),
+  shredabillion: modSection("shredabillion", "Shred a Billion"),
+  shredabillion_overlay: modLookSection("shredabillion", "Shred a Billion"),
 };
 
 // What each Playrooms action does, for the kind's notes
@@ -422,6 +424,22 @@ const ONE_MILLION_COINS_ACTIONS = [
   "upside_down, tunnel_vision, dizzy, blackout, earthquake: what the player sees, for a while (amount: seconds)",
 ].join("; ");
 
+// And each Shred a Billion action
+const SHRED_A_BILLION_ACTIONS = [
+  "bills: money flies from the pile to the shredder, which pays the player for it (amount: how many bills). The vault holds a billion, and shredding them all is the game: a very large amount plays it for the streamer",
+  "bills_back: the shredder throws money back into the pile; money_rain: money falls from the ceiling into the pile; avalanche: the game's own (amount: how many bills). A full vault takes no more",
+  "fill_bag: fills the player's bag, once it's at least half empty; spill_bag: it bursts, back into the pile",
+  "cash, robbery: more or less of the player's dollars (amount: percent of what they have)",
+  "points: proficiency points; levels: levels, which bring them (amount: how many)",
+  "double_money, double_speed, golden_touch, time_warp, frenzy: the game's boosts (amount: seconds); boost_bill: one appears nearby, to be caught",
+  "overdrive, golden_minute, flash_sale: the vault's events (amount: seconds); golden_pallet, jackpot_crate: its treasure hunts. One at a time: the next waits",
+  "bucket_on, bucket_off, shovel_on, shovel_off, vacuum_on, vacuum_off, jetpack_on, jetpack_off, drones_on, drones_off: hand it to the player or take it away, until the vault is loaded again",
+  "super_collect, big_bag, fly, high_jump, low_gravity: help for a while (amount: seconds)",
+  "jam: the shredder takes nothing; tool_jam, bare_hands, tiny_bag, slow_walk, reverse_controls, reverse_look, freeze, slippery, jumping, knock_down: get in the way for a while (amount: seconds)",
+  "random_tool: another of the player's tools in hand; launch, push, spin; teleport: elsewhere on the money; to_start: back to the platform",
+  "upside_down, tunnel_vision, dizzy, blackout, earthquake: what the player sees, for a while (amount: seconds)",
+].join("; ");
+
 export const kinds: Kinds = {
   game_action: defineKind({
     // The saved action without its id. Steps as they're saved (the stored
@@ -430,13 +448,14 @@ export const kinds: Kinds = {
       .extend({ trigger: ActionTriggerSchema })
       .strict(),
     notes: [
-      "What a LIVE event does in a game, in the active profile: when its trigger fires, its steps run in order, in a game of its edition (bedrock or java for Minecraft, or a mod game: playrooms, ballpicker, peak or onemillioncoins) that's connected. trigger works as an alert's: type is the event, gifts are gift ids (list gifts) with every_gift to run once per gift instead of once per streak, emotes are emote ids (list emotes), keyword is the chat's. On like, the action runs once every likes_every likes from all viewers.",
+      "What a LIVE event does in a game, in the active profile: when its trigger fires, its steps run in order, in a game of its edition (bedrock or java for Minecraft, or a mod game: playrooms, ballpicker, peak, onemillioncoins or shredabillion) that's connected. trigger works as an alert's: type is the event, gifts are gift ids (list gifts) with every_gift to run once per gift instead of once per streak, emotes are emote ids (list emotes), keyword is the chat's. On like, the action runs once every likes_every likes from all viewers.",
       PLATFORM_NOTE,
       "Mob and item ids are the game's own, like zombie or diamond_sword (chicken_jockey is Tokio's), and differ between the editions; an unknown one is refused. morph, unmorph and the meteor and laser hazards are the Tokio mod's, Java only. amount is how many (1 to the step's max). A command step is typed as in the game's chat and runs as the player.",
       `A playrooms action takes only mod steps ({type: "mod", action, amount}), and Minecraft's never do. Playrooms actions run only while the game is connected through its Tokio mod (section playrooms). action is one of: ${PLAYROOMS_ACTIONS}. amount (1 to ${MOD_STEP_MAX_AMOUNT}, or the action's "at most") is a count, seconds, euros or percent as each action says; leave it out on the actions without one. The holiday event ones work only while the game's holiday event runs; the game refuses them otherwise. Ask before adding creature_kill or restart_day: creature_kill runs the game's real death, which in Hardcore ends the run and deletes the save; restart_day starts the day over.`,
       `A ballpicker action works the same way, through section ballpicker, with amount a count, seconds or dollars. action is one of: ${BALLPICKER_ACTIONS}. The cart's two are refused until the player has a cart.`,
       `A peak action works the same way, through section peak, with amount a count, seconds or percent. action is one of: ${PEAK_ACTIONS}. They run only on the island, and wait while the player is dead or passed out. Ask before adding kill, which ends the climb of someone playing alone, or next_area, which skips part of it for everyone.`,
       `A onemillioncoins action works the same way, through section onemillioncoins, with amount a count or seconds. action is one of: ${ONE_MILLION_COINS_ACTIONS}. They run only in the vault, and wait while the game is paused or in a menu. coins, fill_bag, skill_points, to_start and the five that help take the run off the game's speedrun leaderboards for good, and coins and fill_bag off its lifetime one too: say so before adding the first.`,
+      `A shredabillion action works the same way, through section shredabillion, with amount a count, seconds or a percentage. action is one of: ${SHRED_A_BILLION_ACTIONS}. They run only in the vault, and wait while a menu is open. In co-op, only the host's game moves the money and has events. An action that helps takes the run off the game's leaderboard. Ask before a very large bills.`,
       `Text in a command, a spawned mob's name and the overlay's texts can hold the trigger's variables: ${VARIABLES}.`,
       "overlay sets its row on the games overlay (overlayURL): show, image (a {name, file} from list minecraft_pictures, or null), event and name (empty for automatic texts) and column. steps replace whole when changed. Ask before adding hazards that can kill the player or wreck their world (tnt, lava_lake, hole, random_boss, clear_inventory).",
     ].join("\n"),
