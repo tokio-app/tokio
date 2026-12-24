@@ -130,11 +130,56 @@ function tone(file, hz) {
 
 const user = (name, handle) => ({ handle, name, picture: "" });
 
-// The mod games' actions in the pictures, by the id their name's key ends in
+// The mod games, each with the two actions its picture shows
+const MOD_GAMES = [
+  {
+    name: "Playrooms",
+    id: "playrooms",
+    follow: { action: "Rain balls", amount: "50" },
+    gift: "Galaxy",
+    onGift: { action: "Creature jumpscare", amount: "" },
+  },
+  {
+    name: "Ball Picker",
+    id: "ballpicker",
+    follow: { action: "Shake the camera", amount: "10" },
+    gift: "Rose",
+    onGift: { action: "Rain balls", amount: "1000" },
+  },
+  {
+    name: "PEAK",
+    id: "peak",
+    follow: { action: "Poison", amount: "10" },
+    gift: "Galaxy",
+    onGift: { action: "Tornado", amount: "" },
+  },
+  {
+    name: "One Million Coins",
+    id: "onemillioncoins",
+    follow: { action: "Coins to the bank", amount: "500" },
+    gift: "Rose",
+    onGift: { action: "Coins back to the pile", amount: "1000" },
+  },
+  {
+    name: "Shred a Billion",
+    id: "shredabillion",
+    follow: { action: "Money rain", amount: "100000" },
+    gift: "Galaxy",
+    onGift: { action: "Jam the tools", amount: "10" },
+  },
+];
+
+// Their actions, by the id their name's key ends in
 const ACTION_IDS = {
   "Rain balls": "rain_balls",
   "Creature jumpscare": "jumpscare",
   "Shake the camera": "camera_shake",
+  Poison: "poison",
+  Tornado: "tornado",
+  "Coins to the bank": "coins",
+  "Coins back to the pile": "coins_back",
+  "Money rain": "money_rain",
+  "Jam the tools": "tool_jam",
 };
 
 // LIVE history's and Fans' data, sent as main's replies: the LIVEs newest first
@@ -694,21 +739,66 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
   // Games: no game to join, so push what main would. Waiting shows the
   // setup, connected the actions.
   await open(tr("Games"), tr("Games"));
-  await crop("games-cards", section(tr("Games")));
+  // The cards' drawings, for the website's own cards: a file each, with the
+  // colors the app's tokens give them
+  if (web && english) {
+    const drawings = join(website, "src", "assets", "games");
+    mkdirSync(drawings, { recursive: true });
+    const cards = page.getByRole("main").locator('a[href*="/games/"]');
+    for (const link of await cards.all()) {
+      const id = (await link.getAttribute("href")).split("/").pop();
+      const svg = await link.locator("svg").evaluate((el) => {
+        const hex = (color) => {
+          const mixed = color.startsWith("color(srgb ");
+          const [r, g, b] = color.match(/[\d.]+(e-\d+)?/g).map(Number);
+          return [r, g, b].reduce(
+            (all, c) =>
+              all +
+              Math.round(mixed ? c * 255 : c)
+                .toString(16)
+                .padStart(2, "0"),
+            "#",
+          );
+        };
+        const copy = el.cloneNode(true);
+        const drawn = el.querySelectorAll("[class]");
+        copy.querySelectorAll("[class]").forEach((shape, i) => {
+          const { fill, stroke, strokeWidth, opacity } = getComputedStyle(
+            drawn[i],
+          );
+          shape.removeAttribute("class");
+          shape.setAttribute("fill", fill === "none" ? fill : hex(fill));
+          if (stroke !== "none") {
+            shape.setAttribute("stroke", hex(stroke));
+            shape.setAttribute("stroke-width", parseFloat(strokeWidth));
+          }
+          if (opacity !== "1") shape.setAttribute("opacity", opacity);
+        });
+        for (const name of ["class", "aria-hidden", "focusable"]) {
+          copy.removeAttribute(name);
+        }
+        copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+        return copy.outerHTML;
+      });
+      writeFileSync(join(drawings, `${id}.svg`), `${svg}\n`);
+    }
+  }
   await openFrom(tr("Games"), "Minecraft");
   const games = (state) => ({
     success: true,
     data: {
       settings: {
         minecraft: { enabled: true },
-        playrooms: { enabled: false },
-        ballpicker: { enabled: false },
+        ...Object.fromEntries(
+          MOD_GAMES.map(({ id }) => [id, { enabled: false }]),
+        ),
         roblox: { enabled: false },
       },
       status: {
         minecraft: { state },
-        playrooms: { state: "off" },
-        ballpicker: { state: "off" },
+        ...Object.fromEntries(
+          MOD_GAMES.map(({ id }) => [id, { state: "off" }]),
+        ),
         roblox: { state: "off", games: {} },
       },
     },
@@ -874,22 +964,7 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
     }
     await option.click();
   };
-  for (const { name, id, follow, gift, onGift } of [
-    {
-      name: "Playrooms",
-      id: "playrooms",
-      follow: { action: "Rain balls", amount: "50" },
-      gift: "Galaxy",
-      onGift: { action: "Creature jumpscare", amount: "" },
-    },
-    {
-      name: "Ball Picker",
-      id: "ballpicker",
-      follow: { action: "Shake the camera", amount: "10" },
-      gift: "Rose",
-      onGift: { action: "Rain balls", amount: "1000" },
-    },
-  ]) {
+  for (const { name, id, follow, gift, onGift } of MOD_GAMES) {
     await openFrom(tr("Games"), name);
     // Main's own answer comes first
     const row = toolSection(name);
@@ -903,12 +978,18 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
           folder: `C:\\Games\\${name}`,
           installed: null,
           minecraft: null,
-          latest: { game: id, version: "0.1.1", url: "", size: 1, sha256: "" },
+          latest: { game: id, version: "0.1.0", url: "", size: 1, sha256: "" },
         },
       ],
     });
-    if (id === "playrooms") await crop("games-mod", row);
+    await crop(`${id}-setup`, row);
     const list = section(tr("Actions"));
+    const actionIn = (item) =>
+      item
+        .getByRole("combobox", { name: tr("Action", "games.modStep.action") })
+        .last();
+    const nameOf = (action) =>
+      tr(action, `mods.games.${id}.actions.${ACTION_IDS[action]}`);
     for (const [index, { action, amount }] of [follow, onGift].entries()) {
       await list.getByRole("button", { name: tr("Add action") }).click();
       const added = list.locator("ul > li").nth(index);
@@ -924,15 +1005,18 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
         await dialog.getByRole("button", { name: tr("Done") }).click();
         await dialog.waitFor({ state: "detached" });
       }
-      await pickOption(
-        added.getByRole("combobox", {
-          name: tr("Action", "games.modStep.action"),
-        }),
-        tr(action, `mods.games.${id}.actions.${ACTION_IDS[action]}`),
-      );
+      await pickOption(actionIn(added), nameOf(action));
       if (amount) await added.getByRole("spinbutton").fill(amount);
     }
     await crop(`${id}-actions`, list);
+    // One action alone, with a second step, for what every game shares
+    if (id === "peak") {
+      const last = list.locator("ul > li").nth(1);
+      await last.getByRole("button", { name: tr("Add step") }).click();
+      await pickOption(actionIn(last), nameOf("Shake the camera"));
+      await last.getByRole("spinbutton").fill("10");
+      await crop("games-action", last, { pad: 12 });
+    }
   }
 
   const tool = (name) => openFrom(tr("Tools"), name);
