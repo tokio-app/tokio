@@ -28,7 +28,7 @@ Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Toki
 
 ## A new game or action
 
-- A game: its `MOD_GAMES` value, `settings.games` key and default, its key in `GamesService.status()` (tsc asks for it), its `MOD_TARGETS` entry (Steam app id and exe, `services/games/install.ts`), `MOD_ACTIONS`, `MOD_DOCS_URLS` (an anchor on the website's games page), locale names (`mods.games.<game>.*`), its `GameArt`, and MCP's `<game>` section (`modSection`) and `<game>_overlay`.
+- A game: its `MOD_GAMES` value, `settings.games` key and default, its key in `GamesService.status()` (tsc asks for it), its `MOD_TARGETS` entry (Steam app id and exe, `services/games/install.ts`), `MOD_ACTIONS`, `MOD_DOCS_URLS` (its page on the website), locale names (`mods.games.<game>.*`), its `GameArt`, its two pictured actions in the screenshot script (`MOD_GAMES` in the `drive-app` skill's `scripts/screenshots.mjs`), and MCP's `<game>` section (`modSection`) and `<game>_overlay`.
 - An action: its `MOD_ACTIONS` entry and locale names, the mod's catalog (`ACTIONS` in `native/<game>/src/game/mod.rs`, Playrooms' viewer effects in `effects.rs`) and a release of the mod, and its line in MCP's notes (`PLAYROOMS_ACTIONS`, `BALLPICKER_ACTIONS`, `PEAK_ACTIONS` or `ONE_MILLION_COINS_ACTIONS` in `src/main/mcp/tools/games.ts`).
 - Playrooms:
   - No action makes night or dusk fall: night comes only when the shift's clock runs out (the user's call), and `remove_time` stops 10 s short of the day's end.
