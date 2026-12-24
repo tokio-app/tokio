@@ -28,6 +28,91 @@ const HEAP = [
     [134, 46],
   ],
 ];
+// The sea of clouds under the peak, the far bank first: each top's center and
+// radii
+const CLOUDS = [
+  {
+    y: 112,
+    tone: styles.art_dirt,
+    tops: [
+      [22, 26, 9],
+      [58, 20, 13],
+      [96, 26, 8],
+      [224, 24, 9],
+      [262, 22, 14],
+      [300, 28, 9],
+    ],
+  },
+  {
+    y: 121,
+    tone: styles.art_grass,
+    tops: [
+      [6, 24, 8],
+      [42, 22, 12],
+      [80, 26, 7],
+      [122, 20, 11],
+      [156, 24, 7],
+      [196, 26, 10],
+      [238, 22, 6],
+      [280, 24, 11],
+      [316, 20, 7],
+    ],
+  },
+];
+// The heap of bundles beside the shredder, the other side its mirror image: each
+// one's corner
+const BUNDLES = [
+  [-6, 51],
+  [-22, 63],
+  [10, 63],
+  [-6, 75],
+  [26, 75],
+  [-22, 87],
+  [10, 87],
+  [42, 87],
+  [-6, 99],
+  [26, 99],
+  [58, 99],
+].flatMap(([x, y]) => [
+  [x, y],
+  [290 - x, y],
+]);
+// The strips that come out of the shredder: how long each one is
+const STRIPS = [17, 23, 14, 25, 19, 26, 16, 24, 18, 25, 15, 21, 17];
+// The bills in the air: each one's place and tilt
+const LOOSE = [
+  [74, 20, -24],
+  [50, 38, 32],
+  [92, 34, 12],
+  [246, 18, 26],
+  [272, 40, -36],
+  [226, 32, -10],
+];
+// The vault's stacks of coins, the back row first: each one's middle, foot and
+// number of coins
+const STACKS = [
+  [208, 106, 6],
+  [236, 105, 10],
+  [264, 104, 13],
+  [292, 105, 9],
+  [318, 106, 11],
+  [222, 119, 3],
+  [250, 120, 6],
+  [278, 121, 4],
+  [306, 120, 7],
+];
+// The coins flying from them to the machine: each one's place and tilt
+const FLYING = [
+  [238, 27, -24],
+  [210, 16, 38],
+  [181, 10, -58],
+  [151, 9, 14],
+  [122, 14, 66],
+  [94, 25, -32],
+  [70, 38, 48],
+];
+// The bolts around the vault's door
+const BOLTS = Array.from({ length: 12 }, (_, i) => (i * Math.PI) / 6);
 const BALL_SHADES = [styles.art_grass, styles.art_leaves, styles.art_moon];
 
 // Our own drawings, in Tokio's ink and paper: no game's logo or screenshot.
@@ -193,6 +278,189 @@ const ART: Record<GameId, () => JSX.Element> = {
             r="4.5"
           />
         ))}
+      </g>
+    </>
+  ),
+  // One peak over a sea of clouds, and a rope from the camp on its ledge up to
+  // the flag
+  peak: () => (
+    <>
+      <g shapeRendering="auto">
+        <path
+          className={styles.art_far}
+          d="M0 128V92L30 70L52 82L84 56L112 80L214 74L246 48L274 72L296 62L320 80V128Z"
+        />
+        {/* Its lit side, then the one in the shade */}
+        <path
+          className={styles.art_trunk}
+          d="M188 12L170 32L163 31L142 60L118 62L104 86L88 90L62 128H196L204 92L190 64L200 40Z"
+        />
+        <path
+          className={styles.art_track}
+          d="M188 12L200 40L190 64L204 92L196 128H306L284 98L272 94L250 62L238 58L216 28L207 27Z"
+        />
+        {/* The rope, slack between its pitons */}
+        <path
+          className={styles.art_rope}
+          d="M128 61Q146 58 150 46T166 33T186 14"
+        />
+      </g>
+      <path
+        className={styles.art_runner}
+        d="M125 56h3v5h-3zM123 59h7v3h-7zM187 2h2v12h-2z"
+      />
+      <path
+        className={styles.art_runner}
+        shapeRendering="auto"
+        d="M189 2L204 6L189 10Z"
+      />
+      <path className={styles.art_moon} d="M149 45h3v3h-3zM165 32h3v3h-3z" />
+      <g shapeRendering="auto">
+        {CLOUDS.map(({ y, tone, tops }) => (
+          <g key={y} className={tone}>
+            <rect x="0" y={y} width="320" height="40" />
+            {tops.map(([cx, rx, ry]) => (
+              <ellipse key={cx} cx={cx} cy={y} rx={rx} ry={ry} />
+            ))}
+          </g>
+        ))}
+      </g>
+    </>
+  ),
+  // A vault's round door between its stacks of coins and the machine that
+  // counts them, up to the million
+  onemillioncoins: () => (
+    <>
+      <path className={styles.art_track} d="M0 100H320V128H0Z" />
+      <g shapeRendering="auto">
+        <circle className={styles.art_stone} cx="160" cy="62" r="50" />
+        <circle className={styles.art_dirt} cx="160" cy="62" r="46" />
+        <circle className={styles.art_far} cx="160" cy="62" r="35" />
+        {BOLTS.map((turn) => (
+          <circle
+            key={turn}
+            className={styles.art_grass}
+            cx={160 + 41 * Math.cos(turn)}
+            cy={62 + 41 * Math.sin(turn)}
+            r="2.2"
+          />
+        ))}
+        {/* Its wheel */}
+        <path
+          className={styles.art_lane}
+          d="M160 41V83M139 62H181M145 47L175 77M175 47L145 77"
+        />
+        <circle className={styles.art_lane} cx="160" cy="62" r="15" />
+        <circle className={styles.art_leaves} cx="160" cy="62" r="6" />
+        {STACKS.map(([x, foot, coins]) => (
+          <g key={x}>
+            {Array.from({ length: coins }, (_, i) => (
+              <path
+                key={i}
+                className={i % 2 ? styles.art_leaves : styles.art_grass}
+                d={`M${x - 13} ${foot - i * 5 - 5}v5a13 4 0 0 0 26 0v-5z`}
+              />
+            ))}
+            <ellipse
+              className={styles.art_moon}
+              cx={x}
+              cy={foot - coins * 5}
+              rx="13"
+              ry="4"
+            />
+          </g>
+        ))}
+        {/* The machine: its body, its hopper and the hopper's mouth */}
+        <path className={styles.art_grass} d="M30 72H82V120H30Z" />
+        <path className={styles.art_leaves} d="M18 50H94L82 72H30Z" />
+        <ellipse className={styles.art_door} cx="56" cy="50" rx="38" ry="6" />
+      </g>
+      <path className={styles.art_door} d="M38 82h36v12H38zM42 104h28v3H42z" />
+      {/* 1000000 */}
+      <path
+        className={styles.art_runner}
+        d="M40 85h1v6h-1zM43 85h3v6h-3zM48 85h3v6h-3zM53 85h3v6h-3zM58 85h3v6h-3zM63 85h3v6h-3zM68 85h3v6h-3z"
+      />
+      <path
+        className={styles.art_door}
+        d="M44 86h1v4h-1zM49 86h1v4h-1zM54 86h1v4h-1zM59 86h1v4h-1zM64 86h1v4h-1zM69 86h1v4h-1z"
+      />
+      <g shapeRendering="auto">
+        {FLYING.map(([cx, cy, tilt], i) => (
+          <ellipse
+            key={cx}
+            className={i % 2 ? styles.art_runner : styles.art_moon}
+            cx={cx}
+            cy={cy}
+            rx="7"
+            ry="3.4"
+            transform={`rotate(${tilt} ${cx} ${cy})`}
+          />
+        ))}
+      </g>
+    </>
+  ),
+  // A shredder with a banknote going in, between two heaps of banded bundles
+  shredabillion: () => (
+    <>
+      <path className={styles.art_track} d="M0 110H320V128H0Z" />
+      {BUNDLES.map(([x, y], i) => (
+        <g key={`${x} ${y}`}>
+          <path
+            className={i % 4 < 2 ? styles.art_trunk : styles.art_grass}
+            d={`M${x} ${y}h30v11h-30z`}
+          />
+          <path className={styles.art_moon} d={`M${x + 11} ${y}h8v11h-8z`} />
+        </g>
+      ))}
+      <g shapeRendering="auto">
+        {LOOSE.map(([x, y, tilt], i) => (
+          <path
+            key={x}
+            className={i % 2 ? styles.art_leaves : styles.art_moon}
+            d={`M${x - 9} ${y - 4.5}h18v9h-18z`}
+            transform={`rotate(${tilt} ${x} ${y})`}
+          />
+        ))}
+        {STRIPS.map((length, i) => (
+          <path
+            key={i}
+            className={i % 2 ? styles.art_moon : styles.art_runner}
+            d={`M${103 + i * 9} 98h5l${i % 3 ? 2 : -2} ${length}h-5z`}
+          />
+        ))}
+      </g>
+      {/* The banknote: its frame, its middle and its corners */}
+      <path className={styles.art_moon} d="M124 2H196V52H124Z" />
+      <path className={styles.art_door} d="M128 6H192V52H188V10H132V52H128Z" />
+      <g shapeRendering="auto">
+        <circle className={styles.art_grass} cx="160" cy="29" r="13" />
+        <path
+          className={styles.art_runner}
+          d="M157 21h6v16h-6zM154 23h4v3h-4z"
+        />
+      </g>
+      <path
+        className={styles.art_grass}
+        d="M136 14h6v6h-6zM178 14h6v6h-6zM136 38h6v6h-6zM178 38h6v6h-6z"
+      />
+      {/* The shredder: its mouth, its body, and its teeth behind a window */}
+      <g shapeRendering="auto">
+        <path className={styles.art_leaves} d="M88 48H232L222 60H98Z" />
+        <path className={styles.art_grass} d="M98 60H222V98H98Z" />
+      </g>
+      <path className={styles.art_door} d="M112 66H208V86H112Z" />
+      <g shapeRendering="auto">
+        <path
+          className={styles.art_leaves}
+          d={`M112 66${"l4 9l4-9".repeat(12)}z`}
+        />
+        <path
+          className={styles.art_moon}
+          d={`M112 86${"l4-9l4 9".repeat(12)}z`}
+        />
+        <circle className={styles.art_runner} cx="116" cy="92" r="2" />
+        <circle className={styles.art_trunk} cx="124" cy="92" r="2" />
       </g>
     </>
   ),

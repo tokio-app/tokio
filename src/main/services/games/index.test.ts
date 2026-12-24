@@ -27,6 +27,7 @@ import {
   GamesService,
   MAX_BACKLOG,
   MOD_RETRY_MS,
+  MOD_TEST_WAIT_MS,
   RUN_GAP_MS,
   TEST_FIRST_READ_MS,
   TEST_WAIT_MS,
@@ -1979,6 +1980,9 @@ describe("GamesService with a mod game", () => {
       gamesStatus({ playrooms: { state: "waiting" } }),
     );
     expect(mods.setEnabled).toHaveBeenCalledWith("ballpicker", false);
+    expect(mods.setEnabled).toHaveBeenCalledWith("peak", false);
+    expect(mods.setEnabled).toHaveBeenCalledWith("onemillioncoins", false);
+    expect(mods.setEnabled).toHaveBeenCalledWith("shredabillion", false);
     await games.configure(gamesSettings());
     expect(mods.setEnabled).toHaveBeenCalledWith("playrooms", false);
     expect(listener).toHaveBeenLastCalledWith(gamesStatus());
@@ -2322,6 +2326,34 @@ describe("GamesService with a mod game", () => {
           },
         ],
       });
+    });
+
+    it("keeps trying a busy game for a while, so the streamer can go back to a paused one", async () => {
+      vi.useFakeTimers();
+      const mods = fakeMods();
+      let refusals = 3;
+      mods.answer = (request) =>
+        refusals-- > 0
+          ? busy
+          : { command: request.action, ok: true, message: "" };
+      const games = modService(mods);
+      const taken = games.test(test([modStep("jumpscare")]));
+      await vi.advanceTimersByTimeAsync(MOD_RETRY_MS * 3);
+      expect(await taken).toEqual({
+        success: true,
+        data: [{ command: "jumpscare", ok: true, message: "" }],
+      });
+
+      // Still paused: the test ends with the game's answer, and never runs later
+      mods.answer = () => busy;
+      const refused = games.test(test([modStep("jumpscare")]));
+      await vi.advanceTimersByTimeAsync(MOD_TEST_WAIT_MS);
+      expect((await refused).data).toMatchObject([
+        { ok: false, message: busy.message },
+      ]);
+      const tries = mods.sent.length;
+      await vi.advanceTimersByTimeAsync(MOD_RETRY_MS * 3);
+      expect(mods.sent).toHaveLength(tries);
     });
 
     it("sends who sent a gift and the gift's name, the sample's on Test", async () => {

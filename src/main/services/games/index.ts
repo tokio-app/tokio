@@ -88,6 +88,9 @@ export const MAX_BACKLOG = 100;
 // How often a mod game's step it answered busy goes again, as the game's own
 // Twitch queue retries
 export const MOD_RETRY_MS = 1000;
+// How long a Test keeps trying then. On one PC a game can pause while the
+// streamer is in Tokio, so they need the time to go back to it.
+export const MOD_TEST_WAIT_MS = 30_000;
 
 // The runs whose results Tokio still listens for, see _track
 const MAX_TRACKED = 1000;
@@ -335,6 +338,9 @@ export class GamesService extends Service {
       // One key per mod game: tsc asks for a new one's
       playrooms: this._mods.status("playrooms"),
       ballpicker: this._mods.status("ballpicker"),
+      peak: this._mods.status("peak"),
+      onemillioncoins: this._mods.status("onemillioncoins"),
+      shredabillion: this._mods.status("shredabillion"),
     };
   }
 
@@ -462,10 +468,12 @@ export class GamesService extends Service {
     const unreachable = this._unreachable(edition);
     if (unreachable) return { success: false, error: unreachable };
     if (isModGame(edition)) {
-      const results = await this._sendMods(
+      const until = Date.now() + MOD_TEST_WAIT_MS;
+      const results = await this._sendModsUntilTaken(
         edition,
         modSteps(steps),
         modViewer(trigger, sample),
+        () => Date.now() >= until,
       );
       return { success: true, data: withoutDetail(results) };
     }
@@ -766,22 +774,21 @@ export class GamesService extends Service {
 
   // A step the game answers busy (a scare playing, the player dying, the next
   // shift loading) goes again every MOD_RETRY_MS until the game takes it,
-  // with no time limit (the user's call), holding the action's backlog. The
-  // run's other steps don't wait for it. A pause, a switch or the action
-  // turned off stops it: what never ran is left out, as _send leaves out what
-  // it didn't send. A game that left answers the next try as not connected.
+  // or `stopped` says so. A live run has no time limit (the user's call),
+  // holding the action's backlog. The run's other steps don't wait for it. A
+  // step it stopped on is still `busy` in the results. A game that left
+  // answers the next try as not connected.
   private async _sendModsUntilTaken(
     game: ModGame,
-    batch: Batch,
+    steps: ModStep[],
+    viewer: ModViewer,
     stopped: () => boolean,
   ) {
-    const steps = batch.mods ?? [];
-    const viewer = batch.viewer ?? {};
     const results = await this._sendMods(game, steps, viewer);
     let waiting = results.flatMap((result, i) => (result.busy ? [i] : []));
     while (waiting.length > 0) {
       await delay(MOD_RETRY_MS);
-      if (stopped()) return results.filter((result) => !result.busy);
+      if (stopped()) break;
       const again = await this._sendMods(
         game,
         waiting.map((i) => steps[i]),
@@ -896,14 +903,19 @@ export class GamesService extends Service {
         }
         const stale = () => batch.switches !== this._switches;
         this._onRun?.(action);
+        // A pause, a switch or the action turned off stops a mod game's run:
+        // what never ran is left out, as _send leaves out what it didn't send
         const results: ModResult[] = isModGame(edition)
-          ? await this._sendModsUntilTaken(
-              edition,
-              batch,
-              () =>
-                stale() ||
-                !this._games.actions.find((a) => a.id === id)?.enabled,
-            )
+          ? (
+              await this._sendModsUntilTaken(
+                edition,
+                batch.mods ?? [],
+                batch.viewer ?? {},
+                () =>
+                  stale() ||
+                  !this._games.actions.find((a) => a.id === id)?.enabled,
+              )
+            ).filter((result) => !result.busy)
           : await this._send(batch.commands, edition, stale);
         const failed = results.find((r) => !r.ok);
         if (failed) {

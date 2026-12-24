@@ -590,6 +590,9 @@ describe("Roblox games", () => {
       ["runner", "roblox", "games/runner"],
       ["playrooms", "mod", "games/playrooms"],
       ["ballpicker", "mod", "games/ballpicker"],
+      ["peak", "mod", "games/peak"],
+      ["onemillioncoins", "mod", "games/onemillioncoins"],
+      ["shredabillion", "mod", "games/shredabillion"],
     ]);
     expect(gameOf("java")).toBe("minecraft");
     expect(gameOf("runner")).toBe("roblox");
@@ -771,6 +774,79 @@ describe("Mod games", () => {
       "teleport",
       "tiny_bag+",
     ]);
+  });
+
+  it("gives PEAK its own actions, with statuses in percent", () => {
+    const climb = action((a) => {
+      a.edition = "peak";
+      a.steps = [step("poison", 20), step("scorpions", 3), step("launch", 1)];
+    });
+
+    expect(gameStepsText(climb, "en")).toBe(
+      "Poison 20 %, Scorpions ×3, Launch into the air",
+    );
+    expect(gameStepsText(climb, "es-419")).toBe(
+      "Veneno 20 %, Escorpiones ×3, Lanzar por los aires",
+    );
+    // A new action starts with something to see, whatever its amount
+    expect(createModStep("peak")).toMatchObject({ action: "trip" });
+    // The mod's caps (native/peak): a whole bar, and its network objects
+    expect(modAction("peak", "poison")).toMatchObject({
+      unit: "percent",
+      max: 100,
+    });
+    expect(modAction("peak", "zombies")).toMatchObject({ max: 10 });
+    // The ids of the mod's catalog, and which of them take an amount
+    const ids = (amount: boolean) =>
+      MOD_ACTIONS.peak.filter((a) => !!a.amount === amount).map((a) => a.id);
+    expect(MOD_ACTIONS.peak).toHaveLength(70);
+    expect(new Set([...ids(true), ...ids(false)]).size).toBe(70);
+    expect(ids(true)).toHaveLength(33);
+  });
+
+  it("gives One Million Coins its own actions, in coins and seconds", () => {
+    const vault = action((a) => {
+      a.edition = "onemillioncoins";
+      a.steps = [step("coins", 500), step("freeze", 5), step("push", 1)];
+    });
+
+    expect(gameStepsText(vault, "en")).toBe(
+      "Coins to the bank ×500, Freeze 5 s, Push",
+    );
+    expect(gameStepsText(vault, "es-419")).toBe(
+      "Monedas al banco ×500, Congelar 5 s, Empujar",
+    );
+    // No cap: how many coins a gift is worth is up to the streamer
+    expect(modAction("onemillioncoins", "coins")?.max).toBeUndefined();
+    // The ids of the mod's catalog, and which of them take an amount
+    const all = MOD_ACTIONS.onemillioncoins;
+    expect(new Set(all.map((a) => a.id)).size).toBe(30);
+    expect(all.filter((a) => a.amount)).toHaveLength(22);
+  });
+
+  it("gives Shred a Billion its own actions, in bills, percent and seconds", () => {
+    const vault = action((a) => {
+      a.edition = "shredabillion";
+      a.steps = [
+        step("bills", 5000),
+        step("robbery", 30),
+        step("fly", 10),
+        step("vacuum_off", 1),
+      ];
+    });
+
+    expect(gameStepsText(vault, "en")).toBe(
+      "Money to the shredder ×5000, Steal cash 30 %, Fly 10 s, Disable the vacuum",
+    );
+    expect(gameStepsText(vault, "es-419")).toContain(
+      "Desactivar la aspiradora",
+    );
+    // No cap: how much money a gift is worth is up to the streamer
+    expect(modAction("shredabillion", "bills")?.max).toBeUndefined();
+    // The ids of the mod's catalog, and which of them take an amount
+    const all = MOD_ACTIONS.shredabillion;
+    expect(new Set(all.map((a) => a.id)).size).toBe(58);
+    expect(all.filter((a) => a.amount)).toHaveLength(37);
   });
 
   it("gives each viewer effect its game's cap", () => {

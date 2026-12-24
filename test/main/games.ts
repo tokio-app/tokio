@@ -9,16 +9,25 @@ export const gamesSettings = ({
   roblox = false,
   playrooms = false,
   ballpicker = false,
+  peak = false,
+  onemillioncoins = false,
+  shredabillion = false,
 }: {
   minecraft?: boolean;
   roblox?: boolean;
   playrooms?: boolean;
   ballpicker?: boolean;
+  peak?: boolean;
+  onemillioncoins?: boolean;
+  shredabillion?: boolean;
 } = {}): GamesSettings => ({
   minecraft: { enabled: minecraft },
   roblox: { enabled: roblox },
   playrooms: { enabled: playrooms },
   ballpicker: { enabled: ballpicker },
+  peak: { enabled: peak },
+  onemillioncoins: { enabled: onemillioncoins },
+  shredabillion: { enabled: shredabillion },
 });
 
 export const gamesStatus = ({
@@ -26,14 +35,23 @@ export const gamesStatus = ({
   roblox = {},
   playrooms = {},
   ballpicker = {},
+  peak = {},
+  onemillioncoins = {},
+  shredabillion = {},
 }: {
   minecraft?: Partial<GameStatus>;
   roblox?: Partial<RobloxStatus>;
   playrooms?: Partial<GameStatus>;
   ballpicker?: Partial<GameStatus>;
+  peak?: Partial<GameStatus>;
+  onemillioncoins?: Partial<GameStatus>;
+  shredabillion?: Partial<GameStatus>;
 } = {}): GamesStatus => ({
   minecraft: { state: "off", ...minecraft },
   roblox: { state: "off", games: {}, ...roblox },
   playrooms: { state: "off", ...playrooms },
   ballpicker: { state: "off", ...ballpicker },
+  peak: { state: "off", ...peak },
+  onemillioncoins: { state: "off", ...onemillioncoins },
+  shredabillion: { state: "off", ...shredabillion },
 });
