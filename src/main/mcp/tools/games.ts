@@ -452,7 +452,7 @@ const QUADRILLION_CARROTS_ACTIONS = [
   "fill_bag: fills the player's inventory, once it's at least half empty; burst_bag: it spills on the ground around them",
   "bag_up, bag_down: room for more or fewer carrots in the inventory, until the save is loaded again (amount: how many); big_bag, tiny_bag: five times or a tenth of it, for a while (amount: seconds)",
   "give_coins, steal_coins: more or fewer of the player's coins (amount: how many); cash, robbery: the same (amount: percent of what they have)",
-  "robots: that many robots join the player, and collect, sell and pull carrots by themselves until the save is loaded again (amount: how many); robot_lend: one robot for a while (amount: seconds)",
+  "robots: that many robots join the player, and collect, sell and pull carrots by themselves until the save is loaded again (amount: how many); robot_lend: one robot for a while, which packs the carrots it brings (amount: seconds)",
   "exploding_carrot: runs after the player until it blows up; air_strike: a plane bombs them (amount: how many, one after the other); mandrake: screams in their face, and can be caught",
   "<tool>_on, <tool>_off: hands the tool to the player or takes it away, until the save is loaded again; <tool>_lend, <tool>_take: the same for a while (amount: seconds). <tool> is fork, rake, vacuum, grenades, boomerang, air_strike or beacon",
   "fast_walk, high_jump, low_gravity: help for a while (amount: seconds)",

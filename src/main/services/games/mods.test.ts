@@ -8,7 +8,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 import { ModConnection } from "./mods";
 
-type Request = { id: number; action: string; amount?: number };
+type Request = {
+  id: number;
+  action: string;
+  amount?: number;
+  who?: string;
+  cause?: string;
+};
 type Reply = Record<string, unknown>;
 
 const connections: ModConnection[] = [];
@@ -144,15 +150,43 @@ describe("ModConnection", () => {
       await connection.send("playrooms", { action: "rain_balls", amount: 1 }),
     ).toMatchObject({ command: "Rain balls" });
 
-    expect(fake.requests).toEqual([
+    expect(fake.requests).toMatchObject([
       { id: 1, action: "rain_balls", amount: 10 },
       { id: 2, action: "sunrise" },
       { id: 3, action: "fly" },
       { id: 4, action: "rain_balls", amount: 1 },
     ]);
+    expect(fake.requests.map((request) => "amount" in request)).toEqual([
+      true,
+      false,
+      false,
+      true,
+    ]);
   });
 
-  it("sends who and what, trimmed and cut, and leaves empty ones out", async () => {
+  it("sends each action's name and what the step does, in the app's language", async () => {
+    setLanguage("es-419");
+    const { connection } = await listen();
+    const fake = await mod(connection.port);
+    await connected(connection);
+
+    await connection.send("playrooms", { action: "rain_balls", amount: 10 });
+    // One Tokio doesn't list has no name
+    await connection.send("playrooms", { action: "fly", amount: 1 });
+
+    expect(fake.requests).toEqual([
+      {
+        id: 1,
+        action: "rain_balls",
+        amount: 10,
+        name: "Lluvia de pelotas",
+        text: "Lluvia de pelotas ×10",
+      },
+      { id: 2, action: "fly" },
+    ]);
+  });
+
+  it("sends who and what in plain letters, trimmed and cut, and leaves empty ones out", async () => {
     const { connection } = await listen();
     const fake = await mod(connection.port);
     await connected(connection);
@@ -168,18 +202,19 @@ describe("ModConnection", () => {
       { who: "   ", cause: "Follow" },
     );
     await connection.send("playrooms", { action: "sunrise", amount: 1 });
+    await connection.send(
+      "playrooms",
+      { action: "sunrise", amount: 1 },
+      { who: "𝓐𝓷𝓪 🌹 Ñandú" },
+    );
 
-    expect(fake.requests).toEqual([
-      {
-        id: 1,
-        action: "robots",
-        amount: 2,
-        who: "a".repeat(50),
-        // Cut by characters, never inside one
-        cause: "🌹".repeat(60),
-      },
-      { id: 2, action: "sunrise", cause: "Follow" },
-      { id: 3, action: "sunrise" },
+    const viewers = fake.requests.map(({ who, cause }) => ({ who, cause }));
+    expect(viewers).toEqual([
+      // Cut by characters, never inside one
+      { who: "a".repeat(50), cause: "🌹".repeat(60) },
+      { cause: "Follow" },
+      {},
+      { who: "Ana 🌹 Ñandú" },
     ]);
   });
 
@@ -366,7 +401,7 @@ describe("ModConnection", () => {
       (await connection.send("playrooms", { action: "sunrise", amount: 1 })).ok,
     ).toBe(true);
     // Ids start again on the new socket
-    expect(second.requests).toEqual([{ id: 1, action: "sunrise" }]);
+    expect(second.requests).toMatchObject([{ id: 1, action: "sunrise" }]);
     expect(statuses.map((s) => s.state)).toEqual(["waiting", "connected"]);
   });
 
