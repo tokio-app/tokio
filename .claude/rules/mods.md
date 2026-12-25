@@ -30,7 +30,7 @@ Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Toki
 ## A new game or action
 
 - A game: its `MOD_GAMES` value, `settings.games` key and default, its key in `GamesService.status()` (tsc asks for it), its `MOD_TARGETS` entry (Steam app id and exe, `services/games/install.ts`), `MOD_ACTIONS`, `MOD_DOCS_URLS` (its page on the website), locale names (`mods.games.<game>.*`), its `GameArt`, its two pictured actions in the screenshot script (`MOD_GAMES` in the `drive-app` skill's `scripts/screenshots.mjs`), and MCP's `<game>` section (`modSection`) and `<game>_overlay`.
-- An action: its `MOD_ACTIONS` entry and locale names, the mod's catalog (`ACTIONS` in `native/<game>/src/game/mod.rs`, Playrooms' viewer effects in `effects.rs`) and a release of the mod, and its line in MCP's notes (`PLAYROOMS_ACTIONS`, `BALLPICKER_ACTIONS`, `PEAK_ACTIONS`, `ONE_MILLION_COINS_ACTIONS`, `SHRED_A_BILLION_ACTIONS` or `QUADRILLION_CARROTS_ACTIONS` in `src/main/mcp/tools/games.ts`).
+- An action: its `MOD_ACTIONS` entry and locale names, the mod's catalog (`ACTIONS` in `native/<game>/src/game/mod.rs`, Playrooms' viewer effects in `effects.rs`) and a release of the mod, and its line in MCP's notes (`PLAYROOMS_ACTIONS`, `BALLPICKER_ACTIONS`, `PEAK_ACTIONS`, `ONE_MILLION_COINS_ACTIONS`, `SHRED_A_BILLION_ACTIONS`, `QUADRILLION_CARROTS_ACTIONS` or `DRINK_THE_OCEAN_ACTIONS` in `src/main/mcp/tools/games.ts`).
 - Playrooms:
   - No action makes night or dusk fall: night comes only when the shift's clock runs out (the user's call), and `remove_time` stops 10 s short of the day's end.
   - Its viewer effects, the 15 the game made for its Twitch integration, are capped by the game: a `max` in `MOD_ACTIONS` mirrors `TwitchRules.MaxAmount`, so a change there needs both. The mod runs each at once, so Tokio's backlog is their only pacing.
@@ -40,6 +40,7 @@ Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Toki
 - PEAK's statuses are percent of its stamina bar, `max` 100. Its creatures and items stop at 10, since each is a network object of the lobby. `trip` comes first in the list: a new action starts on it, and 1 % of a status shows nothing in the game.
 - Shred a Billion's `bills`, `bills_back`, `money_rain` and `avalanche` have no `max` (the user's call), and its tools go on and off with an action each.
 - Quadrillion Carrots' amounts have no `max` either, but `robbery`'s percent (the user's call). Each of its tools has four actions: on and off until the save is loaded again, lent and taken for some seconds.
+- Drink the Ocean's amounts have no `max` but the three shares (`sea_up`, `drink_or_lose`, `robbery`). Its `kraken` takes no amount on purpose (the user's call: always the whole show). Its main menu answers `busy` like any menu, so what comes while it's open waits until the streamer plays.
 - One Million Coins' `coins` and `coins_back` have no `max` either. The vault holds a million coins, so that many bank all of it but the last one, which the player delivers.
 
 ## Real-game check

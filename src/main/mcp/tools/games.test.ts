@@ -524,6 +524,37 @@ describe("games MCP tools", () => {
     );
   });
 
+  it("turns Drink the Ocean on and saves its actions, which take no other game's", async () => {
+    const { h, updateGamesSettings } = setup();
+    const { call } = await mcpClient(h.handler);
+
+    await call("update_settings", {
+      section: "drinktheocean",
+      changes: { drinktheocean: { enabled: true } },
+    });
+    expect(updateGamesSettings).toHaveBeenCalledWith({
+      drinktheocean: { enabled: true },
+    });
+
+    const save = (step: object) =>
+      call("save_item", {
+        kind: "game_action",
+        changes: {
+          edition: "drinktheocean",
+          steps: [{ type: "mod", ...step }],
+        },
+      });
+    expect((await save({ action: "sea_down", amount: 500 })).isError).toBe(
+      false,
+    );
+    expect((await save({ action: "sea_up", amount: 101 })).text).toContain(
+      "sea_up takes at most 100.",
+    );
+    expect((await save({ action: "carrots" })).text).toContain(
+      "carrots isn't a drinktheocean action: use one of treasure,",
+    );
+  });
+
   describe("Playrooms", () => {
     // The setup's games with a Playrooms action, p1
     const withPlayrooms = () => {

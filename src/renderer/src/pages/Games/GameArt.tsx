@@ -140,6 +140,34 @@ const FLYING = [
   [94, 25, -32],
   [70, 38, 48],
 ];
+// The sea's glints, the farthest first: each one's left end, line and length
+const GLINTS = [
+  [10, 62, 16],
+  [104, 61, 12],
+  [190, 63, 10],
+  [296, 62, 14],
+  [44, 72, 18],
+  [272, 74, 22],
+  [6, 84, 26],
+  [68, 93, 16],
+  [262, 90, 20],
+  [20, 102, 22],
+  [286, 100, 24],
+];
+// The straw's stripes, by where each starts on its right side, and how far
+// each ring of its bend is turned
+const STRIPES = [43, 59, 75];
+const RINGS = [0, 14.5, 29, 43.5, 58];
+// A kraken's arm curling out of the sea, its foot at 0 0, and its suckers
+const ARM =
+  "M-7 0C-6-12 3-18 2-27C1-33-6-33-6-28C-6-26-3-25-2-27C-2-23-9-22-11-28C-13-36-5-43 3-40C11-37 12-27 9-19C7-13 7-7 9 0Z";
+const SUCKERS = [
+  [-2, -7],
+  [1, -13],
+  [4, -19],
+  [5.5, -26],
+  [4, -33],
+];
 // The bolts around the vault's door
 const BOLTS = Array.from({ length: 12 }, (_, i) => (i * Math.PI) / 6);
 const BALL_SHADES = [styles.art_grass, styles.art_leaves, styles.art_moon];
@@ -540,6 +568,118 @@ const ART: Record<GameId, () => JSX.Element> = {
           className={styles.art_moon}
           d="M-6.6 4h6v1.2h-6zM1 9h4.6v1.2h-4.6zM-4.6 14h4v1.2h-4zM0 19h2.6v1.2h-2.6z"
         />
+      </g>
+    </g>
+  ),
+  // A calm sea under a low sun, one huge straw drinking it down to a hollow,
+  // a kraken's arms far out and the beach in front
+  drinktheocean: () => (
+    <g shapeRendering="auto">
+      <circle className={styles.art_moon} cx="250" cy="50" r="17" />
+      <path className={styles.art_dirt} d="M0 56H320V128H0Z" />
+      {/* The sun on the water */}
+      <path
+        className={styles.art_grass}
+        d="M230 59h40v2h-40zM238 65h26v2h-26zM234 72h14v2h-14zM254 80h12v2h-12z"
+      />
+      {GLINTS.map(([x, y, length]) => (
+        <path
+          key={`${x} ${y}`}
+          className={styles.art_trunk}
+          d={`M${x} ${y}h${length}v1.5h${-length}z`}
+        />
+      ))}
+      {["translate(58 68)", "translate(94 62) scale(-0.62 0.62)"].map(
+        (place) => (
+          <g key={place} transform={place}>
+            <ellipse className={styles.art_grass} rx="17" ry="3" />
+            <path className={styles.art_leaves} d={ARM} />
+            {SUCKERS.map(([cx, cy]) => (
+              <circle
+                key={cy}
+                className={styles.art_moon}
+                cx={cx}
+                cy={cy}
+                r="1.3"
+              />
+            ))}
+          </g>
+        ),
+      )}
+      {/* The hollow, its rings stepping down to the straw */}
+      <ellipse className={styles.art_grass} cx="160" cy="86" rx="72" ry="18" />
+      <ellipse
+        className={styles.art_track}
+        cx="160"
+        cy="87"
+        rx="66"
+        ry="15.5"
+      />
+      <ellipse className={styles.art_trunk} cx="160" cy="90" rx="47" ry="11" />
+      <ellipse className={styles.art_far} cx="160" cy="92" rx="39" ry="8.5" />
+      <ellipse className={styles.art_door} cx="160" cy="95" rx="23" ry="5" />
+      <path
+        className={styles.art_lane}
+        d="M104 86C108 97 140 101 172 99M213 90C206 80 176 77 146 79M130 93C138 98 164 99 182 96"
+      />
+      <g transform="rotate(7 160 96)">
+        {/* The straw: its shaft, the end to drink from and the bend between */}
+        <path className={styles.art_runner} d="M151 40H169V98H151Z" />
+        {STRIPES.map((y) => (
+          <path
+            key={y}
+            className={styles.art_leaves}
+            d={`M151 ${y + 7}L169 ${y}v8l-18 7z`}
+          />
+        ))}
+        <g transform="rotate(58 172 40)">
+          <path className={styles.art_runner} d="M151 8H169V40H151Z" />
+          <path
+            className={styles.art_leaves}
+            d="M151 16l18-7v8l-18 7zM151 32l18-7v8l-18 7z"
+          />
+          <ellipse className={styles.art_moon} cx="160" cy="8" rx="9" ry="3" />
+          <ellipse
+            className={styles.art_door}
+            cx="160"
+            cy="8"
+            rx="6.5"
+            ry="1.9"
+          />
+        </g>
+        <path
+          className={styles.art_leaves}
+          d="M151 40A21 21 0 0 1 160.87 22.19L170.41 37.46A3 3 0 0 0 169 40Z"
+        />
+        {RINGS.map((turned) => (
+          <path
+            key={turned}
+            className={styles.art_moon}
+            d="M149.5 38L170 39.6V40.4L149.5 42Z"
+            transform={`rotate(${turned} 172 40)`}
+          />
+        ))}
+      </g>
+      {/* The water closing around it */}
+      <path
+        className={styles.art_door}
+        d="M137 95Q160 101 183 95Q180 101 160 101Q140 101 137 95Z"
+      />
+      <path className={styles.art_rope} d="M141 94Q156 100 174 95" />
+      {/* The beach: the foam's edge, the sand and its pebbles */}
+      <path
+        className={styles.art_moon}
+        d="M0 128V108Q48 100 112 110T232 112T320 102V128Z"
+      />
+      <path
+        className={styles.art_grass}
+        d="M0 128V111Q48 103 112 113T232 115T320 105V128Z"
+      />
+      <g className={styles.art_leaves}>
+        <circle cx="34" cy="118" r="2.5" />
+        <circle cx="46" cy="122" r="1.5" />
+        <circle cx="206" cy="122" r="2" />
+        <circle cx="286" cy="117" r="3" />
       </g>
     </g>
   ),

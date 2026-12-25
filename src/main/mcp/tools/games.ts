@@ -348,6 +348,8 @@ export const sections: Sections = {
     "quadrillioncarrots",
     "Quadrillion Carrots",
   ),
+  drinktheocean: modSection("drinktheocean", "Drink the Ocean"),
+  drinktheocean_overlay: modLookSection("drinktheocean", "Drink the Ocean"),
 };
 
 // What each Playrooms action does, for the kind's notes
@@ -461,6 +463,27 @@ const QUADRILLION_CARROTS_ACTIONS = [
   "upside_down, tunnel_vision, dizzy, blackout, earthquake: what the player sees, for a while (amount: seconds)",
 ].join("; ");
 
+// And each Drink the Ocean action
+const DRINK_THE_OCEAN_ACTIONS = [
+  "treasure: a pelican drops a chest on the water, for the player to fetch",
+  "sea_down: water leaves the sea, counts as drunk and pays the player (amount: percent of the goal they're on)",
+  "sea_up: a wave gives the sea back and throws the player up the beach; small ones close together share a wave (amount: percent of all they drank, at most 100)",
+  "kraken: a show of some 20 seconds, always the same: a film of its entrance with the controls locked for 9 s, two waves that give back 25 % of all they drank, ink on the screen and 10 % of their money stolen. Up to three side by side, a fourth waits",
+  "drink_or_lose: 60 seconds to drink an amount worked out from their own straw, belly and helpers, or two waves take that share of their water and money; another one waits (amount: percent, at most 100)",
+  "rescue: ends everything bad that's running, drink_or_lose too, but not a kraken",
+  "giant_sips: sips three times as big; lucky_sips: every sip is a critical one, some five times as big; bottomless: the belly never fills; thin_straw: the game's first straw instead of what they hold (amount: seconds)",
+  "fill_belly: a full belly at once, so off to the toilet",
+  "give_money, steal_money: more or less money (amount: dollars); cash, robbery: the same (amount: percent of what they have, robbery at most 100)",
+  "toilet_jackpot: the game's jackpot, worth 10 % of the goal they're on",
+  "sale: everything in the shop 30 % off (amount: seconds)",
+  "<helper>_lend: a helper drinks for the player, with the viewer's name over it, and the camera shows it arrive; each gift brings one more, up to six of a kind (amount: seconds). <helper> is crab, pelican, camel, robot, pump (a pump station), whale, vacuum (a giant one), tanker (a supertanker), spout (a waterspout), sun (a second sun), hole (a black hole), ufo or multistraw (a multiverse straw)",
+  "sea_horn: all the helpers three times as fast (amount: seconds)",
+  "fast_walk, high_jump, low_gravity: help for a while (amount: seconds)",
+  "slow_walk, reverse_controls, reverse_look, freeze, slippery, jumping: get in the way for a while (amount: seconds)",
+  "launch, push, spin; to_start: back to the start",
+  "upside_down, tunnel_vision, dizzy, blackout, earthquake: what the player sees, for a while (amount: seconds)",
+].join("; ");
+
 export const kinds: Kinds = {
   game_action: defineKind({
     // The saved action without its id. Steps as they're saved (the stored
@@ -469,7 +492,7 @@ export const kinds: Kinds = {
       .extend({ trigger: ActionTriggerSchema })
       .strict(),
     notes: [
-      "What a LIVE event does in a game, in the active profile: when its trigger fires, its steps run in order, in a game of its edition (bedrock or java for Minecraft, or a mod game: playrooms, ballpicker, peak, onemillioncoins, shredabillion or quadrillioncarrots) that's connected. trigger works as an alert's: type is the event, gifts are gift ids (list gifts) with every_gift to run once per gift instead of once per streak, emotes are emote ids (list emotes), keyword is the chat's. On like, the action runs once every likes_every likes from all viewers.",
+      "What a LIVE event does in a game, in the active profile: when its trigger fires, its steps run in order, in a game of its edition (bedrock or java for Minecraft, or a mod game: playrooms, ballpicker, peak, onemillioncoins, shredabillion, quadrillioncarrots or drinktheocean) that's connected. trigger works as an alert's: type is the event, gifts are gift ids (list gifts) with every_gift to run once per gift instead of once per streak, emotes are emote ids (list emotes), keyword is the chat's. On like, the action runs once every likes_every likes from all viewers.",
       PLATFORM_NOTE,
       "Mob and item ids are the game's own, like zombie or diamond_sword (chicken_jockey is Tokio's), and differ between the editions; an unknown one is refused. morph, unmorph and the meteor and laser hazards are the Tokio mod's, Java only. amount is how many (1 to the step's max). A command step is typed as in the game's chat and runs as the player.",
       `A playrooms action takes only mod steps ({type: "mod", action, amount}), and Minecraft's never do. Playrooms actions run only while the game is connected through its Tokio mod (section playrooms). action is one of: ${PLAYROOMS_ACTIONS}. amount (1 to ${MOD_STEP_MAX_AMOUNT}, or the action's "at most") is a count, seconds, euros or percent as each action says; leave it out on the actions without one. The holiday event ones work only while the game's holiday event runs; the game refuses them otherwise. Ask before adding creature_kill or restart_day: creature_kill runs the game's real death, which in Hardcore ends the run and deletes the save; restart_day starts the day over.`,
@@ -478,6 +501,7 @@ export const kinds: Kinds = {
       `A onemillioncoins action works the same way, through section onemillioncoins, with amount a count or seconds. action is one of: ${ONE_MILLION_COINS_ACTIONS}. They run only in the vault, and wait while the game is paused or in a menu. coins, fill_bag, skill_points, to_start and the five that help take the run off the game's speedrun leaderboards for good, and coins and fill_bag off its lifetime one too: say so before adding the first.`,
       `A shredabillion action works the same way, through section shredabillion, with amount a count, seconds or a percentage. action is one of: ${SHRED_A_BILLION_ACTIONS}. They run only in the vault, and wait while a menu is open. In co-op, only the host's game moves the money and has events. An action that helps takes the run off the game's leaderboard. Ask before a very large bills.`,
       `A quadrillioncarrots action works the same way, through section quadrillioncarrots, with amount a count, seconds or a percentage. action is one of: ${QUADRILLION_CARROTS_ACTIONS}. They run only in a loaded save, and wait while the game is paused or a menu is open. Ask before a very large carrots.`,
+      `A drinktheocean action works the same way, through section drinktheocean, with amount seconds, dollars or a percentage. action is one of: ${DRINK_THE_OCEAN_ACTIONS}. They wait while a menu, the main one too, or the shop is open, and what needs water is refused once the ocean is empty. Ask before adding kraken, a high sea_up or a high drink_or_lose: what they take from the run is gone.`,
       `Text in a command, a spawned mob's name and the overlay's texts can hold the trigger's variables: ${VARIABLES}.`,
       "overlay sets its row on the games overlay (overlayURL): show, image (a {name, file} from list minecraft_pictures, or null), event and name (empty for automatic texts) and column. steps replace whole when changed. Ask before adding hazards that can kill the player or wreck their world (tnt, lava_lake, hole, random_boss, clear_inventory).",
     ].join("\n"),

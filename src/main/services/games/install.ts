@@ -32,8 +32,9 @@ export const MOD_TARGETS: Record<ModGame, { steam: number; exe: string }> = {
   onemillioncoins: { steam: 5258340, exe: "One Million Coins.exe" },
   shredabillion: { steam: 5472080, exe: "ShredABillion.exe" },
   quadrillioncarrots: { steam: 5152560, exe: "Quadrillion_Carrots.exe" },
+  drinktheocean: { steam: 3498670, exe: "DrinkTheOcean.exe" },
 };
-// A Unity game loads it from beside its exe
+// The game loads it from beside its exe, a Unity or a Godot one
 export const MOD_FILE = "version.dll";
 // Minecraft's: tokio-<version>.jar in the mods folder
 const JAR = /^tokio-.*\.jar$/i;

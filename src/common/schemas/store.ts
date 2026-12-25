@@ -131,6 +131,9 @@ export const GamesSettingsSchema = z
     quadrillioncarrots: z
       .object({ enabled: z.boolean().default(false) })
       .prefault({}),
+    drinktheocean: z
+      .object({ enabled: z.boolean().default(false) })
+      .prefault({}),
   })
   .prefault({});
 

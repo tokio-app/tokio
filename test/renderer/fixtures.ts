@@ -402,6 +402,7 @@ export function gamesReply(
     onemillioncoins?: Partial<GamesData["status"]["onemillioncoins"]>;
     shredabillion?: Partial<GamesData["status"]["shredabillion"]>;
     quadrillioncarrots?: Partial<GamesData["status"]["quadrillioncarrots"]>;
+    drinktheocean?: Partial<GamesData["status"]["drinktheocean"]>;
     settings?: Partial<GamesData["settings"]>;
   } = {},
 ) {
@@ -416,6 +417,7 @@ export function gamesReply(
     state: "off" as const,
     ...patch.quadrillioncarrots,
   };
+  const drinktheocean = { state: "off" as const, ...patch.drinktheocean };
   const data: GamesData = {
     settings: {
       minecraft: { enabled: minecraft.state !== "off" },
@@ -426,6 +428,7 @@ export function gamesReply(
       onemillioncoins: { enabled: onemillioncoins.state !== "off" },
       shredabillion: { enabled: shredabillion.state !== "off" },
       quadrillioncarrots: { enabled: quadrillioncarrots.state !== "off" },
+      drinktheocean: { enabled: drinktheocean.state !== "off" },
       ...patch.settings,
     },
     status: {
@@ -437,6 +440,7 @@ export function gamesReply(
       onemillioncoins,
       shredabillion,
       quadrillioncarrots,
+      drinktheocean,
     },
   };
   return { success: true, data };

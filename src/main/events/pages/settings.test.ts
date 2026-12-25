@@ -1088,6 +1088,7 @@ describe("settings events", () => {
               onemillioncoins: baseProfile.games.overlay,
               shredabillion: baseProfile.games.overlay,
               quadrillioncarrots: baseProfile.games.overlay,
+              drinktheocean: baseProfile.games.overlay,
             },
             rows: [
               {
