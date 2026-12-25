@@ -4,6 +4,7 @@ import {
   GIVEAWAY_SHOWN_NAMES,
   type UserData,
 } from "@/common/types";
+import { settle } from "@/helper/quit";
 import Logger from "@/logger";
 import { JSONManagerService } from "@/services/json";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -58,6 +59,9 @@ describe("giveaways", () => {
 
   afterEach(async () => {
     vi.useRealTimers();
+    // A draw may still be saving its winners: without its folder that would
+    // fail, and warn in the next test
+    await settle(5000);
     await rm(dir, { recursive: true, force: true });
   });
 
