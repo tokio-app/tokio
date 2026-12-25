@@ -167,6 +167,13 @@ const MOD_GAMES = [
     gift: "Galaxy",
     onGift: { action: "Jam the tools", amount: "10" },
   },
+  {
+    name: "Quadrillion Carrots",
+    id: "quadrillioncarrots",
+    follow: { action: "Carrot rain", amount: "50" },
+    gift: "Galaxy",
+    onGift: { action: "Mandrake", amount: "" },
+  },
 ];
 
 // Their actions, by the id their name's key ends in
@@ -180,6 +187,8 @@ const ACTION_IDS = {
   "Coins back to the pile": "coins_back",
   "Money rain": "money_rain",
   "Jam the tools": "tool_jam",
+  "Carrot rain": "carrot_rain",
+  Mandrake: "mandrake",
 };
 
 // LIVE history's and Fans' data, sent as main's replies: the LIVEs newest first

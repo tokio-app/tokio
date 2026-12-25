@@ -593,6 +593,7 @@ describe("Roblox games", () => {
       ["peak", "mod", "games/peak"],
       ["onemillioncoins", "mod", "games/onemillioncoins"],
       ["shredabillion", "mod", "games/shredabillion"],
+      ["quadrillioncarrots", "mod", "games/quadrillioncarrots"],
     ]);
     expect(gameOf("java")).toBe("minecraft");
     expect(gameOf("runner")).toBe("roblox");
@@ -847,6 +848,30 @@ describe("Mod games", () => {
     const all = MOD_ACTIONS.shredabillion;
     expect(new Set(all.map((a) => a.id)).size).toBe(58);
     expect(all.filter((a) => a.amount)).toHaveLength(37);
+  });
+
+  it("gives Quadrillion Carrots its own actions, in carrots, percent and seconds", () => {
+    const field = action((a) => {
+      a.edition = "quadrillioncarrots";
+      a.steps = [
+        step("carrots", 5000),
+        step("robbery", 30),
+        step("blackout", 10),
+        step("beacon_off", 1),
+      ];
+    });
+
+    expect(gameStepsText(field, "en")).toBe(
+      "Carrots to the sell point ×5000, Steal coins (%) 30 %, Blackout 10 s, Disable the beacon",
+    );
+    expect(gameStepsText(field, "es-419")).toContain("Desactivar la baliza");
+    // No cap: how many carrots a gift is worth is up to the streamer
+    expect(modAction("quadrillioncarrots", "carrots")?.max).toBeUndefined();
+    expect(modAction("quadrillioncarrots", "carrot_rain")?.max).toBeUndefined();
+    // The ids of the mod's catalog, and which of them take an amount
+    const all = MOD_ACTIONS.quadrillioncarrots;
+    expect(new Set(all.map((a) => a.id)).size).toBe(69);
+    expect(all.filter((a) => a.amount)).toHaveLength(45);
   });
 
   it("gives each viewer effect its game's cap", () => {

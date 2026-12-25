@@ -1368,6 +1368,7 @@ describe("init events", () => {
                 peak: profile.games.overlay,
                 onemillioncoins: profile.games.overlay,
                 shredabillion: profile.games.overlay,
+                quadrillioncarrots: profile.games.overlay,
               },
               rows: [
                 {

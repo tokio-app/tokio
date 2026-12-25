@@ -88,6 +88,35 @@ const LOOSE = [
   [272, 40, -36],
   [226, 32, -10],
 ];
+// A carrot from its shoulders to its tip, and its leaves over it
+const CARROT = "M-7 0C-8-6 8-6 7 0C6 11 3 22 0 30C-3 22-6 11-7 0Z";
+const LEAVES =
+  "M0-3C-1-9-7-11-10-18C-5-17-1-13 0-9C-1-14-1-19 0-25C1-19 1-14 0-9C1-13 5-17 10-18C7-11 1-9 0-3Z";
+// The field's rows, the farthest first: each one's ground, size and spacing. The
+// two nearest leave room for the carrot that's coming out
+const ROWS = [
+  [72, 0.3, 14],
+  [79, 0.42, 20],
+  [89, 0.6, 29],
+  [103, 0.85, 42],
+  [123, 1.2, 60],
+].map(([y, size, gap], row) => ({
+  y,
+  size,
+  tops: Array.from(
+    { length: Math.ceil(320 / gap) + 2 },
+    (_, i) => (160 % gap) - gap + (row % 2 ? gap / 2 : 0) + i * gap,
+  ).filter((x) => row < 3 || Math.abs(x - 160) > 26),
+}));
+// The carrots in the air: each one's place, size and tilt
+const FALLING = [
+  [42, 22, 0.55, 24],
+  [84, 42, 0.6, -38],
+  [112, 14, 0.5, 60],
+  [214, 20, 0.55, -20],
+  [246, 44, 0.62, 42],
+  [286, 18, 0.55, -62],
+];
 // The vault's stacks of coins, the back row first: each one's middle, foot and
 // number of coins
 const STACKS = [
@@ -463,6 +492,56 @@ const ART: Record<GameId, () => JSX.Element> = {
         <circle className={styles.art_trunk} cx="124" cy="92" r="2" />
       </g>
     </>
+  ),
+  // Rows of carrots to the horizon, more of them falling, and a big one on its
+  // way out of the ground
+  quadrillioncarrots: () => (
+    <g shapeRendering="auto">
+      <path
+        className={styles.art_far}
+        d="M0 72V60Q60 44 120 58T236 52T320 60V72Z"
+      />
+      {ROWS.map(({ y, size, tops }, row) => (
+        <g key={y}>
+          <rect
+            className={row % 2 ? styles.art_dirt : styles.art_track}
+            x="0"
+            y={y}
+            width="320"
+            height={128 - y}
+          />
+          {tops.map((x) => (
+            <g key={x} transform={`translate(${x} ${y}) scale(${size})`}>
+              <path className={styles.art_leaves} d={LEAVES} />
+              <path className={styles.art_moon} d="M-6 1C-7-5 7-5 6 1Z" />
+            </g>
+          ))}
+        </g>
+      ))}
+      {FALLING.map(([x, y, size, tilt], i) => (
+        <g
+          key={x}
+          transform={`translate(${x} ${y}) rotate(${tilt}) scale(${size})`}
+        >
+          <path className={styles.art_leaves} d={LEAVES} />
+          <path
+            className={i % 2 ? styles.art_moon : styles.art_runner}
+            d={CARROT}
+          />
+        </g>
+      ))}
+      <ellipse className={styles.art_door} cx="156" cy="112" rx="24" ry="5.5" />
+      <g transform="translate(161 48) rotate(8) scale(1.85)">
+        <path className={styles.art_grass} d={LEAVES} transform="rotate(-24)" />
+        <path className={styles.art_grass} d={LEAVES} transform="rotate(24)" />
+        <path className={styles.art_leaves} d={LEAVES} />
+        <path className={styles.art_runner} d={CARROT} />
+        <path
+          className={styles.art_moon}
+          d="M-6.6 4h6v1.2h-6zM1 9h4.6v1.2h-4.6zM-4.6 14h4v1.2h-4zM0 19h2.6v1.2h-2.6z"
+        />
+      </g>
+    </g>
   ),
 };
 

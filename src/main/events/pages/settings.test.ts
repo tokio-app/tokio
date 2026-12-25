@@ -1087,6 +1087,7 @@ describe("settings events", () => {
               peak: baseProfile.games.overlay,
               onemillioncoins: baseProfile.games.overlay,
               shredabillion: baseProfile.games.overlay,
+              quadrillioncarrots: baseProfile.games.overlay,
             },
             rows: [
               {

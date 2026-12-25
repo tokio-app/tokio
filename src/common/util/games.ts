@@ -1009,6 +1009,337 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
       unit: "seconds",
     },
   ],
+  quadrillioncarrots: [
+    // The carrots
+    {
+      id: "carrots",
+      name: "mods.games.quadrillioncarrots.actions.carrots",
+      amount: true,
+    },
+    {
+      id: "carrot_rain",
+      name: "mods.games.quadrillioncarrots.actions.carrot_rain",
+      amount: true,
+    },
+    {
+      id: "carrot_burst",
+      name: "mods.games.quadrillioncarrots.actions.carrot_burst",
+      amount: true,
+    },
+    // The inventory
+    { id: "fill_bag", name: "mods.games.quadrillioncarrots.actions.fill_bag" },
+    {
+      id: "burst_bag",
+      name: "mods.games.quadrillioncarrots.actions.burst_bag",
+    },
+    {
+      id: "bag_up",
+      name: "mods.games.quadrillioncarrots.actions.bag_up",
+      amount: true,
+    },
+    {
+      id: "bag_down",
+      name: "mods.games.quadrillioncarrots.actions.bag_down",
+      amount: true,
+    },
+    {
+      id: "big_bag",
+      name: "mods.games.quadrillioncarrots.actions.big_bag",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "tiny_bag",
+      name: "mods.games.quadrillioncarrots.actions.tiny_bag",
+      amount: true,
+      unit: "seconds",
+    },
+    // The coins
+    {
+      id: "give_coins",
+      name: "mods.games.quadrillioncarrots.actions.give_coins",
+      amount: true,
+    },
+    {
+      id: "steal_coins",
+      name: "mods.games.quadrillioncarrots.actions.steal_coins",
+      amount: true,
+    },
+    {
+      id: "cash",
+      name: "mods.games.quadrillioncarrots.actions.cash",
+      amount: true,
+      unit: "percent",
+    },
+    {
+      id: "robbery",
+      name: "mods.games.quadrillioncarrots.actions.robbery",
+      amount: true,
+      unit: "percent",
+      max: 100,
+    },
+    // Who comes to help, and what comes for the player
+    {
+      id: "robots",
+      name: "mods.games.quadrillioncarrots.actions.robots",
+      amount: true,
+    },
+    {
+      id: "robot_lend",
+      name: "mods.games.quadrillioncarrots.actions.robot_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "exploding_carrot",
+      name: "mods.games.quadrillioncarrots.actions.exploding_carrot",
+      amount: true,
+    },
+    { id: "mandrake", name: "mods.games.quadrillioncarrots.actions.mandrake" },
+    {
+      id: "air_strike",
+      name: "mods.games.quadrillioncarrots.actions.air_strike",
+      amount: true,
+    },
+    // The tools viewers hand over and take away, until the save loads again or for a while
+    { id: "fork_on", name: "mods.games.quadrillioncarrots.actions.fork_on" },
+    { id: "fork_off", name: "mods.games.quadrillioncarrots.actions.fork_off" },
+    {
+      id: "fork_lend",
+      name: "mods.games.quadrillioncarrots.actions.fork_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "fork_take",
+      name: "mods.games.quadrillioncarrots.actions.fork_take",
+      amount: true,
+      unit: "seconds",
+    },
+    { id: "rake_on", name: "mods.games.quadrillioncarrots.actions.rake_on" },
+    { id: "rake_off", name: "mods.games.quadrillioncarrots.actions.rake_off" },
+    {
+      id: "rake_lend",
+      name: "mods.games.quadrillioncarrots.actions.rake_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "rake_take",
+      name: "mods.games.quadrillioncarrots.actions.rake_take",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "vacuum_on",
+      name: "mods.games.quadrillioncarrots.actions.vacuum_on",
+    },
+    {
+      id: "vacuum_off",
+      name: "mods.games.quadrillioncarrots.actions.vacuum_off",
+    },
+    {
+      id: "vacuum_lend",
+      name: "mods.games.quadrillioncarrots.actions.vacuum_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "vacuum_take",
+      name: "mods.games.quadrillioncarrots.actions.vacuum_take",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "grenades_on",
+      name: "mods.games.quadrillioncarrots.actions.grenades_on",
+    },
+    {
+      id: "grenades_off",
+      name: "mods.games.quadrillioncarrots.actions.grenades_off",
+    },
+    {
+      id: "grenades_lend",
+      name: "mods.games.quadrillioncarrots.actions.grenades_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "grenades_take",
+      name: "mods.games.quadrillioncarrots.actions.grenades_take",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "boomerang_on",
+      name: "mods.games.quadrillioncarrots.actions.boomerang_on",
+    },
+    {
+      id: "boomerang_off",
+      name: "mods.games.quadrillioncarrots.actions.boomerang_off",
+    },
+    {
+      id: "boomerang_lend",
+      name: "mods.games.quadrillioncarrots.actions.boomerang_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "boomerang_take",
+      name: "mods.games.quadrillioncarrots.actions.boomerang_take",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "air_strike_on",
+      name: "mods.games.quadrillioncarrots.actions.air_strike_on",
+    },
+    {
+      id: "air_strike_off",
+      name: "mods.games.quadrillioncarrots.actions.air_strike_off",
+    },
+    {
+      id: "air_strike_lend",
+      name: "mods.games.quadrillioncarrots.actions.air_strike_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "air_strike_take",
+      name: "mods.games.quadrillioncarrots.actions.air_strike_take",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "beacon_on",
+      name: "mods.games.quadrillioncarrots.actions.beacon_on",
+    },
+    {
+      id: "beacon_off",
+      name: "mods.games.quadrillioncarrots.actions.beacon_off",
+    },
+    {
+      id: "beacon_lend",
+      name: "mods.games.quadrillioncarrots.actions.beacon_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "beacon_take",
+      name: "mods.games.quadrillioncarrots.actions.beacon_take",
+      amount: true,
+      unit: "seconds",
+    },
+    // Help
+    {
+      id: "fast_walk",
+      name: "mods.games.quadrillioncarrots.actions.fast_walk",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "high_jump",
+      name: "mods.games.quadrillioncarrots.actions.high_jump",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "low_gravity",
+      name: "mods.games.quadrillioncarrots.actions.low_gravity",
+      amount: true,
+      unit: "seconds",
+    },
+    // Pranks
+    {
+      id: "tool_jam",
+      name: "mods.games.quadrillioncarrots.actions.tool_jam",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "bare_hands",
+      name: "mods.games.quadrillioncarrots.actions.bare_hands",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "random_tool",
+      name: "mods.games.quadrillioncarrots.actions.random_tool",
+    },
+    {
+      id: "slow_walk",
+      name: "mods.games.quadrillioncarrots.actions.slow_walk",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "reverse_controls",
+      name: "mods.games.quadrillioncarrots.actions.reverse_controls",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "reverse_look",
+      name: "mods.games.quadrillioncarrots.actions.reverse_look",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "freeze",
+      name: "mods.games.quadrillioncarrots.actions.freeze",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "slippery",
+      name: "mods.games.quadrillioncarrots.actions.slippery",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "jumping",
+      name: "mods.games.quadrillioncarrots.actions.jumping",
+      amount: true,
+      unit: "seconds",
+    },
+    { id: "launch", name: "mods.games.quadrillioncarrots.actions.launch" },
+    { id: "push", name: "mods.games.quadrillioncarrots.actions.push" },
+    { id: "bonk", name: "mods.games.quadrillioncarrots.actions.bonk" },
+    { id: "spin", name: "mods.games.quadrillioncarrots.actions.spin" },
+    { id: "teleport", name: "mods.games.quadrillioncarrots.actions.teleport" },
+    { id: "to_start", name: "mods.games.quadrillioncarrots.actions.to_start" },
+    // The view
+    {
+      id: "upside_down",
+      name: "mods.games.quadrillioncarrots.actions.upside_down",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "tunnel_vision",
+      name: "mods.games.quadrillioncarrots.actions.tunnel_vision",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "dizzy",
+      name: "mods.games.quadrillioncarrots.actions.dizzy",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "blackout",
+      name: "mods.games.quadrillioncarrots.actions.blackout",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "earthquake",
+      name: "mods.games.quadrillioncarrots.actions.earthquake",
+      amount: true,
+      unit: "seconds",
+    },
+  ],
 };
 
 // The game's action with the id, undefined for one it doesn't list (a newer
