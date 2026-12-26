@@ -216,6 +216,14 @@ export class ModConnection {
     });
   }
 
+  /**
+   * Ends what the game's mod still has to do of the steps it took, like the
+   * rest of a ball rain. An older mod answers unknown_action, and goes on.
+   */
+  public stop(game: ModGame) {
+    void this.send(game, { action: "stop", amount: 1 });
+  }
+
   private _listen(): Promise<boolean> {
     return new Promise((resolve) => {
       const wss = new WebSocketServer({

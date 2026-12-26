@@ -164,6 +164,19 @@ describe("ModConnection", () => {
     ]);
   });
 
+  it("tells the mod to stop, quietly when there's none or it doesn't know how", async () => {
+    const { connection } = await listen();
+    connection.stop("playrooms");
+    const fake = await mod(connection.port);
+    await connected(connection);
+    fake.reply = ({ id }) => ({ id, ok: false, code: "unknown_action" });
+
+    connection.stop("playrooms");
+    await vi.waitFor(() =>
+      expect(fake.requests).toEqual([{ id: 1, action: "stop" }]),
+    );
+  });
+
   it("sends each action's name and what the step does, in the app's language", async () => {
     setLanguage("es-419");
     const { connection } = await listen();

@@ -292,7 +292,7 @@
           "games-count-large",
           look.count_size === "large",
         );
-        // Only when they changed, so a lit row keeps its flash going
+        // Only when they changed, so the page redraws only then
         if (JSON.stringify(changed) !== JSON.stringify(rows)) {
           // One at a time stays on the row it shows, if it's still there
           const shown = rows[turn]?.id;

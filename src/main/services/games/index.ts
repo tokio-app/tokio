@@ -194,7 +194,7 @@ type Roblox = Pick<
 // And of the mod games' one
 type Mods = Pick<
   ModConnection,
-  "status" | "onStatus" | "setLogFile" | "setEnabled" | "send"
+  "status" | "onStatus" | "setLogFile" | "setEnabled" | "send" | "stop"
 >;
 
 // A Roblox run whose result Tokio listens for: a live run's action, or a
@@ -303,16 +303,23 @@ export class GamesService extends Service {
     games: Pick<Profile["games"], "actions">,
     switched = false,
   ): void {
+    const { actions } = this._games;
     this._games = games;
-    if (switched) this.stopRuns();
+    if (switched) return this.stopRuns();
+    // A mod goes on with what it took, like a ball rain, until it's told
+    for (const { id, edition, enabled } of actions) {
+      const still = games.actions.find((action) => action.id === id)?.enabled;
+      if (enabled && !still && isModGame(edition)) this._mods.stop(edition);
+    }
   }
 
   // Drops every run still waiting, and stops the one being sent at its next
   // gap between mobs, as a switch does: a pause plays nothing from before it
-  // later. Roblox's kit gets a stop too, for what it holds.
+  // later. Roblox's kit and the mods get a stop too, for what they hold.
   public stopRuns(): void {
     this._switches++;
     this._roblox.stop();
+    for (const game of MOD_GAMES) this._mods.stop(game);
   }
 
   /**
@@ -420,7 +427,7 @@ export class GamesService extends Service {
     payload: TokioEventMap[K],
     games: Pick<Profile["games"], "actions">,
   ) {
-    this._games = games;
+    this.setGames(games);
     if (this._allUnusable()) return;
 
     // Once per event, whichever actions it runs

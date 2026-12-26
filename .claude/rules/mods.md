@@ -25,6 +25,7 @@ Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Toki
 - Each code the mod answers has its text in `CODES`, and an unknown one counts as `failed`. `not_now` is final; `busy` means the game will take it soon. `detail` is English, capped at 1000 characters, and reaches only the log.
 - A run sends all its steps at once, and the mod runs them in order. A step with no answer fails after 10 s, and the mod skips work that waited over 9 s, so a step Tokio gave up on never runs late.
 - A step answered `busy` goes again every `MOD_RETRY_MS`, with no time limit, until the game takes it (`_sendModsUntilTaken`): one queue per action, and nothing dropped for a busy game (the user's call). Its action's next runs wait; other actions and the run's other steps don't. A pause, a switch or the action turned off stops it. Test keeps trying for `MOD_TEST_WAIT_MS`, then its result says busy: One Million Coins pauses when the streamer leaves its window to press it, unless its own **Allow background play** is on.
+- `stop` ends what a mod still has to do of the steps it took, like the rest of a ball rain. It has no entry in `MOD_ACTIONS`: `ModConnection.stop` sends it to every game on a pause or a profile switch, and to an action's game when the action is turned off or removed (`setGames`), where it also ends what other actions started. Nobody waits for its answer, and a mod older than it answers `unknown_action` and goes on. A mod also stops by itself when its socket closes.
 - Both sides cap a message at 64 KiB (`maxPayload` here, close 1009 in the mod).
 
 ## A new game or action
@@ -34,6 +35,7 @@ Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Toki
 - Playrooms:
   - No action makes night or dusk fall: night comes only when the shift's clock runs out (the user's call), and `remove_time` stops 10 s short of the day's end.
   - Its viewer effects, the 15 the game made for its Twitch integration, are capped by the game: a `max` in `MOD_ACTIONS` mirrors `TwitchRules.MaxAmount`, so a change there needs both. The mod runs each at once, so Tokio's backlog is their only pacing.
+  - The ball rains' and the burst's `max` mirror the mod's own limits (`balls.rs`): change both together. Without them, a rain of 1.8 million fell for the rest of a LIVE, and only closing the game ended it.
   - `holiday` marks what runs only in a run of the game's holiday event: the mod answers `not_now` otherwise (run anyway, the gold turn crashed the game), and the step picker says so. The flags mirror the mod's `holiday` effects (`native/playrooms/src/game/effects.rs`) and its golden rain check (`balls.rs`): change both together.
   - `creature_kill` runs the game's real death and is allowed in Hardcore, where it deletes the save (the user's call); MCP's notes ask first. One sent while the player is dying waits (`busy`) and kills again after the respawn (the user's call).
 - Ball Picker's `rain_balls` has no `max` (the user's call: it's up to the streamer). The balls are real and stay in the save.
