@@ -20,7 +20,7 @@ Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Toki
 `tokio.mod.v1` is defined in `../tokio-game-mods/PROTOCOL.md`: change both together.
 
 - `amount` goes only for an action with `amount: true` in `MOD_ACTIONS`: a count, or in its `unit`, up to its `max` (`MOD_STEP_MAX_AMOUNT` without one), which the Games page's field and MCP hold to. Every action id goes: a mod that doesn't know one answers `unknown_action`.
-- `who` (the viewer's name) and `cause` (the gift's name, else the trigger's label) are for the game's own notice, in plain letters (NFKC: 𝓐𝓷𝓪 is Ana) and cut to 50 and 60 characters. Emoji stay: a mod drops what its game's font can't draw.
+- `who` (the viewer's name) and `cause` (the gift's name, else the trigger's label) are for the game's own notice, on one line in plain letters (NFKC: 𝓐𝓷𝓪 is Ana), without the marks that turn text around, and cut to 50 and 60 characters. Emoji stay: a mod drops what its game's font can't draw.
 - `name` (the action's) and `text` (the same with its amount, what Test shows) are for the game to show too, in the app's language. An id Tokio doesn't list goes without them.
 - Each code the mod answers has its text in `CODES`, and an unknown one counts as `failed`. `not_now` is final; `busy` means the game will take it soon. `detail` is English, capped at 1000 characters, and reaches only the log.
 - A run sends all its steps at once, and the mod runs them in order. A step with no answer fails after 10 s, and the mod skips work that waited over 9 s, so a step Tokio gave up on never runs late.
