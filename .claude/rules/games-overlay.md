@@ -46,7 +46,7 @@ Builds on `.claude/rules/games.md`. The **Overlay** section builds the games ove
 - `src/common/games/overlay.css` is the one look: the page inlines it, `OverlayPreview` imports it as a plain stylesheet, so the page's markup and the preview's must stay in step.
 - Without `:has()`, the page's script and the preview set classes like `has-picture` and `has-result-picture`.
 - Pictures float over the game with a halo along their shape, no box behind, gifts and Minecraft pictures alike (the user's call: no black backgrounds).
-- A lit row's texts take the accent, its pictures glow and flash. Under `prefers-reduced-motion` only the flash stops.
+- A lit row's texts take the accent and its pictures glow, at once and without moving. A streaming program redraws the whole browser source for every frame that moves, and with likes and gifts coming all the time some row is always lighting up: the pulse these pictures had nearly doubled TikTok LIVE Studio's processor use, and pulsing only once saved nothing.
 - A Minecraft picture drawn at twice its size or more gets `games-pixelated` from `sharpen`, on load and each fit, in page and preview. Gifts and smaller scales stay smooth, since Chromium's `pixelated` is nearest-neighbor when shrinking too.
 - **Sticker** (`games-sticker`, the user's reference) drops the arrow: the event's picture sits on the action picture's bottom left corner. Its rows are each a grid, the sides `display: contents`, so rules for the other formats use `:not(.games-sticker)`.
   - The action's picture sits in a square that holds the overhang, so `fit` counts it. Without that picture (no `has-result-picture`, cleared too when it fails) the event's takes its place.
