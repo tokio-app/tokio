@@ -174,6 +174,13 @@ const MOD_GAMES = [
     gift: "Galaxy",
     onGift: { action: "Mandrake", amount: "" },
   },
+  {
+    name: "Drink the Ocean",
+    id: "drinktheocean",
+    follow: { action: "Lend a whale", amount: "30" },
+    gift: "Galaxy",
+    onGift: { action: "Kraken", amount: "" },
+  },
 ];
 
 // Their actions, by the id their name's key ends in
@@ -189,6 +196,8 @@ const ACTION_IDS = {
   "Jam the tools": "tool_jam",
   "Carrot rain": "carrot_rain",
   Mandrake: "mandrake",
+  "Lend a whale": "whale_lend",
+  Kraken: "kraken",
 };
 
 // LIVE history's and Fans' data, sent as main's replies: the LIVEs newest first

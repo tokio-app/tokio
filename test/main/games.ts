@@ -13,6 +13,7 @@ export const gamesSettings = ({
   onemillioncoins = false,
   shredabillion = false,
   quadrillioncarrots = false,
+  drinktheocean = false,
 }: {
   minecraft?: boolean;
   roblox?: boolean;
@@ -22,6 +23,7 @@ export const gamesSettings = ({
   onemillioncoins?: boolean;
   shredabillion?: boolean;
   quadrillioncarrots?: boolean;
+  drinktheocean?: boolean;
 } = {}): GamesSettings => ({
   minecraft: { enabled: minecraft },
   roblox: { enabled: roblox },
@@ -31,6 +33,7 @@ export const gamesSettings = ({
   onemillioncoins: { enabled: onemillioncoins },
   shredabillion: { enabled: shredabillion },
   quadrillioncarrots: { enabled: quadrillioncarrots },
+  drinktheocean: { enabled: drinktheocean },
 });
 
 export const gamesStatus = ({
@@ -42,6 +45,7 @@ export const gamesStatus = ({
   onemillioncoins = {},
   shredabillion = {},
   quadrillioncarrots = {},
+  drinktheocean = {},
 }: {
   minecraft?: Partial<GameStatus>;
   roblox?: Partial<RobloxStatus>;
@@ -51,6 +55,7 @@ export const gamesStatus = ({
   onemillioncoins?: Partial<GameStatus>;
   shredabillion?: Partial<GameStatus>;
   quadrillioncarrots?: Partial<GameStatus>;
+  drinktheocean?: Partial<GameStatus>;
 } = {}): GamesStatus => ({
   minecraft: { state: "off", ...minecraft },
   roblox: { state: "off", games: {}, ...roblox },
@@ -60,4 +65,5 @@ export const gamesStatus = ({
   onemillioncoins: { state: "off", ...onemillioncoins },
   shredabillion: { state: "off", ...shredabillion },
   quadrillioncarrots: { state: "off", ...quadrillioncarrots },
+  drinktheocean: { state: "off", ...drinktheocean },
 });

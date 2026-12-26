@@ -63,6 +63,7 @@ const status = (minecraft: GameStatus, enabled = minecraft.state !== "off") =>
         onemillioncoins: { enabled: false },
         shredabillion: { enabled: false },
         quadrillioncarrots: { enabled: false },
+        drinktheocean: { enabled: false },
       },
       status: {
         minecraft,
@@ -73,6 +74,7 @@ const status = (minecraft: GameStatus, enabled = minecraft.state !== "off") =>
         onemillioncoins: { state: "off" },
         shredabillion: { state: "off" },
         quadrillioncarrots: { state: "off" },
+        drinktheocean: { state: "off" },
       },
     },
   });

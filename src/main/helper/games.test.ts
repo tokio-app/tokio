@@ -47,6 +47,7 @@ describe("sendGamesOverlay", () => {
       onemillioncoins: GamesOverlaySchema.parse({}),
       shredabillion: GamesOverlaySchema.parse({}),
       quadrillioncarrots: GamesOverlaySchema.parse({}),
+      drinktheocean: GamesOverlaySchema.parse({}),
     });
     expect(
       message.data.rows.map(
@@ -73,6 +74,7 @@ describe("sendGamesOverlay", () => {
       onemillioncoins: GamesOverlaySchema.parse({}),
       shredabillion: GamesOverlaySchema.parse({}),
       quadrillioncarrots: GamesOverlaySchema.parse({}),
+      drinktheocean: GamesOverlaySchema.parse({}),
     });
   });
 });

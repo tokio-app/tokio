@@ -594,6 +594,7 @@ describe("Roblox games", () => {
       ["onemillioncoins", "mod", "games/onemillioncoins"],
       ["shredabillion", "mod", "games/shredabillion"],
       ["quadrillioncarrots", "mod", "games/quadrillioncarrots"],
+      ["drinktheocean", "mod", "games/drinktheocean"],
     ]);
     expect(gameOf("java")).toBe("minecraft");
     expect(gameOf("runner")).toBe("roblox");
@@ -872,6 +873,34 @@ describe("Mod games", () => {
     const all = MOD_ACTIONS.quadrillioncarrots;
     expect(new Set(all.map((a) => a.id)).size).toBe(69);
     expect(all.filter((a) => a.amount)).toHaveLength(45);
+  });
+
+  it("gives Drink the Ocean its own actions, in percent, dollars and seconds", () => {
+    const sea = action((a) => {
+      a.edition = "drinktheocean";
+      a.steps = [
+        step("sea_down", 30),
+        step("kraken", 1),
+        step("whale_lend", 30),
+        step("give_money", 500),
+      ];
+    });
+
+    expect(gameStepsText(sea, "en")).toBe(
+      "Drain the sea 30 %, Kraken, Lend a whale 30 s, Give money $500",
+    );
+    expect(gameStepsText(sea, "es-419")).toBe(
+      "Vaciar el mar 30 %, Kraken, Prestar una ballena 30 s, Dar dinero $500",
+    );
+    // No cap but on the shares that can't go past everything
+    expect(modAction("drinktheocean", "sea_down")?.max).toBeUndefined();
+    for (const id of ["sea_up", "drink_or_lose", "robbery"]) {
+      expect(modAction("drinktheocean", id)?.max).toBe(100);
+    }
+    // The ids of the mod's catalog, and which of them take an amount
+    const all = MOD_ACTIONS.drinktheocean;
+    expect(new Set(all.map((a) => a.id)).size).toBe(49);
+    expect(all.filter((a) => a.amount)).toHaveLength(40);
   });
 
   it("gives each viewer effect its game's cap", () => {

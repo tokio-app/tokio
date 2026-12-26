@@ -481,6 +481,7 @@ export const MOD_GAMES = [
   "onemillioncoins",
   "shredabillion",
   "quadrillioncarrots",
+  "drinktheocean",
 ] as const;
 
 // What a game action runs in: a Minecraft edition, one of Tokio's Roblox

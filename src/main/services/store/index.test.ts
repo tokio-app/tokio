@@ -1111,6 +1111,7 @@ describe("StoreManagerService", () => {
         onemillioncoins: { enabled: false },
         shredabillion: { enabled: false },
         quadrillioncarrots: { enabled: false },
+        drinktheocean: { enabled: false },
       });
     });
 
@@ -1130,6 +1131,7 @@ describe("StoreManagerService", () => {
         onemillioncoins: { enabled: false },
         shredabillion: { enabled: false },
         quadrillioncarrots: { enabled: false },
+        drinktheocean: { enabled: false },
       });
       expect((await init()).getSettings().games).toEqual({
         minecraft: { enabled: true },
@@ -1140,6 +1142,7 @@ describe("StoreManagerService", () => {
         onemillioncoins: { enabled: false },
         shredabillion: { enabled: false },
         quadrillioncarrots: { enabled: false },
+        drinktheocean: { enabled: false },
       });
     });
 
@@ -1159,6 +1162,7 @@ describe("StoreManagerService", () => {
         onemillioncoins: { enabled: false },
         shredabillion: { enabled: false },
         quadrillioncarrots: { enabled: false },
+        drinktheocean: { enabled: false },
       });
     });
 
@@ -1178,6 +1182,7 @@ describe("StoreManagerService", () => {
         onemillioncoins: { enabled: false },
         shredabillion: { enabled: false },
         quadrillioncarrots: { enabled: false },
+        drinktheocean: { enabled: false },
       });
       // Later saves still pass the store's schema
       expect(await store.updateTraySettings(false)).toBe(true);

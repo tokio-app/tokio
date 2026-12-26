@@ -207,6 +207,12 @@ describe("ModConnection", () => {
       { action: "sunrise", amount: 1 },
       { who: "𝓐𝓷𝓪 🌹 Ñandú" },
     );
+    // A line break, and the mark that writes what follows backwards
+    await connection.send(
+      "playrooms",
+      { action: "sunrise", amount: 1 },
+      { who: "\u202eAna\n\tLeo\u0000 👩‍🚀" },
+    );
 
     const viewers = fake.requests.map(({ who, cause }) => ({ who, cause }));
     expect(viewers).toEqual([
@@ -215,6 +221,7 @@ describe("ModConnection", () => {
       { cause: "Follow" },
       {},
       { who: "Ana 🌹 Ñandú" },
+      { who: "Ana Leo 👩‍🚀" },
     ]);
   });
 

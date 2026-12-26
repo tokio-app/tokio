@@ -1369,6 +1369,7 @@ describe("init events", () => {
                 onemillioncoins: profile.games.overlay,
                 shredabillion: profile.games.overlay,
                 quadrillioncarrots: profile.games.overlay,
+                drinktheocean: profile.games.overlay,
               },
               rows: [
                 {

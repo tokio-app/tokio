@@ -27,6 +27,8 @@ export const MOD_DOCS_URLS: Record<ModGame, string> = {
     "https://tokio.ialfaro.com/docs/features/games/shred-a-billion/",
   quadrillioncarrots:
     "https://tokio.ialfaro.com/docs/features/games/quadrillion-carrots/",
+  drinktheocean:
+    "https://tokio.ialfaro.com/docs/features/games/drink-the-ocean/",
 };
 
 // NOTE: DO NOT CHANGE. Tokio's relay to its Roblox games (tokio-app/api's

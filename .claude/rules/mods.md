@@ -20,7 +20,7 @@ Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Toki
 `tokio.mod.v1` is defined in `../tokio-game-mods/PROTOCOL.md`: change both together.
 
 - `amount` goes only for an action with `amount: true` in `MOD_ACTIONS`: a count, or in its `unit`, up to its `max` (`MOD_STEP_MAX_AMOUNT` without one), which the Games page's field and MCP hold to. Every action id goes: a mod that doesn't know one answers `unknown_action`.
-- `who` (the viewer's name) and `cause` (the gift's name, else the trigger's label) are for the game's own notice, in plain letters (NFKC: 𝓐𝓷𝓪 is Ana) and cut to 50 and 60 characters. Emoji stay: a mod drops what its game's font can't draw.
+- `who` (the viewer's name) and `cause` (the gift's name, else the trigger's label) are for the game's own notice, on one line in plain letters (NFKC: 𝓐𝓷𝓪 is Ana), without the marks that turn text around, and cut to 50 and 60 characters. Emoji stay: a mod drops what its game's font can't draw.
 - `name` (the action's) and `text` (the same with its amount, what Test shows) are for the game to show too, in the app's language. An id Tokio doesn't list goes without them.
 - Each code the mod answers has its text in `CODES`, and an unknown one counts as `failed`. `not_now` is final; `busy` means the game will take it soon. `detail` is English, capped at 1000 characters, and reaches only the log.
 - A run sends all its steps at once, and the mod runs them in order. A step with no answer fails after 10 s, and the mod skips work that waited over 9 s, so a step Tokio gave up on never runs late.
@@ -30,7 +30,7 @@ Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Toki
 ## A new game or action
 
 - A game: its `MOD_GAMES` value, `settings.games` key and default, its key in `GamesService.status()` (tsc asks for it), its `MOD_TARGETS` entry (Steam app id and exe, `services/games/install.ts`), `MOD_ACTIONS`, `MOD_DOCS_URLS` (its page on the website), locale names (`mods.games.<game>.*`), its `GameArt`, its two pictured actions in the screenshot script (`MOD_GAMES` in the `drive-app` skill's `scripts/screenshots.mjs`), and MCP's `<game>` section (`modSection`) and `<game>_overlay`.
-- An action: its `MOD_ACTIONS` entry and locale names, the mod's catalog (`ACTIONS` in `native/<game>/src/game/mod.rs`, Playrooms' viewer effects in `effects.rs`) and a release of the mod, and its line in MCP's notes (`PLAYROOMS_ACTIONS`, `BALLPICKER_ACTIONS`, `PEAK_ACTIONS`, `ONE_MILLION_COINS_ACTIONS`, `SHRED_A_BILLION_ACTIONS` or `QUADRILLION_CARROTS_ACTIONS` in `src/main/mcp/tools/games.ts`).
+- An action: its `MOD_ACTIONS` entry and locale names, the mod's catalog (`ACTIONS` in `native/<game>/src/game/mod.rs`, Playrooms' viewer effects in `effects.rs`) and a release of the mod, and its line in MCP's notes (`PLAYROOMS_ACTIONS`, `BALLPICKER_ACTIONS`, `PEAK_ACTIONS`, `ONE_MILLION_COINS_ACTIONS`, `SHRED_A_BILLION_ACTIONS`, `QUADRILLION_CARROTS_ACTIONS` or `DRINK_THE_OCEAN_ACTIONS` in `src/main/mcp/tools/games.ts`).
 - Playrooms:
   - No action makes night or dusk fall: night comes only when the shift's clock runs out (the user's call), and `remove_time` stops 10 s short of the day's end.
   - Its viewer effects, the 15 the game made for its Twitch integration, are capped by the game: a `max` in `MOD_ACTIONS` mirrors `TwitchRules.MaxAmount`, so a change there needs both. The mod runs each at once, so Tokio's backlog is their only pacing.
@@ -40,6 +40,7 @@ Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Toki
 - PEAK's statuses are percent of its stamina bar, `max` 100. Its creatures and items stop at 10, since each is a network object of the lobby. `trip` comes first in the list: a new action starts on it, and 1 % of a status shows nothing in the game.
 - Shred a Billion's `bills`, `bills_back`, `money_rain` and `avalanche` have no `max` (the user's call), and its tools go on and off with an action each.
 - Quadrillion Carrots' amounts have no `max` either, but `robbery`'s percent (the user's call). Each of its tools has four actions: on and off until the save is loaded again, lent and taken for some seconds.
+- Drink the Ocean's amounts have no `max` but the three shares (`sea_up`, `drink_or_lose`, `robbery`). Its `kraken` takes no amount on purpose (the user's call: always the whole show). Its main menu answers `busy` like any menu, so what comes while it's open waits until the streamer plays.
 - One Million Coins' `coins` and `coins_back` have no `max` either. The vault holds a million coins, so that many bank all of it but the last one, which the player delivers.
 
 ## Real-game check

@@ -103,6 +103,7 @@ const overlayData: GamesOverlayData = {
     onemillioncoins: defaultProfile.games.overlay,
     shredabillion: defaultProfile.games.overlay,
     quadrillioncarrots: defaultProfile.games.overlay,
+    drinktheocean: defaultProfile.games.overlay,
   },
   rows: [
     {

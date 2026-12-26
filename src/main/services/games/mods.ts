@@ -26,17 +26,20 @@ export type ModViewer = { who?: string; cause?: string };
 // Splits a name into what shows as one character, a flag or emoji included
 const characters = new Intl.Segmenter();
 
-// In plain letters, for a game's font (𝓐𝓷𝓪 is Ana), trimmed and cut by
-// characters, left out when empty
+// On one line in plain letters, for a game's font (𝓐𝓷𝓪 is Ana), trimmed and
+// cut by characters, left out when empty. Without the marks that turn text
+// around: they'd turn the rest of the notice too
 const capped = (
   key: "who" | "cause",
   text: string | undefined,
   max: number,
 ) => {
-  const value = Array.from(
-    characters.segment(text?.normalize("NFKC").trim() ?? ""),
-    ({ segment }) => segment,
-  )
+  const plain = (text ?? "")
+    .normalize("NFKC")
+    .replace(/\p{Bidi_Control}/gu, "")
+    .replace(/[\p{Cc}\s]+/gu, " ")
+    .trim();
+  const value = Array.from(characters.segment(plain), ({ segment }) => segment)
     .slice(0, max)
     .join("")
     .trim();
