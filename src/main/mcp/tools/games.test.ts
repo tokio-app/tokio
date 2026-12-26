@@ -636,7 +636,9 @@ describe("games MCP tools", () => {
       ["a1", { edition: "playrooms" }, "only mod steps, not spawn"],
       [
         "p1",
-        { steps: [{ type: "mod", action: "rain_balls", amount: 100_000_001 }] },
+        {
+          steps: [{ type: "mod", action: "clean_balls", amount: 100_000_001 }],
+        },
         "Invalid",
       ],
       [

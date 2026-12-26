@@ -93,7 +93,7 @@ export const gameIdOf = (edition: GameEdition): GameId =>
 // What a mod game's step can do: the id its mod knows it by, the key of its
 // name, whether it takes the step's amount, in what unit (none: a count,
 // shown with ×), and its most (MOD_STEP_MAX_AMOUNT without one). The maxima
-// mirror the game's own caps.
+// mirror the caps of the game or of its mod.
 export type ModUnit = "seconds" | "euros" | "dollars" | "percent";
 export type ModAction = {
   id: string;
@@ -115,27 +115,32 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
       id: "rain_balls",
       name: "mods.games.playrooms.actions.rain_balls",
       amount: true,
+      max: 10_000,
     },
     {
       id: "rain_balls_around",
       name: "mods.games.playrooms.actions.rain_balls_around",
       amount: true,
+      max: 10_000,
     },
     {
       id: "rain_golden",
       name: "mods.games.playrooms.actions.rain_golden",
       amount: true,
+      max: 10_000,
       holiday: true,
     },
     {
       id: "rain_rainbow",
       name: "mods.games.playrooms.actions.rain_rainbow",
       amount: true,
+      max: 10_000,
     },
     {
       id: "ball_burst",
       name: "mods.games.playrooms.actions.ball_burst",
       amount: true,
+      max: 1_000,
     },
     {
       id: "clean_balls",

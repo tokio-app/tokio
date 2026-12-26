@@ -1938,6 +1938,7 @@ const fakeMods = (state: GameStatus["state"] = "connected") => {
         return fake.answer(request);
       },
     ),
+    stop: vi.fn(),
     set: (status: GameStatus, cause?: string) => {
       fake.state = status;
       listener?.("playrooms", status, cause);
@@ -2230,6 +2231,25 @@ describe("GamesService with a mod game", () => {
     await vi.runAllTimersAsync();
     await Promise.all(runs);
     expect(mods.sent).toHaveLength(1);
+    // What the mod already took ends too
+    expect(mods.stop).toHaveBeenCalledWith("playrooms");
+  });
+
+  it("stops a game's mod once one of its actions is turned off or removed", () => {
+    const mods = fakeMods();
+    const games = modService(mods);
+    const picker = playrooms({ id: "ballpicker-1", edition: "ballpicker" });
+    games.setGames({ actions: [playrooms(), picker] });
+    games.setGames({
+      actions: [playrooms({ steps: [modStep("sunrise")] }), picker],
+    });
+    expect(mods.stop).not.toHaveBeenCalled();
+
+    const off = playrooms({ enabled: false });
+    games.setGames({ actions: [off, picker] });
+    expect(mods.stop.mock.calls).toEqual([["playrooms"]]);
+    games.setGames({ actions: [off] });
+    expect(mods.stop.mock.calls).toEqual([["playrooms"], ["ballpicker"]]);
   });
 
   const busy: ModResult = {
