@@ -19,9 +19,10 @@ import {
 } from "node:crypto";
 import { WebSocket, WebSocketServer } from "ws";
 
+// How long a command waits for the game's answer
+const ANSWER_MS = 10_000;
+
 type Options = {
-  // How long a command waits for the game's answer
-  timeoutMs?: number;
   // How long the game has to answer the encryption request
   handshakeMs?: number;
 };
@@ -115,7 +116,6 @@ export class MinecraftConnection {
   private _status: GameStatus = { state: "off" };
   private _listener?: (status: GameStatus, cause?: string) => void;
   private readonly _port: number;
-  private readonly _timeoutMs: number;
   private readonly _handshakeMs: number;
   private _wss: WebSocketServer | null = null;
   private _listening: Promise<boolean> | null = null;
@@ -127,10 +127,9 @@ export class MinecraftConnection {
 
   constructor(
     port: number = MINECRAFT_PORT,
-    { timeoutMs = 10_000, handshakeMs = 5_000 }: Options = {},
+    { handshakeMs = 5_000 }: Options = {},
   ) {
     this._port = port;
-    this._timeoutMs = timeoutMs;
     this._handshakeMs = handshakeMs;
   }
 
@@ -393,7 +392,7 @@ export class MinecraftConnection {
             requestId,
             failed(next.command, "main.minecraft.noAnswer"),
           ),
-        this._timeoutMs,
+        ANSWER_MS,
       );
       this._inFlight.set(requestId, next);
       const json = request(requestId, next.command, COMMAND_VERSION);

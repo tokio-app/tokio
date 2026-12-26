@@ -23,6 +23,9 @@ export type ModRequest = { action: string; amount: number };
  */
 export type ModViewer = { who?: string; cause?: string };
 
+// How long the mod has to answer a step
+const ANSWER_MS = 10_000;
+
 // Splits a name into what shows as one character, a flag or emoji included
 const characters = new Intl.Segmenter();
 
@@ -117,7 +120,6 @@ export class ModConnection {
     cause?: string,
   ) => void;
   private readonly _port: number;
-  private readonly _timeoutMs: number;
   private _logFile = "";
   private _wss: WebSocketServer | null = null;
   private _listening: Promise<boolean> | null = null;
@@ -130,9 +132,8 @@ export class ModConnection {
   // The last status told per game, so each change is told once
   private readonly _told = new Map<ModGame, GameStatus>();
 
-  constructor(port: number = MODS_PORT, { timeoutMs = 10_000 } = {}) {
+  constructor(port: number = MODS_PORT) {
     this._port = port;
-    this._timeoutMs = timeoutMs;
   }
 
   public status(game: ModGame): GameStatus {
@@ -198,7 +199,7 @@ export class ModConnection {
       const timer = setTimeout(() => {
         current.pending.delete(id);
         resolve(failed(command, "main.mods.noAnswer"));
-      }, this._timeoutMs);
+      }, ANSWER_MS);
       current.pending.set(id, { command, resolve, timer });
       const known = modAction(game, request.action);
       current.socket.send(
