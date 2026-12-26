@@ -341,6 +341,7 @@ export class GamesService extends Service {
       peak: this._mods.status("peak"),
       onemillioncoins: this._mods.status("onemillioncoins"),
       shredabillion: this._mods.status("shredabillion"),
+      quadrillioncarrots: this._mods.status("quadrillioncarrots"),
     };
   }
 

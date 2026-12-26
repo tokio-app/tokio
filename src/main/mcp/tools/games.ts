@@ -343,6 +343,11 @@ export const sections: Sections = {
   ),
   shredabillion: modSection("shredabillion", "Shred a Billion"),
   shredabillion_overlay: modLookSection("shredabillion", "Shred a Billion"),
+  quadrillioncarrots: modSection("quadrillioncarrots", "Quadrillion Carrots"),
+  quadrillioncarrots_overlay: modLookSection(
+    "quadrillioncarrots",
+    "Quadrillion Carrots",
+  ),
 };
 
 // What each Playrooms action does, for the kind's notes
@@ -440,6 +445,22 @@ const SHRED_A_BILLION_ACTIONS = [
   "upside_down, tunnel_vision, dizzy, blackout, earthquake: what the player sees, for a while (amount: seconds)",
 ].join("; ");
 
+// And each Quadrillion Carrots action
+const QUADRILLION_CARROTS_ACTIONS = [
+  "carrots: carrots fly to the sell point, which pays the player for them: the ones lying around, then the field's own, then new ones (amount: how many). Selling a field's carrots is the game: a very large amount finishes the field and pays a fortune",
+  "carrot_rain: new carrots fall all over the field; carrot_burst: they burst out around the player (amount: how many). They're there to be picked up, and stay in the save until they are: a very large amount slows the game down",
+  "fill_bag: fills the player's inventory, once it's at least half empty; burst_bag: it spills on the ground around them",
+  "bag_up, bag_down: room for more or fewer carrots in the inventory, until the save is loaded again (amount: how many); big_bag, tiny_bag: five times or a tenth of it, for a while (amount: seconds)",
+  "give_coins, steal_coins: more or fewer of the player's coins (amount: how many); cash, robbery: the same (amount: percent of what they have)",
+  "robots: that many robots join the player, and collect, sell and pull carrots by themselves until the save is loaded again (amount: how many); robot_lend: one robot for a while, which packs the carrots it brings (amount: seconds)",
+  "exploding_carrot: runs after the player until it blows up; air_strike: a plane bombs them (amount: how many, one after the other); mandrake: screams in their face, and can be caught",
+  "<tool>_on, <tool>_off: hands the tool to the player or takes it away, until the save is loaded again; <tool>_lend, <tool>_take: the same for a while (amount: seconds). <tool> is fork, rake, vacuum, grenades, boomerang, air_strike or beacon",
+  "fast_walk, high_jump, low_gravity: help for a while (amount: seconds)",
+  "tool_jam, bare_hands, slow_walk, reverse_controls, reverse_look, freeze, slippery, jumping: get in the way for a while (amount: seconds)",
+  "random_tool: another of the player's tools in hand; launch, push, bonk (a rake stepped on), spin; teleport: elsewhere in the field; to_start: back to where they started",
+  "upside_down, tunnel_vision, dizzy, blackout, earthquake: what the player sees, for a while (amount: seconds)",
+].join("; ");
+
 export const kinds: Kinds = {
   game_action: defineKind({
     // The saved action without its id. Steps as they're saved (the stored
@@ -448,7 +469,7 @@ export const kinds: Kinds = {
       .extend({ trigger: ActionTriggerSchema })
       .strict(),
     notes: [
-      "What a LIVE event does in a game, in the active profile: when its trigger fires, its steps run in order, in a game of its edition (bedrock or java for Minecraft, or a mod game: playrooms, ballpicker, peak, onemillioncoins or shredabillion) that's connected. trigger works as an alert's: type is the event, gifts are gift ids (list gifts) with every_gift to run once per gift instead of once per streak, emotes are emote ids (list emotes), keyword is the chat's. On like, the action runs once every likes_every likes from all viewers.",
+      "What a LIVE event does in a game, in the active profile: when its trigger fires, its steps run in order, in a game of its edition (bedrock or java for Minecraft, or a mod game: playrooms, ballpicker, peak, onemillioncoins, shredabillion or quadrillioncarrots) that's connected. trigger works as an alert's: type is the event, gifts are gift ids (list gifts) with every_gift to run once per gift instead of once per streak, emotes are emote ids (list emotes), keyword is the chat's. On like, the action runs once every likes_every likes from all viewers.",
       PLATFORM_NOTE,
       "Mob and item ids are the game's own, like zombie or diamond_sword (chicken_jockey is Tokio's), and differ between the editions; an unknown one is refused. morph, unmorph and the meteor and laser hazards are the Tokio mod's, Java only. amount is how many (1 to the step's max). A command step is typed as in the game's chat and runs as the player.",
       `A playrooms action takes only mod steps ({type: "mod", action, amount}), and Minecraft's never do. Playrooms actions run only while the game is connected through its Tokio mod (section playrooms). action is one of: ${PLAYROOMS_ACTIONS}. amount (1 to ${MOD_STEP_MAX_AMOUNT}, or the action's "at most") is a count, seconds, euros or percent as each action says; leave it out on the actions without one. The holiday event ones work only while the game's holiday event runs; the game refuses them otherwise. Ask before adding creature_kill or restart_day: creature_kill runs the game's real death, which in Hardcore ends the run and deletes the save; restart_day starts the day over.`,
@@ -456,6 +477,7 @@ export const kinds: Kinds = {
       `A peak action works the same way, through section peak, with amount a count, seconds or percent. action is one of: ${PEAK_ACTIONS}. They run only on the island, and wait while the player is dead or passed out. Ask before adding kill, which ends the climb of someone playing alone, or next_area, which skips part of it for everyone.`,
       `A onemillioncoins action works the same way, through section onemillioncoins, with amount a count or seconds. action is one of: ${ONE_MILLION_COINS_ACTIONS}. They run only in the vault, and wait while the game is paused or in a menu. coins, fill_bag, skill_points, to_start and the five that help take the run off the game's speedrun leaderboards for good, and coins and fill_bag off its lifetime one too: say so before adding the first.`,
       `A shredabillion action works the same way, through section shredabillion, with amount a count, seconds or a percentage. action is one of: ${SHRED_A_BILLION_ACTIONS}. They run only in the vault, and wait while a menu is open. In co-op, only the host's game moves the money and has events. An action that helps takes the run off the game's leaderboard. Ask before a very large bills.`,
+      `A quadrillioncarrots action works the same way, through section quadrillioncarrots, with amount a count, seconds or a percentage. action is one of: ${QUADRILLION_CARROTS_ACTIONS}. They run only in a loaded save, and wait while the game is paused or a menu is open. Ask before a very large carrots.`,
       `Text in a command, a spawned mob's name and the overlay's texts can hold the trigger's variables: ${VARIABLES}.`,
       "overlay sets its row on the games overlay (overlayURL): show, image (a {name, file} from list minecraft_pictures, or null), event and name (empty for automatic texts) and column. steps replace whole when changed. Ask before adding hazards that can kill the player or wreck their world (tnt, lava_lake, hole, random_boss, clear_inventory).",
     ].join("\n"),

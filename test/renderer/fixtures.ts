@@ -401,6 +401,7 @@ export function gamesReply(
     peak?: Partial<GamesData["status"]["peak"]>;
     onemillioncoins?: Partial<GamesData["status"]["onemillioncoins"]>;
     shredabillion?: Partial<GamesData["status"]["shredabillion"]>;
+    quadrillioncarrots?: Partial<GamesData["status"]["quadrillioncarrots"]>;
     settings?: Partial<GamesData["settings"]>;
   } = {},
 ) {
@@ -411,6 +412,10 @@ export function gamesReply(
   const peak = { state: "off" as const, ...patch.peak };
   const onemillioncoins = { state: "off" as const, ...patch.onemillioncoins };
   const shredabillion = { state: "off" as const, ...patch.shredabillion };
+  const quadrillioncarrots = {
+    state: "off" as const,
+    ...patch.quadrillioncarrots,
+  };
   const data: GamesData = {
     settings: {
       minecraft: { enabled: minecraft.state !== "off" },
@@ -420,6 +425,7 @@ export function gamesReply(
       peak: { enabled: peak.state !== "off" },
       onemillioncoins: { enabled: onemillioncoins.state !== "off" },
       shredabillion: { enabled: shredabillion.state !== "off" },
+      quadrillioncarrots: { enabled: quadrillioncarrots.state !== "off" },
       ...patch.settings,
     },
     status: {
@@ -430,6 +436,7 @@ export function gamesReply(
       peak,
       onemillioncoins,
       shredabillion,
+      quadrillioncarrots,
     },
   };
   return { success: true, data };

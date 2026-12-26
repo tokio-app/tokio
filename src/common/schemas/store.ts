@@ -128,6 +128,9 @@ export const GamesSettingsSchema = z
     shredabillion: z
       .object({ enabled: z.boolean().default(false) })
       .prefault({}),
+    quadrillioncarrots: z
+      .object({ enabled: z.boolean().default(false) })
+      .prefault({}),
   })
   .prefault({});
 

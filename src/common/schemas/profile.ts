@@ -480,6 +480,7 @@ export const MOD_GAMES = [
   "peak",
   "onemillioncoins",
   "shredabillion",
+  "quadrillioncarrots",
 ] as const;
 
 // What a game action runs in: a Minecraft edition, one of Tokio's Roblox

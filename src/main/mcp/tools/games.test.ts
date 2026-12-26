@@ -496,6 +496,34 @@ describe("games MCP tools", () => {
     );
   });
 
+  it("turns Quadrillion Carrots on and saves its actions, which take no other game's", async () => {
+    const { h, updateGamesSettings } = setup();
+    const { call } = await mcpClient(h.handler);
+
+    await call("update_settings", {
+      section: "quadrillioncarrots",
+      changes: { quadrillioncarrots: { enabled: true } },
+    });
+    expect(updateGamesSettings).toHaveBeenCalledWith({
+      quadrillioncarrots: { enabled: true },
+    });
+
+    const save = (step: object) =>
+      call("save_item", {
+        kind: "game_action",
+        changes: {
+          edition: "quadrillioncarrots",
+          steps: [{ type: "mod", ...step }],
+        },
+      });
+    expect((await save({ action: "carrots", amount: 1_000_000 })).isError).toBe(
+      false,
+    );
+    expect((await save({ action: "bills" })).text).toContain(
+      "bills isn't a quadrillioncarrots action: use one of carrots,",
+    );
+  });
+
   describe("Playrooms", () => {
     // The setup's games with a Playrooms action, p1
     const withPlayrooms = () => {

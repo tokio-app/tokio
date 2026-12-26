@@ -85,6 +85,7 @@ export const defaultStoreData: StoreSchema = {
       peak: { enabled: false },
       onemillioncoins: { enabled: false },
       shredabillion: { enabled: false },
+      quadrillioncarrots: { enabled: false },
     },
     shortcuts: {
       skipSong: "",

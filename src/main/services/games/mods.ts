@@ -26,14 +26,15 @@ export type ModViewer = { who?: string; cause?: string };
 // Splits a name into what shows as one character, a flag or emoji included
 const characters = new Intl.Segmenter();
 
-// Trimmed and cut by characters, left out when empty
+// In plain letters, for a game's font (𝓐𝓷𝓪 is Ana), trimmed and cut by
+// characters, left out when empty
 const capped = (
   key: "who" | "cause",
   text: string | undefined,
   max: number,
 ) => {
   const value = Array.from(
-    characters.segment(text?.trim() ?? ""),
+    characters.segment(text?.normalize("NFKC").trim() ?? ""),
     ({ segment }) => segment,
   )
     .slice(0, max)
@@ -196,16 +197,16 @@ export class ModConnection {
         resolve(failed(command, "main.mods.noAnswer"));
       }, this._timeoutMs);
       current.pending.set(id, { command, resolve, timer });
-      const amount = modAction(game, request.action)?.amount
-        ? { amount: request.amount }
-        : {};
+      const known = modAction(game, request.action);
       current.socket.send(
         JSON.stringify({
           id,
           action: request.action,
-          ...amount,
+          ...(known?.amount && { amount: request.amount }),
           ...capped("who", viewer.who, 50),
           ...capped("cause", viewer.cause, 60),
+          // For the game to show, in the app's language
+          ...(known && { name: t(known.name), text: command }),
         }),
       );
     });
