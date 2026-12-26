@@ -31,8 +31,8 @@ afterEach(async () => {
   for (const server of servers.splice(0)) server.close();
 });
 
-async function listen(options?: { timeoutMs?: number }) {
-  const connection = new ModConnection(0, options);
+async function listen() {
+  const connection = new ModConnection(0);
   connections.push(connection);
   const statuses: GameStatus[] = [];
   connection.onStatus((_game, status) => statuses.push(status));
@@ -318,20 +318,27 @@ describe("ModConnection", () => {
   });
 
   it("fails a request the mod doesn't answer in time, and ignores a late answer", async () => {
-    const { connection } = await listen({ timeoutMs: 50 });
+    const { connection } = await listen();
     const fake = await mod(connection.port);
     await connected(connection);
     let late: Request | undefined;
     fake.reply = (request) => ((late = request), null);
 
-    expect(
-      await connection.send("playrooms", { action: "sunrise", amount: 1 }),
-    ).toEqual({
+    // Only the first request runs out of time, however slow the machine is
+    vi.useFakeTimers();
+    const unanswered = connection.send("playrooms", {
+      action: "sunrise",
+      amount: 1,
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+    vi.useRealTimers();
+    expect(await unanswered).toEqual({
       command: "Sunrise",
       ok: false,
       message: "The game didn't answer.",
       key: "main.mods.noAnswer",
     });
+    await vi.waitFor(() => expect(late).toBeDefined());
     fake.socket.send(JSON.stringify({ id: late?.id, ok: true }));
     fake.reply = ({ id }) => ({ id, ok: true });
     expect(

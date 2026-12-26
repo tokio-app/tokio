@@ -38,7 +38,7 @@ The rest is Bedrock's:
 - Commands: body `version: 42` (1 fails on `execute … run`), `commandLine`, `origin: { type: "player" }`. They run as the connected player, so `~` is where they stand.
 - A reply is a `commandResponse` or an `error`; `statusCode >= 0` is ok. Replies are in the game's language (`statusMessage`, or `message`, or nothing).
 - The game allows 100 commands in flight. Tokio keeps `MAX_IN_FLIGHT` in flight and `MAX_WAITING` waiting and fails the rest; `MAX_WAITING` is only a safety net, since `GamesService` paces runs.
-- A command with no answer fails after `timeoutMs`. A game that leaves or is replaced fails every pending command with `main.minecraft.disconnected` and `dropped: true`.
+- A command with no answer fails after `ANSWER_MS`. A game that leaves or is replaced fails every pending command with `main.minecraft.disconnected` and `dropped: true`.
 - `settled()` waits while a game is in Bedrock's handshake, until it's ready or gone. `send()` waits on it when a game is there but not ready, so the commands after a launch's `{ wait }` reach a game that took over. With no game it fails at once.
 
 ## Tests

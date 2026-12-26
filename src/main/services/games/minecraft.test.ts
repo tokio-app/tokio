@@ -35,12 +35,13 @@ const sockets: WebSocket[] = [];
 const servers: Server[] = [];
 
 afterEach(async () => {
+  vi.useRealTimers();
   for (const socket of sockets.splice(0)) socket.terminate();
   await Promise.all(connections.splice(0).map((c) => c.setEnabled(false)));
   for (const server of servers.splice(0)) server.close();
 });
 
-async function listen(options?: { timeoutMs?: number; handshakeMs?: number }) {
+async function listen(options?: { handshakeMs?: number }) {
   const connection = new MinecraftConnection(0, options);
   connections.push(connection);
   const statuses: GameStatus[] = [];
@@ -344,12 +345,17 @@ describe("MinecraftConnection", () => {
   });
 
   it("fails a command the game doesn't answer, and frees its place", async () => {
-    const { connection } = await listen({ timeoutMs: 30 });
+    const { connection } = await listen();
     const fake = await game(connection.port);
     await connected(connection);
     fake.reply = () => null;
 
-    expect(await connection.send("say lost")).toEqual({
+    // Only the first command runs out of time, however slow the machine is
+    vi.useFakeTimers();
+    const lost = connection.send("say lost");
+    await vi.advanceTimersByTimeAsync(10_000);
+    vi.useRealTimers();
+    expect(await lost).toEqual({
       command: "say lost",
       ok: false,
       message: "Minecraft didn't answer.",
