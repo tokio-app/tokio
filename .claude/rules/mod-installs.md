@@ -14,13 +14,13 @@ Tokio installs, updates and removes the Tokio game mods itself (`ModInstallServi
 - `mods.json` from `tokio-app/game-mods`' latest release (`MODS_CATALOG_URL`), which that repo's release workflow builds with each game's newest release: `{ mods: [{ game, version, url, size, sha256, tokio?, versions?, minecraft? }] }`. A field renamed or removed there needs `CatalogModSchema` and `parseModsCatalog` to read both.
 - `parseModsCatalog` picks `versions`/`tokio` as `parseCatalog` does. It drops entries that don't parse or whose `url` isn't under `MODS_RELEASES_PREFIX`, the only prefix ever fetched, and leaves out, without counting it as dropped, a game this Tokio doesn't know.
 - Minecraft's `minecraft` is the jar's raw `depends.minecraft` from its `fabric.mod.json` (`~26.3`), compared as a string with the installed jar's. The UI and notices show it through `minecraftVersion` (`26.3`).
-- The catalog never says where a file goes: `MOD_TARGETS` (Steam app id and exe per mod game, and the `subfolder` its exe is in when that's deeper than Steam's folder, as How to Fish's) does.
+- The catalog never says where a file goes: `MOD_TARGETS` does (Steam app id, exe, and the `subfolder` of an exe deeper than Steam's folder).
 
 ## On disk
 
 - A mod game's folder is the one the streamer picked (`settings.modFolders[game]`) while it still holds the exe, else Steam's, found through the registry with `reg`, so no native module. Mod games install only on Windows.
 - Minecraft's mods folder is only ever the one the streamer picked; the dialog opens on the launcher's usual one (`suggestedFolder`).
-- A picked folder may be Steam's for a game whose exe is in a `subfolder` (it's the one **Browse local files** opens): `picked` gives the inner one, and that's what is saved.
+- `picked` turns Steam's own folder, the one **Browse local files** opens, into the `subfolder` with the exe, which is what's saved.
 - `modFolders` is its own setting, not in `settings.games`: `SET_GAMES_SETTINGS` replaces a game's whole object, so a switch would wipe a folder kept there.
 - Tokio's `version.dll` carries `TokioMod/<game>/<version>`, a contract with the mod repo, which must end it with a NUL byte: `readModMarker` reads `x.y.z` plus a `-` pre-release from the bytes after it, and the linker puts other strings right there. A DLL without this game's marker is another mod's, another game's Tokio DLL included.
 - Tokio's jars are `tokio-*.jar` whose `fabric.mod.json` has id `tokio`; the newest gives the installed version and `depends.minecraft`.

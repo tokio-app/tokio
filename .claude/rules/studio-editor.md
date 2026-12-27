@@ -13,11 +13,11 @@ Builds on `.claude/rules/studio.md` (the data) and `.claude/rules/studio-stage.m
 - Its look is the user's call: a thumbnail per element (`LayerThumb`, from the element itself, so hidden ones keep theirs), the event under an element or a group only while it reacts, and a row's grip, lock and eye only on hover, focus and the selection, or while that lock or eye is on.
 - A camera's thumbnail is an icon: a live one would open another stream.
 - A row's grip drags it. Dropped behind an element of a group from that row's lower half, an element reaches the group's back (the user found no way there); on a group row's top quarter, it goes in front of the group, on its own. A drop off the rows leaves it on its own: that's how an element leaves a group (the user's call). A group drops only among the items.
-- The list is one Tab stop (a roving `tabIndex`, `roam`): ArrowUp and ArrowDown (Home, End) select and focus a row, as LIVE history's list does; ArrowLeft and ArrowRight go through a row's own buttons. On the grip, ArrowUp and ArrowDown move its row a step instead, an element into or out of a group at its edge.
+- The list is one Tab stop (a roving `tabIndex`, `roam`): ArrowUp and ArrowDown (Home, End) select and focus a row; ArrowLeft and ArrowRight go through a row's own buttons. On the grip, ArrowUp and ArrowDown move its row a step instead, an element into or out of a group at its edge.
 - Lock is the canvas's only: the list and the settings still change a locked group or element (the user's call, as OBS locks).
 - The **+** menu adds into the selected group or the selected element's group, else on its own in front, **New group** last, since a first overlay needs an element first. It sits in the header because the panel scrolls, which would clip one per row.
-- Shift, Ctrl or Cmd and a click on a row toggles it in or out of the selection (`pick`). No range selection. An element toggled in takes its selected group's place, since its row doesn't show as selected and a toggle that did nothing would look broken. The rows' names have `user-select: none`, or a Shift-click selects the names between and Ctrl+C copies them as text.
-- The trash, Delete and Backspace (a Mac's delete key) delete the selection at once, a group with its elements, since Undo brings it back (the user's call). The keys skip a locked one on the canvas, not in the list. Fields never see them.
+- Shift, Ctrl or Cmd and a click on a row toggles it in or out of the selection (`pick`). No range selection. An element toggled in takes its selected group's place, or the toggle would look broken: its row doesn't show as selected. The rows' names have `user-select: none`, or a Shift-click selects the names between and Ctrl+C copies them as text.
+- The trash, Delete and Backspace delete the selection at once, a group with its elements, since Undo brings it back (the user's call). The keys skip a locked one on the canvas, not in the list.
 - Ctrl+C, Ctrl+X and Ctrl+V (Cmd too) copy, cut and paste the selection with new ids (`copyItem`), pasting where the **+** menu adds, each paste `PASTE_STEP` further. The clipboard is the editor's own (`clipboard.ts`), kept until Tokio quits, so a copy pastes into another overlay too (the user's call). Fields keep their own keys (`TYPED_FIELDS`), and so does selected text.
 - Several selected, the settings panel is `MultiSettings` (`alignEach`, `spaceEvenly`, a new group, delete), each one step. Locked items don't move (`moveItems`, which `nudge` uses too). The new group (`groupElements`) goes where the front-most was, or in front of its group, since groups don't nest.
 - An element whose group is selected too leaves the selection (`select`). The history joins a run of changes only with the same selection. A click in the list past the items clears it (the user's call), as Escape and a click on the empty canvas do.
@@ -25,22 +25,22 @@ Builds on `.claude/rules/studio.md` (the data) and `.claude/rules/studio-stage.m
 
 ## The canvas
 
-- The stage picks by geometry, not the DOM: the pointer in canvas px (`fit()`), then the front-most element whose turned box holds it, skipping locked groups and elements, so a click goes through them (the user's call, as OBS's lock). Picking an element in a folded group unfolds it.
+- The stage picks by geometry, not the DOM: the pointer in canvas px (`fit()`), then the front-most element whose turned box holds it, skipping locked groups and elements, so a click goes through them (the user's call).
 - A standalone element's stage layer has the element's id, so the stage takes a selected id as an element first: only a group is a selected layer.
 - Shift and a press add or take out the item under it (`selectedAt`), or on empty canvas start a box select that adds. Without Shift, a press on the selection drags all of it, and a click that doesn't move picks only the one it was on.
-- A drag from empty canvas is a box select of the elements whose extents touch it (`touching`), never a locked, hidden or locked group's one. It picks elements, not groups. The press clears the selection first, so a click on empty canvas still does.
-- With several, the arrows move the ones not locked (`onNudge`), with the selection's outline and no handles, since several can't be resized or turned, and a fainter outline around them all (`selection_around`).
-- A locked element or group keeps its outline but no handles. Boxes are whole px, at least 1 (`roundBox`); turns are whole degrees, never -0, which would come back from main as 0.
+- A drag from empty canvas is a box select of the elements whose extents touch it (`touching`), never a locked, hidden or locked group's one. It picks elements, not groups.
+- Several selected have no handles, since they can't be resized or turned together, and a fainter outline around them all (`selection_around`).
+- A locked element or group keeps its outline but no handles. Boxes are whole px, at least 1 (`roundBox`); turns are whole degrees, never `-0`, as in `.claude/rules/studio.md`.
 - **Flip** mirrors an element, and **Align to the canvas** moves it to an edge or a middle (`alignTo`), a turned one by how it shows (`extent`) (the user's call).
 - A group resizes, turns, flips, aligns and fades like an element, its elements taking the change, locked ones included (the user's call). Its outline is `groupFrame`; `reframe` and `flipInFrame` move its elements into a new frame.
 - Every step of a group's drag, or of a run of its field changes (`run` in `GroupSettings`), goes from the elements the first step found (`reframing`, keyed by the frame it began from), so rounding doesn't add up: small elements stalled at their rounded size. Not keyed by the elements it last made: StrictMode runs the updater twice, which spun a group past the pointer.
 - The rotate cursor is a curved arrow turned with the element in 5° steps (the user's call). It's an SVG `data:` URL (`rotateCursor`), so the CSP's `img-src` keeps `data:`. A drag keeps its cursor on the whole stage (`held`).
 - The stage is `role="application"`, since it takes the arrows, Space and Delete, with its keys in `aria-description` (`canvasHelp`).
-- A click focuses the stage without the focus ring (`focus({ focusVisible: false })`): Chromium rang the whole canvas after a field had the focus (the user's call). Tab still rings it, for the arrows.
+- A click focuses the stage without the focus ring (`focus({ focusVisible: false })`): Chromium rang the whole canvas after a field had the focus (the user's call). Tab still rings it.
 - The stage and `.stage_sizer` cut what passes their edges (`overflow: clip`), so a selection or an element off the canvas can't stretch the page or the scroll. The sizer keeps the canvas 40 px inside its edges, so an edge element's handles stay in view.
 - `.stage .stage_root` takes two classes on purpose: the stream stylesheet's `.studio-stage` on the same element sets `position: relative`, which left the root as tall as its absolute canvas (0) and the canvas scaled to 0, whatever order the stylesheets load in.
 - Hairlines inside the scaled canvas divide by `--canvas-scale` to stay one screen px.
-- A sound element draws nothing on stream. Only the editor's stylesheet draws its box (`.studio-sound`), so it can be picked and moved; MCP's preview doesn't load that stylesheet.
+- A sound element draws nothing on stream. Only the editor's stylesheet draws its box (`.studio-sound`), so it can be picked and moved.
 - The editor's body mounts only once the `STUDIO` list holds its id.
 
 ## Text fitting
@@ -57,17 +57,17 @@ Builds on `.claude/rules/studio.md` (the data) and `.claude/rules/studio-stage.m
 - **When** (`ReactionFields`) comes right after **Name**: it decides which variables a text offers.
 - **Test** is off while no element or shown group reacts to an event and there's no embedded alert, when it would show nothing. A group offers every When and trigger, a goal too; an element's kind rules (a viewer, a gift or emote showing what's sent) stay in `ElementSettings` and hold for every trigger row.
   - Each element's and group's settings have their own Test (`testable`). One that waits for no event keeps the button, off, so the row doesn't shift when When changes; a sound with something to play and an embedded alert keep it on whatever their When. It keeps the canvas's samples, so nothing else moves (the header's makes new ones). No Test in the Elements list's rows: they're crowded, and each button adds an Arrow stop.
-- **Max queue length** shows only for Shows on an event, and not for a sound or an embedded alert, which don't queue. Its hint leaves out the likes' own limit (`.claude/rules/studio-reactions.md`), which didn't fit one line in Spanish.
+- **Max queue length** shows only for what queues (`.claude/rules/studio-reactions.md`). Its hint leaves out the likes' own limit, which didn't fit one line in Spanish.
 - Both event Whens have a **Delay**, kept to hundredths: a scrub's 0.1 steps add up to 0.30000000000000004. Test waits each item's own, as on stream, with timeouts kept per item: an item's Test restarts only its own wait, the header's every one.
   - A sound's message is spoken by main: Test sends `TEST_ALERT` (id `studio-test:<element>`) with its own request number, so an older Test's reply never plays, and reacts once both the delay and the reply are in.
   - One synthesis per message per Test, or a paid voice bills twice: `TEST_ALERT`'s `studio` has main send the audio to the stream too, and `TEST_STUDIO_OVERLAY`'s `spoken` lists the ids main doesn't make again. Ids, not a flag: a sound hidden in the shown view, or in a hidden group, plays nothing here and stays out of `spoken`, so main makes it for the view that shows it.
-- An embedded alert follows its alert (`.claude/rules/studio-reactions.md`), so it offers no Triggers or Delay (`ownTrigger`). The Elements list still shows its When under it, as for what reacts.
+- An embedded alert follows its alert (`.claude/rules/studio-reactions.md`), so it offers no Triggers or Delay (`ownTrigger`). The Elements list still shows its When under it.
 - **Triggers** are the rows Alerts has (`TriggerRows`, `.claude/rules/triggers.md`). A row's new type goes through `retype`, never a spread: Zod strips what another type left, so main's echo differs and the autosave never settles. `likes_every` is one for every Like row, shown with the first.
 - A viewer's picture offers no goal in any row. A gift or emote showing what's sent keeps one trigger: `onSent` clears `also_triggers`.
-- **Goal reached** (`GOAL_TRIGGER`, Studio only) counts a LIVE number but `uptime`, or a named counter, up to a whole number of at least 1. A goal bar's number takes the same choices (`goalNumbers`), so one on a removed counter shows no number in either.
+- **Goal reached** (`GOAL_TRIGGER`) and a goal bar offer the same numbers (`goalNumbers`), so one on a removed counter shows no number in either.
 - A goal bar's **Vertical** swaps its width and height around its center in the same change, so one undo puts it back.
-- **Counters** (`CountersFields`), named per overlay (the user's call), are in **Overlay settings**, `STUDIO_MAX_COUNTERS` at most. A name drops anything but word characters as it's typed, so the schema never refuses it. An empty, repeated or reserved one (a `STUDIO_NUMBERS` or `ALERT_MESSAGE_VARIABLES` name) is warned about under it (`counterWarning`), never refused (the user's call): a name is half typed on every autosave, and main would refuse each save of the overlay.
-- Overlays are shared by every profile, but the editor offers what the active profile's platforms send (`PlatformsContext`, from one page-level `GET_PROFILE`): the triggers, the live numbers (`studioNumbersFor`, as Home's tiles: `{kicks}` with Kick, `{bits}` with Twitch) and goals, the Gift element (only with TikTok or YouTube, whose gifts have pictures), a gift element's picked gift (TikTok's catalog), an emote element's emotes (by `idPlatform`), a list's top's Platform select (`ListFields`), and the lists New followers (`FOLLOW`) and Latest gifts (`GIFT`). A row, platform or goal number saved that the profile no longer uses keeps showing, and a text keeps any number it has.
+- **Counters** (`CountersFields`) are in **Overlay settings**. A name drops anything but word characters as it's typed, so the schema never refuses it. An empty, repeated or reserved one (a `STUDIO_NUMBERS` or `ALERT_MESSAGE_VARIABLES` name) is warned about under it (`counterWarning`), never refused (the user's call): a name is half typed on every autosave, and main would refuse each save of the overlay.
+- Overlays are shared by every profile, but the editor offers what the active profile's platforms send (`PlatformsContext`, from one page-level `GET_PROFILE`): the triggers, the live numbers (`studioNumbersFor`, as Home's tiles) and goals, the Gift element (only with TikTok or YouTube, whose gifts have pictures), a gift element's picked gift (TikTok's catalog), an emote element's emotes (by `idPlatform`), a list's top's Platform select (`ListFields`), and the lists New followers (`FOLLOW`) and Latest gifts (`GIFT`). A row, platform or goal number saved that the profile no longer uses keeps showing, and a text keeps any number it has.
 - **Link width and height** (`resizeBox`'s `even`) holds in the fields and on the canvas's corners (the user's call). It's the editor's `linked`, until the editor closes, not saved.
 - The editor's number fields drag (`NumberInput`'s `scrub`) (the user's call). The double-arrow cursor shows only once a press is held a quarter second or drags, not on a click, which the user saw flash. The press doesn't focus the field; a click without movement does.
 - **Cropping** (`PictureFields`) never moves or scales a media, gift or emote picture: its box becomes the part it keeps (`recrop`). A viewer's picture fills its circle, so its crop picks what shows there, its box kept, with fields only (the user's call). Another file, gift, emote, embed source or games column starts uncropped, its box kept (`pictureSource`). An embed crops like a media picture, on the canvas too; `stage.picture` gives its whole with no load event.
@@ -76,22 +76,22 @@ Builds on `.claude/rules/studio.md` (the data) and `.claude/rules/studio-stage.m
   - While a cut handle moves, the canvas holds the video on that frame (`Stage.hold`), and `HOLD_MS` after the last move plays its cut again. The stage lets go on its own, so a selection that changes mid-drag can't leave it frozen.
   - Without **Loop**, **Play again** plays the cut once more (`Stage.replay`) (the user's call: the canvas's video stops at its end).
   - The length stays in the component's state: an effect writing the overlay would make an undo step and drop Redo.
-- **A sound's settings** (`SoundFields`) use the alerts' `SoundPicker`, its replies numbered as in "Request numbering" in `.claude/rules/alerts.md`. Every pick goes through `withSound`, since a sound and a message drop each other. The message takes the text's cap (`SoundPicker`'s `maxLength`, which Alerts leaves off), or main would refuse every save of the overlay.
+- **A sound's settings** (`SoundFields`) use the alerts' `SoundPicker`, its replies numbered as in "Request numbering" in `.claude/rules/alerts.md`. Every pick goes through `withSound`, since a sound and a message drop each other. The message takes the text's cap too (`SoundPicker`'s `maxLength`, which Alerts leaves off).
   - Play previews it in the window, whatever **Canvas sound** says.
-- **A camera's settings** (`CameraFields`): a saved camera shows by its id, else by its name, else as "(not connected)"; picking one saves this build's id. The canvas shows the window's own capture (`previewCamera`, `.claude/rules/studio-camera.md`), with the overlay server off too.
+- **A camera's settings** (`CameraFields`): a saved camera is matched as the capture does (`.claude/rules/studio-camera.md`), else shows as "(not connected)"; picking one saves this build's id.
 - **Page URL** (`WebPageFields`) keeps a draft and saves a valid URL on Enter or leaving the field, since each save reloads the page on stream. Main reads each saved URL's headers (`CHECK_WEB_PAGE`, `src/main/helper/webPage.ts`), and only a refusal shows a warning: an error status can't tell, since a bot check's 403 isn't the site's answer. Overlay pages are plain http, so a `frame-ancestors` with only `https:` refuses them.
 - **Canvas sound** (`Stage.sound`) is off each time the editor opens (the user's call), and isn't saved or an undo step.
 
 ## Embed previews
 
 - An installed overlay previews from disk in an `Iframe` with `transparent` (see `.claude/rules/overlays.md`). The countdown timer and the games overlay show their pages' previews in a `FitBox`: close to the stream, not exact (the user's call). The polls overlay mounts the real board (`PollsPreview`), so it shows the stream's anchor and size. An alert's overlay is a labeled box, since it shows media only while its alert plays; a Test shows that media in the box (`AlertMediaPreview`), timed as `alert.html` times it and heard only with **Canvas sound**.
-- A web page previews live (`WebPagePreview`), sandboxed as on stream, with `allow=""` and `credentialless` (no cookies), spread as a plain attribute since React has no prop for it. It's another site, so it runs in its own process, which no preload reaches, with no permissions and none of Tokio's CSP (`.claude/rules/renderer.md`).
+- A web page previews live (`WebPagePreview`), sandboxed as on stream, with `allow=""` and `credentialless` (no cookies), spread as a plain attribute since React has no prop for it. It's another site, so it runs in its own process, which no preload reaches.
   - It plays its own sound whatever **Canvas sound** says: the app's `autoplay-policy` switch (`src/main/index.ts`) skips a frame's `autoplay` policy, and Chromium mutes only a whole window, so muting it would take a `<webview>`.
   - The packaged editor is a `file:` page, which `frame-ancestors *` doesn't match, so such a site stays blank in the editor but shows on stream.
   - A page on the editor's own origin is never framed (`sameOrigin`): in `yarn dev` that's Vite's server, where it could lift its sandbox and reach `window.api`.
 - Previews can't frame the real pages live: the app's session cancels every WebSocket to the overlay server (`initSession` in `src/main/handler/app.ts`, `URL_FILTER`).
 - The games column picker keeps a column an element saved after the games overlay dropped it.
-- A cropped embed's slot is laid out at its whole size and clipped by the stage, so a preview fills the slot.
+- A preview fills its slot, a cropped embed's too: the stage lays that out whole and clips it.
 
 ## Undo and redo
 
@@ -111,7 +111,7 @@ Builds on `.claude/rules/studio.md` (the data) and `.claude/rules/studio-stage.m
 - The rulers' state follows the scroll (in a `flushSync`, so they move in the canvas's frame) and the fit, so a scroll redraws only them: `StudioStage`'s layout effects measure text on every render.
 - A guide is saved as `{ x, y, locked }`: where a vertical one crosses the top edge, a horizontal one the left, in canvas px. Guides show only with the rulers.
 - Ctrl or Cmd and a press on a ruler drags out a guide, and on a guide (`nearGuide`) moves it; off the view, it goes (the user's call). A dragged guide sticks to the canvas's and the elements' edges and middles (`guideAt`), and a drop saves once (`withGuide`).
-- Locked (`guides.locked`), the canvas can't change them; the list still does, as an element's lock works. `OverlaySettings` lists them under **Guides**, each place typed, with a lock and **Remove all guides** (the user's call).
+- Locked (`guides.locked`), the canvas can't change them; the list still does. `OverlaySettings` lists them under **Guides**, each place typed, with a lock and **Remove all guides** (the user's call).
 
 ## Sticking
 
@@ -119,19 +119,19 @@ Builds on `.claude/rules/studio.md` (the data) and `.claude/rules/studio-stage.m
 - A drag on the canvas always sticks, with no setting, to the guides, the canvas and other elements (the user's call): edges and middles, the nearest line on each axis (`snapBox`, `SNAP_REACH`). A group moves by the frame it began with, before the shared delta is rounded, and never sticks to its own elements. Several stick by the box around the ones that move (`unionBox`), to lines that leave those out; a locked one stays and is still a line.
 - A dragged corner sticks the same way (`stickCorner`), with Link on too (the user's call): it keeps to the diagonal, so it sticks on the closer axis only.
 - Alt (Option), held during a drag, turns sticking off for moves, corners and guides (the user's call). On Linux desktops that move a window with Alt and a drag, Alt has to go down after the press.
-- Arrows, fields, Align and turning never stick (the user's call), so a box can still sit a few px off a line.
+- Arrows, fields, Align and turning never stick (the user's call).
 
 ## Views
 
 An overlay with `both_views` (`.claude/rules/studio.md`) is edited one view at a time. The view picked isn't saved or a step.
 
-- The editor keeps the overlay as saved (`stored`, which `useHistory` and the autosave hold). Everything else reads the view shown, `inView(stored, showing)`, a plain overlay on that canvas, so it follows the view with no code of its own.
+- The editor keeps the overlay as saved (`stored`, which `useHistory` and the autosave hold). Everything else reads the view shown, `inView(stored, showing)`, a plain overlay on that canvas.
 - `setOverlay` runs an update on the view shown and swaps the result back by the saved overlay's `size`: the projection's `size` is already the view, so `inView` would hand it back unswapped. Then `settleViews` lays out a new element's other box, or drops a pasted one's in a one-view overlay.
 - `fold`, the rulers and the library sweep stay on the saved form: they touch only shared fields.
 - **Canvas** (`onCanvas`) is one step on the saved form. Portrait or Landscape from Both keeps that view's layout only, with no dialog: Undo brings the other back (the user's call). Undo and Redo don't switch views.
-- Every copy button in Overlay Studio, the list's and the header's, is the canvas of the view it copies with a link in its corner (`ViewLinkIcon`), one view or two (the user's call: the canvas alone didn't say URL, and they picked it over a link with the canvas small).
+- Every copy button in Overlay Studio, the list's and the header's, is the canvas of the view it copies with a link in its corner (`ViewLinkIcon`), one view or two (the user's call: the canvas alone didn't say URL).
 - The clipboard keeps the canvas its boxes are on: an item with both views pasted on the other canvas is swapped (`swapItem`), so it lands with the box made for it.
-- Crop fractions are shared, boxes per view: a crop recrops the other view's box too (`recropOther`), or it would show the picture letterboxed. An embed's whole there is its other box uncropped (`embedSize`), not `stage.picture`'s, which is the shown box's. A crop's frame turns the view switch off.
+- A crop recrops the other view's box too (`recropOther`), or it would show the picture letterboxed: the fractions are shared. An embed's whole there is its other box uncropped (`embedSize`), not `stage.picture`'s, which is the shown box's. A crop's frame turns the view switch off.
 - Text fitting grows both boxes, since the words and font are shared: the stage measures the shown text (`onFit`), and the editor runs `fitText` on each box at its own width.
 - A sound hidden in the shown view has its own Test off there; the header's Test still plays it on the view that shows it.
 

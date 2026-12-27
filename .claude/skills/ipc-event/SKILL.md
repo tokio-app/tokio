@@ -19,7 +19,7 @@ Follow IPC events and Feedback in `AGENTS.md`. This adds the shapes the code use
 In `src/main/events/pages/<page>.ts`. A new file is a new stack: add it to `mergeStacks` in `src/main/events/index.ts`.
 
 ```ts
-const events = createStack("system"); // the FeedbackSource of the page's handlers
+const events = createStack("system"); // the handlers' FeedbackSource, and its log file
 
 events.push(
   APP_EVENTS.CHECK_UPDATES,
@@ -48,7 +48,7 @@ events.push(
 
 - Texts the user sees come from `src/common/i18n/locales/` (`.claude/rules/i18n.md`): add the English to `en.json`'s `main.*` block and the same key to `es-419.json`. Messages made in the handler use `t(key, params)` from `@/helper/i18n`; `failure.message` is the key alone.
 - A user action that changes something calls `notifier.success(source, code, message)` after its reply (Feedback in `AGENTS.md`).
-- A push without a request: `win.webContents.send(APP_EVENTS_RESPONSE.<NAME>, data)`.
+- A push without a request: `win.webContents.send(APP_EVENTS_RESPONSE.<NAME>, data)`, with `undefined` for a `void` one.
 
 ## Renderer
 

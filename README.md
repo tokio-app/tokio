@@ -1,7 +1,7 @@
 <div align="center">
   <img src="resources/icon.png" alt="Tokio logo" width="96" />
   <h1>Tokio</h1>
-  <p>Make your TikTok, Twitch, YouTube or Kick LIVE react to chat, gifts, subs, Super Chats and more: text-to-speech, music requests, alerts, Minecraft actions, a countdown, polls, giveaways and overlays.</p>
+  <p>Make your TikTok, Twitch, YouTube or Kick LIVE react to chat, gifts, subs, Super Chats and more: text-to-speech, music requests, alerts, game actions, a countdown, polls, giveaways and overlays.</p>
   <p>
     <a href="https://tokio.ialfaro.com/download/">Download</a>&emsp;
     <a href="https://tokio.ialfaro.com/docs/">Docs</a>&emsp;
@@ -40,7 +40,7 @@ Tokio is a desktop app for Windows, macOS and Linux. It connects to one platform
   <tr>
     <td width="50%" valign="top">
       <img src=".github/screenshots/games.png" alt="Games actions for Bedrock: a follow that spawns a zombie named after the viewer, and a Rose that runs a say command" />
-      <p><a href="https://tokio.ialfaro.com/docs/features/games/"><b>Games</b></a>: gifts and chat spawn mobs and run commands in Minecraft, Bedrock or Java with the Tokio mod, rain balls or set off jumpscares in Playrooms, pour balls on the yard in Ball Picker, poison or launch you in PEAK, fill or rob your vault in One Million Coins, rain money or take your tools away in Shred a Billion, send carrots or mandrakes to your field in Quadrillion Carrots, lend helpers or send a kraken in Drink the Ocean, and drop bosses or hand you a rifle in How to Fish, each with its Tokio mod.</p>
+      <p><a href="https://tokio.ialfaro.com/docs/features/games/"><b>Games</b></a>: gifts and chat play along in Minecraft, Playrooms, PEAK and more games: they spawn mobs, rain balls or launch you.</p>
     </td>
     <td width="50%" valign="top">
       <img src=".github/screenshots/countdown-timer.png" alt="The countdown running" />
@@ -50,14 +50,14 @@ Tokio is a desktop app for Windows, macOS and Linux. It connects to one platform
 </table>
 
 - [Music](https://tokio.ialfaro.com/docs/features/music-requests/): viewers request songs from chat, played on YouTube or Spotify.
-- [Polls](https://tokio.ialfaro.com/docs/features/polls/): viewers vote by typing an option's number or by sending gifts, Bits, Super Chats or Kicks, on an overlay you can style.
+- [Polls](https://tokio.ialfaro.com/docs/features/polls/): viewers vote from chat or by sending gifts, on an overlay you can style.
 - [Giveaways](https://tokio.ialfaro.com/docs/features/giveaways/): viewers join from chat, and Tokio draws the winners with rolling names, a wheel or eliminations.
-- [Wheel](https://tokio.ialfaro.com/docs/features/wheel/): a wheel you and your viewers spin, from chat or with gifts, Bits, Super Chats, Kicks or channel points.
+- [Wheel](https://tokio.ialfaro.com/docs/features/wheel/): a wheel you and your viewers spin, from chat or with gifts.
 - [Chat translation](https://tokio.ialfaro.com/docs/features/chat-translation/): TikTok chat in other languages translated into yours, on Home, in TTS, alerts and overlays.
 - [Live controls](https://tokio.ialfaro.com/docs/features/live-controls/): skip a song, stop TTS, replay an alert or pause everything with a shortcut from any app, or from your phone.
 - [MCP](https://tokio.ialfaro.com/docs/developers/mcp/): AI assistants like Claude Code can set up Tokio and drive it for you.
-- [LIVE history](https://tokio.ialfaro.com/docs/features/coin-stats/): every LIVE, what viewers sent on each platform in its own currency, and who sent the most. Overlays can show your top gifters.
-- [Fans](https://tokio.ialfaro.com/docs/features/fans/): your TikTok fan club, and your subscribers and members on Twitch, YouTube and Kick. Overlays can show your TikTok fans.
+- [LIVE history](https://tokio.ialfaro.com/docs/features/coin-stats/): every LIVE, what viewers sent and who sent the most.
+- [Fans](https://tokio.ialfaro.com/docs/features/fans/): your TikTok fan club, and your subscribers and members on the other platforms.
 - [Profiles](https://tokio.ialfaro.com/docs/features/profiles-and-settings/): separate settings for different streams.
 
 Tokio is in English and Spanish. It follows your system's language, and **Settings → Language** changes it.

@@ -34,10 +34,9 @@ A subathon clock that viewers add time to. `TimerService` (`src/main/services/ti
 
 ## Saving
 
-- Each profile has its own timer (`Profile.timer`, `TimerProfileSchema`). `load(timer, file)` turns `running` into `paused`. It holds the profile's data in memory as Persistence in `AGENTS.md` describes.
+- Each profile has its own timer (`Profile.timer`, `TimerProfileSchema`). `load(timer, file)` turns `running` into `paused`.
 - `startApp` loads it only when the profile reads. Until one loads, each tick reads the active profile again (`_read`, one at a time, `getProfileData` rereading at most every `LOAD_RETRY_MS`), and a switch's load wins. Unloaded, `save()` writes nothing, so a countdown left on the defaults would drop its changes.
 - The handlers save after each change and throw `saveFailure()` when that fails. The interval saves while running, or after a change no request saves: added time, the end, a pause on disconnect. A failed one warns once per `REPEAT_NOTICE_MS` (`TIMER_SAVE_FAILED`, key `timer`).
-- Never on quit: that would hold the quit the updater's install can't wait for (`.claude/rules/updates.md`).
 
 ## Pushes and the overlay
 
@@ -45,7 +44,6 @@ A subathon clock that viewers add time to. `TimerService` (`src/main/services/ti
 - The window gets `TIMER` (`{ settings, state, added }`), and the overlay's clients get `tokio:timer` (`{ status, remaining, added, multiplier, look, triggers }`). A client connecting with the id `timer` gets the state from `ServerService.onConnect`, with `added: 0`.
 - `triggers` are the carousel's items, `[]` while `look.show_triggers` is off. `timerTriggers(settings, language)` (`src/common/util/timer.ts`) builds them for main and the page's preview alike.
 - The names (`look.names`) default to `""`, the app language's name (`timer.names.*`). Main sends the overlay again when the language changes.
-- `timer.html` inlines Archivo as a `data:` URL: main imports the woff2 with `?inline`, which needs `@fontsource-variable/archivo` in main's `externalizeDeps.exclude`.
 - The page anchors `remaining` to `performance.now()`. `--fit` shrinks everything when a wide font or a wrapped title wouldn't fit.
   - The halo is set on each text, since `em` in a `text-shadow` set on `body` resolves against the body's 16px.
   - The title wraps instead of clipping, and the carousel's clipping box has padding taken back by negative margins, since a clip would cut the halo into a box.
@@ -55,6 +53,5 @@ A subathon clock that viewers add time to. `TimerService` (`src/main/services/ti
 ## The page
 
 - One `useAutosave(timer.settings)` feeds the three timer sections. Its delay keys on `prevSaved`, so main's pushes (a new but equal `settings` every 250 ms on a busy LIVE) don't keep restarting it.
-- The statuses' texts say how each treats time, and Tools' row shows them too.
 - The controls call `flushSettings()` before `TIMER_CONTROL` or `ADJUST_TIMER`, so a setting still waiting to save, like the starting time, reaches main first.
 - The preview and Tools' timer row count down from the last push's `at` (`timeLeft`, `helper.ts`), ticking only while running.

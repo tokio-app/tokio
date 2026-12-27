@@ -10,7 +10,7 @@ paths:
 
 Builds on `.claude/rules/studio.md`.
 
-- A camera element shows a camera on this PC, each element its own (`camera`, `{ id, label }` or null for the default camera), at `quality` 720p or 1080p. The user's calls: a Studio element instead of a webcam overlay or page, the camera per element, the quality setting, a secret in the URL and hardware video. A camera alone is a studio overlay with one Camera element.
+- A camera element shows a camera on this PC, each element its own (`camera`, `{ id, label }` or null for the default camera), at `quality` 720p or 1080p. The user's calls: a Studio element instead of a webcam overlay or page, the camera per element, the quality setting, a secret in the URL and hardware video.
 
 ## Capture
 
@@ -38,7 +38,7 @@ Builds on `.claude/rules/studio.md`.
 
 ## Memory
 
-- After a camera's first use, Tokio stays about 100 MB over idle until it quits, which is kept (the user's call, with a note on the website). Chromium's video capture process stays alive: 55 MB with the user's camera, 6 with the test camera. The GPU process keeps about 46 MB of the hardware encoder's memory. The next camera reuses both, so neither grows. A GC or a reload of the window frees neither, and Edge keeps its capture process the same way, even after its tab closes. Ending that process from main was offered and declined.
+- After a camera's first use, Tokio stays about 100 MB over idle until it quits, which is kept (the user's call, with a note on the website). Chromium's video capture process stays alive: 55 MB with the user's camera, 6 with the test camera. The GPU process keeps about 46 MB of the hardware encoder's memory. The next camera reuses both, so neither grows. A GC or a reload of the window frees neither. Ending that process from main was offered and declined.
 
 ## Checking
 

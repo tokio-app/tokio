@@ -24,7 +24,7 @@ paths:
 
 ## The file
 
-- `fans/<profile file>` in the app folder (`folders.fansFolder`). Clones and imports start with no fans.
+- Clones and imports start with no fans.
 - `load(file)` runs at startup even when the profile didn't load. A file that's there but doesn't load (held at startup too) is left as it is, and nothing is recorded for that profile until a later load. `load` then gives false, and startup and a profile switch warn (`FANS_LOAD_FAILED`).
 - Saved when it changed, as Persistence in `AGENTS.md` describes, and also on `DISCONNECTED`. A failed background save warns once per `REPEAT_NOTICE_MS` (`FANS_SAVE_FAILED`).
 - With nothing to save, `save()` returns how the last save went, so a switch waits for one still writing. A `load` waits for one too.
@@ -33,16 +33,13 @@ paths:
 
 - `{ type: "tokio:fans", data: { fans } }` holds TikTok's `SENT_FANS` highest levels, then the most recently seen (`list()`). The other platforms' stay out, so a fan-level overlay never fills up with subs (the user's call).
 - Each client gets it as it connects, whatever its id (Tokio's own pages ignore it), then after each load, and on changes through a `FANS_PUSH_MS` `throttle` that reads the list when it fires.
-- Test sends a sample (see Previews in `.claude/rules/overlays.md`).
-- The SDK (`@tokioapp/overlay`) types it as `TOKIO_EVENTS.FANS`. Overlays on an older version log it as an unknown type.
+- The SDK (`@tokioapp/overlay`) types it as `TOKIO_EVENTS.FANS`.
 
 ## The Fans page
 
 - `GET_FANS` replies `FANS` with every platform's fans (`all()`), in `PLATFORMS` order. Nothing is pushed: Tools' list and the page ask again on each `GET_PROFILE` reply (a profile switch), a failed one too.
-- **Tabs** (the user's call), as LIVE history's: the profile's platforms plus any a saved fan is on, then All with two or more. With one platform there's no tab row.
+- **Tabs** (the user's call): the profile's platforms plus any a saved fan is on, then All with two or more. With one platform there's no tab row.
 - **Twitch's, YouTube's and Kick's tabs** show no Super Fan word, since every one of them is a subscriber or member.
 - **All:** the most recently seen first, each row with its platform's icon. Nothing is ranked across platforms (the user's call).
-- The search filters the tab shown, through `viewerMatcher` (see `.claude/rules/history.md`).
-- **Super Fans only** (the user's request) lists just them, together with the search. It shows on TikTok's tab alone, at the end of the tab row, or in the header with one platform.
-- Neither the search nor **Super Fans only** shows while the tab has no fans.
+- **Super Fans only** (the user's request) combines with the search, and shows on TikTok's tab alone.
 - Fans can't be removed from the page.
