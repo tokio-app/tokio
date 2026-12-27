@@ -10,6 +10,8 @@ import {
   EMOTE_TRIGGER,
   GiftEvent,
   StudioNumbers,
+  StudioReact,
+  StudioTurn,
   TOKIO_EVENTS,
   UserData,
 } from "@/common/types";
@@ -83,9 +85,14 @@ const gift = (count: number, repeatEnd: boolean, id = "5655"): GiftEvent => ({
 const setup = () => {
   const studio = new StudioService();
   const onReact = vi.fn();
-  studio.onReact(onReact);
+  // Each react's turn, apart: "StudioService's turns" checks them
+  const turns: (StudioTurn | undefined)[] = [];
+  studio.onReact((overlay: string, { turn, ...react }: StudioReact) => {
+    turns.push(turn);
+    onReact(overlay, react);
+  });
   const numbers = vi.fn(() => NUMBERS);
-  return { studio, onReact, numbers };
+  return { studio, onReact, numbers, turns };
 };
 
 describe("StudioService", () => {
@@ -613,6 +620,22 @@ describe("StudioService", () => {
     expect(reacted("l")).toHaveLength(1);
   });
 
+  it("reacts what counts the same likes together, one added mid-LIVE too", () => {
+    const { studio, onReact, numbers } = setup();
+    const trigger = { type: TOKIO_EVENTS.LIKE, gifts: [] };
+    const first = element("a", { trigger, likes_every: 10 });
+    const added = element("b", { trigger, likes_every: 10 });
+    const likes = { user: user("Ana"), likeCount: 6, totalLikes: 0 };
+
+    studio.handle(TOKIO_EVENTS.LIKE, likes, [overlayOf(first)], numbers);
+    studio.handle(TOKIO_EVENTS.LIKE, likes, [overlayOf(first, added)], numbers);
+
+    expect(onReact.mock.calls.map(([, react]) => react.element)).toEqual([
+      "a",
+      "b",
+    ]);
+  });
+
   it("marks the reacts a Like sets off, which the stage drops from a long queue", () => {
     const { studio, onReact, numbers } = setup();
     const like = { type: TOKIO_EVENTS.LIKE, gifts: [] };
@@ -687,6 +710,58 @@ describe("StudioService", () => {
       ["o1", { element: "R" }],
       ["o1", { element: "e" }],
     ]);
+  });
+
+  it("forgets what the elements last showed, or only what one trigger left", () => {
+    const { studio, numbers } = setup();
+    const on = (type: string) => ({ type, gifts: [] });
+    const fan = element("f", { trigger: on(TOKIO_EVENTS.FOLLOW) });
+    const song = element("s", { trigger: on(TOKIO_EVENTS.MUSIC_CHANGE) });
+    const overlays = [overlayOf(fan, song)];
+    const follow = { user: user("Ana") };
+    studio.handle(TOKIO_EVENTS.FOLLOW, follow, overlays, numbers);
+    studio.handle(TOKIO_EVENTS.MUSIC_CHANGE, [], overlays, numbers);
+
+    studio.forgetEvents(TOKIO_EVENTS.MUSIC_CHANGE);
+    expect(studio.kept("o1", song)).toBeNull();
+    expect(studio.kept("o1", fan)).toMatchObject({ name: "Ana" });
+
+    studio.forgetEvents();
+    expect(studio.kept("o1", fan)).toBeNull();
+  });
+
+  it("says a Test is over once its last sample is", () => {
+    vi.useFakeTimers();
+    try {
+      const { studio } = setup();
+      const ended = vi.fn();
+      studio.onTestEnd(ended);
+      const short = element("a", { kind: "viewer", seconds: 2 });
+      const long = element("b", { kind: "viewer", seconds: 1 });
+      // It shows as long as its group does
+      const overlay = {
+        ...overlayOf(short),
+        items: [
+          short,
+          groupOf("G", { when: "event", seconds: 5, elements: [long] }),
+        ],
+      };
+      studio.test(overlay, () => NUMBERS, ["tiktok"]);
+
+      vi.advanceTimersByTime(6000);
+      expect(ended).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(100);
+      expect(ended.mock.calls).toEqual([["o1"]]);
+      expect(studio.kept("o1", long)).toBeNull();
+
+      // Not once its overlay is gone
+      studio.test(overlay, () => NUMBERS, ["tiktok"]);
+      studio.forget("o1");
+      vi.runAllTimers();
+      expect(ended).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows a loop text none of an earlier event's values", () => {
@@ -829,16 +904,18 @@ describe("StudioService's delay", () => {
     expect(s.studio.kept("o1", text)).toMatchObject({ name: "Ana" });
   });
 
-  it("shows the newest match without starting the wait over", () => {
+  it("plays every match, each after a delay of its own", () => {
     const s = setup();
     follow(s, "Ana");
     vi.advanceTimersByTime(1500);
     follow(s, "Bea");
 
     vi.advanceTimersByTime(500);
-    vi.advanceTimersByTime(5000);
-
     expect(s.onReact.mock.calls).toEqual([
+      ["o1", { element: "t", text: "Ana 1.2K" }],
+    ]);
+    vi.advanceTimersByTime(1500);
+    expect(s.onReact.mock.calls.slice(1)).toEqual([
       ["o1", { element: "t", text: "Bea 1.2K" }],
     ]);
   });
@@ -856,6 +933,49 @@ describe("StudioService's delay", () => {
     expect(s.onReact).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(s.onReact.mock.calls).toEqual([["o1", { element: "G" }]]);
+  });
+
+  it("holds an element back with its group, then for its own delay", () => {
+    const s = setup();
+    const group = (patch: object) => ({
+      ...overlayOf(),
+      items: [groupOf("G", { delay: 3, elements: [text], ...patch })],
+    });
+    follow(s, "Ana", group({ when: "event" }));
+    vi.advanceTimersByTime(4999);
+    expect(s.onReact.mock.calls.map(([, r]) => r.element)).toEqual(["G"]);
+    vi.advanceTimersByTime(1);
+    expect(s.onReact.mock.calls.map(([, r]) => r.element)).toEqual(["G", "t"]);
+
+    // Not where the group is on screen already, or waits for another event
+    for (const other of [
+      { when: "animate" },
+      { when: "event", trigger: { type: TOKIO_EVENTS.SHARE, gifts: [] } },
+    ]) {
+      s.onReact.mockClear();
+      follow(s, "Bea", group(other));
+      vi.advanceTimersByTime(2000);
+      expect(s.onReact.mock.calls.map(([, r]) => r.element)).toEqual(["t"]);
+      vi.runAllTimers();
+    }
+  });
+
+  it("ends the Test before it that still waits, never an event", () => {
+    const s = setup();
+    const overlay = overlayOf(text);
+    follow(s, "Ana");
+    s.studio.test(overlay, () => NUMBERS, ["tiktok"]);
+    vi.advanceTimersByTime(1000);
+    s.studio.test(overlay, () => NUMBERS, ["tiktok"]);
+
+    vi.advanceTimersByTime(1000);
+    expect(s.onReact.mock.calls).toEqual([
+      ["o1", { element: "t", text: "Ana 1.2K" }],
+    ]);
+    vi.advanceTimersByTime(1000);
+    expect(s.onReact).toHaveBeenCalledTimes(2);
+    vi.runAllTimers();
+    expect(s.onReact).toHaveBeenCalledTimes(2);
   });
 
   it("drops the reacts waiting on clear and on forget", () => {
@@ -911,6 +1031,131 @@ describe("StudioService's delay", () => {
     expect(s.studio.kept("o1", viewer)).toMatchObject({ name: sample.name });
     now.mockReturnValue(3000 + 6000);
     expect(s.studio.kept("o1", viewer)).toBeNull();
+  });
+});
+
+describe("StudioService's turns", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const follow = (
+    { studio, numbers }: ReturnType<typeof setup>,
+    items: StudioOverlay["items"],
+  ) =>
+    studio.handle(
+      TOKIO_EVENTS.FOLLOW,
+      { user: user("Ana") },
+      [{ ...overlayOf(), items }],
+      numbers,
+    );
+  // Each react's turn, by its element
+  const turnsOf = ({ onReact, turns }: ReturnType<typeof setup>) =>
+    Object.fromEntries(
+      onReact.mock.calls.map(([, { element }], i) => [element, turns[i]]),
+    );
+  const ding = (id: string, patch: object = {}) =>
+    element(id, {
+      kind: "sound",
+      sound: { name: "Ding", file: "ding.mp3" },
+      ...patch,
+    });
+
+  it("gives what comes in together one turn, a group's apart from the elements outside", () => {
+    const s = setup();
+    follow(s, [
+      groupOf("G", {
+        when: "event",
+        delay: 2,
+        elements: [
+          element("a", { delay: 1 }),
+          element("moves", { when: "animate" }),
+          ding("ding", { delay: 0.5 }),
+          element("share", {
+            trigger: { type: TOKIO_EVENTS.SHARE, gifts: [] },
+          }),
+        ],
+      }),
+      element("b", {}),
+      element("c", { delay: 1 }),
+      ding("boom"),
+      element("stays", { when: "animate" }),
+    ]);
+    vi.runAllTimers();
+
+    const { G, b, ...others } = turnsOf(s);
+    expect(G).toEqual({
+      id: expect.any(String),
+      items: { G: 2, a: 3 },
+      delay: 2,
+    });
+    expect(b).toEqual({
+      id: expect.any(String),
+      items: { b: 0, c: 1 },
+      delay: 0,
+    });
+    expect(G!.id).not.toBe(b!.id);
+    expect(others).toEqual({
+      a: { ...G, delay: 3 },
+      moves: { ...G, delay: 2 },
+      ding: { ...G, delay: 2.5 },
+      c: { ...b, delay: 1 },
+      boom: { ...b, delay: 0 },
+      // On screen already: it moves at once
+      stays: undefined,
+    });
+  });
+
+  it("leaves a group out of its elements' turn when it doesn't come in with them", () => {
+    const s = setup();
+    follow(s, [
+      groupOf("G", {
+        when: "animate",
+        delay: 2,
+        elements: [element("a", { delay: 1 }), ding("ding")],
+      }),
+      groupOf("H", {
+        when: "event",
+        trigger: { type: TOKIO_EVENTS.SHARE, gifts: [] },
+        elements: [element("b", {})],
+      }),
+    ]);
+    vi.runAllTimers();
+
+    const { G, a, ding: sound, b } = turnsOf(s);
+    expect(G).toBeUndefined();
+    expect(a).toMatchObject({ items: { a: 1 }, delay: 1 });
+    expect(sound).toEqual({ ...a, delay: 0 });
+    expect(b).toMatchObject({ items: { b: 0 }, delay: 0 });
+  });
+
+  it("gives a sound no turn when nothing comes in with it", () => {
+    const s = setup();
+    follow(s, [ding("ding"), element("moves", { when: "animate" })]);
+
+    expect(turnsOf(s)).toEqual({ ding: undefined, moves: undefined });
+  });
+
+  it("numbers each event's turn, a goal's too, and marks a Test's", () => {
+    const s = setup();
+    const goal = { type: GOAL_TRIGGER, number: "likes", goal: 1000 };
+    const items = [element("a", { also_triggers: [goal] })];
+    follow(s, items);
+    follow(s, items);
+    s.studio.goals([{ ...overlayOf(), items }], () => NUMBERS);
+    s.studio.test({ ...overlayOf(), items }, () => NUMBERS, ["tiktok"]);
+
+    expect(new Set(s.turns.map((turn) => turn!.id)).size).toBe(4);
+    expect(s.turns.map((turn) => turn!.test)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      true,
+    ]);
   });
 });
 
@@ -1002,6 +1247,68 @@ describe("StudioService's counters", () => {
     follow([first]);
     studio.clear();
     expect(studio.counts(first)).toEqual({ fans: 0 });
+  });
+
+  it("keeps a renamed counter's count, and the goals it reached", () => {
+    const { studio, onReact, numbers } = setup();
+    const trigger = { type: TOKIO_EVENTS.FOLLOW };
+    const named = (name: string): StudioOverlay => ({
+      ...counted([{ name, trigger }]),
+      items: [
+        element("g", {
+          when: "animate",
+          trigger: { type: GOAL_TRIGGER, number: name, goal: 2 },
+        }),
+      ],
+    });
+    const follow = (overlay: StudioOverlay) => {
+      studio.handle(
+        TOKIO_EVENTS.FOLLOW,
+        { user: user("Ana") },
+        [overlay],
+        numbers,
+      );
+      studio.goals([overlay], numbers);
+    };
+    const [fans, amigos] = [named("fans"), named("amigos")];
+    follow(fans);
+    follow(fans);
+    expect(onReact).toHaveBeenCalledOnce();
+
+    studio.renameCounters(fans, amigos);
+    expect(studio.counts(amigos)).toEqual({ amigos: 2 });
+    follow(amigos);
+    expect(studio.counts(amigos)).toEqual({ amigos: 3 });
+    expect(onReact).toHaveBeenCalledOnce();
+    // Emptied, left, and typed again
+    studio.renameCounters(amigos, named(""));
+    studio.renameCounters(named(""), amigos);
+    expect(studio.counts(amigos)).toEqual({ amigos: 3 });
+
+    // Another counter's name, or one taken out, is no rename
+    const both = (...names: string[]) =>
+      counted(names.map((name) => ({ name, trigger })));
+    studio.renameCounters(both("amigos", "b"), both("b", "amigos"));
+    studio.renameCounters(both("amigos", "b"), both("c"));
+    expect(studio.counts(amigos)).toEqual({ amigos: 3 });
+  });
+
+  it("counts a song that changes only in a LIVE", () => {
+    const { studio, numbers } = setup();
+    const overlay = counted([
+      { name: "songs", trigger: { type: TOKIO_EVENTS.MUSIC_CHANGE } },
+    ]);
+    const next = () =>
+      studio.handle(TOKIO_EVENTS.MUSIC_CHANGE, [], [overlay], numbers);
+
+    next();
+    expect(studio.counts(overlay)).toEqual({ songs: 0 });
+    studio.startLive();
+    next();
+    expect(studio.counts(overlay)).toEqual({ songs: 1 });
+    studio.clear();
+    next();
+    expect(studio.counts(overlay)).toEqual({ songs: 0 });
   });
 
   it("shows the counts in a text's react", () => {
@@ -1119,7 +1426,7 @@ describe("StudioService's goals", () => {
     expect(onReact.mock.calls).toEqual([["o1", { element: "G" }]]);
   });
 
-  it("waits the item's delay, behind an event's react already waiting", () => {
+  it("waits the item's delay, after an event's react already waiting", () => {
     vi.useFakeTimers();
     try {
       const { studio, onReact, numbers } = setup();
@@ -1135,9 +1442,10 @@ describe("StudioService's goals", () => {
       studio.goals(overlays, at(1000));
       vi.advanceTimersByTime(1000);
 
-      // One react, the event's, which keeps it
+      // The event's, which keeps it, then the goal's, which shows it again
       expect(onReact.mock.calls).toEqual([
         ["o1", { element: "t", text: "Ana 1.2K" }],
+        ["o1", { element: "t", text: "Ana 1K" }],
       ]);
       expect(studio.kept("o1", late)).toMatchObject({ name: "Ana" });
     } finally {
@@ -1421,6 +1729,83 @@ describe("StudioService's sounds", () => {
     // Done: the next starts at once
     follow(s, "Dee", only);
     expect(s.speak).toHaveBeenCalledTimes(3);
+  });
+
+  describe("in a pop-up", () => {
+    const popup = {
+      ...overlayOf(),
+      items: [groupOf("G", { when: "event", elements: [message] })],
+    };
+    // The turns main asked the pages about, each with its message to make
+    const asked = (s: ReturnType<typeof speaking>) =>
+      s.onReact.mock.calls.flatMap(([, r], i) =>
+        r.message ? [s.turns[i]?.id ?? ""] : [],
+      );
+    const answer = (
+      s: ReturnType<typeof speaking>,
+      turn: string,
+      taken: boolean,
+    ) => s.studio.answered("o1", { element: "m", turn, taken });
+
+    it("makes a message for each one a page takes, and none for the others", async () => {
+      const s = speaking();
+      const names = Array.from({ length: 13 }, (_, i) => `Viewer${i}`);
+      for (const name of names) follow(s, name, popup);
+      const turns = asked(s);
+      expect(turns).toHaveLength(13);
+      expect(s.speak).not.toHaveBeenCalled();
+
+      turns.forEach((turn, i) => answer(s, turn, i !== 1));
+      // A second page's answer makes no other
+      answer(s, turns[0], true);
+      s.onReact.mockClear();
+      s.turns.length = 0;
+      const taken = names.filter((_, i) => i !== 1);
+      for (const name of taken) {
+        s.said(name);
+        await vi.advanceTimersByTimeAsync(0);
+      }
+      await vi.runAllTimersAsync();
+
+      expect(s.speak).toHaveBeenCalledTimes(12);
+      expect(s.onReact.mock.calls.map(([, r]) => r.speech)).toEqual(
+        taken.map(base64),
+      );
+      // Each with its own pop-up's turn
+      expect(s.turns.map((turn) => turn?.id)).toEqual(
+        turns.filter((_, i) => i !== 1),
+      );
+    });
+
+    it("makes it for the page that takes it when another doesn't, and for one that never answers", async () => {
+      const s = speaking();
+      follow(s, "Ana", popup);
+      const [turn] = asked(s);
+      answer(s, turn, false);
+      answer(s, turn, true);
+      expect(s.speak).toHaveBeenCalledOnce();
+      s.said("Ana");
+      await vi.advanceTimersByTimeAsync(0);
+
+      // A page from before an update
+      follow(s, "Bea", popup);
+      vi.advanceTimersByTime(499);
+      expect(s.speak).toHaveBeenCalledOnce();
+      vi.advanceTimersByTime(1);
+      expect(s.speak).toHaveBeenCalledTimes(2);
+    });
+
+    it("forgets the ones asked about once the LIVE ends or the overlay goes", async () => {
+      const s = speaking();
+      follow(s, "Ana", popup);
+      s.studio.clear();
+      follow(s, "Bea", popup);
+      s.studio.forget("o1");
+      for (const turn of asked(s)) answer(s, turn, true);
+      await vi.runAllTimersAsync();
+
+      expect(s.speak).not.toHaveBeenCalled();
+    });
   });
 
   it("drops a message made after the LIVE ended or the overlay went", async () => {

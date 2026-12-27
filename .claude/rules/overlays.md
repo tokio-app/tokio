@@ -69,6 +69,7 @@ The gifts `OverlayService.recordGift` saves are described in `.claude/rules/aler
 - `processHTML` appends `REMOTE_SOCKET` (`services/overlay/common`) to every setup block. On a page opened on port 37891 from a host other than `localhost`, `127.0.0.1` or `[::1]`, it wraps `WebSocket` so sockets to a loopback host on that port go to `location.host`.
 - A page Tokio doesn't serve gets no setup block, so it must connect to the Tokio PC's address itself.
 - **Settings → Overlay server** lists `ServerService.networkAddresses()` (`GET_NETWORK_ADDRESSES`), each the IP alone, what a hosts file or a DNS entry needs.
+- A start that finds its port taken leaves the setting on and tries again (`retryServer`, `init.ts`): turned off, no later start tried, and every source stayed blank. So `ServerService.running`, not the setting, says whether it listens.
 
 ## Official overlays
 

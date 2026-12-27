@@ -149,6 +149,23 @@ export const studioItems = (overlay: StudioOverlay): StudioItem[] =>
     item.kind === "group" ? [item, ...item.elements] : [item],
   );
 
+/** The group each element is in, by the element's id, none for the others. */
+export const studioGroups = (overlay: Pick<StudioOverlay, "items">) =>
+  new Map<string, StudioGroup>(
+    overlay.items.flatMap((item) =>
+      item.kind === "group"
+        ? item.elements.map((e) => [e.id, item] as const)
+        : [],
+    ),
+  );
+
+/**
+ * The seconds an item waits once it's set off: its own delay, after its
+ * group's when that comes in with it, since the group hides it until then.
+ */
+export const studioDelay = (item: StudioItem, group?: StudioGroup) =>
+  item.delay + (group?.when === "event" ? group.delay : 0);
+
 /** A group or element by its id, with its group when it is in one. */
 export function findStudioItem(
   overlay: Pick<StudioOverlay, "items">,

@@ -241,6 +241,43 @@ describe("AppProvider", () => {
       cacheKey: "airhorn.mp3",
       speed: 1.5,
       pitch: 0.8,
+      onFailed: expect.any(Function),
+    });
+  });
+
+  it("tells main once the alerts run a minute behind the LIVE", async () => {
+    const audio = setup();
+    const queue = audio.queue("alerts");
+    const play = (at?: number) =>
+      send(APP_EVENTS_RESPONSE.ALERT_AUDIO, {
+        data,
+        volume: 100,
+        channel: "alerts",
+        maxQueueLength: 20,
+        at,
+        id: "alert-1",
+      });
+
+    // Before it's in line: one a minute long isn't late by itself
+    queue.behind.mockReturnValueOnce(0).mockReturnValue(61);
+    await play(Date.now());
+    expect(sent(APP_EVENTS.ALERT_PROBLEM)).toEqual([]);
+    queue.behind.mockReturnValue(59);
+    await play();
+    expect(sent(APP_EVENTS.ALERT_PROBLEM)).toEqual([]);
+    queue.behind.mockReturnValue(75.4);
+    await play();
+    expect(sent(APP_EVENTS.ALERT_PROBLEM)).toEqual([
+      { problem: "late", id: "alert-1", seconds: 75 },
+    ]);
+    // Its message took a while to be made
+    queue.behind.mockReturnValue(10);
+    queue.busiest.mockReturnValue("alert-9");
+    await play(Date.now() - 80_000);
+    expect(sent(APP_EVENTS.ALERT_PROBLEM).at(-1)).toEqual({
+      problem: "late",
+      id: "alert-9",
+      seconds: expect.closeTo(90, -1),
     });
   });
 
@@ -367,12 +404,13 @@ describe("AppProvider", () => {
       media,
     });
 
-    // The sound holds its place for the media's duration at least.
+    // The sound holds its place for the video's duration at least, and the
+    // moment it takes to start.
     const [, options] = audio.queue("alerts").enqueue.mock.calls[0];
-    expect(options).toMatchObject({ key: "alert-1", minDuration: 5 });
+    expect(options).toMatchObject({ key: "alert-1", minDuration: 5.5 });
     expect(sent(APP_EVENTS.SHOW_ALERT_MEDIA)).toEqual([]);
 
-    options?.onScheduled?.(1.5, 6);
+    options?.onScheduled?.(1.5, 6.5);
     expect(sent(APP_EVENTS.SHOW_ALERT_MEDIA)).toEqual([
       {
         id: "alert-1",

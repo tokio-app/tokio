@@ -259,25 +259,26 @@ describe("SoundPicker", () => {
     });
   });
 
-  it("says when a sound for this alert couldn't be saved", async () => {
+  // What main answers for a file it refuses
+  const TOO_BIG = "Pick a sound up to 8 MB.";
+
+  it("says why a sound for this alert couldn't be saved", async () => {
     const { user } = setup();
     await user.click(screen.getByRole("button", { name: "Browse file..." }));
 
     await send(APP_EVENTS_RESPONSE.SET_ALERT_SOUND, {
-      ...failure(),
+      ...failure(TOO_BIG),
       id: "alert-2",
       request: 1,
     });
-    expect(
-      screen.queryByText("Couldn't save that sound."),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(TOO_BIG)).not.toBeInTheDocument();
 
     await send(APP_EVENTS_RESPONSE.SET_ALERT_SOUND, {
-      ...failure(),
+      ...failure(TOO_BIG),
       id: "alert-1",
       request: 1,
     });
-    expect(screen.getByText("Couldn't save that sound.")).toBeInTheDocument();
+    expect(screen.getByText(TOO_BIG)).toBeInTheDocument();
 
     await send(APP_EVENTS_RESPONSE.SET_ALERT_SOUND, {
       success: true,
@@ -285,9 +286,7 @@ describe("SoundPicker", () => {
       request: 1,
       sound: alertSound("Airhorn"),
     });
-    expect(
-      screen.queryByText("Couldn't save that sound."),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(TOO_BIG)).not.toBeInTheDocument();
   });
 
   it("shows only the failure of the newest request", async () => {
@@ -297,20 +296,18 @@ describe("SoundPicker", () => {
     await user.click(browse);
 
     await send(APP_EVENTS_RESPONSE.SET_ALERT_SOUND, {
-      ...failure(),
+      ...failure(TOO_BIG),
       id: "alert-1",
       request: 1,
     });
-    expect(
-      screen.queryByText("Couldn't save that sound."),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(TOO_BIG)).not.toBeInTheDocument();
 
     await send(APP_EVENTS_RESPONSE.SET_ALERT_SOUND, {
-      ...failure(),
+      ...failure(TOO_BIG),
       id: "alert-1",
       request: 2,
     });
-    expect(screen.getByText("Couldn't save that sound.")).toBeInTheDocument();
+    expect(screen.getByText(TOO_BIG)).toBeInTheDocument();
   });
 
   describe("your sounds", () => {

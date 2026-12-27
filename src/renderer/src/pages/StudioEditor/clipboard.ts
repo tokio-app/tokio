@@ -24,9 +24,9 @@ export function copy(items: StudioItem[], cut: boolean, size: StudioSize) {
 
 /**
  * Copies of what was taken, back to front, with new ids, a step further
- * than the last ones, for the canvas `size`: an item with both views pastes
- * with its boxes made for it. Null with nothing taken, or when they don't
- * fit.
+ * than the last ones, for the canvas `size`: from the other canvas, an item
+ * pastes with its boxes made for this one, or laid out for it. Null with
+ * nothing taken, or when they don't fit.
  */
 export function paste(
   fits: (items: StudioItem[]) => boolean,
@@ -36,10 +36,7 @@ export function paste(
   const { items, steps, size: from } = clipboard;
   clipboard.steps += 1;
   return items.map((item) =>
-    copyItem(
-      item.other && from !== size ? swapItem(item, from) : item,
-      PASTE_STEP * steps,
-    ),
+    copyItem(from === size ? item : swapItem(item, from), PASTE_STEP * steps),
   );
 }
 

@@ -15,6 +15,7 @@ import { sendGamesOverlay } from "@/helper/games";
 import { refreshTikTokGifts, usesTikTok } from "@/helper/gifts";
 import { language, setLanguage, t } from "@/helper/i18n";
 import { takenShortcuts } from "@/helper/shortcuts";
+import { sendStudioOverlays } from "@/helper/studio";
 import Logger, { localTime } from "@/logger";
 import { profileSlug, StoreManagerService } from "@/services/store";
 import { chatCommands } from "@/services/translation/commands";
@@ -311,6 +312,10 @@ const switchProfile = async (
   );
   // The new profile's actions
   await sendGamesOverlay(services);
+  // Overlay Studio's overlays are every profile's, but the viewers they last
+  // showed came to the other one's LIVEs
+  services.studioService.forgetEvents();
+  await sendStudioOverlays(services);
 };
 
 // The last switch, so a second one starts once the first is done: both would

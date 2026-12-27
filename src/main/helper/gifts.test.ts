@@ -1,4 +1,6 @@
+import { StudioOverlaySchema } from "@/common/schemas";
 import { APP_EVENTS_RESPONSE, FEEDBACK_CODES } from "@/common/types";
+import { newStudioElement, newStudioGroup } from "@/common/util";
 import { createHandler } from "@test/handler";
 import { describe, expect, it, vi } from "vitest";
 import { sendGamesOverlay } from "./games";
@@ -10,16 +12,39 @@ vi.mock("./studio", () => ({ sendStudioOverlays: vi.fn(async () => {}) }));
 
 const rose = { id: 5655, name: "Rose", coins: 1, image: "rose.png" };
 const overlayRose = { value: 5655, label: "Rose", img: "rose.png", coins: 1 };
+const overlayLion = { value: 6369, label: "Lion", img: "lion.png", coins: 9 };
 
 function setup() {
   const connectorService = {
     fetchGifts: vi.fn(async () => ({ success: true, data: [rose] })),
   };
   const overlayService = {
-    refreshGifts: vi.fn(async (_gifts: unknown) => {}),
+    refreshGifts: vi.fn(
+      async (_gifts: unknown, _shown?: ReadonlySet<number>) => {},
+    ),
     getGifts: vi.fn(async () => [overlayRose]),
+    getCustomGifts: vi.fn(async () => [overlayLion]),
   };
-  const h = createHandler({ connectorService, overlayService });
+  // One gift picked, in a group, and one that shows what's sent
+  const gift = (picked: number | null) => ({
+    ...newStudioElement("gift", "portrait"),
+    gift: picked,
+  });
+  const overlay = StudioOverlaySchema.parse({
+    id: "6f1d2c1e-4b5a-4c3d-9e8f-0a1b2c3d4e5f",
+    name: "Main",
+    items: [
+      { ...newStudioGroup("G"), elements: [gift(5655)] },
+      gift(null),
+      newStudioElement("text", "portrait"),
+    ],
+  });
+  const storeManagerService = { getStudio: () => [overlay] };
+  const h = createHandler({
+    connectorService,
+    overlayService,
+    storeManagerService,
+  });
   return { h, connectorService, overlayService };
 }
 
@@ -29,13 +54,18 @@ describe("refreshTikTokGifts", () => {
 
     await refreshTikTokGifts(h.handler);
 
-    expect(overlayService.refreshGifts).toHaveBeenCalledExactlyOnceWith([
-      overlayRose,
-    ]);
+    // With the ones Overlay Studio shows, to keep if TikTok dropped them
+    expect(overlayService.refreshGifts).toHaveBeenCalledExactlyOnceWith(
+      [overlayRose],
+      new Set([5655]),
+    );
     expect(sendGamesOverlay).toHaveBeenCalledWith(h.handler);
     expect(sendStudioOverlays).toHaveBeenCalledWith(h.handler);
     expect(h.pushed(APP_EVENTS_RESPONSE.GET_GIFTS)).toEqual([
       { data: [overlayRose] },
+    ]);
+    expect(h.pushed(APP_EVENTS_RESPONSE.CUSTOM_GIFTS)).toEqual([
+      { data: [overlayLion] },
     ]);
   });
 

@@ -387,6 +387,7 @@ describe("overlays MCP tools", () => {
           { name: "Clip", file: "clip.mp4" },
         ],
         getLiveStats: () => ({ likes: 0, viewers: 0, views: 0 }),
+        getSettings: () => ({ server: { enabled: true } }),
         getProfileData: async (): Promise<{ platforms: Platform[] } | null> =>
           null,
         addStudioOverlay: vi.fn(async (id: string, name: string) => {
@@ -428,9 +429,14 @@ describe("overlays MCP tools", () => {
           studioService: {
             kept: () => null,
             forget: vi.fn(),
+            renameCounters: vi.fn(),
             test: studioTest,
           },
-          serverService: { sendToClient: vi.fn(() => true), cameraKey: "k" },
+          serverService: {
+            sendToClient: vi.fn(() => true),
+            hasClient: () => true,
+            cameraKey: "k",
+          },
         },
         { stack: studio },
       );

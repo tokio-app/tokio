@@ -173,6 +173,8 @@ export enum APP_EVENTS {
   TEST_ALERT = "app:alerts:test",
   GET_SOUND_DATA = "app:alerts:get:sound:data",
   SHOW_ALERT_MEDIA = "app:alerts:show:media",
+  HIDE_ALERT_MEDIA = "app:alerts:hide:media",
+  ALERT_PROBLEM = "app:alerts:problem",
   GET_CUSTOM_GIFTS = "app:alerts:get:gifts",
 
   // GAMES
@@ -575,7 +577,17 @@ export interface AppEventsMap {
     // A video's cut, see AlertMedia
     start: number;
     end: number | null;
+    // From a Test, whose notice says at once that no page shows it
+    test?: boolean;
   };
+  // A Test was stopped, with the alert's media still on its overlay
+  [APP_EVENTS.HIDE_ALERT_MEDIA]: { id: string };
+  // What the window's queue couldn't do as it should, for main to say: play
+  // an alert's sound (it can't be decoded), or keep up, by the seconds one
+  // waited, mostly for the alert named
+  [APP_EVENTS.ALERT_PROBLEM]:
+    | { problem: "sound"; id: string }
+    | { problem: "late"; id: string; seconds: number };
   [APP_EVENTS.GET_CUSTOM_GIFTS]: void;
 
   // GAMES

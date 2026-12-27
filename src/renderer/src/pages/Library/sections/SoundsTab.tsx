@@ -19,8 +19,8 @@ interface Props {
   sounds: AlertSound[];
   // The library has none
   empty: boolean;
-  // An upload or a deletion failed
-  failed: boolean;
+  // Why an upload or a deletion failed
+  failed: string | null;
 }
 
 export function SoundsTab({ sounds, empty, failed }: Props) {
@@ -77,9 +77,7 @@ export function SoundsTab({ sounds, empty, failed }: Props) {
         </ul>
       )}
 
-      {failed && (
-        <p className={styles.error}>{t("alerts.library.soundsError")}</p>
-      )}
+      {failed && <p className={styles.error}>{failed}</p>}
     </>
   );
 }

@@ -136,6 +136,26 @@ describe("ServerService", () => {
     await rm(dir, { recursive: true, force: true });
   });
 
+  it("hears only Overlay Studio's pages", async () => {
+    await server.start();
+    expect(server.running).toBe(true);
+    const heard = vi.fn();
+    server.onStudioMessage(heard);
+
+    const [studio, timer] = [await connect("studio:a"), await connect("timer")];
+    timer.send("hi");
+    studio.send("a");
+    studio.send("b");
+    await vi.waitFor(() => expect(heard).toHaveBeenCalledTimes(2));
+    expect(heard.mock.calls).toEqual([
+      ["studio:a", "a"],
+      ["studio:a", "b"],
+    ]);
+
+    server.stop();
+    expect(server.running).toBe(false);
+  });
+
   it("starts once and stops", async () => {
     expect((await server.start()).success).toBe(true);
     expect(server.getPort()).toBeGreaterThan(0);
@@ -584,7 +604,7 @@ describe("ServerService", () => {
 
         post(parent.window);
         await vi.waitFor(() =>
-          expect(shown()).toEqual(["/alerts/media/a.png"]),
+          expect(shown()).toEqual(["/alerts/media/a.png?n=1"]),
         );
       } finally {
         parent.window.close();
@@ -666,7 +686,7 @@ describe("ServerService", () => {
 
         show("a.png", "image");
         await vi.waitFor(() =>
-          expect(shown()).toEqual([url("/alerts/media/a.png")]),
+          expect(shown()).toEqual([url("/alerts/media/a.png?n=1")]),
         );
 
         server.sendToClient("abc", { type: TOKIO_EVENTS.FOLLOW, data: follow });
@@ -681,6 +701,102 @@ describe("ServerService", () => {
       } finally {
         dom.window.close();
       }
+    });
+
+    it("asks for an image as another file each time, so a GIF starts over, with no copy cached", async () => {
+      const dom = await open();
+      const src = () => dom.window.document.querySelector("img")?.src;
+      try {
+        await connected();
+        for (const time of [1, 2]) {
+          show("a.gif", "image");
+          await vi.waitFor(() =>
+            expect(src()).toBe(url(`/alerts/media/a.gif?n=${time}`)),
+          );
+        }
+      } finally {
+        dom.window.close();
+      }
+
+      const cached = async (path: string) =>
+        (await fetch(url(path))).headers.get("cache-control");
+      expect(await cached("/alerts/media/a.webm?n=1")).toBe("no-store");
+      expect(await cached("/alerts/media/a.webm")).not.toBe("no-store");
+    });
+
+    it("plays a video the browser cut short to save power again, with its sound", async () => {
+      const dom = await open();
+      const { document, DOMException, HTMLMediaElement } = dom.window;
+      const refused = (name: string) =>
+        Promise.reject(new DOMException("", name));
+      const plays = vi
+        .spyOn(HTMLMediaElement.prototype, "play")
+        .mockImplementationOnce(() => refused("AbortError"))
+        .mockImplementationOnce(() => refused("NotAllowedError"))
+        .mockImplementationOnce(() => refused("AbortError"))
+        .mockResolvedValue(undefined);
+      try {
+        await connected();
+        show("a.webm", "video");
+        await vi.waitFor(() => expect(plays).toHaveBeenCalledTimes(4));
+        // Muted only where the browser refuses sound
+        expect(document.querySelector("video")!.muted).toBe(true);
+      } finally {
+        dom.window.close();
+      }
+    });
+
+    it("hides a video that stands still, as when Tokio closes while it plays", async () => {
+      const dom = await open((window) => {
+        // Its timers, 100 times as fast
+        const { setTimeout } = window;
+        Object.assign(window, {
+          setTimeout: (run: () => void, ms: number) =>
+            setTimeout(run, ms / 100),
+        });
+      });
+      const { document } = dom.window;
+      const video = () => document.querySelector("video");
+      try {
+        await connected();
+        show("a.webm", "video");
+        await vi.waitFor(() => expect(video()).not.toBeNull());
+        // Its clock, until it stands still
+        let still: number | null = null;
+        play(dom, video(), () => still ?? performance.now() / 1000);
+
+        await wait(200);
+        expect(video()).not.toBeNull();
+        still = 5;
+        await vi.waitFor(() => expect(video()).toBeNull());
+      } finally {
+        dom.window.close();
+      }
+    });
+
+    it("tells a page open since before an update to load the new one", async () => {
+      const got = async (query: string) => {
+        const messages: unknown[] = [];
+        const socket = new WebSocket(
+          `${url("/").replace("http", "ws")}?id=abc${query}`,
+        );
+        socket.on("message", (data: Buffer) =>
+          messages.push(JSON.parse(data.toString())),
+        );
+        await new Promise((done) => socket.once("open", done));
+        await wait(50);
+        socket.close();
+        return messages;
+      };
+      const html = await (await fetch(url("/alerts/abc/"))).text();
+      const version = html.match(/page: "(\w+)"/)![1];
+
+      expect(await got("&page=0123456789abcdef")).toEqual([
+        { type: "tokio:reload" },
+      ]);
+      expect(await got(`&page=${version}`)).toEqual([]);
+      // Another overlay, which has no version of Tokio's
+      expect(await got("")).toEqual([]);
     });
 
     it("drops a removed video's source, so the browser lets it go", async () => {

@@ -815,6 +815,14 @@ describe("Home", () => {
         }),
       );
 
+      // Whatever each alert's own switch, none play while this one is off
+      expect(featureRow("Alerts")).toHaveTextContent("None play on a LIVE");
+      await send(
+        APP_EVENTS_RESPONSE.GET_SETTINGS,
+        settingsReply((s) => {
+          s.settings.activeFeatures.alerts = true;
+        }),
+      );
       expect(featureRow("Alerts")).toHaveTextContent("1 of 2 alerts on");
     });
 

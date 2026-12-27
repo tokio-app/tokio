@@ -136,28 +136,29 @@ describe("PicturePicker", () => {
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
   });
 
-  it("says when main couldn't save or load the pictures", async () => {
+  // What main answers for a file it refuses
+  const TOO_BIG = "Pick a file up to 50 MB.";
+
+  it("says why main couldn't save or load the pictures", async () => {
     const { user } = setup();
     await user.click(screen.getByRole("button", { name: "Browse files..." }));
 
     await send(APP_EVENTS_RESPONSE.SET_MINECRAFT_PICTURE, {
-      ...failure(),
+      ...failure(TOO_BIG),
       id: "a2",
       request: 1,
     });
-    expect(screen.queryByText(/Couldn't save/)).toBeNull();
+    expect(screen.queryByText(TOO_BIG)).toBeNull();
 
     await send(APP_EVENTS_RESPONSE.SET_MINECRAFT_PICTURE, {
-      ...failure(),
+      ...failure(TOO_BIG),
       id: "a1",
       request: 1,
     });
-    expect(
-      screen.getByText("Couldn't save or load the pictures."),
-    ).toBeInTheDocument();
+    expect(screen.getByText(TOO_BIG)).toBeInTheDocument();
 
     await library();
-    expect(screen.queryByText(/Couldn't save/)).toBeNull();
+    expect(screen.queryByText(TOO_BIG)).toBeNull();
   });
 
   it("shows only the failure of the newest request", async () => {
@@ -167,19 +168,17 @@ describe("PicturePicker", () => {
     await user.click(browse);
 
     await send(APP_EVENTS_RESPONSE.SET_MINECRAFT_PICTURE, {
-      ...failure(),
+      ...failure(TOO_BIG),
       id: "a1",
       request: 1,
     });
-    expect(screen.queryByText(/Couldn't save/)).toBeNull();
+    expect(screen.queryByText(TOO_BIG)).toBeNull();
 
     await send(APP_EVENTS_RESPONSE.SET_MINECRAFT_PICTURE, {
-      ...failure(),
+      ...failure(TOO_BIG),
       id: "a1",
       request: 2,
     });
-    expect(
-      screen.getByText("Couldn't save or load the pictures."),
-    ).toBeInTheDocument();
+    expect(screen.getByText(TOO_BIG)).toBeInTheDocument();
   });
 });

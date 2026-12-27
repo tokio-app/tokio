@@ -5,14 +5,7 @@
     <title>Tokio polls</title>
     <style>
       /* Inlined by ServerService, so every streaming app gets it */
-      @font-face {
-        font-family: "Archivo Variable";
-        font-style: normal;
-        font-display: block;
-        font-weight: 100 900;
-        font-stretch: 62% 125%;
-        src: url(__ARCHIVO__) format("woff2-variations");
-      }
+      /* __FONTS__ */
 
       html,
       body,
@@ -35,6 +28,9 @@
   <body>
     <div id="board"></div>
     <script>
+      /* __PAGE__ */
+    </script>
+    <script>
       /* __BOARD__ */
     </script>
     <script>
@@ -44,16 +40,9 @@
         document.getElementById("board"),
       );
 
-      const connect = () => {
-        const socket = new WebSocket(`ws://${location.host}/?id=polls`);
-        // Every overlay gets the LIVE's events too, this one ignores them.
-        socket.onmessage = (event) => {
-          const { type, data } = JSON.parse(event.data);
-          if (type === "tokio:polls") board.show(data);
-        };
-        socket.onclose = () => setTimeout(connect, 2000);
-      };
-      connect();
+      TokioPage.connect("polls", (type, data) => {
+        if (type === "tokio:polls") board.show(data);
+      });
     </script>
   </body>
 </html>

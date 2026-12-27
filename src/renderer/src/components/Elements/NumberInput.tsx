@@ -2,6 +2,7 @@ import { cx } from "@/helper/cx";
 import { ComponentProps, useRef, useState } from "react";
 import styles from "./elements.module.css";
 import { Input } from "./Input";
+import { useHeld } from "./useHeld";
 
 type Props = {
   value: number;
@@ -13,6 +14,9 @@ type Props = {
   // Pressed and dragged across, the value goes up to the right and down to
   // the left, a step per px (ten with Shift). A click types in it.
   scrub?: boolean;
+  // Reported on Enter or once the field is left, or the drag ends: a LIVE
+  // reads it, and would count half of it
+  settle?: boolean;
 } & Omit<
   ComponentProps<"input">,
   "value" | "onChange" | "type" | "min" | "max"
@@ -36,11 +40,16 @@ export function NumberInput({
   min,
   max,
   scrub,
+  settle: settles,
   className,
   onBlur,
+  onKeyDown,
   ...rest
 }: Props) {
   const [text, setText] = useState(String(value));
+  const [hold, settle] = useHeld((next: number) => {
+    if (next !== value) onChange(next);
+  });
   const [prevValue, setPrevValue] = useState(value);
   // A press that drags the value: where it went down and the value then, the
   // pointer's last x, the steps moved since and the last value reported
@@ -71,8 +80,14 @@ export function NumberInput({
   // Typed text that isn't reported, put back when the field is left
   const invalid = text.trim() !== "" && !valid(Number(text));
   const step = integer ? 1 : Number(rest.step) || 1;
+  const report = (next: number) => {
+    if (!settles) return onChange(next);
+    hold(next);
+    setText(String(next));
+  };
   const release = () => {
     clearTimeout(holding.current);
+    if (press.current?.moved) settle();
     press.current = null;
     setPressed(false);
   };
@@ -115,7 +130,7 @@ export function NumberInput({
           if (next !== raw) p.steps = (next - p.from) / step;
           if (next === p.sent || !valid(next)) return;
           p.sent = next;
-          onChange(next);
+          report(next);
         },
         onPointerUp: (e) => {
           const p = press.current;
@@ -143,12 +158,19 @@ export function NumberInput({
       value={text}
       onChange={(e) => {
         const next = e.target.value;
+        // What's typed after a value drops it
+        hold(undefined);
         setText(next);
-        if (next.trim() !== "" && valid(Number(next))) onChange(Number(next));
+        if (next.trim() !== "" && valid(Number(next))) report(Number(next));
       }}
       onBlur={(e) => {
         setText(String(value));
+        settle();
         onBlur?.(e);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") settle();
+        onKeyDown?.(e);
       }}
     />
   );

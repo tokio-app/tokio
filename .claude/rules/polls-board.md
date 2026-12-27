@@ -20,14 +20,14 @@ Builds on `.claude/rules/polls.md` (what runs). `createPollsBoard` (`src/common/
 
 - The root's size is `--polls-base × --polls-size`. The host sets `--polls-base` as the size at 100%, 4.6% of its width (the page, `BoardPreview` and Studio's editor: change them together); the board sets `--polls-size` from the look. The page's preview sits on a wash, since a Panel card vanishes on a Panel; its rule needs two classes, as the board's own `.polls-board` loads later.
 - Pages count `remaining` down on their own clock: OBS may run on another PC. Main pushes only on changes.
-- The board follows the served pages' Chromium 103 rules (`.claude/rules/served-pages.md`), in the app's previews too. There's no `@starting-style`, so the enter fade is a keyframe animation and the exit a timer (`animationend` never fires with reduced motion). A span needs `display: block` before `height` or `transform` apply. An author `display` beats `[hidden]`, so `overlay.css` declares it again.
+- The board follows the served pages' Chromium 103 rules (`.claude/rules/served-pages.md`), in the app's previews too. There's no `@starting-style`, so the enter fade is a keyframe animation and the exit a timer. A span needs `display: block` before `height` or `transform` apply. An author `display` beats `[hidden]`, so `overlay.css` declares it again.
 - The view makes the colors 103 can't: the muted one is the text color's hex with an alpha, and a segment's ink is picked by luminance (`inkOn`, no `contrast-color()`).
 - Rows are kept by `key`, their option's place, so a leader moving up keeps its node: the board moves it with `insertBefore` and slides it from its old `offsetTop` (FLIP), as 103 has neither `moveBefore` nor view transitions.
 - The joins row only ever inserts new nodes ahead of the old ones: moving a node with `insertBefore` restarts its CSS animation.
 
 ## Draws and spins
 
-- A giveaway's draw and a wheel's spin play once per id (`drawId`, `spin.id`). A page that opens mid-draw starts at `now - elapsed` (the wheel with a negative `transition-delay`), and a draw already "drawn" for a new id shows still; only a place that settles while watched gets the sweep. Without motion (`matchMedia`'s reduced) the draw settles and the wheel lands at once.
+- A giveaway's draw and a wheel's spin play once per id (`drawId`, `spin.id`). A page that opens mid-draw starts at `now - elapsed` (the wheel with a negative `transition-delay`), and a draw already "drawn" for a new id shows still; only a place that settles while watched gets the sweep.
 - The roll's steps and the giveaway wheel's turns scale with `drawMs`, so a longer draw keeps its pace.
 - An elimination's timeline (`out` and `left`, ms into the draw) is made in the view, so main writes its counts and every page agrees. A knocked-out tile stays in its place as a ghost, so viewers find their struck name; one out before the page got the draw gets `.polls-still` and doesn't animate. The knocked-out class is `.polls-gone`, as `polls-out` names a keyframe.
 - A spin lands at `landingAngle`: inside the target wedge, at a spot hashed from the spin id, so every page agrees. It turns from where it rests (mod 360).

@@ -58,11 +58,19 @@ export function useAlertTest() {
     setTesting({ id: test.req.id, loading: false });
   }, []);
 
+  // Its overlay on stream would go on showing the image or video
+  const hide = useCallback(() => {
+    const test = current.current;
+    if (!test?.req.media) return;
+    window.api.emit(APP_EVENTS.HIDE_ALERT_MEDIA, { id: test.req.id });
+  }, []);
+
   const stop = useCallback(() => {
+    hide();
     current.current = null;
     setTesting(null);
     queue.stop();
-  }, [queue]);
+  }, [queue, hide]);
 
   const queueTest = useCallback(
     (
@@ -75,7 +83,7 @@ export function useAlertTest() {
       queue.stop();
       void queueAlert(
         queue,
-        { id, data, media },
+        { id, data, media, test: true },
         {
           gain: volume / 100,
           key: id,
@@ -94,6 +102,8 @@ export function useAlertTest() {
   const play = useCallback(
     (req: AlertTestRequest) => {
       queue.stop();
+      // Its own overlay shows this one in place of the last
+      if (current.current?.req.id !== req.id) hide();
       const request = ++requests;
       current.current = { req, request };
       setTesting({ id: req.id, loading: true });
@@ -104,7 +114,7 @@ export function useAlertTest() {
         queueTest(req, request);
       }
     },
-    [queue, queueTest],
+    [queue, queueTest, hide],
   );
 
   const toggle = useCallback(
@@ -133,9 +143,10 @@ export function useAlertTest() {
 
     return () => {
       removeTestAlert();
+      hide();
       queue.stop();
     };
-  }, [queue, finish, queueTest]);
+  }, [queue, finish, queueTest, hide]);
 
   return { testing, lengths, toggle, stop };
 }

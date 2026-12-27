@@ -8,9 +8,8 @@ import {
   StudioCounter,
   StudioCrop,
   StudioElement,
-  StudioTrigger,
+  StudioGroup,
   StudioWhen,
-  GOAL_TRIGGER,
   Trigger,
 } from "@/common/schemas";
 import { CustomGift, EMOTE_TRIGGER, TOKIO_EVENTS } from "@/common/types";
@@ -24,6 +23,7 @@ import {
   whenOf,
 } from "@/common/util";
 import {
+  AlertsOffNotice,
   Btn,
   Check,
   Color,
@@ -53,7 +53,10 @@ import { GradientFields } from "./GradientFields";
 import {
   alignTo,
   KIND_NAMES,
+  neverPlays,
+  reactsTo,
   retype,
+  sentBy,
   sourceOf,
   sourceValue,
   Words,
@@ -78,15 +81,6 @@ const EMOTE_PICTURES: Picture = [
   { value: "picked", label: "studio.fields.emotePicked" },
 ];
 
-// Events no viewer sends, so a viewer's picture can't react to them, nor
-// to a goal
-const NO_VIEWER: StudioTrigger["type"][] = [
-  GOAL_TRIGGER,
-  TOKIO_EVENTS.ENVELOPE,
-  TOKIO_EVENTS.SUPER_FAN_BOX,
-  TOKIO_EVENTS.MUSIC_CHANGE,
-];
-
 // What a sound element offers, worded for a sound
 const SOUND_WHENS: { value: StudioWhen; label: MessageKey }[] = [
   { value: "always", label: "studio.when.soundAlways" },
@@ -107,6 +101,8 @@ const ALIGNS: { value: StudioAlign; label: MessageKey }[] = [
 
 type Props = {
   element: StudioElement;
+  // The group it's in, none on its own
+  group?: StudioGroup;
   // What its row calls it with no label
   autoName: string;
   // The overlay's size, which the element lines up with
@@ -148,6 +144,7 @@ type Props = {
  */
 export function ElementSettings({
   element,
+  group,
   autoName,
   canvas,
   linked,
@@ -178,28 +175,13 @@ export function ElementSettings({
   const allTriggers = useOptions(STUDIO_TRIGGERS);
   const giftPictures = useOptions(GIFT_PICTURES);
   const emotePictures = useOptions(EMOTE_PICTURES);
-  // The trigger that sends what the element shows: the gift or the emote sent
-  const sends =
-    element.kind === "gift" && element.gift === null
-      ? TOKIO_EVENTS.GIFT
-      : element.kind === "emote" && element.emote === null
-        ? EMOTE_TRIGGER
-        : null;
-  // A message says what an event brings, which a goal doesn't
   const message = element.kind === "sound" && !!element.tts;
-  // A viewer's picture needs the viewer an event brings
-  const triggers =
-    element.kind === "viewer"
-      ? allTriggers.filter((o) => !NO_VIEWER.includes(o.value))
-      : sends
-        ? allTriggers.filter((o) => o.value === sends)
-        : message
-          ? allTriggers.filter((o) => o.value !== GOAL_TRIGGER)
-          : allTriggers;
+  const triggers = allTriggers.filter((o) => reactsTo(element, o.value));
+  const never = neverPlays(element, group);
   // Both need an event: they show what it brings. A sound plays while it
   // shows or on its event, a message only on its event.
   const whens =
-    element.kind === "viewer" || sends
+    element.kind === "viewer" || sentBy(element)
       ? allWhens.filter((w) => reactsToEvents({ ...element, when: w.value }))
       : element.kind === "sound"
         ? soundWhens.filter((w) => w.value === "event" || !message)
@@ -570,6 +552,7 @@ export function ElementSettings({
       const { source } = element;
       own = (
         <>
+          {alert && <AlertsOffNotice />}
           <Field label={t("studio.fields.overlay")}>
             <Select
               placeholder={t("studio.fields.pickOverlay")}
@@ -617,6 +600,7 @@ export function ElementSettings({
           // A sound shows nothing on stream to come in or leave
           moves={element.kind !== "sound"}
           ownTrigger={!alert}
+          warning={never && t(never)}
           gifts={gifts}
           emotes={emotes}
           counters={counters}

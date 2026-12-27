@@ -53,6 +53,7 @@ export function BarFields({ element, counters, onChange }: Props) {
       <Field label={t("studio.goal.goal")}>
         <NumberInput
           scrub
+          settle
           integer
           min={1}
           value={element.goal}

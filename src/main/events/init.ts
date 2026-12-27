@@ -26,6 +26,7 @@ import {
   TokioPayload,
 } from "@/common/types";
 import {
+  alertName,
   ALERTS_PATH,
   EMPTY_LIVE_STATS,
   compareVersions,
@@ -60,14 +61,17 @@ import {
   usesTikTok,
 } from "@/helper/gifts";
 import { language, onLanguage, setLanguage, t } from "@/helper/i18n";
+import { countLikes } from "@/helper/likes";
 import { isBlocked } from "@/helper/permissions";
 import { eventUser } from "@/helper/triggers";
 import {
+  clearStudio,
   liveNumbers,
   sendStudioOverlay,
   sendStudioOverlays,
   sendStudioReact,
   showsNumbers,
+  studioAnswer,
   showsUptime,
 } from "@/helper/studio";
 import { applyStoredShortcuts, warnTaken } from "@/helper/shortcuts";
@@ -108,6 +112,11 @@ const HISTORY_SAVE_MS = 30_000;
 
 // Update notices repeat on every check, once a day is enough.
 const UPDATE_NOTICE_MS = 24 * 60 * 60 * 1000;
+// An alert whose picture no source shows, during a LIVE
+const UNSEEN_NOTICE_MS = 60 * 60 * 1000;
+// How long until the overlay server tries its port again, and at most
+const SERVER_RETRY_MS = 15_000;
+const SERVER_RETRY_MAX_MS = 10 * 60 * 1000;
 
 const events = createStack("system");
 
@@ -507,6 +516,7 @@ const registerStats = (
 ) => {
   const { sendViews, sendLikes, sendSession } = hub;
   conn.on(TOKIO_EVENTS.LIKE, (d) => {
+    countLikes(d, hub.likes);
     hub.likes = Math.max(hub.likes, d.totalLikes);
     store.updateLiveStats({ likes: hub.likes });
     sendLikes(hub.likes);
@@ -1271,6 +1281,37 @@ const registerStudio = (handler: AppHandlerVariables) => {
   alerts.onMediaShow((alertId, media) =>
     studio.alertPlayed(alertId, media.duration, store.getStudio()),
   );
+  // Test says it at once, a LIVE now and then: some never put it on stream
+  alerts.onMediaUnseen((alertId, test) => {
+    const warn = async () => {
+      const profile = await store.getProfileData();
+      const items = profile?.alerts.items ?? [];
+      const index = items.findIndex((a) => a.id === alertId);
+      const name = index === -1 ? "" : alertName(items[index].name, index);
+      notifier.warn(
+        "alerts",
+        FEEDBACK_CODES.ALERT_UNSEEN,
+        server.running
+          ? t("main.init.alertUnseen", { name })
+          : store.getSettings().server.enabled
+            ? t("main.init.serverStartFailed", { port: String(SERVER_PORT) })
+            : t("main.init.alertServerOff", {
+                name,
+                settings: t("nav.settings"),
+              }),
+        test
+          ? { key: `alert:${alertId}:unseen` }
+          : { key: "alerts:unseen", windowMs: UNSEEN_NOTICE_MS },
+      );
+    };
+    warn().catch((error: unknown) =>
+      Logger.error(
+        `<Alerts> Unable to say that nothing shows alert ${alertId} -- ${formatError(error)}`,
+        paths.files.logs.alerts,
+        error,
+      ),
+    );
+  });
   // Logged only when the notice goes out, as a spoken alert's failure is
   studio.onSpeechError((id, element, error) => {
     const overlay = store.getStudio().find((o) => o.id === id);
@@ -1356,6 +1397,7 @@ const registerStudio = (handler: AppHandlerVariables) => {
   conn.on(TOKIO_EVENTS.DISCONNECTED, () => {
     // Gift streaks' ends may be missed; counters and goals start again
     studio.clear();
+    clearStudio(handler);
     // A late push would show the LIVE's numbers over the zeros
     sendNumbers.cancel();
     void sendStudioOverlays(handler, showsNumbers);
@@ -1369,7 +1411,20 @@ const registerStudio = (handler: AppHandlerVariables) => {
     void sendStudioOverlays(handler, showsUptime);
   }, 1000).unref();
 
+  // A song that ended leaves the texts that named it. Queue changes send this
+  // too, for overlays.
+  music.on(TOKIO_EVENTS.MUSIC_CHANGE, (songs) => {
+    if (songs.some((song) => song.playing)) return;
+    studio.forgetEvents(TOKIO_EVENTS.MUSIC_CHANGE);
+    void sendStudioOverlays(handler);
+  });
+
   studio.onReact((id, react) => sendStudioReact(handler, id, react));
+  server.onStudioMessage((id, text) => {
+    const answer = studioAnswer(text);
+    if (answer) studio.answered(id.slice(STUDIO_SOCKET_PREFIX.length), answer);
+  });
+  studio.onTestEnd((id) => void sendStudioOverlay(handler, id));
   server.onConnect((id) => {
     if (id.startsWith(STUDIO_SOCKET_PREFIX)) {
       void sendStudioOverlay(handler, id.slice(STUDIO_SOCKET_PREFIX.length));
@@ -1592,6 +1647,20 @@ const started = new WeakMap<AppHandlerVariables, Promise<AppSettings>>();
 // Listeners stay added when a start that failed is tried again
 const wired = new WeakSet<AppHandlerVariables>();
 
+// Tries the overlay server again while its setting is on, each time after
+// twice as long: every failure is logged
+const retryServer = (
+  handler: Pick<AppHandlerVariables, "serverService" | "storeManagerService">,
+  delay = SERVER_RETRY_MS,
+) => {
+  const { serverService, storeManagerService } = handler;
+  setTimeout(async () => {
+    if (!storeManagerService.getSettings().server.enabled) return;
+    if (await serverService.toggleServer(true)) return;
+    retryServer(handler, Math.min(delay * 2, SERVER_RETRY_MAX_MS));
+  }, delay).unref();
+};
+
 // Sets up the services and starts the server.
 const startApp = async (handler: AppHandlerVariables) => {
   const {
@@ -1743,9 +1812,10 @@ const startApp = async (handler: AppHandlerVariables) => {
       createMcpRoutes(handler),
     );
     serverService.setControlRoutes(control);
-    registerDispatch(handler);
     const hub = createLiveHub(handler);
+    // First: it notes what each Like adds, which the listeners after it read
     registerStats(handler, hub);
+    registerDispatch(handler);
     registerSession(handler, hub);
     registerConnection(handler, hub);
     registerChat(handler);
@@ -1823,7 +1893,8 @@ const startApp = async (handler: AppHandlerVariables) => {
     await overlayService.load(gifts);
   }
 
-  // A taken port shouldn't stop the app, the server is turned off instead.
+  // A taken port shouldn't stop the app. The setting stays on: turned off, no
+  // later start would try again, and nothing would say why.
   if (!(await serverService.toggleServer(settings.server.enabled))) {
     notifier.report({
       source: "server",
@@ -1833,7 +1904,7 @@ const startApp = async (handler: AppHandlerVariables) => {
         { level: "warning" },
       ),
     });
-    await storeManagerService.updateServerSettings(false);
+    retryServer(handler);
   }
 
   // Unlike the server, the setting stays on: the page shows the status.

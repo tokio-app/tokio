@@ -19,13 +19,7 @@
         width: 100%;
         height: 100%;
         object-fit: contain;
-      }
-
-      @media (prefers-reduced-motion: no-preference) {
-        img,
-        video {
-          animation: show 0.3s ease-out;
-        }
+        animation: show 0.3s ease-out;
       }
 
       @keyframes show {
@@ -38,10 +32,16 @@
   </head>
   <body>
     <script>
+      /* __PAGE__ */
+    </script>
+    <script>
       // One alert's overlay, at /alerts/<alert id>/. It shows the image or
       // video main sends when the alert's turn comes (AlertsService.showMedia).
       const id = decodeURIComponent(location.pathname.split("/")[2] ?? "");
       let current = null;
+      let shows = 0;
+      // How long a video can stand still
+      const STUCK_MS = 3000;
 
       // A streaming app can stream a page the browser counts as hidden
       // (TikTok LIVE Studio behind a full-screen game). Chromium then turns
@@ -79,12 +79,17 @@
 
       const show = ({ src, kind, duration, volume, start, end }) => {
         if (current) drop(current);
+        // Each video on its own: one not drawn as it loads would be paused
+        drawnAt = 0;
         const video = kind === "video";
         const el = document.createElement(video ? "video" : "img");
         current = el;
         el.onerror = () => hide(el);
+        // Each time another file: Chromium goes on with a GIF's animation
+        // where the last one left it, at its last frame if it plays once.
+        if (!video) el.src = `${src}?n=${++shows}`;
         // A video's cut starts here, the browser seeks to it.
-        el.src = video && start > 0 ? `${src}#t=${start}` : src;
+        else el.src = start > 0 ? `${src}#t=${start}` : src;
         document.body.append(el);
         // A video playing is timed by its own clock, below.
         setTimeout(() => {
@@ -108,30 +113,31 @@
           else setTimeout(stopAtEnd, left * 1000);
         };
         el.addEventListener("playing", stopAtEnd, { once: true });
-        // A browser may refuse sound before a click, OBS doesn't.
-        el.play()
-          .catch(() => {
+        // One that stands still goes, as when Tokio closes while it plays.
+        let seen = null;
+        const watch = () => {
+          if (el !== current) return;
+          if (!el.paused && el.currentTime === seen) return hide(el);
+          seen = el.currentTime;
+          setTimeout(watch, STUCK_MS);
+        };
+        setTimeout(watch, STUCK_MS);
+        // A browser may refuse sound before a click, OBS doesn't. A hidden
+        // page pauses a muted one until it's drawn, so it tries again.
+        const play = (tries) =>
+          el.play().catch((error) => {
             // Removed before it started, its play was aborted.
-            if (el !== current) return;
-            el.muted = true;
-            return el.play();
-          })
-          .catch(() => {});
+            if (el !== current || tries === 0) return;
+            if (error.name === "NotAllowedError") el.muted = true;
+            return play(tries - 1);
+          });
+        play(3);
       };
 
-      const connect = () => {
-        const socket = new WebSocket(
-          `ws://${location.host}/?id=${encodeURIComponent(id)}`,
-        );
-        // Every overlay gets the LIVE's events too, this one ignores them.
-        socket.onmessage = (event) => {
-          const { type, data } = JSON.parse(event.data);
-          if (type === "tokio:alert:media") show(data);
-          else if (type === "tokio:alert:clear" && current) hide(current);
-        };
-        socket.onclose = () => setTimeout(connect, 2000);
-      };
-      connect();
+      TokioPage.connect(id, (type, data) => {
+        if (type === "tokio:alert:media") show(data);
+        else if (type === "tokio:alert:clear" && current) hide(current);
+      });
 
       // A Test of the Overlay Studio overlay this page is embedded in shows
       // the media here alone, never on the alert's own overlay. Only from

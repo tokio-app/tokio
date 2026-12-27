@@ -752,32 +752,6 @@
   white-space: nowrap;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .polls-ended .polls-lead::before,
-  .polls-slot.polls-sweep::before,
-  .polls-tile.polls-sweep::before,
-  .polls-result::before {
-    animation-name: polls-pulse;
-  }
-
-  .polls-join,
-  .polls-tile,
-  .polls-tile::after,
-  .polls-tile.polls-gone::after,
-  .polls-tile .polls-face {
-    transition: none;
-    animation: none;
-  }
-
-  .polls-gift.polls-on {
-    transition: none;
-  }
-
-  .polls-row {
-    transition: opacity 0.4s;
-  }
-}
-
 @keyframes polls-in {
   from {
     opacity: 0;
@@ -809,15 +783,5 @@
   to {
     opacity: 0;
     transform: none;
-  }
-}
-
-@keyframes polls-pulse {
-  from,
-  to {
-    opacity: 0;
-  }
-  40% {
-    opacity: 0.3;
   }
 }

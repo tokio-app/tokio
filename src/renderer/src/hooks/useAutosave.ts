@@ -46,11 +46,13 @@ export function useAutosave<T>(saved: T, save: (value: T) => void) {
     setSent((s) => [...s, waiting.value]);
   }, []);
 
-  // prevSaved, not saved: a new but equal saved, like each of main's pushes,
-  // mustn't restart the delay
+  // What main holds once it has answered every save: undoing one it hasn't
+  // yet is a change of its own. prevSaved, not saved: a new but equal saved,
+  // like each of main's pushes, mustn't restart the delay.
+  const last = sent.at(-1) ?? prevSaved;
   useEffect(() => {
     // Also when a change is undone before it's sent
-    if (isEqual(value, prevSaved)) {
+    if (isEqual(value, last)) {
       pending.current = null;
       return undefined;
     }
@@ -59,7 +61,7 @@ export function useAutosave<T>(saved: T, save: (value: T) => void) {
     const timer = setTimeout(flush, SAVE_DELAY);
 
     return () => clearTimeout(timer);
-  }, [value, prevSaved, flush]);
+  }, [value, last, flush]);
 
   useFlush(flush);
 

@@ -28,7 +28,7 @@ import { AlertTestRequest } from "@/hooks/useAlertTest";
 import { useLanguage, useOptions, useT } from "@/ui/i18n";
 import { FiEdit2, FiMessageSquare, FiMusic, FiTrash2 } from "react-icons/fi";
 import { CopyButton } from "../CopyField";
-import { Btn, Input, Select, Toggle } from "../Elements";
+import { Btn, Select, SettledInput, Toggle } from "../Elements";
 import { EmoteMultiSelect, EmoteOption } from "../EmoteSelect";
 import { GiftMultiSelect } from "../GiftSelect";
 import { MediaThumbnail } from "../MediaPicker";
@@ -151,32 +151,32 @@ export function TriggerFilter({
     }
     case TOKIO_EVENTS.CHAT:
       return (
-        <Input
+        <SettledInput
           className={styles.fill}
           placeholder={t("common.anyMessage")}
           value={trigger.keyword}
-          onChange={(e) => onChange({ ...trigger, keyword: e.target.value })}
+          onChange={(keyword) => onChange({ ...trigger, keyword })}
         />
       );
     // The reward's title, matched as chat's keyword
     case TOKIO_EVENTS.REDEEM:
       return (
-        <Input
+        <SettledInput
           className={styles.fill}
           placeholder={t("components.alertItem.anyReward")}
           value={trigger.keyword}
-          onChange={(e) => onChange({ ...trigger, keyword: e.target.value })}
+          onChange={(keyword) => onChange({ ...trigger, keyword })}
         />
       );
     case TOKIO_EVENTS.MEMBER_JOIN:
     case TOKIO_EVENTS.SUPER_FAN_JOIN:
       return (
-        <Input
+        <SettledInput
           className={styles.fill}
           placeholder={t("components.alertItem.anyone")}
           title={t("components.alertItem.userTitle")}
           value={trigger.user}
-          onChange={(e) => onChange({ ...trigger, user: e.target.value })}
+          onChange={(user) => onChange({ ...trigger, user })}
         />
       );
     default:

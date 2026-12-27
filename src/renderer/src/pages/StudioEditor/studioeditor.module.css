@@ -845,7 +845,7 @@
 
 .fit_content {
   width: max-content;
-  transform: scale(var(--fit, 1));
+  transform: scale(var(--box-fit, 1));
 }
 
 /* The polls page sizes its cards from the browser source's width (vw) */

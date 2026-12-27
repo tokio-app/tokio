@@ -2,11 +2,14 @@ import { StudioElementOf, StudioOverlay, StudioSource } from "@/common/schemas";
 import {
   CustomGift,
   Gifter,
+  STUDIO_CLEAR_MESSAGE,
   STUDIO_MESSAGE,
   STUDIO_REACT_MESSAGE,
+  STUDIO_TURN_MESSAGE,
   StudioMessage,
   StudioNumbers,
   StudioReact,
+  StudioTurnAnswer,
   StudioListEntry,
   StudioView,
 } from "@/common/types";
@@ -37,6 +40,7 @@ import { language } from "@/helper/i18n";
 import Logger from "@/logger";
 import { studioText } from "@/services/studio";
 import { AppHandlerVariables } from "@/types";
+import { z } from "zod";
 
 type Services = Pick<
   AppHandlerVariables,
@@ -204,6 +208,37 @@ export const sendStudioReact = (
     type: STUDIO_REACT_MESSAGE,
     data: react,
   });
+
+const AnswerSchema = z.object({
+  type: z.literal(STUDIO_TURN_MESSAGE),
+  data: z.object({
+    element: z.string(),
+    turn: z.string(),
+    taken: z.boolean(),
+  }),
+});
+
+/** What a page says of a pop-up's turn, null for anything else it sends. */
+export const studioAnswer = (text: string): StudioTurnAnswer | null => {
+  try {
+    return AnswerSchema.safeParse(JSON.parse(text)).data?.data ?? null;
+  } catch {
+    return null;
+  }
+};
+
+/** Has every overlay's page drop what waits its turn: the LIVE ended. */
+export const clearStudio = ({
+  serverService,
+  storeManagerService,
+}: Pick<Services, "serverService" | "storeManagerService">) => {
+  for (const { id } of storeManagerService.getStudio()) {
+    serverService.sendToClient(studioSocketId(id), {
+      type: STUDIO_CLEAR_MESSAGE,
+      data: undefined,
+    });
+  }
+};
 
 // Whether it shows something the LIVE changes, sent again as it does: a
 // text with a live number or one of its counters, a goal bar or a list

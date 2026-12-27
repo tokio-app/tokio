@@ -152,6 +152,8 @@ type CutTrackProps = {
   onChange: (cut: Cut) => void;
   // The seconds a handle moved to
   onSeek?: (seconds: number) => void;
+  // The most seconds of it an alert shows
+  max?: number;
 };
 
 /**
@@ -166,6 +168,7 @@ export function CutTrack({
   actions,
   onChange,
   onSeek,
+  max = Infinity,
 }: CutTrackProps) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
@@ -333,10 +336,15 @@ export function CutTrack({
           />
         </label>
         <span className={styles.note}>
-          {t("alerts.cut.plays", {
-            part: seconds(stop - start),
-            length: seconds(duration),
-          })}
+          {stop - start > max
+            ? t("alerts.cut.playsMax", {
+                max: seconds(max),
+                length: seconds(duration),
+              })
+            : t("alerts.cut.plays", {
+                part: seconds(stop - start),
+                length: seconds(duration),
+              })}
         </span>
         {actions}
       </div>

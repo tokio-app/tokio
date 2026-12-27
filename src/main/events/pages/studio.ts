@@ -8,6 +8,7 @@ import {
   CameraConfig,
   FEEDBACK_CODES,
 } from "@/common/types";
+import { SERVER_PORT, studioSocketId } from "@/common/util";
 import { createStack } from "@/helper/events";
 import { AppFailure, REPEAT_NOTICE_MS, saveFailure } from "@/helper/feedback";
 import { t } from "@/helper/i18n";
@@ -21,6 +22,10 @@ import Logger from "@/logger";
 import { AppHandlerVariables, ReplyEvent } from "@/types";
 
 const events = createStack("overlays");
+
+// How often a Test says that no source shows its overlay: one is tested many
+// times before it goes on stream
+const UNSEEN_NOTICE_MS = 30 * 60 * 1000;
 
 // The largest camera chunk main takes: a 1080p keyframe is far smaller
 const MAX_CAMERA_FRAME = 4 * 1024 * 1024;
@@ -151,8 +156,15 @@ events.push(
 events.push(
   APP_EVENTS.SAVE_STUDIO_OVERLAY,
   async (handler, e, { overlay }) => {
-    const saved = await handler.storeManagerService.saveStudioOverlay(overlay);
+    const { storeManagerService, studioService } = handler;
+    const held = () =>
+      storeManagerService.getStudio().find((o) => o.id === overlay.id);
+    const before = held();
+    const saved = await storeManagerService.saveStudioOverlay(overlay);
+    // As it was checked and saved, not as it came
+    const after = held();
     if (saved === null) throw missing();
+    if (before && after) studioService.renameCounters(before, after);
     replyStudio(e, handler);
     // Main holds the change even when the file wasn't written
     await sendStudioOverlay(handler, overlay.id);
@@ -182,14 +194,18 @@ events.push(
 
 // Plays every element that reacts on stream, or only the item's, with samples
 // it doesn't keep. No page connected isn't a failure: the editor plays it on
-// its own stage.
+// its own stage, and the notice says that it's the only one.
 events.push(
   APP_EVENTS.TEST_STUDIO_OVERLAY,
   async (handler, e, { id, item, spoken }) => {
-    const { storeManagerService, studioService } = handler;
+    const { storeManagerService, studioService, serverService, notifier } =
+      handler;
     const overlay = storeManagerService.getStudio().find((o) => o.id === id);
     if (!overlay) throw missing();
     const profile = await storeManagerService.getProfileData();
+    // The last change may still be on its way to the file, which its own
+    // push waits for: the page must have it before it plays
+    await sendStudioOverlay(handler, id);
     // Its reacts go out through onReact, each after its delay
     studioService.test(
       overlay,
@@ -199,6 +215,20 @@ events.push(
       spoken,
     );
     replyStudio(e, handler);
+    // The page says when the server is off
+    if (
+      storeManagerService.getSettings().server.enabled &&
+      !serverService.hasClient(studioSocketId(id))
+    ) {
+      notifier.warn(
+        "overlays",
+        FEEDBACK_CODES.STUDIO_UNSEEN,
+        serverService.running
+          ? t("main.studio.unseen")
+          : t("main.init.serverStartFailed", { port: String(SERVER_PORT) }),
+        { key: `studio:${id}:unseen`, windowMs: UNSEEN_NOTICE_MS },
+      );
+    }
   },
   { ...options("main.failure.testOverlay"), notify: false },
 );

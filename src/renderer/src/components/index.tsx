@@ -1,5 +1,6 @@
 export * from "./AddMenuButton";
 export * from "./AlertItem";
+export * from "./AlertsOffNotice";
 export * from "./Avatar";
 export * from "./BackButton";
 export * from "./CopyField";

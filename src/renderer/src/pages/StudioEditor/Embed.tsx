@@ -92,11 +92,27 @@ function AlertMediaPreview({
   );
 }
 
+// The px of the timer's clock and of the games overlay's text on a browser
+// source this size, as their pages set them (--size, --games-size)
+const clockSize = (width: number, height: number) =>
+  Math.min(width * 0.26, height * 0.46);
+const gamesSize = (width: number, height: number) =>
+  Math.min(width * 0.08, height * 0.3);
+
 /**
- * Scales its content's own size to fit the box, centered, as a browser
- * source fits an overlay: close to the stream, not exact.
+ * Scales its content, centered, to the size its page shows it at on a browser
+ * source as big as the box: `size` for the text `of` finds, smaller when it
+ * wouldn't fit. Close to the stream, not exact.
  */
-function FitBox({ children }: { children: ReactNode }) {
+function FitBox({
+  of,
+  size,
+  children,
+}: {
+  of: string;
+  size: (width: number, height: number) => number;
+  children: ReactNode;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
 
@@ -105,12 +121,18 @@ function FitBox({ children }: { children: ReactNode }) {
     const inner = content.current!;
     const fit = () => {
       const { offsetWidth: width, offsetHeight: height } = inner;
-      if (!width || !height) return;
+      const text = inner.querySelector(of);
+      if (!width || !height || !text) return;
+      const { clientWidth, clientHeight } = outer;
+      // Its pages keep the same margin
       const scale = Math.min(
-        outer.clientWidth / width,
-        outer.clientHeight / height,
+        size(clientWidth, clientHeight) /
+          parseFloat(getComputedStyle(text).fontSize),
+        (clientWidth * 0.94) / width,
+        (clientHeight * 0.94) / height,
       );
-      inner.style.setProperty("--fit", String(scale));
+      // Not --fit, which the games overlay's own text follows
+      inner.style.setProperty("--box-fit", String(scale));
     };
     fit();
     // The transform doesn't change the sizes read, so this can't loop
@@ -118,7 +140,7 @@ function FitBox({ children }: { children: ReactNode }) {
     observer.observe(outer);
     observer.observe(inner);
     return () => observer.disconnect();
-  }, []);
+  }, [of, size]);
 
   return (
     <div ref={box} className={styles.fit}>
@@ -265,7 +287,7 @@ export function Embed({
     content = polls && <PollsPreview view={polls} />;
   } else if (source.type === "timer") {
     content = timer && (
-      <FitBox>
+      <FitBox of="[role=timer]" size={clockSize}>
         <TimerPreview timer={timer} settings={timer.data.settings} bare />
       </FitBox>
     );
@@ -282,7 +304,7 @@ export function Embed({
           }
         : games;
     content = shown && (
-      <FitBox>
+      <FitBox of=".games" size={gamesSize}>
         <OverlayPreview look={shown.look} rows={shown.rows} run={null} bare />
       </FitBox>
     );

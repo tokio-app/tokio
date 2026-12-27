@@ -312,6 +312,10 @@ function setup() {
     toggleServer: vi.fn(async (_enabled: boolean) => true),
     onConnect: vi.fn((_listener: (id: string) => void) => {}),
     hasClient: vi.fn((_id: string) => true),
+    onStudioMessage: vi.fn(
+      (_listener: (id: string, text: string) => void) => {},
+    ),
+    running: true,
     sendToClient: vi.fn(
       (_id: string, _payload: { type: string; data?: unknown }) => true,
     ),
@@ -327,7 +331,9 @@ function setup() {
     getOverlays: vi.fn((): { id: string }[] => []),
     chatCommands: vi.fn((): string[] => []),
     load: vi.fn(async (_gifts: CustomGift[]) => {}),
-    refreshGifts: vi.fn(async (_gifts: CustomGift[]) => {}),
+    refreshGifts: vi.fn(
+      async (_gifts: CustomGift[], _shown?: ReadonlySet<number>) => {},
+    ),
     onUpdates: vi.fn((..._args: Parameters<OverlayService["onUpdates"]>) => {}),
     setAutoUpdate: vi.fn((_auto: boolean) => {}),
     recordGift: vi.fn(
@@ -378,6 +384,9 @@ function setup() {
     setServer: vi.fn(),
     onMediaShow: vi.fn(
       (..._args: Parameters<AlertsService["onMediaShow"]>) => {},
+    ),
+    onMediaUnseen: vi.fn(
+      (..._args: Parameters<AlertsService["onMediaUnseen"]>) => {},
     ),
     handle: vi.fn(async (..._args: Parameters<AlertsService["handle"]>) => {}),
     skip: vi.fn((..._args: Parameters<AlertsService["skip"]>) => {}),
@@ -662,6 +671,40 @@ describe("init events", () => {
       });
     });
 
+    it("says when no source shows an alert's picture, on a Test at once and on a LIVE hourly", async () => {
+      const s = await live();
+      const withAlerts = structuredClone(profile);
+      withAlerts.alerts.items = [alert({ id: "a", name: "Lion" })];
+      s.storeManagerService.getProfileData.mockResolvedValue(withAlerts);
+      const [[unseen]] = s.alertsService.onMediaUnseen.mock.calls;
+      const notices = () =>
+        noticesFor(s, FEEDBACK_CODES.ALERT_UNSEEN).map(
+          (notice) => (notice as { message: string }).message,
+        );
+
+      s.settings.server.enabled = true;
+      unseen("a", true);
+      await flushPromises();
+      expect(notices()).toEqual([
+        "No source on stream shows “Lion”. Add its overlay URL to your streaming app, or refresh the source.",
+      ]);
+      unseen("a", false);
+      unseen("a", false);
+      await flushPromises();
+      expect(notices()).toHaveLength(2);
+
+      // Its port is taken, though its setting is on
+      s.serverService.running = false;
+      unseen("b", true);
+      await flushPromises();
+      expect(notices().at(-1)).toMatch(/^The overlay server couldn't start/);
+
+      s.settings.server.enabled = false;
+      unseen("c", true);
+      await flushPromises();
+      expect(notices().at(-1)).toMatch(/the overlay server is off/);
+    });
+
     it("takes Music change from the song starts and the rest from the connector", async () => {
       const s = await live();
       const subscribed = (source: Setup["conn"]) =>
@@ -670,8 +713,11 @@ describe("init events", () => {
       // MUSIC_CHANGE also fires when a song is queued, so it's left out
       // Once for the alerts and games, once for Overlay Studio
       expect(s.musicService.onSongChange).toHaveBeenCalledTimes(2);
-      // Only Home's queue
-      expect(subscribed(s.music)).toEqual([TOKIO_EVENTS.MUSIC_CHANGE]);
+      // Only Home's queue, and Overlay Studio's end of a song
+      expect(subscribed(s.music)).toEqual([
+        TOKIO_EVENTS.MUSIC_CHANGE,
+        TOKIO_EVENTS.MUSIC_CHANGE,
+      ]);
       expect(subscribed(s.conn)).not.toContain(TOKIO_EVENTS.MUSIC_CHANGE);
       for (const trigger of triggers) {
         if (trigger === TOKIO_EVENTS.MUSIC_CHANGE) continue;
@@ -1543,8 +1589,32 @@ describe("init events", () => {
       s.conn.emit(TOKIO_EVENTS.LIKE, like(2500));
 
       expect(studioSent(s, "tokio:studio:react")).toEqual([
-        { element: "t", text: "Viewer: 2.5K", like: true },
+        {
+          element: "t",
+          text: "Viewer: 2.5K",
+          like: true,
+          turn: { id: expect.any(String), items: { t: 0 }, delay: 0 },
+        },
       ]);
+    });
+
+    it("counts the likes TikTok shows only in its total", async () => {
+      const s = await live();
+      withOverlay(s, [
+        element("t", {
+          when: "animate",
+          trigger: { type: TOKIO_EVENTS.LIKE, gifts: [] },
+          likes_every: 100,
+        }),
+      ]);
+
+      // Each names one like, while the LIVE gets 100 more
+      s.conn.emit(TOKIO_EVENTS.LIKE, like(1000));
+      s.conn.emit(TOKIO_EVENTS.LIKE, like(1050));
+      expect(studioSent(s, "tokio:studio:react")).toEqual([]);
+      s.conn.emit(TOKIO_EVENTS.LIKE, like(1099));
+
+      expect(studioSent(s, "tokio:studio:react")).toHaveLength(1);
     });
 
     it("plays an emote layer on a chat, and a Music layer on a song change", async () => {
@@ -1677,6 +1747,41 @@ describe("init events", () => {
           { user },
           profile.tts,
           { live: true },
+        );
+      });
+
+      it("makes a pop-up's message once a page takes it", async () => {
+        const s = await live();
+        withOverlay(s, [message, element("a", { when: "event" })]);
+        s.conn.emit(TOKIO_EVENTS.FOLLOW, { user });
+
+        await vi.waitFor(() =>
+          expect(studioSent(s, "tokio:studio:react")).toHaveLength(2),
+        );
+        const [asked] = studioSent(s, "tokio:studio:react");
+        expect(asked).toMatchObject({ element: "m", message: true });
+        expect(s.alertsService.speak).not.toHaveBeenCalled();
+        const [[heard]] = s.serverService.onStudioMessage.mock.calls;
+        const turn =
+          asked && typeof asked === "object" && "turn" in asked
+            ? asked.turn
+            : null;
+        const answer = {
+          element: "m",
+          turn: turn && typeof turn === "object" && "id" in turn && turn.id,
+          taken: true,
+        };
+        // Anything else a client sends is dropped
+        for (const text of ["", "{", "null", JSON.stringify({ data: answer })])
+          heard(SOCKET, text);
+        expect(s.alertsService.speak).not.toHaveBeenCalled();
+
+        heard(
+          SOCKET,
+          JSON.stringify({ type: "tokio:studio:turn", data: answer }),
+        );
+        await vi.waitFor(() =>
+          expect(s.alertsService.speak).toHaveBeenCalledOnce(),
         );
       });
 
@@ -1956,6 +2061,56 @@ describe("init events", () => {
 
       expect(texts(s)).toEqual([["0"]]);
       expect(clear).toHaveBeenCalled();
+    });
+
+    it("has the overlays' pages drop what waits when the LIVE ends", async () => {
+      const s = await live();
+      withOverlay(s, []);
+
+      s.conn.emit(TOKIO_EVENTS.DISCONNECTED, { reason: "ended" });
+
+      expect(studioSent(s, "tokio:studio:clear")).toHaveLength(1);
+    });
+
+    it("draws an overlay again once its Test is over", async () => {
+      vi.useFakeTimers();
+      const s = await live();
+      withOverlay(s, [
+        element("t", { kind: "text", text: "{username}", when: "animate" }),
+      ]);
+      s.studioService.test(s.studio[0], () => SAMPLE_NUMBERS, ["tiktok"]);
+      s.serverService.sendToClient.mockClear();
+
+      await vi.advanceTimersByTimeAsync(7000);
+
+      // Nobody followed yet: no made-up name stays
+      expect(texts(s)).toEqual([[""]]);
+    });
+
+    it("empties the texts that named a song once none plays", async () => {
+      const s = await live();
+      withOverlay(s, [
+        element("t", {
+          kind: "text",
+          text: "{song}",
+          when: "animate",
+          trigger: { type: TOKIO_EVENTS.MUSIC_CHANGE, gifts: [] },
+        }),
+      ]);
+      const songs = generateEventSample(TOKIO_EVENTS.MUSIC_CHANGE).data;
+      s.musicService.onSongChange.mock.calls.at(-1)![0](songs);
+      expect(studioSent(s, "tokio:studio:react")).toEqual([
+        { element: "t", text: expect.stringMatching(/\S/) },
+      ]);
+      s.serverService.sendToClient.mockClear();
+
+      // One queued changes nothing while another plays
+      s.music.emit(TOKIO_EVENTS.MUSIC_CHANGE, [{ ...songs[0], playing: true }]);
+      await flushPromises();
+      expect(texts(s)).toEqual([]);
+      s.music.emit(TOKIO_EVENTS.MUSIC_CHANGE, []);
+
+      await vi.waitFor(() => expect(texts(s)).toEqual([[""]]));
     });
 
     it("sends the views again once a custom gift is saved", async () => {
@@ -4733,8 +4888,10 @@ describe("init events", () => {
           s.connectorService.fetchGifts.mock.invocationCallOrder[0],
         );
         await vi.waitFor(() => {
+          // None shown by Overlay Studio, to keep if TikTok dropped it
           expect(s.overlayService.refreshGifts).toHaveBeenCalledExactlyOnceWith(
             [rose],
+            new Set(),
           );
         });
       });
@@ -4954,14 +5111,15 @@ describe("init events", () => {
       ]);
     });
 
-    it("turns the server off when it can't start", async () => {
+    it("keeps trying to start the server when it can't, its setting on", async () => {
+      vi.useFakeTimers();
       const s = setup();
       s.serverService.toggleServer.mockResolvedValue(false);
 
       await load(s);
 
       const message =
-        "The overlay server couldn't start, so Tokio turned it off. Port 37891 may be in use.";
+        "The overlay server couldn't start: port 37891 may be in use. Tokio keeps trying.";
       expect(noticesFor(s, FEEDBACK_CODES.SERVER_START_FAILED)).toEqual([
         expect.objectContaining({
           level: "warning",
@@ -4974,12 +5132,24 @@ describe("init events", () => {
         expect.stringContaining(message),
         "server.log",
       );
-      expect(
-        s.storeManagerService.updateServerSettings,
-      ).toHaveBeenCalledExactlyOnceWith(false);
+      expect(s.storeManagerService.updateServerSettings).not.toHaveBeenCalled();
       expect(s.h.replies(APP_EVENTS_RESPONSE.LOAD_APP)).toEqual([
         { success: true },
       ]);
+
+      // Each time after twice as long, until it starts
+      const { toggleServer } = s.serverService;
+      expect(toggleServer).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(toggleServer).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(toggleServer).toHaveBeenCalledTimes(2);
+      toggleServer.mockResolvedValue(true);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(toggleServer).toHaveBeenCalledTimes(3);
+      expect(toggleServer).toHaveBeenLastCalledWith(true);
+      await vi.advanceTimersByTimeAsync(60 * 60_000);
+      expect(toggleServer).toHaveBeenCalledTimes(3);
     });
 
     it("answers quietly, shows the tray and starts the updater as saved", async () => {

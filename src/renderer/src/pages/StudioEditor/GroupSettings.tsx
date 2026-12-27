@@ -5,16 +5,19 @@ import {
 } from "@/common/schemas";
 import { CustomGift } from "@/common/types";
 import { EmoteOption, Field, Input } from "@/components";
-import { useOptions, useT } from "@/ui/i18n";
+import { listOf } from "@/common/i18n";
+import { useLanguage, useOptions, useT } from "@/ui/i18n";
 import { useRef } from "react";
 import { BoxFields } from "./BoxFields";
 import { PanelHeader } from "./ElementSettings";
-import { AlignTo, Turned } from "./helper";
+import { AlignTo, neverPlays, Turned } from "./helper";
 import { ReactionFields, STUDIO_TRIGGERS, WHENS } from "./ReactionFields";
 import styles from "./studioeditor.module.css";
 
 type Props = {
   group: StudioGroup;
+  // What the list calls each of its elements, by id
+  names: Record<string, { name: string }>;
   // Around its elements as they show, null with none
   frame: Turned | null;
   // Its frame's width and height change together, in proportion
@@ -46,6 +49,7 @@ const near = (a: Turned, b: Turned) =>
  */
 export function GroupSettings({
   group,
+  names,
   frame,
   linked,
   onLinked,
@@ -59,6 +63,11 @@ export function GroupSettings({
   counters,
 }: Props) {
   const t = useT();
+  const language = useLanguage();
+  // Test plays them, so only this says that the LIVE won't
+  const apart = group.elements
+    .filter((e) => neverPlays(e, group) === "studio.group.otherEvent")
+    .map((e) => names[e.id].name);
   const whens = useOptions(WHENS);
   const triggers = useOptions(STUDIO_TRIGGERS);
   // The frame a run of changes in its fields began from, and the last one
@@ -92,6 +101,11 @@ export function GroupSettings({
           gifts={gifts}
           emotes={emotes}
           counters={counters}
+          warning={
+            apart.length > 0
+              ? t("studio.group.apart", { names: listOf(language, apart) })
+              : null
+          }
           onChange={onChange}
         />
         <p className={styles.note}>

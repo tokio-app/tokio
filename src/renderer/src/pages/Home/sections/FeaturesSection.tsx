@@ -49,7 +49,12 @@ export function FeaturesSection({
       ),
       warn: features.music && !musicConnected,
     },
-    alerts: { text: alertsStatus(profile.alerts.items, language) },
+    alerts: {
+      text:
+        features.alerts || profile.alerts.items.length === 0
+          ? alertsStatus(profile.alerts.items, language)
+          : t("home.features.alertsOff"),
+    },
   };
   const overlaysText = overlaysStatus(server.overlays, language);
 

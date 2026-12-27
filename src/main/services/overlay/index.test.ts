@@ -284,6 +284,24 @@ describe("OverlayService", () => {
       expect(await readJSON("gifts.json")).toEqual([...gifts, lion]);
     });
 
+    it("keeps a gift TikTok drops while Overlay Studio shows it, with the custom ones", async () => {
+      await service.load(gifts);
+      const [rose] = gifts;
+      const lion = { value: 2, label: "Lion", img: "lion.png", coins: 29999 };
+      const old = { value: 3, label: "Old", img: "old.png", coins: 1 };
+      await service.refreshGifts([rose, lion, old]);
+
+      await service.refreshGifts([rose], new Set([rose.value, lion.value]));
+
+      expect(await service.getGifts()).toEqual([rose]);
+      expect(await service.getCustomGifts()).toEqual([lion]);
+      expect(await readJSON("custom-gifts.json")).toEqual([lion]);
+      // Once, however many times the list changes
+      await service.refreshGifts([rose, lion]);
+      await service.refreshGifts([rose], new Set([lion.value]));
+      expect(await service.getCustomGifts()).toEqual([lion]);
+    });
+
     it("doesn't write back the settings a gift refresh read before a save", async () => {
       // With a gift setting, so new gift details change the HTML.
       await overlay(join(folder, "title"), {

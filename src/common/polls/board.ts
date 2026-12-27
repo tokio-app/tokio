@@ -707,12 +707,6 @@ function drawPlaces(g: Giveaway) {
   });
 }
 
-// Whether the viewer lets things move: without motion, a draw or spin shows
-// its result at once
-const moving = () =>
-  typeof matchMedia !== "function" ||
-  !matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 /**
  * Draws the overlay's cards into root, the same on the overlay page
  * (polls.html), in the app's previews and in Overlay Studio's editor. The
@@ -845,7 +839,7 @@ export function createPollsBoard(
       // Once per draw: a page that opens mid-draw catches up, one that
       // opens after it shows the winners still
       g.drawId = view.drawId;
-      const motion = view.phase === "drawing" && moving();
+      const motion = view.phase === "drawing";
       g.start = motion ? performance.now() - view.elapsed : -Infinity;
       g.caught = view.phase === "drawing" ? view.elapsed : Infinity;
       for (const place of view.drawn) g.settled.delete(place);
@@ -898,7 +892,7 @@ export function createPollsBoard(
         { id: spin.id, at: spin.at, elapsed: spin.elapsed, ms: spin.spinMs },
         view.segments,
         SPIN_TURNS,
-        moving(),
+        true,
         () => {
           w.landed = true;
           drawResult(w);

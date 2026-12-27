@@ -13,8 +13,9 @@ const bell = alertSound("Bell");
 const party = mediaFile("Party");
 const clip = { name: "Clip", file: "clip.webm" };
 const data = new Uint8Array([1, 2, 3]);
-const soundsFailed = "Some sounds couldn't be added or deleted.";
-const mediaFailed = "Some files couldn't be added or deleted.";
+// Main's own words for each
+const soundsFailed = "Unable to add 1 of the sounds.";
+const mediaFailed = "Unable to add 1 of the files.";
 const soundsEmpty = "No sounds yet. Add some with the + button.";
 const mediaEmpty = "No images or videos yet. Add some with the + button.";
 
@@ -253,7 +254,7 @@ describe("Library", () => {
       renderWithProviders(<Library />);
 
       await send(APP_EVENTS_RESPONSE.GET_SOUNDS, {
-        ...failure(),
+        ...failure(soundsFailed),
         data: [airhorn],
       });
       expect(screen.getByText(soundsFailed)).toBeInTheDocument();
@@ -363,7 +364,7 @@ describe("Library", () => {
       await user.click(tab(/^Images/));
 
       await send(APP_EVENTS_RESPONSE.GET_MEDIA, {
-        ...failure(),
+        ...failure(mediaFailed),
         data: [party],
       });
       expect(screen.getByText(mediaFailed)).toBeInTheDocument();

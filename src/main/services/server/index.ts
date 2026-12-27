@@ -24,13 +24,16 @@ import {
   SERVER_PORT,
   STUDIO_CAMERA_PATH,
   STUDIO_PATH,
+  STUDIO_SOCKET_PREFIX,
   TIMER_PATH,
 } from "@/common/util";
-import ARCHIVO from "@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?inline";
+import ARCHIVO_EXT_ITALIC from "@fontsource-variable/archivo/files/archivo-latin-ext-wdth-italic.woff2?inline";
+import ARCHIVO_EXT from "@fontsource-variable/archivo/files/archivo-latin-ext-wdth-normal.woff2?inline";
 import ARCHIVO_ITALIC from "@fontsource-variable/archivo/files/archivo-latin-wdth-italic.woff2?inline";
+import ARCHIVO from "@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?inline";
 import Logger from "@/logger";
 import express, { Express, Router } from "express";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Server as HttpServer } from "node:http";
 import { networkInterfaces } from "node:os";
 import type { WebSocket } from "ws";
@@ -38,34 +41,71 @@ import { z } from "zod";
 import { ConnectorService } from "../connector";
 import { MusicService } from "../music";
 import { Service } from "../shared";
-import ALERT_PAGE from "./alert.html?raw";
+import ALERT_HTML from "./alert.html?raw";
 import { CameraFeeds } from "./camera";
 import GAMES_HTML from "./games.html?raw";
+import PAGE from "./page.js?raw";
 import POLLS_HTML from "./polls.html?raw";
 import STUDIO_HTML from "./studio.html?raw";
 import TIMER_HTML from "./timer.html?raw";
 import { sameKey } from "./remote";
 import { CustomWebSocketServer } from "./websocket";
 
-// Inlined, so streaming apps on any computer get the app's typeface, without
-// a font route (res.sendFile refuses the Linux AppImage's /tmp/.mount_ folder)
-const TIMER_PAGE = TIMER_HTML.replace("__ARCHIVO__", () => ARCHIVO);
+// The app's typeface, inlined so streaming apps on any computer get it,
+// without a font route (res.sendFile refuses the Linux AppImage's
+// /tmp/.mount_ folder). A range keeps the second file to what the first
+// lacks: the names of viewers in Polish, Turkish or Czech.
+const fontFace = (style: string, file: string, range?: string) => `
+      @font-face {
+        font-family: "Archivo Variable";
+        font-style: ${style};
+        font-display: block;
+        font-weight: 100 900;
+        font-stretch: 62% 125%;
+        src: url(${file}) format("woff2-variations");${range ? `\n        unicode-range: ${range};` : ""}
+      }`;
+// As @fontsource-variable/archivo's stylesheets give it
+const LATIN_EXT =
+  "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF";
+const UPRIGHT =
+  fontFace("normal", ARCHIVO) + fontFace("normal", ARCHIVO_EXT, LATIN_EXT);
+// Its own italic: without it Chromium slants the upright letters
+const ITALIC =
+  fontFace("italic", ARCHIVO_ITALIC) +
+  fontFace("italic", ARCHIVO_EXT_ITALIC, LATIN_EXT);
+
+// The versions of the pages served, by what's in them
+const VERSIONS = new Set<string>();
+
+// A page with the script they share (page.js), which knows its version
+const page = (html: string) => {
+  const whole = html.replace("/* __PAGE__ */", () => PAGE);
+  const version = createHash("sha256").update(whole).digest("hex").slice(0, 16);
+  VERSIONS.add(version);
+  return whole.replace("__PAGE_VERSION__", version);
+};
+
+const ALERT_PAGE = page(ALERT_HTML);
+const TIMER_PAGE = page(TIMER_HTML.replace("/* __FONTS__ */", () => UPRIGHT));
 // With the look it shares with the Games page's preview
-const GAMES_PAGE = GAMES_HTML.replace("__ARCHIVO__", () => ARCHIVO).replace(
-  "/* __STYLES__ */",
-  () => GAMES_STYLES,
+const GAMES_PAGE = page(
+  GAMES_HTML.replace("/* __FONTS__ */", () => UPRIGHT).replace(
+    "/* __STYLES__ */",
+    () => GAMES_STYLES,
+  ),
 );
-
 // With the look and the board it shares with the app's previews
-const POLLS_PAGE = POLLS_HTML.replace("__ARCHIVO__", () => ARCHIVO)
-  .replace("/* __STYLES__ */", () => POLLS_STYLES)
-  .replace("/* __BOARD__ */", () => BOARD);
-
+const POLLS_PAGE = page(
+  POLLS_HTML.replace("/* __FONTS__ */", () => UPRIGHT)
+    .replace("/* __STYLES__ */", () => POLLS_STYLES)
+    .replace("/* __BOARD__ */", () => BOARD),
+);
 // With the look and the renderer it shares with Overlay Studio's editor
-const STUDIO_PAGE = STUDIO_HTML.replace("__ARCHIVO__", () => ARCHIVO)
-  .replace("__ARCHIVO_ITALIC__", () => ARCHIVO_ITALIC)
-  .replace("/* __STYLES__ */", () => STUDIO_STYLES)
-  .replace("/* __STAGE__ */", () => STAGE);
+const STUDIO_PAGE = page(
+  STUDIO_HTML.replace("/* __FONTS__ */", () => UPRIGHT + ITALIC)
+    .replace("/* __STYLES__ */", () => STUDIO_STYLES)
+    .replace("/* __STAGE__ */", () => STAGE),
+);
 
 // Where a camera element opens its stream, the key after it
 const CAMERA_PREFIX = `/${STUDIO_CAMERA_PATH}/`;
@@ -91,6 +131,7 @@ export class ServerService extends Service {
   // Folders served under /<id>/, keyed by id.
   private _routes = new Map<string, string>();
   private _connectListeners: ((id: string) => void)[] = [];
+  private _onStudioMessage?: (id: string, data: string) => void;
   // In every camera stream's URL: the server is open to the whole network,
   // and a camera shouldn't be. New on each start, so pages that reconnect
   // load their streams again. Never saved or logged.
@@ -111,6 +152,12 @@ export class ServerService extends Service {
     // Studio plays at /alerts/sounds/, a path one level deeper.
     this._app.get(`/${ALERTS_PATH}/:id`, (_req, res) => {
       res.type("html").send(ALERT_PAGE);
+    });
+    // A GIF that starts over asks for itself as another file (?n=, stage.ts
+    // and alert.html): a browser would keep a copy of each
+    this._app.use(`/${ALERTS_PATH}/media`, (req, res, next) => {
+      if ("n" in req.query) res.set("Cache-Control", "no-store");
+      next();
     });
     // The countdown timer's overlay. Express 5 matches /timer/ too.
     this._app.get(`/${TIMER_PATH}`, (_req, res) => {
@@ -224,7 +271,18 @@ export class ServerService extends Service {
             `<WebSocket> New client connected: ${clientId.slice(0, 64)}`,
             this._logFile,
           );
+          // One of Tokio's own pages, open since before an update
+          const version = url?.searchParams.get("page");
+          if (version && !VERSIONS.has(version)) {
+            client.send(JSON.stringify({ type: "tokio:reload" }));
+          }
           for (const listener of this._connectListeners) listener(clientId);
+          // Every other overlay only listens
+          if (clientId.startsWith(STUDIO_SOCKET_PREFIX)) {
+            client.on("message", (data: Buffer) =>
+              this._onStudioMessage?.(clientId, data.toString("utf8")),
+            );
+          }
 
           client.on("close", () => {
             this._wss?.removeClient(clientId, client);
@@ -403,6 +461,16 @@ export class ServerService extends Service {
   /** Calls the listener with each overlay's id as it connects. */
   public onConnect(listener: (id: string) => void) {
     this._connectListeners.push(listener);
+  }
+
+  // One listener, init.ts: what an Overlay Studio page sends, as it came
+  public onStudioMessage(listener: (id: string, data: string) => void) {
+    this._onStudioMessage = listener;
+  }
+
+  // Whether it listens. Its setting can be on with the port taken.
+  public get running(): boolean {
+    return this._server !== null;
   }
 
   // Whether an overlay is connected with the id

@@ -6,7 +6,7 @@ import {
   MEDIA_DURATION,
   type MediaFile,
   type Profile,
-  ProfileSchema,
+  AlertsSchema,
   TriggerSchema,
 } from "@/common/schemas";
 import {
@@ -61,10 +61,10 @@ import {
 // numbered, so main pushes the audio itself.
 const TEST_CHANNEL = "alert-test";
 
-const AlertsSettingsSchema = ProfileSchema.shape.alerts
-  .unwrap()
-  .omit({ items: true })
-  .strict();
+const AlertsSettingsSchema = AlertsSchema.omit({
+  items: true,
+  queues: true,
+}).strict();
 
 // What save_item can change: the id is the alert's for good
 const AlertChangesSchema = AlertItemSchema.omit({ id: true });
@@ -235,14 +235,14 @@ export const sections: Sections = {
       const error =
         changed() ??
         (await saveAlerts(handler, {
+          ...profile.alerts,
           simultaneous: values.simultaneous,
           queue_length: values.queue_length,
-          items: profile.alerts.items,
         }));
       return error ?? ok("Saved.");
     },
     notes:
-      "The active profile's alert settings; each alert is an item of the kind alert. simultaneous: alerts of different triggers play at once, each trigger on its own queue, instead of one after another. queue_length: the most alerts waiting per queue; more are dropped.",
+      "The active profile's alert settings; each alert is an item of the kind alert. simultaneous: alerts play at once, each on its own queue, instead of one after another. queue_length: the most alerts waiting per queue; more are dropped.",
   }),
 };
 

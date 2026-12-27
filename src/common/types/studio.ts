@@ -214,6 +214,16 @@ export type StudioNumbers = {
 // part of TokioPayload
 export const STUDIO_MESSAGE = "tokio:studio";
 export const STUDIO_REACT_MESSAGE = "tokio:studio:react";
+// The LIVE ended: the page drops what waits its turn. It has no data.
+export const STUDIO_CLEAR_MESSAGE = "tokio:studio:clear";
+// From the page: whether it takes the turn of a pop-up that has a message
+export const STUDIO_TURN_MESSAGE = "tokio:studio:turn";
+export type StudioTurnAnswer = {
+  // The sound element's, and its turn's id
+  element: string;
+  turn: string;
+  taken: boolean;
+};
 
 // tokio:studio: the overlay to draw, null when it was removed, and its
 // second view (both_views), which a page with ?view= on its canvas draws
@@ -240,7 +250,9 @@ export type AlertMediaShow = {
 // group's has none. speech is a sound element's spoken message, its audio
 // file's bytes in base64. An embedded alert's has the seconds its alert's
 // media shows, which it stays for, and on a Test that media, to show in it.
-// like marks one a Like set off, which the stage drops from a long queue.
+// like marks one a Like set off, which the stage drops when many wait.
+// message is a sound element's, with nothing to play yet: main has a message
+// to make for its turn, and each page answers whether it takes the turn.
 export type StudioReact = {
   // An element's id or a group's: ids are unique across both
   element: string;
@@ -251,6 +263,24 @@ export type StudioReact = {
   seconds?: number;
   media?: AlertMediaShow;
   like?: boolean;
+  message?: boolean;
+  turn?: StudioTurn;
+};
+
+/**
+ * What one event sets off in a group, or among the elements outside groups,
+ * which comes in and leaves as one: the stage plays the next event's once
+ * all of it has left.
+ */
+export type StudioTurn = {
+  // The event's, apart for each group
+  id: string;
+  // What comes in for it, by id, with the seconds each waits first
+  items: Record<string, number>;
+  // The seconds this react waited, which main counted
+  delay: number;
+  // A Test's, which takes the place of the Test before it
+  test?: boolean;
 };
 
 // A camera main wants the window to capture, while pages show it: its id

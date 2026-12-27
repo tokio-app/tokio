@@ -32,8 +32,9 @@
  *             shape    a rectangle or an ellipse: nothing, the body is
  *                      painted; the others: svg.studio-figure, one path in
  *                      px of the box, clipped to itself
- *             viewer   .studio-avatar (.studio-has-picture), sized inline,
- *                      holding an img and .studio-initial
+ *             viewer   .studio-avatar (.studio-has-picture, .studio-nobody
+ *                      with no viewer yet), sized inline, holding an img and
+ *                      .studio-initial
  *             bar      the body is the track; .studio-bar-fill, its width
  *                      (or height with vertical) inline as a %, and its
  *                      background-size the track's px; the element has
@@ -50,9 +51,9 @@
  *                                            span.studio-number
  *             overlay  iframe.studio-embed on stream, .studio-slot in the
  *                      editor, nothing when it can't load
- *           A picture that fails to load gets .studio-failed. One that's
- *           cropped or rounded gets .studio-cut, its place and clip inline,
- *           and so does an embed's iframe or slot.
+ *           A picture has .studio-loading until it loads, and .studio-failed
+ *           if it can't. One that's cropped or rounded gets .studio-cut, its
+ *           place and clip inline, and so does an embed's iframe or slot.
  *       .studio-layer                a group's: the same, but its elements
  *         .studio-group              sit in one wrapper, the group's mover,
  *           .studio-element ...      at the box around their turned boxes
@@ -193,7 +194,8 @@
   object-fit: contain;
 }
 
-.studio-failed {
+.studio-failed,
+.studio-loading {
   visibility: hidden;
 }
 
@@ -307,6 +309,10 @@
   height: 100%;
   color: #f1f5f9;
   font-weight: 600;
+}
+
+.studio-nobody {
+  visibility: hidden;
 }
 
 .studio-has-picture img {
@@ -1129,24 +1135,6 @@
   }
   to {
     transform: translateX(-3%) rotate(360deg) translateX(3%) rotate(-360deg);
-  }
-}
-
-/* Reduced motion, which OBS follows from the system: entrances and exits
-   only fade, and nothing else moves */
-@media (prefers-reduced-motion: reduce) {
-  [class*="studio-enter-"] {
-    animation: studio-enter-fade 0.4s ease-out backwards;
-  }
-
-  /* Its own fade-out: the entrance's fade-in would flash it back */
-  [class*="studio-exit-"] {
-    animation: studio-exit-fade 0.45s ease-in forwards;
-  }
-
-  [class*="studio-play-"],
-  [class*="studio-loop-"] {
-    animation: none;
   }
 }
 

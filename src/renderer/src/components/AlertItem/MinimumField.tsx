@@ -68,6 +68,7 @@ export function MinimumField({ trigger, onChange }: Props) {
           input: (
             <NumberInput
               integer
+              settle
               min={0}
               className={styles.minimum_input}
               aria-label={label}

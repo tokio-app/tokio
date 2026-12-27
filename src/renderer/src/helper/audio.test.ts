@@ -261,6 +261,20 @@ describe("AudioQueue", () => {
     ]);
   });
 
+  it("says what fills most of the queue, by seconds", async () => {
+    const queue = new AudioQueue();
+    expect(queue.busiest()).toBeUndefined();
+
+    // Three sounds of 2 s, and a picture of 5
+    for (const key of ["gift", "gift", "gift"]) {
+      await queue.enqueue(bytes(), { key });
+    }
+    await queue.wait(5, { key: "follow", minDuration: 5 });
+    expect(queue.busiest()).toBe("gift");
+    await queue.wait(5, { key: "follow", minDuration: 5 });
+    expect(queue.busiest()).toBe("follow");
+  });
+
   it("handles a failed decode behind one still decoding", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const queue = new AudioQueue();
@@ -278,6 +292,25 @@ describe("AudioQueue", () => {
     // The chain goes on
     expect(await queue.enqueue(bytes())).toBe(true);
     expect(tone.players).toHaveLength(2);
+  });
+
+  it("keeps the place of a sound it can't decode, silent, for the picture shown with it", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const queue = new AudioQueue();
+    const [onFailed, onScheduled] = [vi.fn(), vi.fn()];
+    tone.decode.mockRejectedValueOnce(new Error("Unable to decode"));
+
+    expect(
+      await queue.enqueue(bytes(), { minDuration: 5, onFailed, onScheduled }),
+    ).toBe(true);
+    expect(onFailed).toHaveBeenCalledOnce();
+    expect(onScheduled).toHaveBeenCalledWith(expect.any(Number), 5);
+    expect(queue.behind()).toBeCloseTo(5, 1);
+
+    // One with nothing to show leaves no gap
+    tone.decode.mockRejectedValueOnce(new Error("Unable to decode"));
+    expect(await queue.enqueue(bytes(), { onFailed })).toBe(false);
+    expect(queue.behind()).toBeCloseTo(5, 1);
   });
 
   it("doesn't keep later sounds waiting for ones dropped on stop", async () => {

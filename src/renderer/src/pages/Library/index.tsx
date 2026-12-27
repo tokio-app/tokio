@@ -38,8 +38,9 @@ export function Library() {
   // Undefined until main replies
   const [sounds, setSounds] = useState<AlertSound[]>();
   const [media, setMedia] = useState<MediaFile[]>();
-  const [soundsFailed, setSoundsFailed] = useState(false);
-  const [mediaFailed, setMediaFailed] = useState(false);
+  // What main says of the last upload or deletion that failed
+  const [soundsFailed, setSoundsFailed] = useState<string | null>(null);
+  const [mediaFailed, setMediaFailed] = useState<string | null>(null);
   const [addingUrl, setAddingUrl] = useState(false);
 
   useIpcRequest(APP_EVENTS.GET_SOUNDS);
@@ -49,13 +50,21 @@ export function Library() {
   useIpcListener(APP_EVENTS_RESPONSE.GET_SOUNDS, (res) => {
     if (!res) return;
     setSounds(res.data);
-    setSoundsFailed(!res.success);
+    setSoundsFailed(
+      res.success
+        ? null
+        : (res.error?.message ?? t("alerts.library.soundsError")),
+    );
   });
 
   useIpcListener(APP_EVENTS_RESPONSE.GET_MEDIA, (res) => {
     if (!res) return;
     setMedia(res.data);
-    setMediaFailed(!res.success);
+    setMediaFailed(
+      res.success
+        ? null
+        : (res.error?.message ?? t("alerts.library.mediaError")),
+    );
   });
 
   // The space keeps the tab's name "Sounds 2"

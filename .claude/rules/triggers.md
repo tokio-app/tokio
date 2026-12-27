@@ -2,6 +2,7 @@
 paths:
   - "src/main/helper/triggers.ts"
   - "src/main/helper/streaks.ts"
+  - "src/main/helper/likes.ts"
   - "src/main/helper/chat.ts"
   - "src/common/util/rows.ts"
   - "src/common/util/alerts.ts"
@@ -17,9 +18,9 @@ paths:
 - Alerts and Games share `TriggerSchema`, `TriggerFilter` and `TRIGGER_OPTIONS`; Games leaves five out (`GAME_TRIGGERS`). Game actions keep one trigger.
 - An alert or a Studio element plays on its `trigger` or any of its `also_triggers` (Or rows, `MAX_TRIGGERS` in all, `triggersOf`), kept apart from `trigger` so an older Tokio still plays on the first.
 - `TriggerRows` (`components/AlertItem`) draws the rows in the Alerts editor and Overlay Studio. Each keeps its own filter, minimum and roles.
-- A trigger row is `[platform] [event]` (the user's call). The platform select shows only once the profile uses two or more platforms, or when the row already has one saved.
+- A trigger row is `[platform] [event]` (the user's call). The platform select shows only once two or more of the profile's platforms send one of the editor's events, or when the row already has one saved.
 - A trigger's `platform` limits it to that platform's events. It's missing for any platform, and one a newer Tokio saved that this one doesn't know reads as any (`.catch`). `matchesTrigger` skips a row whose platform isn't the event's, and Music change matches only a row for any.
-- A new alert, game action or Studio element starts on Follow where the profile's platforms send follows, else a subscription (`newRowTrigger`), a new Studio counter on gifts where they come, and a new list ranks the profile's first platform's gifters. MCP's new alerts, actions and Studio elements do the same.
+- A new alert, game action or Studio element starts on Follow where the profile's platforms send follows, else a subscription (`newRowTrigger`), an added row too, a new Studio counter on gifts where they come, and a new list ranks the profile's first platform's gifters. MCP's new alerts, actions and Studio elements do the same.
 - Changing a row's platform to one without its event moves it to that platform's first event (`withPlatform`; Studio's rows through `retype`).
 - Only TikTok's gifts come in streaks: YouTube's come whole, a combo in one event (`comboCount` its size, `repeatEnd` true), so their rows have no **When it plays** choice, streak note or streak summary (`rowStreaks`).
 
@@ -27,6 +28,7 @@ paths:
 
 - `matchesTrigger` (`src/main/helper/triggers.ts`) is shared by `AlertsService`, `GamesService` and `StudioService`. They get `added` and `total` from `streakOf` (same file), which counts the event in their `GiftStreaks` once; `total` is the `{count}`.
 - `GiftStreaks` (`src/main/helper/streaks.ts`) counts what each gift event adds to its sender's streak. Every service that counts gifts keeps its own.
+- What counts likes (game actions, the timer, Overlay Studio) adds `likesOf` (`src/main/helper/likes.ts`), what the LIVE's total grew by, not the event's `likeCount`: on a busy LIVE TikTok sends only some of the likes, and the rest show in the total alone. `registerStats` notes it (`countLikes`), so it's registered before them.
 - The Emote trigger (`EMOTE_TRIGGER`) isn't a live event: `matchesTrigger` matches it on `CHAT`. TikTok can't list a LIVE's emotes, so `StoreManagerService.recordEmotes` saves the ones seen in chat to `Profile.emotes`.
 - The Redeem trigger's `keyword` is the reward's title, matched in any case, empty for any reward.
 - Keywords (`hasKeyword`, `src/main/helper/chat.ts`) match whole words (`wholeWord`), ignoring case, accents and emojis, an emoji counting as a space. An end that isn't a letter, digit or `_` (":)", "加油") matches anywhere, and letters of scripts written without spaces (Han, Kana, Thai, Lao, Khmer, Myanmar) don't make a word longer.
