@@ -160,6 +160,18 @@ describe("findSteamGame", () => {
     expect(await findSteamGame(steam, 5037510, "Playrooms.exe")).toBe(game);
   });
 
+  it("finds the exe of a game that has it a folder deeper", async () => {
+    const deeper = join(game, "Playrooms");
+    await mkdir(deeper);
+    await rm(join(game, "Playrooms.exe"));
+    await writeFile(join(deeper, "Playrooms.exe"), "exe");
+
+    expect(
+      await findSteamGame(steam, 5037510, "Playrooms.exe", "Playrooms"),
+    ).toBe(deeper);
+    expect(await findSteamGame(steam, 5037510, "Playrooms.exe")).toBeNull();
+  });
+
   it("finds nothing without the exe or the manifest", async () => {
     expect(await findSteamGame(steam, 5037510, "BallPicker.exe")).toBeNull();
     expect(await findSteamGame(steam, 5035380, "BallPicker.exe")).toBeNull();
@@ -276,6 +288,22 @@ describe("status", () => {
 
     await writeFile(join(picked, "Playrooms.exe"), "exe");
     expect((await service().status("playrooms")).folder).toBe(picked);
+  });
+
+  it("takes a picked folder with the exe, there or in the subfolder Steam has it in", async () => {
+    const s = service();
+    expect(await s.picked("playrooms", game)).toBe(game);
+    expect(await s.picked("playrooms", mods)).toBe("");
+    expect(await s.picked("minecraft", mods)).toBe(mods);
+    expect(await s.picked("minecraft", join(root, "nowhere"))).toBe("");
+
+    const steams = join(root, "How to Fish");
+    const inner = join(steams, "How to Fish");
+    await mkdir(inner, { recursive: true });
+    expect(await s.picked("howtofish", steams)).toBe("");
+    await writeFile(join(inner, "How to Fish.exe"), "exe");
+    expect(await s.picked("howtofish", steams)).toBe(inner);
+    expect(await s.picked("howtofish", inner)).toBe(inner);
   });
 
   it("asks for the folder when Steam doesn't have the game", async () => {

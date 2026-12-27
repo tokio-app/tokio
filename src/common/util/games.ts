@@ -1956,6 +1956,627 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
       unit: "seconds",
     },
   ],
+  howtofish: [
+    // Fishing
+    {
+      id: "fish_rain",
+      name: "mods.games.howtofish.actions.fish_rain",
+      amount: true,
+      counts: "mods.games.howtofish.fish",
+    },
+    {
+      id: "quick_bites",
+      name: "mods.games.howtofish.actions.quick_bites",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "no_bites",
+      name: "mods.games.howtofish.actions.no_bites",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "shiny_fish",
+      name: "mods.games.howtofish.actions.shiny_fish",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "heavy_fish",
+      name: "mods.games.howtofish.actions.heavy_fish",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "fast_reel",
+      name: "mods.games.howtofish.actions.fast_reel",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "slow_reel",
+      name: "mods.games.howtofish.actions.slow_reel",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "line_snap",
+      name: "mods.games.howtofish.actions.line_snap",
+    },
+    {
+      id: "give_bait",
+      name: "mods.games.howtofish.actions.give_bait",
+      amount: true,
+    },
+    {
+      id: "steal_bait",
+      name: "mods.games.howtofish.actions.steal_bait",
+      amount: true,
+    },
+    {
+      id: "cook_fish",
+      name: "mods.games.howtofish.actions.cook_fish",
+    },
+    {
+      id: "burn_fish",
+      name: "mods.games.howtofish.actions.burn_fish",
+    },
+    // Money, which the whole crew shares
+    {
+      id: "give_money",
+      name: "mods.games.howtofish.actions.give_money",
+      amount: true,
+      unit: "dollars",
+    },
+    {
+      id: "steal_money",
+      name: "mods.games.howtofish.actions.steal_money",
+      amount: true,
+      unit: "dollars",
+    },
+    {
+      id: "cash",
+      name: "mods.games.howtofish.actions.cash",
+      amount: true,
+      unit: "percent",
+    },
+    {
+      id: "robbery",
+      name: "mods.games.howtofish.actions.robbery",
+      amount: true,
+      unit: "percent",
+      max: 100,
+    },
+    {
+      id: "give_euros",
+      name: "mods.games.howtofish.actions.give_euros",
+      amount: true,
+      unit: "euros",
+    },
+    {
+      id: "steal_euros",
+      name: "mods.games.howtofish.actions.steal_euros",
+      amount: true,
+      unit: "euros",
+    },
+    {
+      id: "double_pay",
+      name: "mods.games.howtofish.actions.double_pay",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "half_pay",
+      name: "mods.games.howtofish.actions.half_pay",
+      amount: true,
+      unit: "seconds",
+    },
+    // Weapons and tools
+    {
+      id: "pistol_give",
+      name: "mods.games.howtofish.actions.pistol_give",
+    },
+    {
+      id: "pistol_lend",
+      name: "mods.games.howtofish.actions.pistol_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "shotgun_give",
+      name: "mods.games.howtofish.actions.shotgun_give",
+    },
+    {
+      id: "shotgun_lend",
+      name: "mods.games.howtofish.actions.shotgun_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "smg_give",
+      name: "mods.games.howtofish.actions.smg_give",
+    },
+    {
+      id: "smg_lend",
+      name: "mods.games.howtofish.actions.smg_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "rifle_give",
+      name: "mods.games.howtofish.actions.rifle_give",
+    },
+    {
+      id: "rifle_lend",
+      name: "mods.games.howtofish.actions.rifle_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "sniper_give",
+      name: "mods.games.howtofish.actions.sniper_give",
+    },
+    {
+      id: "sniper_lend",
+      name: "mods.games.howtofish.actions.sniper_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "bow_give",
+      name: "mods.games.howtofish.actions.bow_give",
+    },
+    {
+      id: "bow_lend",
+      name: "mods.games.howtofish.actions.bow_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "knife_give",
+      name: "mods.games.howtofish.actions.knife_give",
+    },
+    {
+      id: "knife_lend",
+      name: "mods.games.howtofish.actions.knife_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "knuckles_give",
+      name: "mods.games.howtofish.actions.knuckles_give",
+    },
+    {
+      id: "knuckles_lend",
+      name: "mods.games.howtofish.actions.knuckles_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "rod_give",
+      name: "mods.games.howtofish.actions.rod_give",
+    },
+    {
+      id: "rod_lend",
+      name: "mods.games.howtofish.actions.rod_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "beer_give",
+      name: "mods.games.howtofish.actions.beer_give",
+    },
+    {
+      id: "dynamite_give",
+      name: "mods.games.howtofish.actions.dynamite_give",
+    },
+    {
+      id: "random_item",
+      name: "mods.games.howtofish.actions.random_item",
+    },
+    {
+      id: "random_tool",
+      name: "mods.games.howtofish.actions.random_tool",
+    },
+    {
+      id: "random_skin",
+      name: "mods.games.howtofish.actions.random_skin",
+    },
+    {
+      id: "ammo_full",
+      name: "mods.games.howtofish.actions.ammo_full",
+    },
+    {
+      id: "ammo_empty",
+      name: "mods.games.howtofish.actions.ammo_empty",
+    },
+    {
+      id: "strong_hits",
+      name: "mods.games.howtofish.actions.strong_hits",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "steady_aim",
+      name: "mods.games.howtofish.actions.steady_aim",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "bad_aim",
+      name: "mods.games.howtofish.actions.bad_aim",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "strong_recoil",
+      name: "mods.games.howtofish.actions.strong_recoil",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "drop_item",
+      name: "mods.games.howtofish.actions.drop_item",
+    },
+    {
+      id: "throw_item",
+      name: "mods.games.howtofish.actions.throw_item",
+    },
+    {
+      id: "drop_items",
+      name: "mods.games.howtofish.actions.drop_items",
+    },
+    {
+      id: "tool_jam",
+      name: "mods.games.howtofish.actions.tool_jam",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "bare_hands",
+      name: "mods.games.howtofish.actions.bare_hands",
+      amount: true,
+      unit: "seconds",
+    },
+    // Health and hunger
+    {
+      id: "heal",
+      name: "mods.games.howtofish.actions.heal",
+      amount: true,
+      unit: "percent",
+      max: 100,
+    },
+    {
+      id: "hurt",
+      name: "mods.games.howtofish.actions.hurt",
+      amount: true,
+      unit: "percent",
+      max: 100,
+    },
+    {
+      id: "feed",
+      name: "mods.games.howtofish.actions.feed",
+      amount: true,
+      unit: "percent",
+      max: 100,
+    },
+    {
+      id: "starve",
+      name: "mods.games.howtofish.actions.starve",
+      amount: true,
+      unit: "percent",
+      max: 100,
+    },
+    {
+      id: "poison",
+      name: "mods.games.howtofish.actions.poison",
+    },
+    {
+      id: "fire",
+      name: "mods.games.howtofish.actions.fire",
+    },
+    {
+      id: "cleanse",
+      name: "mods.games.howtofish.actions.cleanse",
+    },
+    {
+      id: "invincible",
+      name: "mods.games.howtofish.actions.invincible",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "kill",
+      name: "mods.games.howtofish.actions.kill",
+    },
+    {
+      id: "revive",
+      name: "mods.games.howtofish.actions.revive",
+    },
+    // Creatures
+    {
+      id: "piranhas",
+      name: "mods.games.howtofish.actions.piranhas",
+      amount: true,
+    },
+    {
+      id: "crabs",
+      name: "mods.games.howtofish.actions.crabs",
+      amount: true,
+    },
+    {
+      id: "eels",
+      name: "mods.games.howtofish.actions.eels",
+      amount: true,
+    },
+    {
+      id: "drippers",
+      name: "mods.games.howtofish.actions.drippers",
+      amount: true,
+    },
+    {
+      id: "angry_fish",
+      name: "mods.games.howtofish.actions.angry_fish",
+      amount: true,
+    },
+    {
+      id: "giant_fish",
+      name: "mods.games.howtofish.actions.giant_fish",
+      amount: true,
+    },
+    {
+      id: "tiny_fish",
+      name: "mods.games.howtofish.actions.tiny_fish",
+      amount: true,
+    },
+    {
+      id: "gulls",
+      name: "mods.games.howtofish.actions.gulls",
+      amount: true,
+    },
+    {
+      id: "dynamite",
+      name: "mods.games.howtofish.actions.dynamite",
+      amount: true,
+    },
+    // Bosses, one at a time
+    {
+      id: "old_pike",
+      name: "mods.games.howtofish.actions.old_pike",
+    },
+    {
+      id: "sunfish",
+      name: "mods.games.howtofish.actions.sunfish",
+    },
+    {
+      id: "blue_shark",
+      name: "mods.games.howtofish.actions.blue_shark",
+    },
+    {
+      id: "tuna",
+      name: "mods.games.howtofish.actions.tuna",
+    },
+    {
+      id: "goblin_shark",
+      name: "mods.games.howtofish.actions.goblin_shark",
+    },
+    {
+      id: "bowhead_whale",
+      name: "mods.games.howtofish.actions.bowhead_whale",
+    },
+    {
+      id: "manta",
+      name: "mods.games.howtofish.actions.manta",
+    },
+    {
+      id: "albatross",
+      name: "mods.games.howtofish.actions.albatross",
+    },
+    {
+      id: "giant_piranha",
+      name: "mods.games.howtofish.actions.giant_piranha",
+    },
+    {
+      id: "pufferfish",
+      name: "mods.games.howtofish.actions.pufferfish",
+    },
+    {
+      id: "spider_crab",
+      name: "mods.games.howtofish.actions.spider_crab",
+    },
+    {
+      id: "lava_whale",
+      name: "mods.games.howtofish.actions.lava_whale",
+    },
+    {
+      id: "boss_heal",
+      name: "mods.games.howtofish.actions.boss_heal",
+      amount: true,
+      unit: "percent",
+      max: 100,
+    },
+    {
+      id: "boss_hurt",
+      name: "mods.games.howtofish.actions.boss_hurt",
+      amount: true,
+      unit: "percent",
+      max: 100,
+    },
+    // Movement
+    {
+      id: "fast_walk",
+      name: "mods.games.howtofish.actions.fast_walk",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "slow_walk",
+      name: "mods.games.howtofish.actions.slow_walk",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "high_jump",
+      name: "mods.games.howtofish.actions.high_jump",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "low_gravity",
+      name: "mods.games.howtofish.actions.low_gravity",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "reverse_controls",
+      name: "mods.games.howtofish.actions.reverse_controls",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "reverse_look",
+      name: "mods.games.howtofish.actions.reverse_look",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "freeze",
+      name: "mods.games.howtofish.actions.freeze",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "slippery",
+      name: "mods.games.howtofish.actions.slippery",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "jumping",
+      name: "mods.games.howtofish.actions.jumping",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "crouch",
+      name: "mods.games.howtofish.actions.crouch",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "launch",
+      name: "mods.games.howtofish.actions.launch",
+    },
+    {
+      id: "push",
+      name: "mods.games.howtofish.actions.push",
+    },
+    {
+      id: "spin",
+      name: "mods.games.howtofish.actions.spin",
+    },
+    {
+      id: "teleport",
+      name: "mods.games.howtofish.actions.teleport",
+    },
+    {
+      id: "to_start",
+      name: "mods.games.howtofish.actions.to_start",
+    },
+    // The boat, while the player is on it
+    {
+      id: "boat_launch",
+      name: "mods.games.howtofish.actions.boat_launch",
+    },
+    {
+      id: "boat_push",
+      name: "mods.games.howtofish.actions.boat_push",
+    },
+    {
+      id: "boat_spin",
+      name: "mods.games.howtofish.actions.boat_spin",
+    },
+    {
+      id: "motor_off",
+      name: "mods.games.howtofish.actions.motor_off",
+      amount: true,
+      unit: "seconds",
+    },
+    // The view and the islands
+    {
+      id: "upside_down",
+      name: "mods.games.howtofish.actions.upside_down",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "tunnel_vision",
+      name: "mods.games.howtofish.actions.tunnel_vision",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "dizzy",
+      name: "mods.games.howtofish.actions.dizzy",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "blackout",
+      name: "mods.games.howtofish.actions.blackout",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "fog",
+      name: "mods.games.howtofish.actions.fog",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "earthquake",
+      name: "mods.games.howtofish.actions.earthquake",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "sunset",
+      name: "mods.games.howtofish.actions.sunset",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "slow_motion",
+      name: "mods.games.howtofish.actions.slow_motion",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "fast_motion",
+      name: "mods.games.howtofish.actions.fast_motion",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "hide_hud",
+      name: "mods.games.howtofish.actions.hide_hud",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "volcano",
+      name: "mods.games.howtofish.actions.volcano",
+    },
+    {
+      id: "next_island",
+      name: "mods.games.howtofish.actions.next_island",
+    },
+    {
+      id: "last_island",
+      name: "mods.games.howtofish.actions.last_island",
+    },
+  ],
 };
 
 // The game's action with the id, undefined for one it doesn't list (a newer

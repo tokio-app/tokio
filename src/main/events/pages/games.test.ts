@@ -104,6 +104,7 @@ const overlayData: GamesOverlayData = {
     shredabillion: defaultProfile.games.overlay,
     quadrillioncarrots: defaultProfile.games.overlay,
     drinktheocean: defaultProfile.games.overlay,
+    howtofish: defaultProfile.games.overlay,
   },
   rows: [
     {
@@ -942,7 +943,7 @@ describe("games events", () => {
         remove: vi.fn(async (..._args: unknown[]) => result),
         folder: vi.fn(async () => ""),
         suggestedFolder: vi.fn(async () => "C:\\Users\\me\\.minecraft\\mods"),
-        fits: vi.fn(async () => true),
+        picked: vi.fn(async (_game: string, folder: string) => folder),
       };
       const storeManagerService = {
         setModFolder: vi.fn(async () => saved),
@@ -1159,7 +1160,7 @@ describe("games events", () => {
 
       it("refuses a folder without the game's exe", async () => {
         const { h, modInstallService, storeManagerService } = setup();
-        modInstallService.fits.mockResolvedValue(false);
+        modInstallService.picked.mockResolvedValue("");
         dialog.showOpenDialog.mockResolvedValue({
           canceled: false,
           filePaths: ["D:\\Other"],

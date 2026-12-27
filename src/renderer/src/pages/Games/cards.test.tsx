@@ -74,6 +74,7 @@ describe("Games cards", () => {
       "/games/shredabillion",
       "/games/quadrillioncarrots",
       "/games/drinktheocean",
+      "/games/howtofish",
     ]);
     expect(playrooms()).toHaveAccessibleDescription(
       "Ball rain, blackouts and the creature on your shift.",

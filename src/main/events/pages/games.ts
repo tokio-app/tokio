@@ -538,10 +538,10 @@ events.push(
       // Left out without one, so the dialog opens in the last folder used
       ...(start && { defaultPath: start }),
     });
-    const folder = res.filePaths[0];
-    if (res.canceled || !folder) return;
+    if (res.canceled || !res.filePaths[0]) return;
 
-    if (!(await modInstallService.fits(game, folder))) {
+    const folder = await modInstallService.picked(game, res.filePaths[0]);
+    if (!folder) {
       throw new AppFailure(
         FEEDBACK_CODES.MOD_FOLDER_FAILED,
         t("main.mods.wrongFolder", {

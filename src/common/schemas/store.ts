@@ -134,6 +134,7 @@ export const GamesSettingsSchema = z
     drinktheocean: z
       .object({ enabled: z.boolean().default(false) })
       .prefault({}),
+    howtofish: z.object({ enabled: z.boolean().default(false) }).prefault({}),
   })
   .prefault({});
 

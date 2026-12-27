@@ -350,6 +350,8 @@ export const sections: Sections = {
   ),
   drinktheocean: modSection("drinktheocean", "Drink the Ocean"),
   drinktheocean_overlay: modLookSection("drinktheocean", "Drink the Ocean"),
+  howtofish: modSection("howtofish", "How to Fish"),
+  howtofish_overlay: modLookSection("howtofish", "How to Fish"),
 };
 
 // What each Playrooms action does, for the kind's notes
@@ -490,6 +492,26 @@ const DRINK_THE_OCEAN_ACTIONS = [
   "upside_down, tunnel_vision, dizzy, blackout, earthquake: what the player sees, for a while (amount: seconds)",
 ].join("; ");
 
+// And each How to Fish action
+const HOW_TO_FISH_ACTIONS = [
+  "fish_rain: dead fish fall around the player, to sell; a counter shows how many are left (amount: a count)",
+  "quick_bites, no_bites: something bites at once, or nothing does; shiny_fish: only drip (shiny) creatures bite; heavy_fish: what bites weighs and pays four times as much; fast_reel, slow_reel (amount: seconds)",
+  "line_snap: what hangs on the line gets away; give_bait, steal_bait (amount: a count); cook_fish, burn_fish: the fish in the player's hands sells best, or for nothing",
+  "give_money, steal_money (amount: dollars); give_euros, steal_euros: the money of one island (amount: euros); cash, robbery: the dollars again (amount: percent of what there is, robbery at most 100)",
+  "double_pay, half_pay: what the player earns meanwhile pays double or half (amount: seconds)",
+  "<thing>_give: into the player's hands, for good; <thing>_lend: the same for a while, and it can't be sold (amount: seconds). <thing> is pistol, shotgun, smg, rifle, sniper, bow, knife, knuckles or rod; beer and dynamite have only _give",
+  "random_item, random_tool (another one out of their pockets), random_skin, ammo_full, ammo_empty; drop_item, throw_item, drop_items: what they hold, or all they carry",
+  "strong_hits (three times the damage), steady_aim, bad_aim, strong_recoil, tool_jam (their click does nothing), bare_hands (amount: seconds)",
+  "heal, hurt, feed, starve (amount: percent, at most 100); poison, fire, cleanse; invincible (amount: seconds); kill: the game's real death; revive: up again where they fell, only while they're dead",
+  "piranhas, crabs, eels, drippers, angry_fish, giant_fish, tiny_fish: live ones that attack; gulls: seagulls that snatch the fish lying around; dynamite: lit (amount: a count)",
+  "a boss: old_pike, sunfish, blue_shark, tuna, goblin_shark, bowhead_whale, manta, albatross, giant_piranha, pufferfish, spider_crab or lava_whale; one at a time, the next waits. boss_heal, boss_hurt: the one that's there (amount: percent, at most 100)",
+  "fast_walk, high_jump, low_gravity: help for a while; slow_walk, reverse_controls, reverse_look, freeze, slippery, jumping, crouch: get in the way (amount: seconds)",
+  "launch, push, spin, teleport; to_start: back to where the game has players appear",
+  "boat_launch, boat_push, boat_spin: the boat, once the player is on it; motor_off (amount: seconds)",
+  "upside_down, tunnel_vision, dizzy, blackout, fog, earthquake, sunset, slow_motion, fast_motion, hide_hud: what the player sees, for a while (amount: seconds)",
+  "volcano: an eruption, only on the island that has one; next_island, last_island: everybody goes to the next island or the one before",
+].join("; ");
+
 export const kinds: Kinds = {
   game_action: defineKind({
     // The saved action without its id. Steps as they're saved (the stored
@@ -498,7 +520,7 @@ export const kinds: Kinds = {
       .extend({ trigger: ActionTriggerSchema })
       .strict(),
     notes: [
-      "What a LIVE event does in a game, in the active profile: when its trigger fires, its steps run in order, in a game of its edition (bedrock or java for Minecraft, or a mod game: playrooms, ballpicker, peak, onemillioncoins, shredabillion, quadrillioncarrots or drinktheocean) that's connected. trigger works as an alert's: type is the event, gifts are gift ids (list gifts) with every_gift to run once per gift instead of once per streak, emotes are emote ids (list emotes), keyword is the chat's. On like, the action runs once every likes_every likes from all viewers.",
+      "What a LIVE event does in a game, in the active profile: when its trigger fires, its steps run in order, in a game of its edition (bedrock or java for Minecraft, or a mod game: playrooms, ballpicker, peak, onemillioncoins, shredabillion, quadrillioncarrots, drinktheocean or howtofish) that's connected. trigger works as an alert's: type is the event, gifts are gift ids (list gifts) with every_gift to run once per gift instead of once per streak, emotes are emote ids (list emotes), keyword is the chat's. On like, the action runs once every likes_every likes from all viewers.",
       PLATFORM_NOTE,
       "Mob and item ids are the game's own, like zombie or diamond_sword (chicken_jockey is Tokio's), and differ between the editions; an unknown one is refused. morph, unmorph and the meteor and laser hazards are the Tokio mod's, Java only. amount is how many (1 to the step's max). A command step is typed as in the game's chat and runs as the player.",
       `A playrooms action takes only mod steps ({type: "mod", action, amount}), and Minecraft's never do. Playrooms actions run only while the game is connected through its Tokio mod (section playrooms). action is one of: ${PLAYROOMS_ACTIONS}. amount (1 to ${MOD_STEP_MAX_AMOUNT}, or the action's "at most") is a count, seconds, euros or percent as each action says; leave it out on the actions without one. The holiday event ones work only while the game's holiday event runs; the game refuses them otherwise. Ask before adding creature_kill or restart_day: creature_kill runs the game's real death, which in Hardcore ends the run and deletes the save; restart_day starts the day over.`,
@@ -508,6 +530,7 @@ export const kinds: Kinds = {
       `A shredabillion action works the same way, through section shredabillion, with amount a count, seconds or a percentage. action is one of: ${SHRED_A_BILLION_ACTIONS}. They run only in the vault, and wait while a menu is open. In co-op, only the host's game moves the money and has events. An action that helps takes the run off the game's leaderboard. Ask before a very large bills.`,
       `A quadrillioncarrots action works the same way, through section quadrillioncarrots, with amount a count, seconds or a percentage. action is one of: ${QUADRILLION_CARROTS_ACTIONS}. They run only in a loaded save, and wait while the game is paused or a menu is open. Ask before a very large carrots.`,
       `A drinktheocean action works the same way, through section drinktheocean, with amount seconds, dollars or a percentage. action is one of: ${DRINK_THE_OCEAN_ACTIONS}. They wait while a menu, the main one too, or the shop is open, and what needs water is refused once the ocean is empty. Ask before adding kraken, a high sea_up or a high drink_or_lose: what they take from the run is gone.`,
+      `A howtofish action works the same way, through section howtofish, with amount a count, seconds, dollars, euros or a percentage. action is one of: ${HOW_TO_FISH_ACTIONS}. They wait while the game is paused, a menu is open or the player is dead. The streamer has to play alone or host: as a guest, only what happens to their own moves, view and hands works. Ask before adding kill, drop_items or next_island, which moves the whole crew.`,
       `Text in a command, a spawned mob's name and the overlay's texts can hold the trigger's variables: ${VARIABLES}.`,
       "overlay sets its row on the games overlay (overlayURL): show, image (a {name, file} from list minecraft_pictures, or null), event and name (empty for automatic texts) and column. steps replace whole when changed. Ask before adding hazards that can kill the player or wreck their world (tnt, lava_lake, hole, random_boss, clear_inventory).",
     ].join("\n"),

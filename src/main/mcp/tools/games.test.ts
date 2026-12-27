@@ -555,6 +555,37 @@ describe("games MCP tools", () => {
     );
   });
 
+  it("turns How to Fish on and saves its actions, which take no other game's", async () => {
+    const { h, updateGamesSettings } = setup();
+    const { call } = await mcpClient(h.handler);
+
+    await call("update_settings", {
+      section: "howtofish",
+      changes: { howtofish: { enabled: true } },
+    });
+    expect(updateGamesSettings).toHaveBeenCalledWith({
+      howtofish: { enabled: true },
+    });
+
+    const save = (step: object) =>
+      call("save_item", {
+        kind: "game_action",
+        changes: {
+          edition: "howtofish",
+          steps: [{ type: "mod", ...step }],
+        },
+      });
+    expect((await save({ action: "fish_rain", amount: 500 })).isError).toBe(
+      false,
+    );
+    expect((await save({ action: "boss_heal", amount: 101 })).text).toContain(
+      "boss_heal takes at most 100.",
+    );
+    expect((await save({ action: "kraken" })).text).toContain(
+      "kraken isn't a howtofish action: use one of fish_rain,",
+    );
+  });
+
   describe("Playrooms", () => {
     // The setup's games with a Playrooms action, p1
     const withPlayrooms = () => {

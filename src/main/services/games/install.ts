@@ -25,7 +25,11 @@ import { fetchModsCatalog, MODS_RELEASES_PREFIX } from "./modCatalog";
 
 // Where each mod game is and its mod goes: the catalog never says. A new
 // game is one entry.
-export const MOD_TARGETS: Record<ModGame, { steam: number; exe: string }> = {
+export const MOD_TARGETS: Record<
+  ModGame,
+  // subfolder: where in Steam's folder for the game its exe is
+  { steam: number; exe: string; subfolder?: string }
+> = {
   playrooms: { steam: 5037510, exe: "Playrooms.exe" },
   ballpicker: { steam: 5035380, exe: "BallPicker.exe" },
   peak: { steam: 3527290, exe: "PEAK.exe" },
@@ -33,6 +37,11 @@ export const MOD_TARGETS: Record<ModGame, { steam: number; exe: string }> = {
   shredabillion: { steam: 5472080, exe: "ShredABillion.exe" },
   quadrillioncarrots: { steam: 5152560, exe: "Quadrillion_Carrots.exe" },
   drinktheocean: { steam: 3498670, exe: "DrinkTheOcean.exe" },
+  howtofish: {
+    steam: 4001890,
+    exe: "How to Fish.exe",
+    subfolder: "How to Fish",
+  },
 };
 // The game loads it from beside its exe, a Unity or a Godot one
 export const MOD_FILE = "version.dll";
@@ -83,14 +92,15 @@ export async function steamFolder(): Promise<string> {
 const vdfString = (text: string) => text.replace(/\\(.)/g, "$1");
 
 /**
- * The folder Steam installed an app in, from Steam's libraries
- * (libraryfolders.vdf) and the app's manifest in one of them
- * (appmanifest_<id>.acf), when `exe` is there. Null otherwise.
+ * The folder of an app's exe, from Steam's libraries (libraryfolders.vdf)
+ * and the app's manifest in one of them (appmanifest_<id>.acf), when `exe`
+ * is there. Null otherwise.
  */
 export async function findSteamGame(
   steam: string,
   appId: number,
   exe: string,
+  subfolder = "",
 ): Promise<string | null> {
   const libraries = [steam];
   try {
@@ -112,7 +122,13 @@ export async function findSteamGame(
     ).catch(() => "");
     const dir = /"installdir"\s+"((?:[^"\\]|\\.)*)"/.exec(acf)?.[1];
     if (!dir) continue;
-    const folder = join(library, "steamapps", "common", vdfString(dir));
+    const folder = join(
+      library,
+      "steamapps",
+      "common",
+      vdfString(dir),
+      subfolder,
+    );
     if (await isFile(join(folder, exe))) return folder;
   }
   return null;
@@ -353,16 +369,25 @@ export class ModInstallService extends Service {
     const saved = this._folders()[game] ?? "";
     if (game === "minecraft") return saved;
     if (!this.supported(game)) return "";
-    const { steam, exe } = MOD_TARGETS[game];
+    const { steam, exe, subfolder } = MOD_TARGETS[game];
     if (saved && (await isFile(join(saved, exe)))) return saved;
-    return (await findSteamGame(await this._steam(), steam, exe)) ?? "";
+    return (
+      (await findSteamGame(await this._steam(), steam, exe, subfolder)) ?? ""
+    );
   }
 
-  /** Whether a picked folder fits: a mod game's holds its exe. */
-  public fits(game: ModInstallGame, folder: string): Promise<boolean> {
-    return game === "minecraft"
-      ? isFolder(folder)
-      : isFile(join(folder, MOD_TARGETS[game].exe));
+  /**
+   * The folder the mod goes in when the streamer picks one, "" when it doesn't
+   * fit: a mod game's holds its exe, or is Steam's for a game that has it in
+   * a subfolder.
+   */
+  public async picked(game: ModInstallGame, folder: string): Promise<string> {
+    if (game === "minecraft") return (await isFolder(folder)) ? folder : "";
+    const { exe, subfolder = "" } = MOD_TARGETS[game];
+    for (const place of [folder, join(folder, subfolder)]) {
+      if (await isFile(join(place, exe))) return place;
+    }
+    return "";
   }
 
   /** Where the folder dialog opens for Minecraft: its usual mods folder. */

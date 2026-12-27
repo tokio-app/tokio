@@ -168,6 +168,51 @@ const SUCKERS = [
   [5.5, -26],
   [4, -33],
 ];
+// A pike's facets from its snout to its tail: the back, the side and the belly,
+// then its fins, far back as a pike's
+const PIKE = [
+  [styles.art_leaves, "M112 47L134 38L146 46Z"],
+  [styles.art_grass, "M134 38L152 27L166 38L146 46Z"],
+  [styles.art_leaves, "M152 27L178 18L190 31L166 38Z"],
+  [styles.art_grass, "M178 18L206 17L216 32L190 31Z"],
+  [styles.art_leaves, "M206 17L232 26L238 43L216 32Z"],
+  [styles.art_grass, "M232 26L254 44L257 54L238 43Z"],
+  [styles.art_moon, "M146 46L166 38L163 51L149 56Z"],
+  [styles.art_runner, "M166 38L190 31L184 44L163 51Z"],
+  [styles.art_moon, "M190 31L216 32L208 44L184 44Z"],
+  [styles.art_runner, "M216 32L238 43L228 53L208 44Z"],
+  [styles.art_moon, "M238 43L257 54L251 64L228 53Z"],
+  [styles.art_runner, "M117 66L149 56L163 51L146 64L128 69Z"],
+  [styles.art_trunk, "M214 19L236 3L250 14L240 32L232 26Z"],
+  [styles.art_grass, "M170 49L160 66L184 44Z"],
+  [styles.art_trunk, "M224 51L222 68L240 58Z"],
+  [styles.art_trunk, "M254 44L286 38L276 55L257 54Z"],
+  [styles.art_grass, "M257 54L276 55L280 80L251 64Z"],
+];
+// The sea it leaps from, in facets too: a grid of points a little off their
+// places, each square two triangles that take the shades in turns
+const SEA_SHADES = [
+  styles.art_dirt,
+  styles.art_track,
+  styles.art_trunk,
+  styles.art_track,
+  styles.art_dirt,
+];
+const seaPoint = (row: number, column: number) => {
+  const x =
+    column * 40 - (row % 2 ? 20 : 0) + ((row * 7 + column * 11) % 5) * 3;
+  const y = 81 + row * 14 + ((row * 5 + column * 7) % 4) * 2;
+  return `${x} ${row ? y : 84}`;
+};
+const SEA = Array.from({ length: 36 }, (_, i) => {
+  const [row, column] = [Math.floor(i / 9), i % 9];
+  const [a, b] = [seaPoint(row, column), seaPoint(row, column + 1)];
+  const [c, d] = [seaPoint(row + 1, column), seaPoint(row + 1, column + 1)];
+  return [
+    [SEA_SHADES[(row * 3 + column * 2) % 5], `M${a}L${b}L${c}Z`],
+    [SEA_SHADES[(row * 2 + column * 3 + 1) % 5], `M${b}L${d}L${c}Z`],
+  ];
+}).flat();
 // The bolts around the vault's door
 const BOLTS = Array.from({ length: 12 }, (_, i) => (i * Math.PI) / 6);
 const BALL_SHADES = [styles.art_grass, styles.art_leaves, styles.art_moon];
@@ -681,6 +726,72 @@ const ART: Record<GameId, () => JSX.Element> = {
         <circle cx="206" cy="122" r="2" />
         <circle cx="286" cy="117" r="3" />
       </g>
+    </g>
+  ),
+  // A pike as long as an island, all in facets, leaps through a lighthouse's
+  // beam over the rowing boat whose line it took
+  howtofish: () => (
+    <g shapeRendering="auto">
+      <path className={styles.art_glow} d="M50 19L320-16V74L50 25Z" />
+      <path className={styles.art_glow} d="M50 20L320 4V56L50 24Z" />
+      {/* The rock, the tower with its stripes, and the lamp */}
+      <path
+        className={styles.art_track}
+        d="M0 84V70L14 60L34 62L60 60L74 72L88 84Z"
+      />
+      <path className={styles.art_trunk} d="M14 60L34 62L26 84H0V70Z" />
+      <path className={styles.art_dirt} d="M60 60L74 72L62 84H26L34 62Z" />
+      <path className={styles.art_moon} d="M35 62L39 27H46V62Z" />
+      <path className={styles.art_leaves} d="M46 27H53L57 62H46Z" />
+      <path
+        className={styles.art_grass}
+        d="M38 36L37 45H46V36ZM36.2 53L35.2 62H46V53Z"
+      />
+      <path
+        className={styles.art_dirt}
+        d="M46 36H54L55 45H46ZM46 53H55.9L57 62H46Z"
+      />
+      <path
+        className={styles.art_leaves}
+        d="M36 27L38 24H54L56 27ZM38 15L46 7L54 15Z"
+      />
+      <path className={styles.art_door} d="M40 15H52V24H40Z" />
+      <path className={styles.art_runner} d="M43 17H52V23H43Z" />
+      {SEA.map(([shade, facet]) => (
+        <path key={facet} className={shade} d={facet} />
+      ))}
+      {/* The boat, its rod bent to the pike's lip */}
+      <path className={styles.art_door} d="M78 80L124 78L118 84H90Z" />
+      <path
+        className={styles.art_leaves}
+        d="M76 80L90 84H118L128 77L120 93L92 94Z"
+      />
+      <path className={styles.art_grass} d="M76 80L90 84L92 94Z" />
+      <path className={styles.art_lane} d="M100 82Q80 44 110 37" />
+      <path className={styles.art_rope} d="M110 37L116 49" />
+      {PIKE.map(([shade, facet]) => (
+        <path key={facet} className={shade} d={facet} />
+      ))}
+      {/* Its mouth, teeth and eye */}
+      <path
+        className={styles.art_door}
+        d="M112 47L146 46L149 56L117 66L137 55Z"
+      />
+      <path
+        className={styles.art_runner}
+        d="M117 47L119.5 51L122 47L125 51.4L128 46.7L131 51.2L134 46.5L136.5 50L139 46.4ZM122 64.4L122.6 60L126 63.2L126.6 58.4L130 62L131 57L134.5 60.6L136 56.2L139 59.2Z"
+      />
+      <circle className={styles.art_runner} cx="146" cy="38.6" r="3.6" />
+      <circle className={styles.art_door} cx="145.2" cy="39.2" r="1.8" />
+      {/* What it threw up on its way out of the sea */}
+      <path
+        className={styles.art_moon}
+        d="M284 85L277 74L291 85ZM289 85L293 68L299 85ZM297 85L311 75L306 85Z"
+      />
+      <path
+        className={styles.art_runner}
+        d="M296 60L299 57L300 62ZM313 67L317 66L315 70ZM303 68L306 66V70Z"
+      />
     </g>
   ),
 };
