@@ -2294,6 +2294,91 @@ describe("GamesService with a mod game", () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
+  it("tells how many more of what a step brings are still to come, from every action's runs", async () => {
+    vi.useFakeTimers();
+    const mods = fakeMods();
+    let refusals = 1;
+    mods.answer = (request) =>
+      request.amount === 7 && refusals-- > 0
+        ? busy
+        : { command: request.action, ok: true, message: "" };
+    const games = modService(mods);
+    const actions = [
+      playrooms({
+        id: "gift",
+        trigger: trigger(TOKIO_EVENTS.GIFT, { every_gift: true }),
+        steps: [modStep("rain_balls", 100), modStep("sunrise")],
+      }),
+      playrooms({
+        id: "follow",
+        steps: [modStep("rain_balls", 7), modStep("rain_rainbow", 5)],
+      }),
+    ];
+    const rain = () =>
+      mods.sent
+        .splice(0)
+        .filter(({ action }) => action !== "sunrise")
+        .map(({ amount, waiting }) => [amount, waiting]);
+
+    // Three gifts, one run each
+    const gifts = games.handle(TOKIO_EVENTS.GIFT, gift(3, true), { actions });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(rain()).toEqual([[100, 200]]);
+    // Two steps in one run, the first answered busy
+    const follow = games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(rain()).toEqual([
+      [7, 200],
+      [5, 200],
+    ]);
+    await vi.advanceTimersByTimeAsync(RUN_GAP_MS);
+    expect(rain()).toEqual([[100, 107]]);
+    await vi.advanceTimersByTimeAsync(RUN_GAP_MS);
+    expect(rain()).toEqual([[100, 7]]);
+    await vi.advanceTimersByTimeAsync(MOD_RETRY_MS);
+    expect(rain()).toEqual([[7, undefined]]);
+    await Promise.all([gifts, follow]);
+
+    // Those sent at the same moment aren't waiting: the game takes them all
+    const both = [
+      games.handle(TOKIO_EVENTS.GIFT, gift(1, true), { actions }),
+      games.handle(TOKIO_EVENTS.FOLLOW, { user }, { actions }),
+    ];
+    await vi.advanceTimersByTimeAsync(0);
+    expect(rain()).toEqual([
+      [100, undefined],
+      [7, undefined],
+      [5, undefined],
+    ]);
+    await Promise.all(both);
+
+    // Those of a run that a pause dropped aren't coming, and a Test isn't
+    // one of the runs
+    mods.answer = () => busy;
+    const dropped = games.handle(TOKIO_EVENTS.GIFT, gift(3), { actions });
+    await vi.advanceTimersByTimeAsync(0);
+    const tested = games.test({
+      edition: "playrooms",
+      trigger: TOKIO_EVENTS.FOLLOW,
+      steps: [modStep("rain_balls", 1)],
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(rain()).toEqual([
+      [100, 200],
+      [1, 300],
+    ]);
+    await vi.advanceTimersByTimeAsync(MOD_RETRY_MS);
+    expect(rain()).toEqual([
+      [100, 200],
+      [1, 300],
+    ]);
+    games.stopRuns();
+    await vi.advanceTimersByTimeAsync(MOD_RETRY_MS);
+    expect(rain()).toEqual([[1, undefined]]);
+    await vi.runAllTimersAsync();
+    await Promise.all([dropped, tested]);
+  });
+
   it("stops sending a busy step again on stopRuns, quietly", async () => {
     vi.useFakeTimers();
     const mods = fakeMods();
