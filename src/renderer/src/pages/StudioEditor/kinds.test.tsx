@@ -1054,7 +1054,7 @@ describe("a goal bar's fields", () => {
     await studio(lastSave()!);
     const goal = field("Goal").getByRole("spinbutton");
     await user.clear(goal);
-    await user.type(goal, "250");
+    await user.type(goal, "250{Enter}");
     await waitFor(() =>
       expect(lastSave()?.items[0]).toMatchObject({ goal: 250 }),
     );

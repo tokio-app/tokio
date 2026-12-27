@@ -177,25 +177,26 @@ describe("MediaPicker", () => {
     ]);
   });
 
-  it("says when main couldn't save this alert's file", async () => {
+  // What main answers for a file it refuses
+  const TOO_BIG = "Pick a file up to 50 MB.";
+
+  it("says why main couldn't save this alert's file", async () => {
     const { user } = setup();
     await user.click(screen.getByRole("button", { name: "Browse file..." }));
 
     await send(APP_EVENTS_RESPONSE.SET_ALERT_MEDIA, {
-      ...failure(),
+      ...failure(TOO_BIG),
       id: "alert-2",
       request: 1,
     });
-    expect(screen.queryByText(/Couldn't save/)).toBeNull();
+    expect(screen.queryByText(TOO_BIG)).toBeNull();
 
     await send(APP_EVENTS_RESPONSE.SET_ALERT_MEDIA, {
-      ...failure(),
+      ...failure(TOO_BIG),
       id: "alert-1",
       request: 1,
     });
-    expect(
-      screen.getByText("Couldn't save or load the file."),
-    ).toBeInTheDocument();
+    expect(screen.getByText(TOO_BIG)).toBeInTheDocument();
   });
 
   it("shows only the failure of the newest request", async () => {
@@ -205,20 +206,18 @@ describe("MediaPicker", () => {
     await user.click(browse);
 
     await send(APP_EVENTS_RESPONSE.SET_ALERT_MEDIA, {
-      ...failure(),
+      ...failure(TOO_BIG),
       id: "alert-1",
       request: 1,
     });
-    expect(screen.queryByText(/Couldn't save/)).toBeNull();
+    expect(screen.queryByText(TOO_BIG)).toBeNull();
 
     await send(APP_EVENTS_RESPONSE.SET_ALERT_MEDIA, {
-      ...failure(),
+      ...failure(TOO_BIG),
       id: "alert-1",
       request: 2,
     });
-    expect(
-      screen.getByText("Couldn't save or load the file."),
-    ).toBeInTheDocument();
+    expect(screen.getByText(TOO_BIG)).toBeInTheDocument();
   });
 
   it("takes the alert's media off it, and keeps the file", async () => {

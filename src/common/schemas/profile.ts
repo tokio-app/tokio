@@ -577,6 +577,27 @@ const SavedEmoteSchema = z.object({
 });
 
 // TODO: Finish Profile schema
+// Playing at the same time used to be off, with 100 waiting and one queue for
+// each trigger. A profile that still had both of those takes the new defaults,
+// once: saved since, it says whose the queues are, and keeps what's picked.
+const withOwnQueues = (alerts: unknown) =>
+  isRecord(alerts) &&
+  !("queues" in alerts) &&
+  alerts.simultaneous === false &&
+  alerts.queue_length === 100
+    ? { ...alerts, simultaneous: true, queue_length: 10_000 }
+    : alerts;
+
+export const AlertsSchema = z.object({
+  // Each alert in its own queue, so they can overlap
+  simultaneous: z.boolean().default(true),
+  // Max alerts waiting per queue
+  queue_length: z.number().min(1).default(10_000),
+  // Who has a queue of its own with simultaneous on, see withOwnQueues
+  queues: z.literal("alert").default("alert"),
+  items: AlertItemsSchema.default([]),
+});
+
 export const ProfileSchema = z.object({
   name: z.string().min(3),
   connector: z.object({
@@ -653,14 +674,12 @@ export const ProfileSchema = z.object({
       .default([]),
   }),
   // Defaults keep profiles saved before alerts existed valid.
-  alerts: z
-    .object({
-      simultaneous: z.boolean().default(false),
-      // Max alerts waiting per queue
-      queue_length: z.number().min(1).default(100),
-      items: AlertItemsSchema.default([]),
-    })
-    .default({ simultaneous: false, queue_length: 100, items: [] }),
+  alerts: z.preprocess(withOwnQueues, AlertsSchema).default({
+    simultaneous: true,
+    queue_length: 10_000,
+    queues: "alert",
+    items: [],
+  }),
   // TikTok can't list a LIVE's emotes, so they're collected as viewers use
   // them, in the order they first appeared.
   emotes: z.array(SavedEmoteSchema).default([]),

@@ -5,14 +5,7 @@
     <title>Tokio games</title>
     <style>
       /* Inlined by ServerService, so every streaming app gets it */
-      @font-face {
-        font-family: "Archivo Variable";
-        font-style: normal;
-        font-display: block;
-        font-weight: 100 900;
-        font-stretch: 62% 125%;
-        src: url(__ARCHIVO__) format("woff2-variations");
-      }
+      /* __FONTS__ */
 
       :root {
         /* As large as the browser source's width allows, so a strip of one
@@ -55,6 +48,9 @@
         <path d="M6 0H7V1H8V2H9V3H10V4H11V5H10V6H9V7H8V8H7V9H6V6H0V3H6Z" />
       </svg>
     </template>
+    <script>
+      /* __PAGE__ */
+    </script>
     <script>
       // A game's overlay, at /games/<game>/ with every column, or at
       // /games/<game>/<column>/ with one (a row, when the layout is
@@ -330,18 +326,11 @@
       // The fonts' widths are known once they've loaded
       document.fonts?.ready.then(fit);
 
-      const connect = () => {
-        // The id is GAMES_PATH
-        const socket = new WebSocket(`ws://${location.host}/?id=games`);
-        // Every overlay gets the LIVE's events too, this one ignores them.
-        socket.onmessage = (event) => {
-          const { type, data } = JSON.parse(event.data);
-          if (type === "tokio:games") update(data);
-          else if (type === "tokio:games:run") light(data.id);
-        };
-        socket.onclose = () => setTimeout(connect, 2000);
-      };
-      connect();
+      // The id is GAMES_PATH
+      TokioPage.connect("games", (type, data) => {
+        if (type === "tokio:games") update(data);
+        else if (type === "tokio:games:run") light(data.id);
+      });
     </script>
   </body>
 </html>

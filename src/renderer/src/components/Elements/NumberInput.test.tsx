@@ -131,6 +131,57 @@ describe("NumberInput", () => {
     expect(field()).not.toHaveFocus();
   });
 
+  it("reports a settled field's number on Enter or once it's left, never half of it", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Field onChange={onChange} settle integer min={1} />);
+
+    await user.clear(field());
+    await user.type(field(), "1000");
+    expect(onChange).not.toHaveBeenCalled();
+    await user.keyboard("{Enter}");
+    expect(onChange.mock.calls).toEqual([[1000]]);
+
+    await user.clear(field());
+    await user.type(field(), "50");
+    await user.tab();
+    expect(field()).toHaveValue(50);
+    expect(onChange.mock.calls.slice(1)).toEqual([[50]]);
+
+    // Cleared again, what was typed before is gone too
+    await user.type(field(), "0");
+    await user.clear(field());
+    await user.tab();
+    expect(field()).toHaveValue(50);
+    expect(onChange).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports what a settled field holds when it goes with the focus in it", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { unmount } = render(<Field onChange={onChange} settle />);
+    await user.type(field(), "5");
+
+    unmount();
+
+    expect(onChange.mock.calls).toEqual([[105]]);
+  });
+
+  it("reports a settled field's drag as it ends", () => {
+    Element.prototype.setPointerCapture = vi.fn();
+    const onChange = vi.fn();
+    render(<Field onChange={onChange} settle scrub integer />);
+
+    fireEvent.pointerDown(field(), { button: 0, clientX: 100 });
+    fireEvent.pointerMove(field(), { clientX: 120 });
+    fireEvent.pointerMove(field(), { clientX: 125 });
+    expect(field()).toHaveValue(35);
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.pointerUp(field());
+
+    expect(onChange.mock.calls).toEqual([[35]]);
+  });
+
   it("shows the double arrow on a press held a moment, not on a click", () => {
     vi.useFakeTimers();
     Element.prototype.setPointerCapture = vi.fn();

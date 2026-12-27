@@ -59,6 +59,7 @@ const viewServices = () => ({
   studioService: {
     kept: () => null,
     forget: vi.fn(),
+    renameCounters: vi.fn(),
     test: vi.fn(
       (
         _overlay: StudioOverlay,
@@ -69,7 +70,11 @@ const viewServices = () => ({
       ) => {},
     ),
   },
-  serverService: { sendToClient: vi.fn((_id: string, _data: unknown) => true) },
+  serverService: {
+    sendToClient: vi.fn((_id: string, _data: unknown) => true),
+    hasClient: vi.fn((_id: string) => true),
+    running: true,
+  },
 });
 
 // A store holding `held`, whose mutators answer `result`
@@ -83,6 +88,7 @@ const store = (
 ) => ({
   getStudio: () => held,
   getLiveStats: () => ({ likes: 0, viewers: 0, views: 0 }),
+  getSettings: () => ({ server: { enabled: true } }),
   addStudioOverlay: vi.fn(
     async (id: string, name: string, from?: StudioOverlay) => {
       if (result.add === null) return null;
@@ -297,6 +303,11 @@ describe("studio events", () => {
       expect(h.replies(APP_EVENTS_RESPONSE.STUDIO)).toEqual([
         { success: true, data: [saved] },
       ]);
+      // A counter with a new name keeps its count
+      expect(services.studioService.renameCounters).toHaveBeenCalledWith(
+        overlay(),
+        saved,
+      );
       expect(services.serverService.sendToClient).toHaveBeenCalledWith(SOCKET, {
         type: STUDIO_MESSAGE,
         data: {
@@ -511,11 +522,70 @@ describe("studio events", () => {
         giftsubs: 0,
         uptime: 0,
       });
-      expect(services.serverService.sendToClient).not.toHaveBeenCalled();
+      // Its page has the last change before it plays
+      const { sendToClient } = services.serverService;
+      expect(sendToClient).toHaveBeenCalledExactlyOnceWith(SOCKET, {
+        type: STUDIO_MESSAGE,
+        data: expect.anything(),
+      });
+      expect(sendToClient.mock.invocationCallOrder[0]).toBeLessThan(
+        services.studioService.test.mock.invocationCallOrder[0],
+      );
       expect(h.replies(APP_EVENTS_RESPONSE.STUDIO)).toEqual([
         { success: true, data: [overlay()] },
       ]);
       expect(h.notices).toEqual([]);
+    });
+
+    it("says that no source shows the overlay, while the server is on", async () => {
+      const services = viewServices();
+      services.serverService.hasClient.mockReturnValue(false);
+      const server = { enabled: true };
+      const h = createHandler({
+        ...services,
+        storeManagerService: {
+          ...store([overlay()]),
+          getProfileData: async () => null,
+          getSettings: () => ({ server }),
+        },
+      });
+      const test = () =>
+        h.invoke(studio, APP_EVENTS.TEST_STUDIO_OVERLAY, { id: ID });
+
+      await test();
+      await test();
+      // Once in a while: it's tested many times before it goes on stream
+      expect(h.notices).toEqual([
+        expect.objectContaining({
+          level: "warning",
+          code: FEEDBACK_CODES.STUDIO_UNSEEN,
+          message: expect.stringMatching(/^Only the editor showed this Test/),
+        }),
+      ]);
+      expect(services.serverService.hasClient).toHaveBeenCalledWith(SOCKET);
+      expect(services.studioService.test).toHaveBeenCalledTimes(2);
+    });
+
+    it("says that the server can't start, not to add the URL, while its port is taken", async () => {
+      const services = viewServices();
+      services.serverService.hasClient.mockReturnValue(false);
+      services.serverService.running = false;
+      const h = createHandler({
+        ...services,
+        storeManagerService: {
+          ...store([overlay()]),
+          getProfileData: async () => null,
+          getSettings: () => ({ server: { enabled: true } }),
+        },
+      });
+
+      await h.invoke(studio, APP_EVENTS.TEST_STUDIO_OVERLAY, { id: ID });
+
+      expect(h.notices).toEqual([
+        expect.objectContaining({
+          message: expect.stringMatching(/^The overlay server couldn't start/),
+        }),
+      ]);
     });
 
     it("passes the item to test only it", async () => {

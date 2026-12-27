@@ -29,16 +29,30 @@ Builds on `.claude/rules/studio.md` (the data) and `.claude/rules/studio-reactio
 - A list's rows are `.studio-rows` (the element node already has `.studio-list`). Each keeps its node by viewer as rows move, or a new row on top would load every picture again. Its values are in Tokio's readout, Archivo at 75% width whatever the list's font. Chat's rows sit at the bottom of the box, the oldest cut off at its top edge.
 - The page inlines Archivo's italic file as well, and the editor imports its stylesheet: without them Chromium slants the upright letters.
 
+- A picture is hidden until it loads (`.studio-loading`): Chromium shows the last one, the gift sent before, until then. One that failed loads again on a view or an event `LOAD_RETRY_MS` later (`load`).
+- Each time it shows, a GIF asks for its file under another query (`startOver`; `alert.html` does the same), as one that plays once would show only its last frame: Chromium keeps an animation's place for the same `src`, set again or on a new `<img>`. Only the library's own files take the query (`LIBRARY`), and the server sends those with `no-store`. On an event it only moves on, it does so if its animation ends (`animationEnds` reads its bytes): on a busy chat, one that loops never got past its first frames.
+
 ## Motion
 
 Motion runs on movers, an element's `.studio-body` or a group's `.studio-group`, each with its own timer.
 
 - An exit plays for `EXIT_MS`, every `studio-exit-*`'s length in `overlay.css` (they change together), held by its forwards fill until the timer hides the mover and pauses the videos under it (`hidden` checks the group's wrapper too). `.studio-hidden` has no transition: the fade-out is the `fade` exit.
 - Views come on every autosave and numbers push, so a view leaves a mover alone mid-exit or mid-loop. Only a new When resets it, with no class left behind.
-- A video without loop keeps an element on screen past its seconds, not a group, while its clock moves (`keep`): a stalled or failed one would hold the element, and the reacts waiting for it, for good. On stream, a group that hides it meanwhile sends it back to waiting (`playback`), or the group's next event would bring it back too. `enter` sets a mover's timer before its videos play, and the check has its own (`hold`), so a shown mover with no timer is only ever one its video holds.
-- On stream, a mover's reacts wait in its `queue` while it's `shown`, exit included (the rule is in `.claude/rules/studio-reactions.md`). The exit's end plays the next (`next`), and so does a group sending back an element its video holds; a new When empties it.
-- While a turn shows on stream, `update` keeps its react's words and picture (`entry.turn`, through `sent`) over the view's, which has main's newest event, maybe still waiting. So a LIVE number in that text holds still until the turn ends.
+- A video without loop keeps an element on screen past its seconds, not a group, while its clock moves (`keep`): a stalled or failed one would hold the element, and the reacts waiting for it, for good. `enter` sets a mover's timer before its videos play, and the check has its own (`hold`), so a shown mover with no timer is only ever one its video holds.
+- A group that leaves on stream takes along what waits for its own event in it (`dismiss`), or the group's next event would bring it back too.
 - Keyframes take their class's name, since spin and flip are in several lists. Only `transform` moves things: Chromium 103 has no `translate`, `rotate` or `scale` properties and no `animation-composition`, so a group's motion and its elements' combine only because they're on different nodes.
+
+## Turns
+
+On stream only. What a turn holds is main's (Reactions in `.claude/rules/studio-reactions.md`).
+
+- A turn starts once everything it brings in is free (`begin`): off the screen, and in no turn before it. Turns that share nothing show at once. It's over once all of it has left (`free`).
+- Each react comes in as long after the turn's start as its delay says (`later`), whenever main sends it.
+- A react can fail to come (the LIVE ends, or the page opened between two), so a turn waits `LATE_MS` past the last delay for the ones missing. A sound or a message still plays after its turn; anything else is dropped (`past`).
+- An element in a group that waits for another event takes no turn, and one that waits when its group leaves loses it (`begin`): nobody sees it, and events that keep coming held the group's next pop-up for good. It still plays, and shows if the group comes in meanwhile, unless the group's event brings it in too (`start`).
+- One that's removed or gets a new When leaves its turns (`release`), or the rest would wait for it for good.
+- A react without a `turn`, from a Tokio older than the page, takes a turn of its own.
+- While one shows, `update` keeps its react's words and picture (`entry.shows`, through `sent`) over the view's, which has main's newest event, maybe still waiting. So a LIVE number in that text holds still until the turn ends.
 
 ## Video and sound
 
@@ -47,7 +61,8 @@ Motion runs on movers, an element's `.studio-body` or a group's `.studio-group`,
   - Without, it plays once and stops (`done`) (the user's call). On stream, an element that showed on an event leaves then: its Seconds hide it only if it isn't playing. One that moves on an event plays its part again on each.
   - Every view runs `playback`, which leaves a `done` video where it stopped and never plays an `ended` one (`play()` would start it at 0). An `ended` that comes after a react sought back is dropped.
   - A changed source, cut or loop starts it over, and so does a new player (an image, then Undo).
-- On stream the stage draws every video into a canvas no one sees (`keepDrawn`): on its `timeupdate` while it plays, which throttled timers can't stop, in each `playback` before a turn's seek, while it still has a frame, and every `KEEP_DRAWN_MS` while it waits. A streaming app can stream a page the browser counts as hidden (TikTok LIVE Studio behind a full-screen game). Unless the page drew the video in the last 5 s, Chromium then turns off the picture of one with sound 10 s after the page hides or the video seeks, for good on that player while its sound goes on, and pauses a muted one (`WebMediaPlayerImpl`). `alert.html` draws its video the same way.
+  - On stream one goes back to its part's start as it leaves (`toStart`): a seek takes a moment, and its next turn would open on the frame it left at.
+- On stream the stage draws every video into a canvas no one sees (`keepDrawn`): on its `timeupdate` while it plays, which throttled timers can't stop, in each `playback` before a turn's seek, while it still has a frame, and every `KEEP_DRAWN_MS` while it waits. A streaming app can stream a page the browser counts as hidden (TikTok LIVE Studio behind a full-screen game). Unless the page drew the video in the last 5 s, Chromium then turns off the picture of one with sound 10 s after the page hides or the video seeks, for good on that player while its sound goes on, and pauses a muted one (`WebMediaPlayerImpl`). `alert.html` draws its video the same way. One with no sound that starts on a hidden page is paused once all the same, its `play()` rejected with an `AbortError` about background media: `startPlaying` plays it again.
 - It plays its sound on stream at its own `volume` (the user's call). A browser that refuses sound (a tab before a click; OBS doesn't) rejects `play()` with `NotAllowedError`: the stage then plays it muted, and later ones start muted (`quiet`: the policy is the page's) until a `click` unmutes them. Not a press: for touch it isn't a user activation, and Chromium pauses a video unmuted without one.
 - The editor's stage starts `silent` until `Stage.sound(on)`. The app's `autoplay-policy` switch (`src/main/index.ts`) lets it play sound with no click.
 - A sound element's library sound is an `<audio>` that goes through the videos' machine (`setClip`, `playback`, `quiet`). A react plays it from its start whatever its When.

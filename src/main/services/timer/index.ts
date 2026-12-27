@@ -14,6 +14,7 @@ import {
 } from "@/common/types";
 import { formatError, GIFT_CURRENCY, platformOf } from "@/common/util";
 import { hasKeyword, viewerKey } from "@/helper/chat";
+import { likesOf } from "@/helper/likes";
 import { GiftStreaks } from "@/helper/streaks";
 import Logger from "@/logger";
 import type { StoreManagerService } from "../store";
@@ -91,9 +92,9 @@ export class TimerService extends Service {
       if (!GIFT_CURRENCY[platformOf(event.user)]) return 0;
       return added * Math.max(0, event.gift.coins) * this._seconds().coin;
     },
-    [TOKIO_EVENTS.LIKE]: ({ likeCount }) => {
+    [TOKIO_EVENTS.LIKE]: (event) => {
       const { likes, likes_every } = this._seconds();
-      this._likes += Math.max(0, likeCount);
+      this._likes += likesOf(event) ?? 0;
       const cycles = Math.floor(this._likes / likes_every);
       this._likes %= likes_every;
       return cycles * likes;

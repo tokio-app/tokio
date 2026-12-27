@@ -431,6 +431,7 @@ function ActionItem({
                   <NumberInput
                     className={styles.amount}
                     aria-label={t("games.actions.likesPerRun")}
+                    settle
                     integer
                     min={1}
                     value={action.likes_every}

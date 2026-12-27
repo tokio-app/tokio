@@ -207,9 +207,24 @@ export class OverlayService extends Service {
    * Saves gifts fetched after `load` and writes them into the loaded overlays.
    * Does nothing when they match the saved ones.
    */
-  public async refreshGifts(gifts: CustomGift[]): Promise<void> {
-    if (JSON.stringify(gifts) === JSON.stringify(await this.getGifts())) return;
+  public async refreshGifts(
+    gifts: CustomGift[],
+    // The ids Overlay Studio's elements show: one TikTok drops from its list
+    // is kept with the custom ones, or its element would go blank
+    shown: ReadonlySet<number> = new Set(),
+  ): Promise<void> {
+    const before = await this.getGifts();
+    if (JSON.stringify(gifts) === JSON.stringify(before)) return;
 
+    const listed = new Set(gifts.map((gift) => gift.value));
+    const dropped = before.filter(
+      ({ value }) => shown.has(value) && !listed.has(value),
+    );
+    if (dropped.length > 0) {
+      const keep = this._giftSave.then(() => this._keepGifts(dropped));
+      this._giftSave = keep.catch(() => {});
+      await keep;
+    }
     await this._json.saveArbitraryFile(this._giftsFile, gifts);
     this._gifts = gifts;
 
@@ -656,6 +671,17 @@ export class OverlayService extends Service {
     this._checkedGifts.add(value);
     this._customGifts = saved;
     return { success: true, data: saved };
+  }
+
+  // saveArbitraryFile and loadArbitraryFile log why one isn't kept
+  private async _keepGifts(gifts: CustomGift[]) {
+    const custom = await this.getCustomGifts();
+    if (this._customGiftsUnreadable) return;
+    const known = new Set(custom.map((gift) => gift.value));
+    const saved = [...custom, ...gifts.filter((g) => !known.has(g.value))];
+    if (await this._json.saveArbitraryFile(this._customGiftsFile, saved)) {
+      this._customGifts = saved;
+    }
   }
 
   /**

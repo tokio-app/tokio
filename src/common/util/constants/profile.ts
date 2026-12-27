@@ -115,8 +115,9 @@ export const defaultProfile: Profile = {
     user_voices: [],
   },
   alerts: {
-    simultaneous: false,
-    queue_length: 100,
+    simultaneous: true,
+    queue_length: 10_000,
+    queues: "alert",
     items: [],
   },
   emotes: [],

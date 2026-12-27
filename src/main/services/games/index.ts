@@ -39,6 +39,7 @@ import {
 import type { MessageKey } from "@/common/i18n";
 import { t } from "@/helper/i18n";
 import { importFile } from "@/helper/library";
+import { likesOf } from "@/helper/likes";
 import { GiftStreaks } from "@/helper/streaks";
 import { matchesTrigger, streakOf } from "@/helper/triggers";
 import Logger from "@/logger";
@@ -600,14 +601,9 @@ export class GamesService extends Service {
     if (trigger.type === TOKIO_EVENTS.GIFT && trigger.every_gift) {
       return added;
     }
-    if (
-      trigger.type === TOKIO_EVENTS.LIKE &&
-      typeof payload === "object" &&
-      payload !== null &&
-      "likeCount" in payload
-    ) {
-      const likes =
-        (this._likes.get(action.id) ?? 0) + Math.max(0, payload.likeCount);
+    const counted = likesOf(payload);
+    if (trigger.type === TOKIO_EVENTS.LIKE && counted !== null) {
+      const likes = (this._likes.get(action.id) ?? 0) + counted;
       this._likes.set(action.id, likes % likes_every);
       return Math.floor(likes / likes_every);
     }

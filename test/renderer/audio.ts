@@ -11,6 +11,8 @@ function fakeQueue() {
     setFilters: vi.fn<AudioQueue["setFilters"]>(),
     setQueueOptions: vi.fn<AudioQueue["setQueueOptions"]>(),
     setItemGain: vi.fn<AudioQueue["setItemGain"]>(),
+    behind: vi.fn<AudioQueue["behind"]>(() => 0),
+    busiest: vi.fn<AudioQueue["busiest"]>(),
   };
 }
 

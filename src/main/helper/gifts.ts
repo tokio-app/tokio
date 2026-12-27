@@ -4,6 +4,7 @@ import {
   FEEDBACK_CODES,
   Platform,
 } from "@/common/types";
+import { studioElements } from "@/common/util";
 import type { ConnectorService } from "@/services/connector";
 import { AppHandlerVariables } from "@/types";
 import { AppFailure } from "./feedback";
@@ -53,16 +54,23 @@ export function refreshTikTokGifts(
       fetches.delete(handler);
       return;
     }
-    await handler.overlayService.refreshGifts(gifts);
+    const { overlayService, storeManagerService } = handler;
+    const shown = storeManagerService
+      .getStudio()
+      .flatMap((overlay) => studioElements(overlay))
+      .flatMap((e) => (e.kind === "gift" && e.gift !== null ? [e.gift] : []));
+    await overlayService.refreshGifts(gifts, new Set(shown));
     // Gift pictures may have changed. Before this, the games and studio
     // overlays get the saved ones when they connect.
     await sendGamesOverlay(handler);
     await sendStudioOverlays(handler);
     // Pages ask for the list only when they open
     if (!handler.win.isDestroyed()) {
-      handler.win.webContents.send(APP_EVENTS_RESPONSE.GET_GIFTS, {
-        data: await handler.overlayService.getGifts(),
-      });
+      const { webContents } = handler.win;
+      const data = await overlayService.getGifts();
+      const custom = await overlayService.getCustomGifts();
+      webContents.send(APP_EVENTS_RESPONSE.GET_GIFTS, { data });
+      webContents.send(APP_EVENTS_RESPONSE.CUSTOM_GIFTS, { data: custom });
     }
   })().catch((error: unknown) => {
     fetches.delete(handler);

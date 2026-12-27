@@ -98,12 +98,22 @@ describe("StudioEditor", () => {
     expect((await saved()).name).toBe("Main");
   });
 
-  it("switches the canvas to Landscape", async () => {
-    const { user } = await open(studioOverlay("Main", { id: ID }));
+  it("switches the canvas to Landscape, what it holds laid out for it", async () => {
+    const shape = elementOf("shape", {
+      x: 100,
+      y: 1700,
+      width: 400,
+      height: 200,
+    });
+    const { user } = await open(holding(shape));
 
     await user.click(page().getByRole("radio", { name: /Landscape/ }));
 
-    expect((await saved()).size).toBe("landscape");
+    expect(await saved()).toMatchObject({
+      size: "landscape",
+      both_views: false,
+      items: [{ x: 100, y: 860, width: 400, height: 200, other: null }],
+    });
     expect(
       page().getByText("1920 × 1080", { selector: "[class*=canvas_size]" }),
     ).toBeVisible();

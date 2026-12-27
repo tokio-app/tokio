@@ -24,7 +24,8 @@ The trigger rows, their matching, minimums and roles are in `.claude/rules/trigg
 - Music change alerts fire once each time a song starts (`MusicService.onSongChange`), not for one that fails to start, is skipped while it loads, or was already playing when a request came. Overlays get every `MUSIC_CHANGE`, queue changes too, but `MusicQueue.clear` sends one only when the queue held songs, since it runs on every chat while music is off.
 - Gift alerts fire once per combo, on `repeatEnd`, or with `every_gift` once per gift, at most `queue_length` times per event.
 - While Home's Alerts switch is off, `dispatchAlert` still counts each event in the `GiftStreaks` (`skip`), and switching off keeps them (`clear({ streaks: false })`), as Pause does (`.claude/rules/controls.md`): alerts turned back on mid-combo play only the gifts sent after.
-- `handle` takes the first row that matches (`triggersOf(alert).find`): it decides `every_gift`'s repeat and the `alerts:<type>` queue, and `onError` gets it, so a notice names the row that fired.
+- `handle` takes the first row that matches (`triggersOf(alert).find`): it decides `every_gift`'s repeat, and `onError` gets it, so a notice names the row that fired.
+- With `simultaneous`, on by default, each alert has its own queue, and they can overlap (the user's call; not one queue per trigger: a viewer's streak on **Every gift** held up every other gift for minutes). Off, they take turns in one. Only `queue_length` skips alerts, the streamer's to set and 10,000 by default, with no limit of its own for likes or chats (the user's call). A profile saved with the old defaults, off and 100, takes these once (`withOwnQueues`; the user's call). The window says when one plays `LATE_SECONDS` after its event (`ALERT_PROBLEM`), and which alert fills the queue.
 
 ## Gifts
 
@@ -32,6 +33,7 @@ The trigger rows, their matching, minimums and roles are in `.claude/rules/trigg
 - TikTok's list (`extra/gifts.json`) misses some, like other regions' gifts. `OverlayService.recordGift` saves the ones viewers send that aren't on it to `extra/custom-gifts.json`, shared by all profiles.
   - It saves nothing while TikTok's list is empty, since every gift would look missing.
   - After a failed save it writes nothing for `LOAD_RETRY_MS`, as emote saves do, so a file that can't be written isn't tried and logged on every gift.
+  - A gift TikTok drops from its list is kept there too while a Studio element shows it (`refreshGifts`'s `shown`), or that element would go blank.
   - A file that's there but doesn't read is never written over, and a gift's details count as compared once a run only after their save went through.
 
 ## Page
@@ -40,7 +42,7 @@ The trigger rows, their matching, minimums and roles are in `.claude/rules/trigg
 - No arrows between the row's columns, and sound and media aren't stacked in one column (the user's call). A long sentence wraps rather than hide a condition.
 - A row without media keeps its **Copy overlay URL** slot, hidden and disabled, so the rows' actions line up.
 - An empty `name` shows its place's default (`alertName`), counted when made, so after a delete two alerts can share one. The search keeps each alert's list index for that, and adding an alert clears it, since it would hide the new one.
-- The alert's `volume` is the sound's or message's; a video has its own (`AlertMediaSchema.volume`), and another file keeps it and the duration.
+- The alert's `volume` is the sound's or message's; a video has its own (`AlertMediaSchema.volume`), and another file keeps it. The duration carries over only from an image to an image, or the image after a video would show for the video's length.
 - `AlertEditor`'s panel `min-height` is the gift Trigger tab's, the tallest, so the dialog doesn't move between tabs. The pickers render after it, so they open over it and Escape closes the picker first. With more rows than it holds, the Trigger tab scrolls inside it (`.scrolls`).
 - A space between a picker tile's name and its length keeps the button's name "Clip 12s".
 
@@ -53,7 +55,7 @@ The trigger rows, their matching, minimums and roles are in `.claude/rules/trigg
 - Sounds are up to `CACHE_MAX_FILE_BYTES`, so every sound added now is served from memory: `importSound` and `fetchSound` refuse bigger ones (`fetchSound` counts the bytes as they come). A bigger one saved before is read from disk only on `GET_SOUND_DATA`, one read shared by concurrent requests.
 - MyInstants has no API; `AlertsService` scrapes its result list (`resultInstants`, which counts div tags so the trending list after it stays out). Only fetch `www.myinstants.com` URLs.
 - `ALERT_AUDIO` carries a `key` (the file, or a `tts:` cache key), `repeat` and the cut. The window asks for a library sound's bytes (`GET_SOUND_DATA`) only for a key it hasn't decoded (Audio in `.claude/rules/renderer-state.md`); messages carry `data`.
-- Queues: `alerts`, or `alerts:<trigger>` with `simultaneous`. `ALERT_CLEAR` stops every `alerts*` queue. Tests and previews (`useAlertTest`) use `alert-test`, so clearing never cuts them.
+- Queues: `alerts`, or `alerts:<alert id>` with `simultaneous`. `ALERT_CLEAR` stops every `alerts*` queue. Tests and previews (`useAlertTest`) use `alert-test`, so clearing never cuts them.
 
 ## Request numbering
 
@@ -85,8 +87,9 @@ The trigger rows, their matching, minimums and roles are in `.claude/rules/trigg
 ## Text-to-speech
 
 - `tts` wins over `sound` if both are set.
-- `TTSService.prepareText`'s third argument limits an alert message's banned words to the event's values. A message that reads `{comment}` or `{translation}` is skipped when that value is over **Max message length**, as in chat TTS (`.claude/rules/tts.md`), Overlay Studio's messages too. `AlertsService.speak` caches the audio in the sound LRU under a `tts:` key. Live alerts make their messages on a `TaskQueue` with the TTS page's cooldown and queue length.
+- `TTSService.prepareText`'s third argument limits an alert message's banned words to the event's values. A message that reads `{comment}` or `{translation}` is skipped when that value is over **Max message length**, as in chat TTS (`.claude/rules/tts.md`), Overlay Studio's messages too. `AlertsService.speak` caches the audio in the sound LRU under a `tts:` key. Live alerts make their messages on a `TaskQueue` per window queue, with the TTS page's cooldown and the alerts' own queue length: one for all held a gift's message behind a busy chat's.
 - A viewer on the TTS page's block list loses only the message (the user's call), checked with `isBlocked` on `eventUser`. The alert plays its sound, or its media alone; one with only a message plays nothing. Banned words still skip the whole alert. The allow list and the roles stay chat-only.
+- What's said leaves out the variables its event lacks (`formatAlertMessage`'s `spoken`): on an Or row the voice read “{gift}” out.
 - Alert queues are shared, so speed and pitch travel per sound on `ALERT_AUDIO.filters`, overriding the queue's.
 - `{translation}` (Chat and Emote) is the chat's translation, or what the viewer typed without one (`messageValues`); when it's offered: `.claude/rules/translation.md`.
 - `{count}` in a gift alert's message is the streak's total, not TikTok's `comboCount`. It isn't offered on every gift; a message that has it gets the count so far. One event that adds several gifts makes the message once and sends one `ALERT_AUDIO` with `repeat`.
@@ -108,9 +111,12 @@ The trigger rows, their matching, minimums and roles are in `.claude/rules/trigg
 - The media folder is mounted at `/alerts/media/` (`express.static`, so videos get byte ranges), and the sounds folder at `/alerts/sounds/`, only for Overlay Studio's sound elements (`.claude/rules/studio.md`), never as a browser-source link.
 - The window's queue times the media, so it shows with the alert's sound and waits its turn: the item's place lasts `max(sound length / speed, duration)` (`minDuration`), and a media-only alert holds a silent place (`AudioQueue.wait`). `queueAlert` then emits `SHOW_ALERT_MEDIA` with the delay, and main keeps the timers, so `clear` can drop the media still waiting.
 - Migration: `withSavedMedia` gives media saved without a volume the alert's, and cuts a video saved before cuts at its old `duration` unless its old `match_video` was on.
-- Media rides on the alert's audio: a missing sound, or a message that banned words block or that fails, skips it too. A file missing on disk (a profile from another computer) shows nothing, with no notice.
-- Stopping a test leaves its media on the overlay until it ends.
-- The **Image or video** tab sets a video's duration to `cutPart` of the length its preview read, so a file browsed while the tab isn't shown keeps the old duration until it is. A video of unknown length (some recordings don't say it) can't be cut and keeps a typed Duration.
+- Media shows without its alert's sound when that's missing or can't be decoded, and when its voice fails or has nothing to say (`showAlone`). Only a message the TTS settings block skips it too. Its own file missing on disk (a profile from another computer) shows nothing.
+- A video's place lasts `VIDEO_START` past it: it loads and seeks only once its turn comes, and the next alert cut its end off.
+- When no page gets an alert's media, `onMediaUnseen` has `init.ts` say so: at once on a Test, now and then on a LIVE, as some never put it on stream. A Test that's stopped or replaced, or whose page is left, hides its media (`HIDE_ALERT_MEDIA`).
+- An HEVC video, as phones record them, plays only its sound in a streaming app, with no error, while Tokio's windows show it. So `hevcOf` reads each new MP4 for one and warns.
+- A GIF asks for its file under another query each time: `.claude/rules/studio-stage.md`, The stage.
+- The **Image or video** tab sets a video's duration to `cutPart` of the length its preview read, so a file browsed while the tab isn't shown shows for `MEDIA_DURATION` until it is. A video of unknown length (some recordings don't say it) can't be cut and keeps a typed Duration.
 
 ## tokio-media:
 

@@ -97,7 +97,7 @@ const picture = {
 type AlertProfile = Pick<Profile, "alerts" | "tts">;
 
 const settings = (items: Alert[], simultaneous = false): AlertProfile => ({
-  alerts: { simultaneous, queue_length: 100, items },
+  alerts: { simultaneous, queue_length: 100, queues: "alert", items },
   tts: defaultProfile.tts,
 });
 
@@ -217,6 +217,7 @@ describe("AlertsService", () => {
           volume: 80,
           channel: "alerts",
           maxQueueLength: 100,
+          at: expect.any(Number),
           id: "alert-1",
           key: "ding.mp3",
           repeat: 1,
@@ -243,14 +244,14 @@ describe("AlertsService", () => {
       expect(toEnd).not.toHaveProperty("end", expect.anything());
     });
 
-    it("gives each trigger its own queue when simultaneous", async () => {
+    it("gives each alert its own queue when simultaneous", async () => {
       const sent = await run(
         TOKIO_EVENTS.FOLLOW,
         { user },
         settings([alert()], true),
       );
 
-      expect(sent[0].channel).toBe(`alerts:${TOKIO_EVENTS.FOLLOW}`);
+      expect(sent[0].channel).toBe("alerts:alert-1");
     });
 
     it("sends an alert's media with its sound", async () => {
@@ -278,6 +279,7 @@ describe("AlertsService", () => {
           volume: 80,
           channel: "alerts",
           maxQueueLength: 100,
+          at: expect.any(Number),
           id: "alert-1",
           media: picture,
           repeat: 1,
@@ -298,6 +300,23 @@ describe("AlertsService", () => {
       const sent = await run(TOKIO_EVENTS.FOLLOW, { user }, settings(items));
 
       expect(sent.map((a) => a.id)).toEqual(["one", "two"]);
+    });
+
+    it("shows the picture of an alert whose sound is missing", async () => {
+      const sent = await run(
+        TOKIO_EVENTS.FOLLOW,
+        { user },
+        settings([
+          alert({
+            sound: { name: "Gone", file: "gone.mp3", start: 0, end: null },
+            media: picture,
+          }),
+        ]),
+      );
+
+      expect(sent).toEqual([
+        expect.objectContaining({ media: picture, key: undefined }),
+      ]);
     });
 
     it("skips disabled, silent, unrelated and missing alerts", async () => {
@@ -589,7 +608,7 @@ describe("AlertsService", () => {
         ).toHaveLength(1);
       });
 
-      it("lets the row that matched decide the channel", async () => {
+      it("keeps one queue, whichever row fires", async () => {
         const [follow, share] = [
           await run(TOKIO_EVENTS.FOLLOW, { user }, either([{}], true)),
           await run(
@@ -599,8 +618,7 @@ describe("AlertsService", () => {
           ),
         ];
 
-        expect(follow[0].channel).toBe(`alerts:${TOKIO_EVENTS.FOLLOW}`);
-        expect(share[0].channel).toBe(`alerts:${TOKIO_EVENTS.SHARE}`);
+        expect(follow[0].channel).toBe(share[0].channel);
       });
 
       it("lets the row that matched decide the repeat on every gift", async () => {
@@ -690,7 +708,7 @@ describe("AlertsService", () => {
       expect(await run(TOKIO_EVENTS.CHAT, chat("", "e2"), alerts)).toEqual([]);
     });
 
-    it("gives emote alerts their own queue when simultaneous", async () => {
+    it("gives each alert one event plays its own queue when simultaneous", async () => {
       const items = [
         alert({ id: "chat", trigger: trigger(TOKIO_EVENTS.CHAT) }),
         alert({ id: "emote", trigger: trigger(EMOTE_TRIGGER) }),
@@ -703,8 +721,8 @@ describe("AlertsService", () => {
       );
 
       expect(sent.map((a) => a.channel)).toEqual([
-        `alerts:${TOKIO_EVENTS.CHAT}`,
-        `alerts:${EMOTE_TRIGGER}`,
+        "alerts:chat",
+        "alerts:emote",
       ]);
     });
 
@@ -1187,22 +1205,113 @@ describe("AlertsService", () => {
         expect(sent[1].key).not.toBe(sent[0].key);
       });
 
-      it("drops messages beyond the TTS queue length", async () => {
+      it("makes each alert's messages on its own, so a busy one holds up no other", async () => {
+        slowly();
+        const alerts = withTts([
+          {
+            // Each its own, or it would be made only once
+            ...speaking("{username} says {comment}"),
+            id: "chat",
+            trigger: trigger(TOKIO_EVENTS.CHAT),
+          },
+          { ...speaking("Thanks {username}"), id: "gift" },
+        ]);
+        const chats = async (word: string) => {
+          for (let i = 0; i < 5; i++) {
+            await service.handle(
+              TOKIO_EVENTS.CHAT,
+              chat(`${word} ${i}`),
+              alerts,
+              (audio) => sent.push(audio),
+              onError,
+            );
+          }
+          await handle(giftFrom("Ann"), alerts);
+          await vi.advanceTimersByTimeAsync(1000);
+        };
+
+        alerts.alerts.simultaneous = true;
+        await chats("hi");
+        expect(sent.map((a) => a.id)).toEqual(["chat", "gift"]);
+
+        // One by one, in the order they came
+        service.clear();
+        sent.length = 0;
+        alerts.alerts.simultaneous = false;
+        await chats("bye");
+        expect(sent.map((a) => a.id)).toEqual(["chat"]);
+      });
+
+      it("drops messages beyond the alerts' own queue length, not the TTS page's", async () => {
         slowly();
         const alerts = withTts([speaking("Thanks {username}")], (p) => {
           p.queue_length = 1;
         });
+        alerts.alerts.queue_length = 2;
 
-        // Ann is being made, Bob waits and Cid doesn't fit.
-        for (const name of ["Ann", "Bob", "Cid"]) {
+        // Ann is being made, Bob and Cid wait and Dee doesn't fit.
+        for (const name of ["Ann", "Bob", "Cid", "Dee"]) {
           await handle(giftFrom(name), alerts);
         }
-        await vi.advanceTimersByTimeAsync(3000);
+        await vi.advanceTimersByTimeAsync(4000);
 
-        expect(generateBuffer).toHaveBeenCalledTimes(2);
-        expect(sent.map(said)).toEqual(["Thanks Ann", "Thanks Bob"]);
-        // Cid's message isn't even filled in
-        expect(prepareText).toHaveBeenCalledTimes(2);
+        expect(generateBuffer).toHaveBeenCalledTimes(3);
+        expect(sent.map(said)).toEqual([
+          "Thanks Ann",
+          "Thanks Bob",
+          "Thanks Cid",
+        ]);
+        // Dee's message isn't even filled in
+        expect(prepareText).toHaveBeenCalledTimes(3);
+      });
+
+      it("shows the picture alone when the voice can't speak, or has nothing to say", async () => {
+        const alone = [
+          expect.objectContaining({ media: picture, data: undefined }),
+        ];
+        generateBuffer.mockResolvedValue({ success: false });
+        await speak(
+          giftFrom("Ann"),
+          withTts([{ ...speaking("Thanks {username}"), media: picture }]),
+        );
+        expect(onError).toHaveBeenCalledOnce();
+        expect(sent).toEqual(alone);
+
+        // A follow has no gift to name, which isn't a banned word
+        sent.length = 0;
+        const either = withTts([
+          {
+            ...speaking("{gift}"),
+            trigger: trigger(TOKIO_EVENTS.GIFT),
+            also_triggers: [trigger(TOKIO_EVENTS.FOLLOW)],
+            media: picture,
+          },
+        ]);
+        await service.handle(TOKIO_EVENTS.FOLLOW, { user }, either, (audio) =>
+          sent.push(audio),
+        );
+        expect(sent).toEqual(alone);
+        expect(onError).toHaveBeenCalledOnce();
+      });
+
+      it("leaves out what its other triggers send, and reads the rest as written", async () => {
+        const alerts = withTts([
+          {
+            ...speaking("Thanks {username} for {count} {gift} {typo}"),
+            trigger: trigger(TOKIO_EVENTS.GIFT),
+            also_triggers: [trigger(TOKIO_EVENTS.FOLLOW)],
+          },
+        ]);
+        await service.handle(
+          TOKIO_EVENTS.FOLLOW,
+          { user },
+          alerts,
+          (audio) => sent.push(audio),
+          onError,
+        );
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(sent.map(said)).toEqual(["Thanks Viewer for   {typo}"]);
       });
 
       it("drops the waiting messages and the one being made when cleared", async () => {
@@ -1217,6 +1326,44 @@ describe("AlertsService", () => {
         expect(generateBuffer).toHaveBeenCalledOnce();
         expect(sent).toEqual([]);
       });
+    });
+  });
+
+  describe("hevcOf", () => {
+    it("finds the videos phones record, which streams play without a picture", async () => {
+      const media = join(root, "media");
+      await mkdir(media);
+      service.setMediaFolder(media);
+      const track = (name: string) =>
+        Buffer.concat([
+          bytes(9, 9),
+          Buffer.from(name),
+          Buffer.alloc(6),
+          bytes(1),
+        ]);
+      const files = {
+        "phone.mp4": track("hvc1"),
+        "editor.mp4": track("hev1"),
+        "fine.mp4": track("avc1"),
+        // The word alone, as a title could have it
+        "named.mp4": Buffer.from("all about hvc1 video"),
+        "clip.webm": track("hvc1"),
+      };
+      for (const [file, data] of Object.entries(files)) {
+        await writeFile(join(media, file), data);
+      }
+
+      const found = await service.hevcOf(
+        [...Object.keys(files), "gone.mp4"].map((file) => ({
+          name: file,
+          file,
+        })),
+      );
+
+      expect(found.map(({ file }) => file)).toEqual([
+        "phone.mp4",
+        "editor.mp4",
+      ]);
     });
   });
 
@@ -1657,6 +1804,37 @@ describe("AlertsService", () => {
             }),
           }),
         ],
+      ]);
+    });
+
+    it("says when no page got it, from a Test or the LIVE", () => {
+      const unseen = vi.fn();
+      service.onMediaUnseen(unseen);
+      service.showMedia(show);
+      vi.advanceTimersByTime(2000);
+      expect(unseen).not.toHaveBeenCalled();
+
+      sendToClient.mockReturnValue(false);
+      service.showMedia(show);
+      service.showMedia({ ...show, id: "alert-2", test: true });
+      vi.advanceTimersByTime(2000);
+      expect(unseen.mock.calls).toEqual([
+        ["alert-1", false],
+        ["alert-2", true],
+      ]);
+    });
+
+    it("hides what a stopped Test shows, only where it shows", () => {
+      service.showMedia(show);
+      vi.advanceTimersByTime(2000);
+      sendToClient.mockClear();
+
+      service.hideMedia("alert-2");
+      expect(sendToClient).not.toHaveBeenCalled();
+      service.hideMedia("alert-1");
+      service.hideMedia("alert-1");
+      expect(sendToClient.mock.calls).toEqual([
+        ["alert-1", { type: "tokio:alert:clear" }],
       ]);
     });
 

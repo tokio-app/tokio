@@ -1,6 +1,6 @@
 import { MessageKey } from "@/common/i18n";
 import { MediaFile } from "@/common/schemas";
-import { APP_EVENTS, APP_EVENTS_RESPONSE } from "@/common/types";
+import { AppError, APP_EVENTS, APP_EVENTS_RESPONSE } from "@/common/types";
 import { cx } from "@/helper/cx";
 import { useIpcListener } from "@/hooks/useIpcListener";
 import { useIpcRequest } from "@/hooks/useIpcRequest";
@@ -66,7 +66,11 @@ export function LibraryPicker({
   const t = useT();
   const [library, setLibrary] = useState<MediaFile[]>([]);
   const [search, setSearch] = useState("");
-  const [failed, setFailed] = useState(false);
+  // What main says of the last request, a file over the limit or of another
+  // kind among them
+  const [failed, setFailed] = useState<string | null>(null);
+  const failure = (res: { success: boolean; error?: AppError }) =>
+    res.success ? null : (res.error?.message ?? t(texts.failed));
   // The newest request sent, the only one whose failure is shown
   const latest = useRef(0);
   // File waiting for the user to confirm it's deleted
@@ -77,12 +81,12 @@ export function LibraryPicker({
   useIpcListener(events.library, (res) => {
     if (!res) return;
     setLibrary(res.data);
-    setFailed(!res.success);
+    setFailed(failure(res));
   });
 
   useIpcListener(events.browsed, (res) => {
     if (res?.id === id && res.request === latest.current) {
-      setFailed(!res.success);
+      setFailed(failure(res));
     }
   });
 
@@ -172,7 +176,7 @@ export function LibraryPicker({
           )}
         </div>
 
-        {failed && <p className={list.error}>{t(texts.failed)}</p>}
+        {failed && <p className={list.error}>{failed}</p>}
       </Modal>
 
       {removing && <Delete item={removing} onClose={() => setRemoving(null)} />}

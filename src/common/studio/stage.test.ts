@@ -13,6 +13,7 @@ import type {
   AlertMediaShow,
   StudioElementView,
   StudioLayerView,
+  StudioReact,
   StudioView,
 } from "../types/studio";
 import {
@@ -20,6 +21,8 @@ import {
   EXIT_MS,
   Figure,
   KEEP_DRAWN_MS,
+  LATE_MS,
+  LOAD_RETRY_MS,
   playGrains,
   LIKE_QUEUE,
   shapePath,
@@ -451,6 +454,228 @@ describe("on stream", () => {
     );
     expect(img.classList).not.toContain("studio-failed");
     expect(img.getAttribute("src")).toBe("https://g/lion.png");
+    // The browser keeps the last one, the Rose, until it loads
+    expect(img.classList).toContain("studio-loading");
+    img.dispatchEvent(new Event("load"));
+    expect(img.classList).not.toContain("studio-loading");
+  });
+
+  it("tries a picture that failed again a while later, not on every view", () => {
+    vi.useFakeTimers();
+    const gift = () =>
+      draw(
+        view({
+          ...BASE,
+          id: "g",
+          kind: "gift",
+          ...PICTURE,
+          src: "https://g/rose.png",
+        }),
+      );
+    gift();
+    const img = root.querySelector("img")!;
+    const sets = vi.spyOn(img, "src", "set");
+    img.dispatchEvent(new Event("error"));
+
+    vi.advanceTimersByTime(LOAD_RETRY_MS - 1);
+    gift();
+    expect(sets).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    gift();
+    gift();
+    expect(sets).toHaveBeenCalledExactlyOnceWith("https://g/rose.png");
+
+    img.dispatchEvent(new Event("load"));
+    vi.advanceTimersByTime(LOAD_RETRY_MS);
+    gift();
+    expect(sets).toHaveBeenCalledOnce();
+  });
+
+  it("starts a GIF over on each of its events, so one that plays once plays again", () => {
+    vi.useFakeTimers();
+    const gif = (when: "event" | "animate" | "always") =>
+      draw(
+        view({
+          ...BASE,
+          id: "g",
+          kind: "media",
+          ...MEDIA,
+          ...PICTURE,
+          src: "/alerts/media/dance.gif",
+          video: false,
+          when,
+        }),
+      );
+    gif("event");
+    const img = root.querySelector("img")!;
+    const src = () => img.getAttribute("src");
+    img.dispatchEvent(new Event("load"));
+
+    // Chromium starts the animation over for another file only
+    stage.react({ element: "g" });
+    expect(src()).toBe("/alerts/media/dance.gif?n=1");
+    // Not on the views that come while it shows
+    gif("event");
+    expect(src()).toBe("/alerts/media/dance.gif?n=1");
+
+    // The last picture shows until the new one is there
+    expect(img.classList).not.toContain("studio-loading");
+  });
+
+  // An animation file's marks, then the bytes that say how often it plays
+  const marked = (mark: string, ...bytes: number[]) =>
+    new Uint8Array(Array.from(mark, (c) => c.charCodeAt(0)).concat(bytes));
+  it.each([
+    ["a GIF with no count", "a.gif", marked("GIF89a..."), true],
+    [
+      "a GIF that plays twice",
+      "b.gif",
+      marked("GIF89a.NETSCAPE2.0", 3, 1, 2, 0),
+      true,
+    ],
+    [
+      "a GIF that loops",
+      "c.gif",
+      marked("GIF89a.NETSCAPE2.0", 3, 1, 0, 0),
+      false,
+    ],
+    [
+      "a WebP that plays once",
+      "d.webp",
+      marked("RIFF....WEBPVP8X.ANIM", 6, 0, 0, 0, 0, 0, 0, 0, 1, 0),
+      true,
+    ],
+    [
+      "a WebP that loops",
+      "e.webp",
+      marked("RIFF....WEBPVP8X.ANIM", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+      false,
+    ],
+    [
+      "a PNG that plays once",
+      "f.png",
+      marked(".PNG..acTL", 0, 0, 0, 9, 0, 0, 0, 1),
+      true,
+    ],
+    [
+      "a PNG that loops",
+      "g.png",
+      marked(".PNG..acTL", 0, 0, 0, 9, 0, 0, 0, 0),
+      false,
+    ],
+    ["a still PNG", "h.png", marked(".PNG..IDAT"), false],
+  ])(
+    "plays %s again on the events it moves on, unless it loops",
+    async (_, name, file, again) => {
+      const src = `/alerts/media/${name}`;
+      const read = vi.fn(async (_src: string) => new Response(file));
+      vi.stubGlobal("fetch", read);
+      const gif = view({
+        ...BASE,
+        id: "g",
+        kind: "media",
+        ...MEDIA,
+        ...PICTURE,
+        src,
+        video: false,
+        when: "animate",
+      });
+      draw(gif);
+      const img = root.querySelector("img")!;
+      img.dispatchEvent(new Event("load"));
+
+      for (let i = 0; i < 3; i++) {
+        stage.react({ element: "g" });
+        // Its bytes are read and checked
+        await vi.waitFor(
+          async () => (await read.mock.results[0].value) && true,
+        );
+        await new Promise((resolve) => setTimeout(resolve));
+      }
+      vi.unstubAllGlobals();
+
+      expect(img.getAttribute("src")).toBe(again ? `${src}?n=3` : src);
+      // Its bytes are read once
+      expect(read.mock.calls).toEqual([[src]]);
+
+      // A Test in the editor plays any of them again, unread
+      stage.destroy();
+      stage = createStage(root, { editing: true });
+      draw(gif);
+      const tested = root.querySelector("img")!;
+      tested.dispatchEvent(new Event("load"));
+      stage.react({ element: "g" });
+      await Promise.resolve();
+      expect(tested.getAttribute("src")).toBe(`${src}?n=1`);
+    },
+  );
+
+  it("leaves a picture that never moves, or isn't Tokio's, as it is", () => {
+    const shows = (src: string) => {
+      draw(
+        view({
+          ...BASE,
+          id: "g",
+          kind: "media",
+          ...MEDIA,
+          ...PICTURE,
+          src,
+          video: false,
+          when: "event",
+        }),
+      );
+      const img = root.querySelector("img")!;
+      img.dispatchEvent(new Event("load"));
+      stage.react({ element: "g" });
+      return img.getAttribute("src");
+    };
+    expect(shows("/alerts/media/photo.jpg")).toBe("/alerts/media/photo.jpg");
+    expect(shows("https://cdn/a.gif")).toBe("https://cdn/a.gif");
+  });
+
+  it("shows the next viewers' pictures after one that failed", () => {
+    const viewer = (name: string) =>
+      draw(
+        view({
+          ...BASE,
+          id: "v",
+          kind: "viewer",
+          ...PICTURE,
+          src: `https://p/${name}.webp`,
+          name,
+        }),
+      );
+    viewer("sora");
+    const img = root.querySelector("img")!;
+    img.dispatchEvent(new Event("error"));
+
+    viewer("kai");
+    img.dispatchEvent(new Event("load"));
+
+    expect(img.classList).not.toContain("studio-failed");
+    expect(root.querySelector(".studio-avatar")!.classList).toContain(
+      "studio-has-picture",
+    );
+  });
+
+  it("draws no circle before its first viewer, when it's on screen already", () => {
+    const viewer = (name: string) =>
+      draw(
+        view({
+          ...BASE,
+          id: "v",
+          kind: "viewer",
+          ...PICTURE,
+          src: "",
+          name,
+          when: "animate",
+        }),
+      );
+    viewer("");
+    const { classList } = root.querySelector(".studio-avatar")!;
+    expect(classList).toContain("studio-nobody");
+    viewer("sora");
+    expect(classList).not.toContain("studio-nobody");
   });
 
   it("shows a viewer's initial without a picture or once it fails", () => {
@@ -1103,6 +1328,38 @@ describe("cropped and rounded pictures", () => {
     const { left, top, width, height, clipPath, visibility } = media.style;
     return { left, top, width, height, clipPath, visibility };
   };
+
+  it("keeps a picture in its place while its own file loads again, not another's", () => {
+    vi.useFakeTimers();
+    const shows = (src: string) =>
+      draw(
+        view({
+          ...BASE,
+          id: "m",
+          kind: "media",
+          ...MEDIA,
+          src,
+          video: false,
+          when: "event",
+          crop: CROP,
+          rounding: 0,
+        }),
+      );
+    shows("/alerts/media/m.gif");
+    const img = el("m").querySelector("img")!;
+    ownSize(img, 300, 200);
+    img.dispatchEvent(new Event("load"));
+    expect(placed(img).visibility).toBe("");
+
+    // Its event starts it over, and a view comes before it's back
+    stage.react({ element: "m" });
+    ownSize(img, 0, 0);
+    shows("/alerts/media/m.gif");
+    expect(placed(img)).toMatchObject({ visibility: "", width: "600px" });
+
+    shows("/alerts/media/other.gif");
+    expect(placed(img).visibility).toBe("hidden");
+  });
 
   it("lays a cropped picture out once its size is read, clipped to what it keeps", () => {
     draw(
@@ -2122,6 +2379,71 @@ describe("videos", () => {
   });
 });
 
+describe("a video on stream", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    fakePlayers();
+    stage = createStage(root);
+  });
+
+  it("plays again when the browser cut its start short to save power, once", async () => {
+    // Where a page was hidden before a silent video started
+    const cut = () =>
+      Promise.reject(
+        new DOMException(
+          "The play() request was interrupted because video-only background media was paused to save power.",
+          "AbortError",
+        ),
+      );
+    play.mockImplementationOnce(cut);
+    draw(view(clip("c")));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(play).toHaveBeenCalledTimes(2);
+
+    // Not when the stage paused it itself
+    play.mockClear();
+    play.mockImplementationOnce(() =>
+      Promise.reject(
+        new DOMException("interrupted by a call to pause()", "AbortError"),
+      ),
+    );
+    draw(view(clip("d")));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(play).toHaveBeenCalledOnce();
+    expect(videoOf("d").muted).toBe(false);
+  });
+
+  it("goes back to its part's start once it has left, not as its next turn opens", () => {
+    draw(
+      view(
+        clip("c", { when: "event", seconds: 2, start: 3, end: 8, loop: true }),
+      ),
+    );
+    const video = videoOf("c");
+    loaded(video, 20);
+    stage.react({ element: "c" });
+    playbackOf(video).currentTime = 5;
+
+    vi.advanceTimersByTime(2000);
+    expect(video.currentTime).toBe(5);
+    vi.advanceTimersByTime(EXIT_MS);
+    expect(video.currentTime).toBe(3);
+  });
+
+  it("loads again once it failed a while ago, as when Tokio was closed for long", () => {
+    draw(view(clip("c")));
+    const video = videoOf("c");
+    const sets = vi.spyOn(video, "src", "set");
+    video.dispatchEvent(new Event("error"));
+
+    draw(view(clip("c")));
+    expect(sets).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(LOAD_RETRY_MS);
+    draw(view(clip("c")));
+    expect(sets).toHaveBeenCalledOnce();
+  });
+});
+
 describe("in the editor", () => {
   beforeEach(() => {
     stage = createStage(root, { slots: true, editing: true });
@@ -2716,6 +3038,7 @@ class FakeContext {
     this.decoded.push(new TextDecoder().decode(data));
     return { duration: 0.25 };
   });
+  onstatechange: (() => void) | null = null;
   resume = vi.fn(async () => {
     this.state = "running";
   });
@@ -2991,6 +3314,42 @@ describe("sounds", () => {
       expect(context().decoded).toEqual(["later"]);
     });
 
+    it("starts the audio again when Chromium stopped it", async () => {
+      draw(view(sound("m", { src: null, speech: SPEECH })));
+      stage.react({ element: "m", speech: said("one") });
+      await vi.advanceTimersByTimeAsync(0);
+
+      // Its audio process died
+      context().state = "suspended";
+      context().onstatechange?.();
+      expect(context().resume).toHaveBeenCalledOnce();
+      context().onstatechange?.();
+      expect(context().resume).toHaveBeenCalledOnce();
+    });
+
+    it("says the message that waited though its own seconds are over, but not once its group left", async () => {
+      const spoken = (seconds: number) =>
+        sound("m", { src: null, speech: SPEECH, when: "event", seconds });
+      draw(view(spoken(1)));
+      stage.react({ element: "m", speech: said("long") });
+      await vi.advanceTimersByTimeAsync(500);
+      stage.react({ element: "m", speech: said("waited") });
+      await vi.advanceTimersByTimeAsync(3000);
+      context().end();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(context().decoded).toEqual(["long", "waited"]);
+      context().end();
+
+      draw(layered(grouped({ when: "event", seconds: 1 }, spoken(1))));
+      stage.react({ element: "g" });
+      stage.react({ element: "m", speech: said("in") });
+      stage.react({ element: "m", speech: said("late") });
+      await vi.advanceTimersByTimeAsync(3000);
+      context().end();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(context().decoded.slice(2)).toEqual(["in"]);
+    });
+
     it("stops a message when its element goes, and closes its context with the stage", async () => {
       draw(view(sound("m", { src: null, speech: SPEECH })));
       stage.react({ element: "m", speech: said("bye") });
@@ -3084,5 +3443,468 @@ describe("sounds", () => {
       expect(output.disconnect).toHaveBeenCalled();
       expect(audioOf("m").muted).toBe(true);
     });
+  });
+});
+
+describe("turns", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    fakePlayers();
+    FakeContext.made = [];
+    FakeContext.state = "running";
+    vi.stubGlobal("AudioContext", FakeContext);
+    stage = createStage(root);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // What one event sets off, as main sends it: each item after its delay
+  const event = (
+    id: string,
+    items: Record<string, number>,
+    fields: Partial<StudioReact> & { test?: boolean } = {},
+  ) => {
+    const { test, ...rest } = fields;
+    for (const [element, delay] of Object.entries(items)) {
+      const send = () =>
+        stage.react({
+          element,
+          text: id,
+          ...rest,
+          turn: { id, items, delay, test },
+        });
+      if (delay) setTimeout(send, delay * 1000);
+      else send();
+    }
+  };
+  const pop = (id: string, seconds: number, fields: Partial<TextView> = {}) =>
+    text(id, { when: "event", seconds, ...fields });
+  const shows = (id: string) => !body(id).classList.contains("studio-hidden");
+  // Whose words each shows, null while it's hidden
+  const shown = (...ids: string[]) =>
+    ids.map((id) => (shows(id) ? el(id).textContent : null));
+  const pass = (seconds: number) => vi.advanceTimersByTime(seconds * 1000);
+  const EXIT = EXIT_MS / 1000;
+
+  it("brings an event's elements in together, once all of the one before have left", () => {
+    draw(view(pop("video", 3), pop("name", 1)));
+    event("Sora", { video: 0, name: 0 });
+    event("Kai", { video: 0, name: 0 });
+    expect(shown("video", "name")).toEqual(["Sora", "Sora"]);
+
+    pass(1 + EXIT);
+    expect(shown("video", "name")).toEqual(["Sora", null]);
+
+    pass(2);
+    expect(shown("video", "name")).toEqual(["Kai", "Kai"]);
+    pass(3 + EXIT);
+    expect(shown("video", "name")).toEqual([null, null]);
+  });
+
+  it("shows a group's next event though others keep moving what's in it", () => {
+    draw(layered(grouped({ when: "event", seconds: 2 }, pop("a", 2))));
+    const visible = () => !wrapper().classList.contains("studio-hidden");
+    event("Sora", { g: 0, a: 0 });
+    // Only the element's: it waits, and nobody sees it once the group left
+    event("small0", { a: 0 });
+    pass(2 + EXIT);
+    expect(visible()).toBe(false);
+    for (let i = 1; i <= 5; i++) {
+      event(`small${i}`, { a: 0 });
+      pass(1);
+    }
+
+    event("Kai", { g: 0, a: 0 });
+    expect(visible()).toBe(true);
+    expect(shown("a")).toEqual(["Kai"]);
+  });
+
+  it("brings an element in with its event's words, not ones it had unseen in its group", () => {
+    draw(
+      layered(
+        grouped({ when: "event", seconds: 5 }, pop("a", 60), pop("b", 60)),
+      ),
+    );
+    // Both on their own events, while the group waits
+    event("early", { a: 0 });
+    event("early", { b: 0 });
+    event("Kai", { g: 0, a: 2 });
+    expect(shown("a", "b")).toEqual([null, "early"]);
+    pass(2);
+    expect(shown("a", "b")).toEqual(["Kai", "early"]);
+  });
+
+  it("doesn't hold the next event for one whose group never came", () => {
+    draw(layered(grouped({ when: "event", seconds: 5 }, pop("a", 5))));
+    // The page opened after the group's react, before its element's
+    stage.react({
+      element: "a",
+      text: "Sora",
+      turn: { id: "Sora", items: { g: 0, a: 3 }, delay: 3 },
+    });
+    event("Kai", { g: 0, a: 0 });
+    pass(LATE_MS / 1000);
+    expect(wrapper().classList).not.toContain("studio-hidden");
+    expect(shown("a")).toEqual(["Kai"]);
+  });
+
+  it("shows a whole Test after one that took an event's element with it", () => {
+    draw(
+      layered(grouped({ when: "event", seconds: 3 }, pop("a", 3), pop("b", 3))),
+    );
+    event("one", { g: 0, a: 0 }, { test: true });
+    event("Sora", { b: 0 });
+    event("whole", { g: 0, a: 0, b: 0 }, { test: true });
+    expect(shown("a", "b")).toEqual(["whole", "whole"]);
+
+    pass(3 + EXIT);
+    event("Kai", { g: 0, b: 0 });
+    expect(shown("b")).toEqual(["Kai"]);
+  });
+
+  it("plays each event's sound though it waits longer than its pop-up shows", () => {
+    draw(view(pop("a", 1), sound("s")));
+    const audio = audioOf("s");
+    loaded(audio, 1);
+    ends(audio);
+    // Main sends the sound's react after its delay, in each event's turn
+    for (const name of ["Sora", "Kai", "Mia", "Leo"]) {
+      stage.react({
+        element: "a",
+        text: name,
+        turn: { id: name, items: { a: 0 }, delay: 0 },
+      });
+      setTimeout(
+        () =>
+          stage.react({
+            element: "s",
+            turn: { id: name, items: { a: 0 }, delay: 3 },
+          }),
+        3000,
+      );
+    }
+    let rang = 0;
+    for (let i = 0; i < 100; i++) {
+      pass(0.1);
+      if (audio.paused) continue;
+      rang++;
+      ends(audio);
+    }
+    expect(rang).toBe(4);
+  });
+
+  it("says a message at once when it took longer to make than its event waited", async () => {
+    draw(view(pop("a", 3), sound("m", { src: null, speech: SPEECH })));
+    const says = (name: string) =>
+      stage.react({
+        element: "m",
+        speech: said(name),
+        turn: { id: name, items: { a: 0 }, delay: 0 },
+      });
+    event("Sora", { a: 0 });
+    event("Kai", { a: 0 });
+    // Kai's pop-up comes in at 3.45 s, its message a second later
+    pass(3 + EXIT + 1);
+    says("Kai");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(FakeContext.made[0].decoded).toEqual(["Kai"]);
+  });
+
+  it("drops the sounds still waiting when the LIVE ends", () => {
+    draw(view(pop("a", 1), sound("s")));
+    const audio = audioOf("s");
+    loaded(audio, 1);
+    ends(audio);
+    const rings = (stop: boolean) => {
+      const items = { a: 0 };
+      for (const name of ["Sora", "Kai"]) {
+        const id = `${name}${stop}`;
+        stage.react({
+          element: "a",
+          text: name,
+          turn: { id, items, delay: 0 },
+        });
+      }
+      // Kai's comes in at 1.45 s, its sound 4 s after
+      const turn = { id: `Kai${stop}`, items, delay: 4 };
+      setTimeout(() => stage.react({ element: "s", turn }), 4000);
+      pass(4.5);
+      if (stop) stage.clear();
+      pass(10);
+      const rang = !audio.paused;
+      ends(audio);
+      return rang;
+    };
+    expect(rings(false)).toBe(true);
+    expect(rings(true)).toBe(false);
+  });
+
+  it("answers whether it takes a pop-up's turn, before its message is made", () => {
+    const answer = vi.fn();
+    stage.destroy();
+    stage = createStage(root, { answer });
+    draw(
+      view(
+        pop("a", 1, { queue_length: 1 }),
+        sound("m", { src: null, speech: SPEECH }),
+      ),
+    );
+    const asks = (id: string) => {
+      const turn = { id, items: { a: 0 }, delay: 0 };
+      stage.react({ element: "a", text: id, turn });
+      stage.react({ element: "m", message: true, turn });
+    };
+    for (const id of ["Sora", "Kai", "Mia"]) asks(id);
+    expect(answer.mock.calls.map(([a]) => a)).toEqual([
+      { element: "m", turn: "Sora", taken: true },
+      { element: "m", turn: "Kai", taken: true },
+      { element: "m", turn: "Mia", taken: false },
+    ]);
+
+    // Its pop-up has left already: the message still plays after it
+    pass(5);
+    stage.react({
+      element: "m",
+      message: true,
+      turn: { id: "Kai", items: { a: 0 }, delay: 4 },
+    });
+    expect(answer).toHaveBeenLastCalledWith({
+      element: "m",
+      turn: "Kai",
+      taken: true,
+    });
+    // Asking plays nothing
+    expect(FakeContext.made).toEqual([]);
+  });
+
+  it("doesn't hold up an event that brings in other elements", () => {
+    draw(view(pop("gift", 3), pop("follow", 3)));
+    event("Sora", { gift: 0 });
+    event("Kai", { follow: 0 });
+
+    expect(shown("gift", "follow")).toEqual(["Sora", "Kai"]);
+  });
+
+  it("keeps the delays between an event's elements when it comes in late", () => {
+    draw(view(pop("a", 2), pop("b", 2)));
+    event("Sora", { a: 0, b: 1 });
+    event("Kai", { a: 0, b: 1 });
+
+    pass(1);
+    expect(shown("a", "b")).toEqual(["Sora", "Sora"]);
+    pass(2 + EXIT);
+    expect(shown("a", "b")).toEqual(["Kai", null]);
+    pass(1);
+    expect(shown("a", "b")).toEqual(["Kai", "Kai"]);
+  });
+
+  it("keeps an element's delay when its event starts late, though main sends it after", () => {
+    draw(view(pop("a", 2), pop("b", 2)));
+    event("Sora", { a: 0 });
+    pass(1);
+    // Starts 1.45 s late: main sends b 2 s after the event, 0.55 s after that
+    event("Kai", { a: 0, b: 2 });
+    pass(1 + EXIT);
+    expect(shown("a", "b")).toEqual(["Kai", null]);
+    pass(1.9);
+    expect(shown("b")).toEqual([null]);
+    pass(0.2);
+    expect(shown("b")).toEqual(["Kai"]);
+  });
+
+  it("drops an event whole once the shortest queue of its elements is full", () => {
+    draw(view(pop("a", 1, { queue_length: 1 }), pop("b", 1)));
+    for (const name of ["Sora", "Kai", "Mia"]) event(name, { a: 0, b: 0 });
+
+    pass(1 + EXIT);
+    expect(shown("a", "b")).toEqual(["Kai", "Kai"]);
+    pass(1 + EXIT);
+    expect(shown("a", "b")).toEqual([null, null]);
+  });
+
+  it("drops a Like past LIKE_QUEUE only where no element has its own length", () => {
+    const burst = (count: number, items: Record<string, number>) => {
+      const [first] = Object.keys(items);
+      for (let i = 0; i <= count; i++) {
+        event(`${first}${i}`, items, { like: true });
+      }
+      let turns = 0;
+      while (shows(first)) {
+        turns++;
+        pass(1 + EXIT);
+      }
+      return turns;
+    };
+    draw(view(pop("a", 1), pop("b", 1)));
+    expect(burst(LIKE_QUEUE + 5, { a: 0, b: 0 })).toBe(LIKE_QUEUE + 1);
+
+    draw(view(pop("c", 1, { queue_length: 12 }), pop("d", 1)));
+    expect(burst(20, { c: 0, d: 0 })).toBe(13);
+  });
+
+  it("plays an event's sound with what it brings in, and none for one it dropped", () => {
+    draw(
+      view(pop("a", 1, { queue_length: 1 }), sound("s", { when: "animate" })),
+    );
+    const audio = audioOf("s");
+    loaded(audio, 30);
+    // A sound isn't in the items: it never holds a turn
+    const rings = (id: string) => {
+      const turn = { id, items: { a: 0 }, delay: 0 };
+      stage.react({ element: "a", text: id, turn });
+      stage.react({ element: "s", turn });
+    };
+    rings("Sora");
+    expect(audio.paused).toBe(false);
+    ends(audio);
+    rings("Kai");
+    rings("Mia");
+    expect(audio.paused).toBe(true);
+
+    pass(1 + EXIT);
+    expect(shown("a")).toEqual(["Kai"]);
+    expect(audio.paused).toBe(false);
+    ends(audio);
+    pass(1 + EXIT);
+    expect(shown("a")).toEqual([null]);
+    expect(audio.paused).toBe(true);
+  });
+
+  it("says a message that comes after its pop-up left, but not one of an event it dropped", async () => {
+    draw(
+      view(
+        pop("a", 1, { queue_length: 1 }),
+        sound("m", { when: "event", src: null, speech: SPEECH }),
+      ),
+    );
+    for (const name of ["Sora", "Kai", "Mia"]) event(name, { a: 0 });
+    const speaks = (id: string) =>
+      stage.react({
+        element: "m",
+        speech: said(id),
+        turn: { id, items: { a: 0 }, delay: 0 },
+      });
+    speaks("Mia");
+    pass(1 + EXIT);
+    speaks("Sora");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(FakeContext.made[0].decoded).toEqual(["Sora"]);
+  });
+
+  it("puts a Test in place of the last one, after an event on screen", () => {
+    draw(view(pop("a", 2)));
+    event("Sora", { a: 0 });
+    event("Test 1", { a: 0 }, { test: true });
+    event("Test 2", { a: 0 }, { test: true });
+    expect(shown("a")).toEqual(["Sora"]);
+
+    pass(2 + EXIT);
+    expect(shown("a")).toEqual(["Test 2"]);
+    // The last one goes at once, with no exit
+    pass(1);
+    event("Test 3", { a: 0 }, { test: true });
+    expect(shown("a")).toEqual(["Test 3"]);
+    pass(1.5);
+    expect(body("a").classList).toContain("studio-enter-pop");
+    pass(0.5 + EXIT);
+    expect(shown("a")).toEqual([null]);
+  });
+
+  it("forgets what waits when it's cleared, and lets what shows finish", () => {
+    draw(view(pop("a", 2), pop("b", 2)));
+    event("Sora", { a: 0, b: 1 });
+    event("Kai", { a: 0, b: 1 });
+    stage.clear();
+
+    // The piece whose delay wasn't over doesn't come in on its own
+    pass(1);
+    expect(shown("a", "b")).toEqual(["Sora", null]);
+    pass(1 + EXIT);
+    expect(shown("a", "b")).toEqual([null, null]);
+
+    event("Mia", { a: 0, b: 0 });
+    expect(shown("a", "b")).toEqual(["Mia", "Mia"]);
+  });
+
+  it("goes on without a piece that never comes", () => {
+    draw(view(pop("a", 1), pop("b", 1)));
+    const items = { a: 0, b: 2 };
+    stage.react({
+      element: "a",
+      text: "Sora",
+      turn: { id: "Sora", items, delay: 0 },
+    });
+    event("Kai", { a: 0, b: 0 });
+
+    pass(1 + EXIT);
+    expect(shown("a", "b")).toEqual([null, null]);
+    pass(1 - EXIT + LATE_MS / 1000);
+    expect(shown("a", "b")).toEqual(["Kai", "Kai"]);
+  });
+
+  it("goes on when what the one before holds is deleted, or doesn't wait for events anymore", () => {
+    draw(view(pop("a", 1), pop("b", 60), pop("c", 60)));
+    event("Sora", { a: 0, b: 0, c: 0 });
+    event("Kai", { a: 0, b: 0, c: 0 });
+    pass(1 + EXIT);
+    expect(shown("a")).toEqual([null]);
+
+    draw(view(pop("a", 1), pop("c", 60)));
+    expect(shown("a")).toEqual([null]);
+    draw(view(pop("a", 1), pop("c", 60, { when: "always" })));
+    expect(shown("a")).toEqual(["Kai"]);
+  });
+
+  it("ends a turn with its group, whatever its elements still have to show", () => {
+    draw(layered(grouped({ when: "event", seconds: 1 }, pop("a", 5))));
+    event("Sora", { g: 0, a: 0 });
+    event("Kai", { g: 0, a: 0 });
+    expect(shown("a")).toEqual(["Sora"]);
+
+    pass(1 + EXIT);
+    expect(wrapper().className).toBe("studio-group studio-enter-pop");
+    expect(shown("a")).toEqual(["Kai"]);
+    pass(1 + EXIT);
+    expect(wrapper().classList).toContain("studio-hidden");
+    expect(shown("a")).toEqual([null]);
+  });
+
+  it("holds no turn for an element nobody sees, in a group that waits for another event", () => {
+    draw(layered(grouped({ when: "event", seconds: 1 }, pop("a", 60))));
+    event("Sora", { a: 0 });
+    event("Kai", { a: 0 });
+    event("Mia", { g: 0 });
+
+    // It comes in with its group, with the newest event's words
+    expect(wrapper().classList).not.toContain("studio-hidden");
+    expect(shown("a")).toEqual(["Kai"]);
+  });
+
+  it("keeps an event's words in a moving text while its group shows it", () => {
+    const moving = (words = "") =>
+      layered(
+        grouped(
+          { when: "event", seconds: 2 },
+          text("a", { when: "animate", text: words }),
+        ),
+      );
+    draw(moving());
+    const items = { g: 0 };
+    const says = (id: string) => {
+      const turn = { id, items, delay: 0 };
+      stage.react({ element: "g", turn });
+      stage.react({ element: "a", text: id, turn });
+    };
+    says("Sora");
+    says("Kai");
+    // The view has the newest event's
+    draw(moving("Kai"));
+    expect(el("a").textContent).toBe("Sora");
+
+    pass(2 + EXIT);
+    expect(el("a").textContent).toBe("Kai");
   });
 });

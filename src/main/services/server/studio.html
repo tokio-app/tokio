@@ -5,24 +5,7 @@
     <title>Tokio studio overlay</title>
     <style>
       /* Inlined by ServerService, so every streaming app gets it */
-      @font-face {
-        font-family: "Archivo Variable";
-        font-style: normal;
-        font-display: block;
-        font-weight: 100 900;
-        font-stretch: 62% 125%;
-        src: url(__ARCHIVO__) format("woff2-variations");
-      }
-
-      /* Its own italic: without it Chromium slants the upright letters */
-      @font-face {
-        font-family: "Archivo Variable";
-        font-style: italic;
-        font-display: block;
-        font-weight: 100 900;
-        font-stretch: 62% 125%;
-        src: url(__ARCHIVO_ITALIC__) format("woff2-variations");
-      }
+      /* __FONTS__ */
 
       html,
       body,
@@ -40,12 +23,16 @@
   <body>
     <div id="stage"></div>
     <script>
+      /* __PAGE__ */
+    </script>
+    <script>
       /* __STAGE__ */
     </script>
     <script>
       // One Overlay Studio overlay, at /studio/<overlay id>/. Main sends what
-      // to draw (tokio:studio) and each element's reaction to the LIVE
-      // (tokio:studio:react); the stage draws them, scaled to the source.
+      // to draw (tokio:studio), each element's reaction to the LIVE
+      // (tokio:studio:react) and its end (tokio:studio:clear); the stage
+      // draws them, scaled to the source.
       const id = decodeURIComponent(location.pathname.split("/")[2] ?? "");
       // ?preview: MCP's preview draws the view it's given once, with the
       // elements that wait for an event on screen, and connects no socket
@@ -63,20 +50,15 @@
       const stage = TokioStage.createStage(root, {
         slots: false,
         editing: preview,
+        answer: (answer) => TokioPage.send("tokio:studio:turn", answer),
       });
 
-      const connect = () => {
-        const socket = new WebSocket(
-          `ws://${location.host}/?id=${encodeURIComponent(`studio:${id}`)}`,
-        );
-        // Every overlay gets the LIVE's events too, this one ignores them.
-        socket.onmessage = (event) => {
-          const { type, data } = JSON.parse(event.data);
+      const connect = () =>
+        TokioPage.connect(`studio:${id}`, (type, data) => {
           if (type === "tokio:studio") stage.update(pick(data));
           else if (type === "tokio:studio:react") stage.react(data);
-        };
-        socket.onclose = () => setTimeout(connect, 2000);
-      };
+          else if (type === "tokio:studio:clear") stage.clear();
+        });
 
       const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       const LOAD_MS = 5000;

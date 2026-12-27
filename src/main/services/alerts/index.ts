@@ -30,6 +30,7 @@ import {
   TaskQueue,
   triggersOf,
 } from "@/common/util";
+import { isBlank } from "@/helper/chat";
 import { writeFileAtomic } from "@/helper/fs";
 import { hash, importFile, isSaved, saveLibraryFile } from "@/helper/library";
 import { GiftStreaks } from "@/helper/streaks";
@@ -147,6 +148,12 @@ function sniffMedia(data: Uint8Array) {
   return undefined;
 }
 
+// How an HEVC track is named in an MP4, then the six zero bytes every
+// track's entry has, so nothing else in the file passes for one
+const HEVC = ["hvc1", "hev1"].map((name) =>
+  Buffer.concat([Buffer.from(name), Buffer.alloc(6)]),
+);
+
 // A link's file name without its extension, else its host
 function linkName(link: URL) {
   const last = link.pathname.split("/").pop() ?? "";
@@ -245,6 +252,7 @@ export class AlertsService extends Service {
   // Alerts whose overlay showed media since the last clear
   private _shown = new Set<string>();
   private _onMedia?: (alertId: string, media: AlertMediaShow) => void;
+  private _onUnseen?: (alertId: string, test: boolean) => void;
   // Keyed by sound file name, in least recently used order
   private _cache = new Map<string, Uint8Array>();
   private _cacheBytes = 0;
@@ -252,7 +260,7 @@ export class AlertsService extends Service {
   private _reading = new Map<string, Promise<Uint8Array>>();
   private _speaker: Speaker | null = null;
   // Alert messages waiting for the voice engine, see _queueSpeech
-  private _speech = new TaskQueue();
+  private _speech = new Map<string, TaskQueue>();
   // Bumped by clear, so a sound read or a message made after it is dropped
   private _run = 0;
   // Each viewer's streak of a gift, see GiftStreaks
@@ -280,6 +288,14 @@ export class AlertsService extends Service {
     listener: (alertId: string, media: AlertMediaShow) => void,
   ): void {
     this._onMedia = listener;
+  }
+
+  // One listener, init.ts, which warns: no page got an alert's media, from
+  // the LIVE or a Test
+  public onMediaUnseen(
+    listener: (alertId: string, test: boolean) => void,
+  ): void {
+    this._onUnseen = listener;
   }
 
   /**
@@ -416,6 +432,23 @@ export class AlertsService extends Service {
     }
   }
 
+  /**
+   * The ones of the media library's files that are HEVC (H.265) videos, as
+   * phones record: a streaming app's browser can play only their sound, with
+   * no error, while Tokio's shows them.
+   */
+  public async hevcOf(files: MediaFile[]): Promise<MediaFile[]> {
+    const found = await Promise.all(
+      files.map(async (media) => {
+        if (!media.file.endsWith(".mp4")) return false;
+        const path = join(this._mediaFolder, basename(media.file));
+        const data = await readFile(path).catch(() => null);
+        return !!data && HEVC.some((entry) => data.includes(entry));
+      }),
+    );
+    return files.filter((_, i) => found[i]);
+  }
+
   public async deleteMedia(file: string): Promise<ServiceResult<void>> {
     try {
       await unlink(join(this._mediaFolder, basename(file)));
@@ -470,7 +503,7 @@ export class AlertsService extends Service {
     { live = false }: { live?: boolean } = {},
   ): Promise<ServiceResult<Uint8Array> & { skipped?: boolean }> {
     const text = this._message(tts, payload, settings);
-    if (text === null) return { success: false, skipped: true };
+    if (!text) return { success: false, skipped: true };
     return this._generate(tts, text, !live);
   }
 
@@ -487,6 +520,7 @@ export class AlertsService extends Service {
     volume,
     start,
     end,
+    test = false,
   }: AppEventsMap[APP_EVENTS.SHOW_ALERT_MEDIA]) {
     const data = mediaShow({ file, duration, volume, start, end });
     if (!data || !Number.isFinite(delay)) {
@@ -505,11 +539,18 @@ export class AlertsService extends Service {
           data,
         });
         if (sent) this._shown.add(id);
+        else this._onUnseen?.(id, test);
         this._onMedia?.(id, data);
       },
       clamp(delay, MAX_SECONDS) * 1000,
     );
     this._shows.add(timer);
+  }
+
+  /** Hides an alert's media, as a Test is stopped. */
+  public hideMedia(id: string) {
+    if (!this._shown.delete(id)) return;
+    this._server?.sendToClient(id, { type: CLEAR_MEDIA });
   }
 
   /**
@@ -521,7 +562,8 @@ export class AlertsService extends Service {
    */
   public clear({ streaks = true }: { streaks?: boolean } = {}) {
     this._run++;
-    this._speech.stop();
+    for (const speech of this._speech.values()) speech.stop();
+    this._speech.clear();
     if (streaks) this._streaks.clear();
     for (const timer of this._shows) clearTimeout(timer);
     this._shows.clear();
@@ -550,6 +592,7 @@ export class AlertsService extends Service {
   ) {
     const settings = profile.alerts;
     const run = this._run;
+    const at = Date.now();
     // Once per event, whichever alerts it plays
     const {
       added,
@@ -560,7 +603,7 @@ export class AlertsService extends Service {
       if (!alert.enabled || (!alert.sound && !alert.tts && !alert.media)) {
         continue;
       }
-      // The first row that takes the event decides the repeat and the channel
+      // The first row that takes the event decides the repeat
       const row = triggersOf(alert).find((trigger) =>
         matchesTrigger(trigger, type, payload, added, total),
       );
@@ -571,8 +614,8 @@ export class AlertsService extends Service {
         row.type === TOKIO_EVENTS.GIFT && row.every_gift
           ? Math.min(added, settings.queue_length)
           : 1;
-      // By the row's trigger, emote alerts come with chat events.
-      const channel = settings.simultaneous ? `alerts:${row.type}` : "alerts";
+      // Each on its own, so a gift's streak holds up only its own alert
+      const channel = settings.simultaneous ? `alerts:${alert.id}` : "alerts";
       const { tts, sound, media } = alert;
       // A viewer on the TTS block list loses only the message
       const speak =
@@ -590,6 +633,7 @@ export class AlertsService extends Service {
           volume: alert.volume,
           channel,
           maxQueueLength: settings.queue_length,
+          at,
           id: alert.id,
           key,
           filters: speak
@@ -600,16 +644,22 @@ export class AlertsService extends Service {
           ...cut,
         });
 
+      // Media alone still takes its turn in the window's queue. It doesn't
+      // go with a sound or a voice that can't play.
+      const showAlone = () => {
+        if (media) play();
+      };
+
       // A message is spoken instead of the sound.
       if (speak) {
-        this._queueSpeech(speak, speech, profile.tts, play, (error) =>
-          onError?.(alert, error, row),
-        );
+        this._queueSpeech(speak, speech, profile, channel, play, (error) => {
+          if (error !== undefined) onError?.(alert, error, row);
+          showAlone();
+        });
         continue;
       }
-      // Media alone still takes its turn in the window's queue.
       if (!sound) {
-        if (media) play();
+        showAlone();
         continue;
       }
 
@@ -619,6 +669,7 @@ export class AlertsService extends Service {
       if (run !== this._run) return;
       if (missing) {
         onError?.(alert, missing, row);
+        showAlone();
         continue;
       }
       // By key: the window asks for the bytes only when it hasn't decoded them
@@ -643,45 +694,52 @@ export class AlertsService extends Service {
   }
 
   /**
-   * Like chat TTS: messages are made one at a time, with the TTS cooldown
-   * between them and no more than its queue length waiting, so a burst of
-   * events can't flood the voice engine. The rest are dropped.
+   * Like chat TTS: the messages of one of the window's queues are made one at
+   * a time, with the TTS cooldown between them. Past the alerts' own queue
+   * length they're dropped, as the window drops the other alerts. onUnspoken
+   * gets one with nothing to say, and one that failed with its error, never
+   * one the TTS settings block.
    */
   private _queueSpeech(
     tts: AlertTts,
     payload: TokioEventMap[AppEvents],
-    settings: Profile["tts"],
+    { tts: settings, alerts }: Pick<Profile, "alerts" | "tts">,
+    channel: string,
     play: (data: Uint8Array, key: string) => void,
-    onError: (error?: string) => void,
+    onUnspoken: (error?: string) => void,
   ) {
-    const { cooldown, queue_length } = settings.protection;
-    this._speech.setQueueOptions({
-      gapTime: cooldown,
-      maxQueueLength: queue_length,
+    const queue = this._speech.get(channel) ?? new TaskQueue();
+    this._speech.set(channel, queue);
+    queue.setQueueOptions({
+      gapTime: settings.protection.cooldown,
+      maxQueueLength: alerts.queue_length,
     });
-    // It would be dropped, so it isn't made
-    if (this._speech.full()) return;
+    // It would be dropped, so its message isn't filled in
+    if (queue.full()) return;
     // Checked before queueing, so blocked messages don't take a place.
     const text = this._message(tts, payload, settings);
     if (text === null) return;
+    if (!text) return onUnspoken();
     const run = this._run;
-    this._speech.enqueue(async () => {
+    queue.enqueue(async () => {
       // init.ts logs it with its notice, so a failing engine can't flood the log
       const res = await this._generate(tts, text, false);
       // Cleared while it was being made
       if (run !== this._run) return;
       if (res.success && res.data) play(res.data, this._ttsKey(tts, text));
-      else onError(res.error);
+      else onUnspoken(res.error ?? "");
     });
   }
 
   // The message filled with the event, null when the TTS settings block it.
+  // Empty when it only has what the alert's other triggers send.
   private _message(
     tts: AlertTts,
     payload: TokioEventMap[AppEvents],
     settings: Profile["tts"],
   ): string | null {
-    const text = formatAlertMessage(tts.message, payload);
+    const text = formatAlertMessage(tts.message, payload, undefined, true);
+    if (isBlank(text)) return "";
     if (!this._speaker) return text;
     // A comment or translation over Max message length isn't read, as in chat
     const read = messageValues(payload);
@@ -692,8 +750,8 @@ export class AlertsService extends Service {
     );
     if (long) return null;
     // Like chat TTS, banned words are checked in the event's values only.
-    const variables = (tts.message.match(/\{\w+\}/g) ?? []).join("\n");
-    const values = formatAlertMessage(variables, payload);
+    const used = (tts.message.match(/\{\w+\}/g) ?? []).join("\n");
+    const values = formatAlertMessage(used, payload);
     return this._speaker.prepareText(text, settings, values);
   }
 

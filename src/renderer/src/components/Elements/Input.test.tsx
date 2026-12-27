@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { Input, Textarea } from "./Input";
+import { Input, SettledInput, Textarea } from "./Input";
 
 describe("Input", () => {
   it("is a text input by default", async () => {
@@ -30,6 +30,37 @@ describe("Input", () => {
     render(<Input ref={ref} defaultValue="Hi" />);
 
     expect(ref.current).toBe(screen.getByRole("textbox"));
+  });
+});
+
+describe("SettledInput", () => {
+  it("reports what's typed on Enter or once it's left, cleaned as it's typed", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const letters = (typed: string) => typed.replace(/\W/g, "");
+    const { rerender, unmount } = render(
+      <SettledInput value="" clean={letters} onChange={onChange} />,
+    );
+    const input = screen.getByRole("textbox");
+
+    await user.type(input, "big roses!");
+    expect(input).toHaveValue("bigroses");
+    expect(onChange).not.toHaveBeenCalled();
+    await user.keyboard("{Enter}");
+    expect(onChange.mock.calls).toEqual([["bigroses"]]);
+
+    // Left as it was, there's nothing to report
+    rerender(
+      <SettledInput value="bigroses" clean={letters} onChange={onChange} />,
+    );
+    await user.type(input, "s{Backspace}");
+    await user.tab();
+    expect(onChange).toHaveBeenCalledOnce();
+
+    // The panel or dialog around it closes, which fires no blur
+    await user.type(input, "2");
+    unmount();
+    expect(onChange.mock.calls.slice(1)).toEqual([["bigroses2"]]);
   });
 });
 

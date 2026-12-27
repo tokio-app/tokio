@@ -78,7 +78,8 @@ export function SoundPicker({
   // that speaks opens on its message.
   const [tab, setTab] = useState<Tab | null>(current ? "tts" : null);
   const [library, setLibrary] = useState<AlertSound[]>([]);
-  const [saveFailed, setSaveFailed] = useState(false);
+  // Why main couldn't save the last one
+  const [saveFailed, setSaveFailed] = useState<string | null>(null);
   // The newest request sent, the only one whose failure is shown
   const latest = useRef(0);
   const request = () => (latest.current = onRequest());
@@ -99,7 +100,11 @@ export function SoundPicker({
   // Downloads and browsed files both report here.
   useIpcListener(APP_EVENTS_RESPONSE.SET_ALERT_SOUND, (res) => {
     if (res?.id === id && res.request === latest.current) {
-      setSaveFailed(!res.success);
+      setSaveFailed(
+        res.success
+          ? null
+          : (res.error?.message ?? t("components.soundPicker.saveFailed")),
+      );
     }
   });
 
@@ -189,11 +194,7 @@ export function SoundPicker({
           )}
         </div>
 
-        {saveFailed && (
-          <p className={styles.error}>
-            {t("components.soundPicker.saveFailed")}
-          </p>
-        )}
+        {saveFailed && <p className={styles.error}>{saveFailed}</p>}
       </Modal>
 
       {removing && (

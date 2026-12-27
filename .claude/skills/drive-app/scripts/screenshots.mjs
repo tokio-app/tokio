@@ -431,13 +431,13 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
   }
   await dialog.waitFor({ state: "detached" });
 
-  // The overlay server, through IPC as e2e/app.spec.ts does: the Settings
-  // switch asks first
-  await page.evaluate(() =>
-    Reflect.get(globalThis, "api").emit("app:settings:set:server", {
-      enabled: true,
-    }),
-  );
+  // The overlay server and alerts, through IPC as e2e/app.spec.ts does: the
+  // Settings switch asks first, and the Alerts page says when they are off
+  await page.evaluate(() => {
+    const api = Reflect.get(globalThis, "api");
+    api.emit("app:settings:set:server", { enabled: true });
+    api.emit("app:home:activefeatures", { alerts: true });
+  });
 
   // Overlays
   await open(tr("Overlays"), tr("Overlays"));
@@ -1093,6 +1093,7 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
   // poll running with the votes main would send, and its look; a
   // giveaway's setup and its elimination playing; the wheel's segments,
   // spins and a result
+  const saved = join(home, ".tokio", "profiles");
   const profileFile = () => join(saved, readdirSync(saved)[0]);
   const { platforms } = JSON.parse(readFileSync(profileFile(), "utf8"));
   await page.evaluate(() =>
@@ -2012,11 +2013,7 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
 
   // Home, LIVE, last: what main would push while connected
   await open(tr("Home"), tr("Dashboard"));
-  for (const feature of ["TTS", "Alerts"]) {
-    await toggle(
-      page.getByRole("checkbox", { name: tr(feature), exact: true }),
-    );
-  }
+  await toggle(page.getByRole("checkbox", { name: tr("TTS"), exact: true }));
   await crop("home-features", section(tr("Active features")));
   await page.getByTitle(tr("Feed settings")).click();
   await crop("home-feed-settings", dialog);

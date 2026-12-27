@@ -521,6 +521,9 @@ export interface AppEventsResponseMap {
     // Name of the renderer audio queue to play on
     channel: string;
     maxQueueLength: number;
+    // When its event came, in ms since the epoch: how late it plays. A replay
+    // has none.
+    at?: number;
     // Alert the sound belongs to, so volume changes reach it while playing,
     // and its media reaches its overlay
     id: string;

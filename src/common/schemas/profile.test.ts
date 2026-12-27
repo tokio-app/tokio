@@ -382,6 +382,37 @@ describe("ProfileSchema", () => {
     });
   });
 
+  describe("alerts saved when all of them shared a queue", () => {
+    const parse = (alerts: object) =>
+      ProfileSchema.parse({
+        ...defaultProfile,
+        alerts: { ...alerts, items: [] },
+      }).alerts;
+    const own = { simultaneous: true, queue_length: 10_000 };
+
+    it("take the new defaults when they had the old ones", () => {
+      expect(parse({ simultaneous: false, queue_length: 100 })).toMatchObject(
+        own,
+      );
+      expect(ProfileSchema.shape.alerts.parse(undefined)).toMatchObject(own);
+    });
+
+    it("keep what the streamer picked", () => {
+      for (const picked of [
+        { simultaneous: false, queue_length: 5 },
+        { simultaneous: true, queue_length: 100 },
+      ]) {
+        expect(parse(picked)).toMatchObject(picked);
+      }
+    });
+
+    it("take them once: the same picked later stays", () => {
+      const now = parse({ simultaneous: false, queue_length: 100 });
+      const picked = { ...now, simultaneous: false, queue_length: 100 };
+      expect(parse(picked)).toEqual(picked);
+    });
+  });
+
   it("names alerts saved before names by their place, after Room Users", () => {
     const alert = (type: string, name?: string) => ({
       id: type,

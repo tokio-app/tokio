@@ -63,7 +63,11 @@ describe("alerts events", () => {
   });
 
   describe("UPDATE_ALERTS_SETTINGS", () => {
-    const settings = { simultaneous: false, queue_length: 5, items: [] };
+    const settings = {
+      ...defaultProfile.alerts,
+      simultaneous: false,
+      queue_length: 5,
+    };
 
     it("saves the alerts without a notice, since it's an autosave", async () => {
       const updateProfileData = vi.fn(async (_data: Partial<Profile>) => true);
@@ -1182,6 +1186,7 @@ describe("alerts events", () => {
     ) => {
       const alertsService = {
         importMedia: vi.fn(async (_path: string) => res),
+        hevcOf: vi.fn(async (_files: MediaFile[]): Promise<MediaFile[]> => []),
       };
       const storeManagerService = {
         addMedia: vi.fn(async (_media: MediaFile) => true),
@@ -1299,6 +1304,122 @@ describe("alerts events", () => {
     });
   });
 
+  it("warns about an HEVC video it added, which streams may play without a picture", async () => {
+    const phone = { name: "My phone", file: "a.mp4" };
+    const h = createHandler({
+      alertsService: {
+        importMedia: async () => ({ success: true, data: phone }),
+        hevcOf: async (files: MediaFile[]) => files,
+      },
+      storeManagerService: { addMedia: async () => true, getMedia: () => [] },
+    });
+    pickFiles("/videos/My phone.mp4");
+
+    await h.invoke(alerts, APP_EVENTS.IMPORT_MEDIA, { id: "a", request: 1 });
+
+    expect(h.notices).toEqual([
+      expect.objectContaining({
+        level: "warning",
+        code: FEEDBACK_CODES.MEDIA_HEVC,
+        message: expect.stringMatching(/HEVC \(H\.265\) videos: My phone\./),
+      }),
+    ]);
+  });
+
+  it("hides what a stopped Test shows", async () => {
+    const hideMedia = vi.fn();
+    const h = createHandler({ alertsService: { hideMedia } });
+
+    await h.invoke(alerts, APP_EVENTS.HIDE_ALERT_MEDIA, { id: "alert-1" });
+
+    expect(hideMedia).toHaveBeenCalledExactlyOnceWith("alert-1");
+    expect(h.sent()).toEqual([]);
+  });
+
+  describe("ALERT_PROBLEM", () => {
+    const row = (type: AlertTrigger, every_gift = false) => ({
+      trigger: { type, every_gift },
+      also_triggers: [],
+    });
+    const problems = (simultaneous = false) =>
+      createHandler({
+        storeManagerService: {
+          getProfileData: async () => ({
+            alerts: {
+              simultaneous,
+              items: [
+                { id: "a", name: "", ...row(TOKIO_EVENTS.FOLLOW) },
+                { id: "b", name: "Lion", ...row(TOKIO_EVENTS.GIFT) },
+                { id: "c", name: "Busker", ...row(TOKIO_EVENTS.GIFT, true) },
+              ],
+            },
+          }),
+        },
+      });
+
+    it("says the alerts run behind, at most once in 10 minutes", async () => {
+      const h = problems();
+      const late = { problem: "late", id: "b", seconds: 92 } as const;
+
+      await h.invoke(alerts, APP_EVENTS.ALERT_PROBLEM, late);
+      await h.invoke(alerts, APP_EVENTS.ALERT_PROBLEM, late);
+
+      expect(h.notices).toEqual([
+        expect.objectContaining({
+          level: "warning",
+          code: FEEDBACK_CODES.ALERTS_LATE,
+          message:
+            "Alerts are 92 seconds behind, mostly for “Lion”. In Alerts, make it shorter, lower “Max queue length” or turn on “Play alerts at the same time”.",
+        }),
+      ]);
+    });
+
+    it.each([
+      [
+        "that plays for every gift",
+        "c",
+        false,
+        "Alerts are 92 seconds behind: “Busker” plays for every gift. In Alerts, make it shorter or turn on “Play alerts at the same time”.",
+      ],
+      [
+        "with a queue of its own",
+        "b",
+        true,
+        "“Lion” is 92 seconds behind. In Alerts, make it shorter or lower “Max queue length”.",
+      ],
+    ])("says what helps an alert %s", async (_, id, simultaneous, says) => {
+      const h = problems(simultaneous);
+      const problem = { problem: "late", id, seconds: 92 } as const;
+      await h.invoke(alerts, APP_EVENTS.ALERT_PROBLEM, problem);
+
+      expect(h.notices).toEqual([expect.objectContaining({ message: says })]);
+    });
+
+    it("says nothing of an alert on every gift with a queue of its own", async () => {
+      const h = problems(true);
+      const problem = { problem: "late", id: "c", seconds: 92 } as const;
+      await h.invoke(alerts, APP_EVENTS.ALERT_PROBLEM, problem);
+
+      expect(h.notices).toEqual([]);
+    });
+
+    it("names the alert whose sound can't play, or a sound tried in the picker", async () => {
+      const h = problems();
+      for (const id of ["a", "b", "boom.mp3"]) {
+        await h.invoke(alerts, APP_EVENTS.ALERT_PROBLEM, {
+          problem: "sound",
+          id,
+        });
+      }
+
+      expect(h.notices.map((notice) => notice.message)).toEqual([
+        "Unable to play the sound of “alert-1”. Pick another in Alerts.",
+        "Unable to play the sound of “Lion”. Pick another in Alerts.",
+        "Unable to play that sound. Pick another file.",
+      ]);
+    });
+  });
+
   describe("SHOW_ALERT_MEDIA", () => {
     it("has the service show the media on time, with no reply", async () => {
       const showMedia = vi.fn();
@@ -1330,6 +1451,7 @@ describe("alerts events", () => {
               ? { success: true, data: { name: path, file: `${path}.hash` } }
               : { success: false, error: "Unsupported format" },
         ),
+        hevcOf: vi.fn(async (_files: MediaFile[]): Promise<MediaFile[]> => []),
       };
       const storeManagerService = {
         addMediaFiles: vi.fn(async (files: MediaFile[]) => {
@@ -1435,6 +1557,7 @@ describe("alerts events", () => {
     ) => {
       const alertsService = {
         downloadMedia: vi.fn(async (_url: string) => res),
+        hevcOf: vi.fn(async (_files: MediaFile[]): Promise<MediaFile[]> => []),
       };
       const storeManagerService = {
         addMediaFiles: vi.fn(async (files: MediaFile[]) => {

@@ -2,6 +2,7 @@ import { EVENT_SPRITES } from "@/common/games/sprites";
 import {
   PollsSettingsSchema,
   Profile,
+  StudioOverlay,
   TimerProfileSchema,
 } from "@/common/schemas";
 import {
@@ -783,7 +784,9 @@ describe("settings events", () => {
         getProfiles: () => profiles,
         getSettings: () => ({ activeProfile: active }),
         deleteProfile: vi.fn(async (_file: string) => "deleted" as const),
+        getStudio: vi.fn((): StudioOverlay[] => []),
       };
+      const studioService = { forgetEvents: vi.fn() };
       const timerService = {
         save: vi.fn(async () => timerSaved),
         load: vi.fn(),
@@ -822,9 +825,11 @@ describe("settings events", () => {
           getCustomGifts: async () => [],
         },
         gamesService,
+        studioService,
       });
       return {
         h,
+        studioService,
         storeManagerService,
         timerService,
         pollsService,
@@ -1109,6 +1114,18 @@ describe("settings events", () => {
           },
         },
       );
+    });
+
+    it("forgets the viewers Overlay Studio last showed, then sends its overlays", async () => {
+      const { h, storeManagerService, studioService } = setup();
+
+      await h.invoke(settings, APP_EVENTS.SET_PROFILE, { file: "stream.json" });
+
+      expect(studioService.forgetEvents).toHaveBeenCalledExactlyOnceWith();
+      expect(storeManagerService.getStudio).toHaveBeenCalled();
+      expect(
+        studioService.forgetEvents.mock.invocationCallOrder[0],
+      ).toBeLessThan(storeManagerService.getStudio.mock.invocationCallOrder[0]);
     });
 
     it("still switches when the games overlay can't be sent", async () => {

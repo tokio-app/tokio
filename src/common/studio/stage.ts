@@ -10,6 +10,7 @@ import type {
   StudioElementView,
   StudioLayerView,
   StudioReact,
+  StudioTurnAnswer,
   StudioView,
 } from "../types/studio";
 
@@ -25,6 +26,9 @@ export type StageOptions = {
   // returned function stops it, in place of playing its stream. The window
   // that edits captures the cameras itself.
   camera?: (video: HTMLVideoElement, src: string) => () => void;
+  // The stream's: tells main whether it takes a pop-up's turn, before main
+  // makes the pop-up's message
+  answer?: (answer: StudioTurnAnswer) => void;
 };
 
 // The canvas's scale and its offset inside the root, in the root's px
@@ -36,6 +40,8 @@ export type Stage = {
   // Plays an element's or a group's reaction to its trigger, with an
   // element's new text or picture
   react(r: StudioReact): void;
+  // The LIVE ended: drops what waits its turn on stream
+  clear(): void;
   // The node an embed's preview goes in, with slots
   slot(elementId: string): HTMLElement | null;
   // Where the canvas sits in the root now
@@ -67,6 +73,8 @@ const NO_CROP: Crop = { left: 0, top: 0, right: 0, bottom: 0 };
  * theirs.
  */
 type Mover = {
+  // The element's or the group's
+  id: string;
   node: HTMLDivElement;
   // How the last view said it moves, undefined before the first
   motion: StudioMotion | undefined;
@@ -80,9 +88,26 @@ type Mover = {
   shown: boolean;
   // Its exit plays, which only a react or a new When cuts short
   leaving: boolean;
-  // On stream, the reacts that came while it showed, each played in turn
-  // once the one before has left
-  queue: StudioReact[];
+};
+
+/**
+ * On stream, what one event sets off together (StudioTurn). It starts once
+ * everything it brings in is free, and is over once all of it has left.
+ */
+type Turn = {
+  id: string;
+  test: boolean;
+  started: boolean;
+  // When it did, in ms, and the delay of its first react, which comes in then
+  at: number;
+  first: number;
+  // What it brings in, each until it has left
+  items: Set<string>;
+  // The ones among them whose react came
+  came: Set<string>;
+  // The reacts that came before it started
+  waiting: StudioReact[];
+  timers: Set<ReturnType<typeof setTimeout>>;
 };
 
 // A layer's node, the whole canvas, and a group's wrapper in it, whose box's
@@ -118,9 +143,9 @@ type Entry = {
   // that came meanwhile, which plays after it
   speech: Speech | undefined;
   // The react it shows: on stream, views don't replace its words or
-  // picture while it shows, as they carry the newest event, which may
-  // still wait its turn
-  turn: StudioReact | undefined;
+  // picture while it or its group shows, as they carry the newest event,
+  // which may still wait its turn
+  shows: StudioReact | undefined;
 };
 
 type Speech = { stop: (() => void) | undefined; next: string | undefined };
@@ -153,10 +178,15 @@ const MOTION = /^studio-(enter|exit|play|loop)-/;
 // How long every exit plays: each studio-exit-* in overlay.css lasts this
 export const EXIT_MS = 450;
 
-// On stream, an element's or a group's queue with no queue_length (0) takes
-// any react but a Like's past this many waiting: likes come by the hundred.
-// A new profile's alerts queue as many.
+// On stream, this many Likes (react's like) wait for an element or a group
+// with no queue_length (0), which takes any number of the other events:
+// likes come by the hundred
 export const LIKE_QUEUE = 10;
+// How long past its delay a turn waits for a react: one can fail to come, as
+// when the LIVE ends
+export const LATE_MS = 1000;
+// The turns over or dropped it remembers, whose last reacts may still come
+const PAST_TURNS = 200;
 
 // A video that plays once keeps its element on screen past its seconds
 // only while its clock moves, checked this often
@@ -164,6 +194,13 @@ export const STALL_MS = 2000;
 // On stream, every video is drawn this often, and about once a second while
 // it plays (keepDrawn)
 export const KEEP_DRAWN_MS = 2000;
+
+// How long after a picture or a video failed to load a view, which comes
+// every few hundred ms, or an event tries it again
+export const LOAD_RETRY_MS = 10_000;
+// Tokio's own library files' paths, on stream and in the editor: only theirs
+// can take a query (startOver)
+const LIBRARY = /^(\/alerts\/media\/|tokio-media:)/;
 
 // Splits a name into what shows as one character, a flag or emoji included
 const characters = new Intl.Segmenter();
@@ -533,38 +570,107 @@ const fillBar = (el: HTMLElement, body: HTMLElement, bar: BarView) => {
 };
 
 // Chromium keeps a detached player that still has a source alive
-const release = (video: HTMLMediaElement) => {
+const unload = (video: HTMLMediaElement) => {
   video.pause();
   video.removeAttribute("src");
   video.load();
 };
+
+// When each picture or video that failed to load did
+const failedAt = new WeakMap<Element, number>();
+// What each was given to load, without what startOver adds to it
+const given = new WeakMap<Element, string>();
+// The size each cropped or rounded one had, while it loads the same file again
+const sizes = new WeakMap<Element, { width: number; height: number }>();
 
 const picture = (className: string) => {
   const img = document.createElement("img");
   img.className = className;
   img.alt = "";
   img.draggable = false;
-  img.addEventListener("error", () => img.classList.add("studio-failed"));
+  img.addEventListener("error", () => {
+    failedAt.set(img, Date.now());
+    img.classList.add("studio-failed");
+  });
+  img.addEventListener("load", () =>
+    img.classList.remove("studio-failed", "studio-loading"),
+  );
   return img;
+};
+
+// Gives a picture, a video or a sound its src, unless it has it: that one
+// it tries again a while after it failed. False when it does nothing.
+const load = (media: HTMLImageElement | HTMLMediaElement, src: string) => {
+  const failed = failedAt.get(media) ?? Infinity;
+  const retries = Date.now() - failed >= LOAD_RETRY_MS;
+  if (given.get(media) === src && !retries) return false;
+  failedAt.delete(media);
+  sizes.delete(media);
+  given.set(media, src);
+  media.src = src;
+  return true;
 };
 
 const setPicture = (img: HTMLImageElement, src: string | null) => {
   if (!src) {
+    given.delete(img);
     img.removeAttribute("src");
     img.classList.add("studio-failed");
-  } else if (img.getAttribute("src") !== src) {
+  } else if (load(img, src)) {
+    // Chromium shows the last picture, the gift sent before, until then
+    img.classList.add("studio-loading");
     img.classList.remove("studio-failed");
-    img.src = src;
   }
 };
 
 const setVideo = (video: HTMLMediaElement, src: string | null) => {
-  if (!src) {
-    if (video.hasAttribute("src")) release(video);
-  } else if (video.getAttribute("src") !== src) {
-    video.src = src;
+  if (src) {
+    load(video, src);
+  } else if (video.hasAttribute("src")) {
+    given.delete(video);
+    unload(video);
   }
 };
+
+// The files whose animation ends, by their src
+const endings = new Map<string, Promise<boolean>>();
+
+/**
+ * Whether a file's animation ends, as a GIF made to play once does. Its bytes
+ * say it, a GIF's, a WebP's or a PNG's: the browser tells no page.
+ */
+const animationEnds = (src: string) => {
+  const read = async () => {
+    const data = new Uint8Array(await (await fetch(src)).arrayBuffer());
+    const text = new TextDecoder("latin1").decode(data);
+    // How many times it plays, 0 for ever, that many bytes after its mark
+    const times = (mark: string, ...bytes: number[]) => {
+      const at = text.indexOf(mark);
+      return at === -1 ? undefined : bytes.some((byte) => data[at + byte]);
+    };
+    if (text.startsWith("GIF")) return times("NETSCAPE2.0", 13, 14) ?? true;
+    return times("ANIM", 12, 13) ?? times("acTL", 8, 9, 10, 11) ?? false;
+  };
+  let ends = endings.get(src);
+  if (!ends) {
+    ends = read().catch(() => false);
+    endings.set(src, ends);
+  }
+  return ends;
+};
+
+/**
+ * Plays it, and again when Chromium cut that short to save power, as it does
+ * once to a video with no sound that starts on a hidden page (keepDrawn): it
+ * would stay on its first frame. Undefined where play returns nothing.
+ */
+const startPlaying = (media: HTMLMediaElement) =>
+  (media.play() as Promise<void> | undefined)?.catch((error: unknown) => {
+    const cut =
+      error instanceof DOMException && /background media/.test(error.message);
+    if (!cut) throw error;
+    return media.play();
+  });
 
 /**
  * Plays a camera's stream in the video until the returned function stops
@@ -590,7 +696,7 @@ function playCamera(video: HTMLVideoElement, src: string): () => void {
     socket = undefined;
     if (url) URL.revokeObjectURL(url);
     url = undefined;
-    release(video);
+    unload(video);
   };
 
   const open = () => {
@@ -663,7 +769,7 @@ function playCamera(video: HTMLVideoElement, src: string): () => void {
       const source = new MediaSource();
       url = URL.createObjectURL(source);
       video.src = url;
-      video.play().catch(() => {});
+      startPlaying(video)?.catch(() => {});
       source.addEventListener(
         "sourceopen",
         () => {
@@ -751,7 +857,7 @@ function only<T extends Element>(
 ): T {
   const child = body.firstElementChild;
   if (child instanceof type) return child;
-  if (child instanceof HTMLMediaElement) release(child);
+  if (child instanceof HTMLMediaElement) unload(child);
   child?.remove();
   return body.appendChild(make());
 }
@@ -761,14 +867,16 @@ const setViewer = (avatar: HTMLElement, src: string, name: string) => {
   const initial = avatar.querySelector<HTMLElement>(".studio-initial")!;
   const [first] = characters.segment(name.trim());
   initial.textContent = first ? first.segment.toUpperCase() : "";
+  // Nobody yet: one that moves on an event would be an empty circle
+  avatar.classList.toggle("studio-nobody", !src && !first);
   if (!src) {
+    given.delete(img);
     img.removeAttribute("src");
     avatar.classList.remove("studio-has-picture");
-  } else if (img.getAttribute("src") !== src) {
+  } else if (load(img, src)) {
     // The new viewer's initial shows until their picture loads, not an
     // empty circle
     avatar.classList.remove("studio-has-picture");
-    img.src = src;
   }
 };
 
@@ -868,9 +976,10 @@ const ownSize = (media: HTMLImageElement | HTMLVideoElement) =>
 // Hidden until its own size is read, so it never shows uncut; false then
 const sized = (media: HTMLImageElement | HTMLVideoElement) => {
   const own = ownSize(media);
-  if (own.width && own.height) return own;
-  media.style.visibility = "hidden";
-  return null;
+  if (own.width && own.height) sizes.set(media, own);
+  const size = sizes.get(media);
+  if (!size) media.style.visibility = "hidden";
+  return size ?? null;
 };
 
 // An embed has no size of its own: all of it is the box it would have
@@ -977,6 +1086,7 @@ export function createStage(
     slots = false,
     editing = false,
     camera: showCamera = playCamera,
+    answer,
   }: StageOptions = {},
 ): Stage {
   const canvas = div("studio-canvas");
@@ -984,6 +1094,12 @@ export function createStage(
   const layers = new Map<string, Layer>();
   // Each element's, by element id
   const entries = new Map<string, Entry>();
+  // On stream, the turns that show or wait, in the order their events came
+  let turns: Turn[] = [];
+  // The last ones over, null for one dropped before it started
+  const past = new Map<string, Turn | null>();
+  // Numbers the reacts that take a turn of their own
+  let alone = 0;
   let size = { width: 0, height: 0 };
 
   root.classList.add("studio-stage");
@@ -1089,8 +1205,7 @@ export function createStage(
 
   // Refused sound, it plays muted, and so do the videos after it
   const play = (video: HTMLMediaElement) => {
-    const playing = video.play() as Promise<void> | undefined;
-    playing?.catch((error: unknown) => {
+    startPlaying(video)?.catch((error: unknown) => {
       if (
         video.muted ||
         !(error instanceof DOMException) ||
@@ -1104,6 +1219,13 @@ export function createStage(
     });
   };
 
+  // To its part's start, unless it's there: a seek takes a moment, and shows
+  // the frame it leaves until it's done
+  const toStart = (entry: Entry, video: HTMLMediaElement) => {
+    const { start } = partOf(entry.element, video.duration);
+    if (Math.abs(video.currentTime - start) > 0.05) video.currentTime = start;
+  };
+
   // Videos play only while their element shows, from their part's start
   // when they start over, and one that played its part once stays there
   const playback = (entry: Entry, fromStart = false) => {
@@ -1112,27 +1234,14 @@ export function createStage(
     // Before it seeks, while it still has a frame to draw (keepDrawn)
     if (video instanceof HTMLVideoElement) keepDrawn(video);
     if (hidden(entry)) {
-      // On stream, one its video held past its seconds waits again once its
-      // group hides it, or the group's next event would bring it back too
-      const { mover } = entry;
-      if (
-        !editing &&
-        mover.shown &&
-        !mover.leaving &&
-        mover.timer === undefined &&
-        !mover.node.classList.contains("studio-hidden")
-      ) {
-        mover.node.classList.add("studio-hidden");
-        halt(mover);
-        // Its turn ended there
-        next(mover);
-      }
       // A sound that plays once finishes after its group leaves (the
       // user's call); a loop stops with it
       if (entry.element.kind === "sound" && once(entry.element)) {
         if (!video.paused) return;
       }
       video.pause();
+      // Its next turn would open on the frame it left at, until it seeks
+      if (!editing) toStart(entry, video);
       return;
     }
     // The editor's sounds play only when asked: views come on every save
@@ -1144,7 +1253,7 @@ export function createStage(
     if (entry.still !== undefined) return;
     if (fromStart) {
       entry.done = false;
-      video.currentTime = partOf(entry.element, video.duration).start;
+      toStart(entry, video);
     }
     // An ended one would start again at 0, not at its part: `ended` does it
     if (
@@ -1207,6 +1316,7 @@ export function createStage(
       fill(entry);
       playback(entry);
     });
+    video.addEventListener("error", () => failedAt.set(video, Date.now()));
     video.addEventListener("playing", () => watch(entry, video));
     if (video instanceof HTMLVideoElement) {
       video.addEventListener("timeupdate", () => keepDrawn(video));
@@ -1472,15 +1582,31 @@ export function createStage(
     mover.leaving = true;
     restart(mover.node, `studio-exit-${mover.motion.exit}`);
     mover.timer = setTimeout(() => {
-      if (!editing) mover.node.classList.add("studio-hidden");
+      const gone = editing ? [mover.id] : dismiss(mover);
       halt(mover);
       for (const entry of under(mover)) {
         // A sound that plays once finishes, as on stream
         if (loops(entry)) entry.asked = undefined;
         playback(entry);
       }
-      next(mover);
+      free(gone);
     }, EXIT_MS);
+  };
+
+  // On stream, hides what waits for its next event. What waits for its own in
+  // a group goes with it: its time ended there, or the group's next event
+  // would bring it back too. Returns their ids.
+  const dismiss = (mover: Mover) => {
+    mover.node.classList.add("studio-hidden");
+    if (mover.entry) return [mover.id];
+    const gone = [mover.id];
+    for (const { mover: inner, element } of under(mover)) {
+      if (inner.motion?.when !== "event") continue;
+      inner.node.classList.add("studio-hidden");
+      halt(inner);
+      gone.push(element.id);
+    }
+    return gone;
   };
 
   // An element's video that plays once keeps it on screen past its seconds
@@ -1505,9 +1631,35 @@ export function createStage(
     leave(mover);
   };
 
+  // Its GIF from its first frame: one that plays once is at its last by its
+  // next event. Chromium keeps an animation where it is for the same src, set
+  // again or on a new <img>, so each time asks for the file as another. The
+  // last picture shows until then, so one that doesn't move never blinks.
+  let rounds = 0;
+  const startOver = ({ body, element }: Entry) => {
+    const img = body.firstElementChild;
+    if (element.kind !== "media" || !(img instanceof HTMLImageElement)) return;
+    const src = given.get(img);
+    // JPEGs never move, and one that still loads starts then
+    if (!src || !LIBRARY.test(src) || /\.jpe?g$/i.test(src)) return;
+    if (img.classList.contains("studio-loading")) return;
+    img.src = `${src}${src.includes("?") ? "&" : "?"}n=${++rounds}`;
+  };
+
+  // On an event it moves on. Not one that loops: on a busy chat it would
+  // never get past its first frames.
+  const replayGif = async (entry: Entry) => {
+    const img = entry.body.firstElementChild;
+    const src = img && given.get(img);
+    if (entry.element.kind !== "media" || !src || !LIBRARY.test(src)) return;
+    // The editor's events are Tests, and its page can't read the file
+    const again = editing || (await animationEnds(src));
+    if (again && given.get(img) === src) startOver(entry);
+  };
+
   // It comes in on its event, for its seconds (an embedded alert's react
   // sets them), its videos from their part's start; mid-exit, it comes in
-  // again (on stream, only an embedded alert: other reacts wait, see react)
+  // again (on stream, only an embedded alert: the others take turns)
   const enter = (
     mover: Mover,
     motion: StudioMotion,
@@ -1532,6 +1684,7 @@ export function createStage(
       if (entry.element.kind === "sound" && entry.element.when !== "event") {
         entry.asked ??= "loop";
       }
+      startOver(entry);
       playback(entry, true);
     }
   };
@@ -1556,7 +1709,7 @@ export function createStage(
     const before = mover.motion;
     mover.motion = motion;
     if (before?.when !== motion.when) {
-      mover.queue = [];
+      release(mover.id);
       halt(mover);
       mover.node.classList.toggle(
         "studio-hidden",
@@ -1572,8 +1725,9 @@ export function createStage(
     }
   };
 
-  const newMover = (node: HTMLDivElement): Mover => {
+  const newMover = (id: string, node: HTMLDivElement): Mover => {
     const mover: Mover = {
+      id,
       node,
       motion: undefined,
       entry: undefined,
@@ -1581,7 +1735,6 @@ export function createStage(
       hold: undefined,
       shown: false,
       leaving: false,
-      queue: [],
     };
     node.addEventListener("animationend", (event) => {
       // Not an element's inside a group's wrapper, and not an exit's, which
@@ -1592,13 +1745,14 @@ export function createStage(
   };
 
   const remove = (entry: Entry) => {
+    release(entry.mover.id);
     clearTimeout(entry.mover.timer);
     clearTimeout(entry.mover.hold);
     clearTimeout(entry.cue);
     clearTimeout(entry.letGo);
     entry.body
       .querySelectorAll<HTMLMediaElement>("video, audio")
-      .forEach(release);
+      .forEach(unload);
     entry.speech?.stop?.();
     entry.speech = undefined;
     // Its stream keeps the camera on
@@ -1623,7 +1777,7 @@ export function createStage(
       layer,
       el,
       body,
-      mover: newMover(body),
+      mover: newMover(element.id, body),
       cue: undefined,
       done: false,
       cut: undefined,
@@ -1632,7 +1786,7 @@ export function createStage(
       camera: undefined,
       asked: undefined,
       speech: undefined,
-      turn: undefined,
+      shows: undefined,
     };
     entry.mover.entry = entry;
     entries.set(element.id, entry);
@@ -1653,7 +1807,7 @@ export function createStage(
       canvas.appendChild(node);
       layer = { node, x: 0, y: 0 };
       if (view.group) {
-        layer.group = newMover(div("studio-group"));
+        layer.group = newMover(view.id, div("studio-group"));
         node.appendChild(layer.group.node);
       }
       layers.set(view.id, layer);
@@ -1688,6 +1842,7 @@ export function createStage(
     const grouped = new Map(shown.map((layer) => [layer.id, !!layer.group]));
     for (const [id, layer] of Array.from(layers)) {
       if (grouped.get(id) === !!layer.group) continue;
+      if (layer.group) release(id);
       clearTimeout(layer.group?.timer);
       layer.node.remove();
       layers.delete(id);
@@ -1723,8 +1878,8 @@ export function createStage(
         // The view has the newest event's words and picture, which may
         // still wait their turn
         entry.element =
-          !editing && entry.mover.shown && entry.turn
-            ? sent(element, entry.turn)
+          !editing && entry.shows && (entry.mover.shown || group?.shown)
+            ? sent(element, entry.shows)
             : element;
         fill(entry);
         entry.el.classList.toggle(
@@ -1735,6 +1890,8 @@ export function createStage(
         playback(entry);
       }
     }
+    // One that went or changed its When may have held the next
+    begin();
   };
 
   // Plays a react: its element's or group's entrance or animation, with an
@@ -1750,7 +1907,7 @@ export function createStage(
     }
     const { element } = entry;
     entry.element = sent(element, r);
-    entry.turn = r;
+    entry.shows = r;
     const sound = element.kind === "sound";
     if (sound && r.speech === undefined) entry.asked = "loop";
     fill(entry);
@@ -1773,48 +1930,270 @@ export function createStage(
       else say(entry, r.speech);
       return;
     }
-    // A moving element's video that plays once plays its part again
-    if (element.when === "animate" && once(element)) playback(entry, true);
+    // A moving element's GIF that plays once plays again, and so does its video
+    if (element.when !== "animate") return;
+    void replayGif(entry);
+    if (once(element)) playback(entry, true);
   };
 
-  /**
-   * On stream, a react for an element or group that shows on an event
-   * waits while it's on screen, its exit too, and plays once it has left:
-   * each event gets its own turn, in order (the user's call). Its
-   * queue_length caps the ones waiting, every kind; with none, only a
-   * Like's stops at LIKE_QUEUE (the user's call). Not an embedded alert's,
-   * which comes in with its alert's media (its alert queues them), nor a
-   * sound element's, nor in the editor, where a Test shows at once.
-   */
-  const react = (r: StudioReact) => {
-    const entry = entries.get(r.element);
-    const mover = entry ? entry.mover : layers.get(r.element)?.group;
-    const motion = mover?.motion;
-    if (
-      mover &&
-      motion &&
-      !editing &&
-      mover.shown &&
-      motion.when === "event" &&
-      r.seconds === undefined &&
-      entry?.element.kind !== "sound"
-    ) {
-      const most =
-        motion.queue_length > 0
-          ? motion.queue_length
-          : r.like
-            ? LIKE_QUEUE
-            : Infinity;
-      if (mover.queue.length < most) mover.queue.push(r);
+  const moverOf = (id: string) =>
+    entries.get(id)?.mover ?? layers.get(id)?.group;
+
+  // The group that hides an element, one that waits for its own event
+  const hiding = (id: string) => {
+    const layer = entries.get(id)?.layer;
+    const group = layer === undefined ? undefined : layers.get(layer)?.group;
+    return group?.motion?.when === "event" && !group.shown ? group : undefined;
+  };
+
+  const after = (turn: Turn, seconds: number, run: () => void) => {
+    const timer = setTimeout(() => {
+      turn.timers.delete(timer);
+      run();
+    }, seconds * 1000);
+    turn.timers.add(timer);
+  };
+
+  const remember = (id: string, turn: Turn | null) => {
+    past.set(id, turn);
+    for (const old of past.keys()) {
+      if (past.size <= PAST_TURNS) break;
+      past.delete(old);
+    }
+  };
+
+  const finish = (turn: Turn, dropped = false) => {
+    turn.timers.forEach(clearTimeout);
+    turns = turns.filter((t) => t !== turn);
+    remember(turn.id, dropped ? null : turn);
+  };
+
+  // They left it, or never came: a turn with none left is over
+  const lose = (turn: Turn, ids: string[]) => {
+    for (const id of ids) turn.items.delete(id);
+    if (!turn.items.size) finish(turn);
+  };
+
+  // It went, or doesn't wait for events anymore: no turn holds it
+  const release = (id: string) => {
+    for (const turn of turns) {
+      turn.waiting = turn.waiting.filter((r) => r.element !== id);
+      lose(turn, [id]);
+    }
+  };
+
+  // They left the screen: the turn that waited longest for them starts
+  const free = (ids: string[]) => {
+    for (const turn of turns) if (turn.started) lose(turn, ids);
+    begin();
+  };
+
+  // Starts every turn whose items are free: none is on screen, nor waits for
+  // a turn before it
+  const begin = () => {
+    const taken = new Set<string>();
+    for (const turn of turns) {
+      const items = Array.from(turn.items);
+      // The group that showed them has left, or never came: nobody sees them,
+      // and events that keep coming would hold the group's next one for good
+      if (
+        items.every((id) => {
+          const group = hiding(id);
+          return group && !turn.items.has(group.id);
+        })
+      ) {
+        finish(turn);
+        turn.waiting.splice(0).forEach((r) => act(r));
+        continue;
+      }
+      if (
+        !turn.started &&
+        !items.some(
+          (id) => taken.has(id) || (moverOf(id)?.shown && !hiding(id)),
+        )
+      ) {
+        start(turn);
+      }
+      for (const id of items) taken.add(id);
+    }
+  };
+
+  // The sounds of turns that started, still waiting their delay: they play
+  // though a short pop-up has left
+  const sounds = new Map<ReturnType<typeof setTimeout>, Turn>();
+  const hush = (turn?: Turn) => {
+    for (const [timer, of] of Array.from(sounds)) {
+      if (turn && of !== turn) continue;
+      clearTimeout(timer);
+      sounds.delete(timer);
+    }
+  };
+
+  // Plays a react of a turn that started, as long after the start as its
+  // delay says: at once when main took longer, to make a message
+  const later = (turn: Turn, r: StudioReact) => {
+    const delay = (r.turn?.delay ?? 0) - turn.first;
+    const seconds = delay - (Date.now() - turn.at) / 1000;
+    if (seconds < 0.02) return take(turn, r);
+    if (entries.get(r.element)?.element.kind !== "sound") {
+      return after(turn, seconds, () => take(turn, r));
+    }
+    const timer = setTimeout(() => {
+      sounds.delete(timer);
+      act(r);
+    }, seconds * 1000);
+    sounds.set(timer, turn);
+  };
+
+  const start = (turn: Turn) => {
+    turn.started = true;
+    turn.at = Date.now();
+    // One that came on its own event, unseen in its group, would show its old
+    // words until this turn's
+    for (const id of turn.items) {
+      const mover = moverOf(id);
+      if (!mover?.shown) continue;
+      dismiss(mover);
+      halt(mover);
+    }
+    turn.waiting.splice(0).forEach((r) => later(turn, r));
+  };
+
+  // One whose group left, or that changed, meanwhile doesn't come in
+  const take = (turn: Turn, r: StudioReact) => {
+    if (r.turn && r.element in r.turn.items && !turn.items.has(r.element)) {
       return;
     }
     act(r);
   };
 
-  // Its turn ended: the react that waited longest plays
-  const next = (mover: Mover) => {
-    const r = mover.queue.shift();
-    if (r) act(r);
+  /**
+   * What a react comes in with, on stream: undefined for one that plays at
+   * once (what moves on screen, a sound with no pop-up, and an embedded
+   * alert, which comes in with its alert's media), null for one that doesn't
+   * play.
+   */
+  const turnOf = (r: StudioReact): Turn | null | undefined => {
+    const entry = entries.get(r.element);
+    const sound = entry?.element.kind === "sound";
+    const waits = moverOf(r.element)?.motion?.when === "event";
+    // An older Tokio's has none: it takes a turn of its own
+    const { id, items, delay, test } = r.turn ?? {
+      id: `${r.element}:${++alone}`,
+      items:
+        waits && !sound && r.seconds === undefined ? { [r.element]: 0 } : {},
+      delay: 0,
+      test: false,
+    };
+    const known = turns.find((turn) => turn.id === id);
+    if (known) return known;
+    // A sound still plays after a short pop-up: a long delay, or a message
+    // that took a while to make
+    const ended = past.get(id);
+    if (ended !== undefined) return sound ? ended : null;
+
+    // What this view draws. In a group that waits for another event nobody
+    // sees it, so it takes no turn, which the group's next would wait for.
+    const comes = Object.keys(items).filter((item) => {
+      if (moverOf(item)?.motion?.when !== "event") return false;
+      const group = hiding(item);
+      return !group || group.id in items;
+    });
+    if (!comes.length) return undefined;
+
+    const shared = turns.filter((t) => comes.some((c) => t.items.has(c)));
+    if (test) {
+      // In place of the Test before it
+      for (const turn of shared) if (turn.test) cancel(turn);
+    } else {
+      // The shortest queue holds for all of it, so none comes in alone
+      const most = Math.min(
+        ...comes
+          .map((c) => moverOf(c)?.motion?.queue_length ?? 0)
+          .filter((length) => length > 0),
+        r.like && comes.every((c) => !moverOf(c)?.motion?.queue_length)
+          ? LIKE_QUEUE
+          : Infinity,
+      );
+      if (shared.filter((turn) => !turn.started).length >= most) {
+        remember(id, null);
+        return null;
+      }
+    }
+    const turn: Turn = {
+      id,
+      test: !!test,
+      started: false,
+      at: 0,
+      first: delay,
+      items: new Set(comes),
+      came: new Set(),
+      waiting: [],
+      timers: new Set(),
+    };
+    turns.push(turn);
+    const last = Math.max(...comes.map((c) => items[c]));
+    after(turn, last - delay + LATE_MS / 1000, () => {
+      lose(
+        turn,
+        comes.filter((c) => !turn.came.has(c)),
+      );
+      begin();
+    });
+    begin();
+    return turn;
+  };
+
+  // A turn that ends before its time: what shows goes at once
+  const cancel = (turn: Turn) => {
+    finish(turn);
+    hush(turn);
+    if (!turn.started) return;
+    for (const id of turn.items) {
+      const mover = moverOf(id);
+      if (!mover?.shown) continue;
+      const gone = dismiss(mover);
+      halt(mover);
+      under(mover).forEach((entry) => playback(entry));
+      // A real event's that showed in its group went with it
+      for (const other of turns) if (other.started) lose(other, gone);
+    }
+  };
+
+  /**
+   * Plays a react. On stream, what one event sets off together takes a turn:
+   * it comes in once what it brings in has left the one before (the user's
+   * call: each event gets its own), and its delays and sounds go with it. A
+   * queue_length caps the turns waiting, newer ones dropped, whole. The
+   * editor's plays at once.
+   */
+  const react = (r: StudioReact) => {
+    const turn = editing ? undefined : turnOf(r);
+    if (r.message) {
+      const { element, turn: { id } = { id: "" } } = r;
+      answer?.({ element, turn: id, taken: turn !== null });
+      return;
+    }
+    if (turn === null) return;
+    turn?.came.add(r.element);
+    if (!turn) act(r);
+    else if (!turn.started && turns.includes(turn)) turn.waiting.push(r);
+    else later(turn, r);
+  };
+
+  // The LIVE ended: what shows finishes, and nothing waits for the next one
+  const clear = () => {
+    hush();
+    for (const turn of turns) {
+      if (!turn.started) finish(turn, true);
+      else {
+        const { items } = turn;
+        lose(
+          turn,
+          Array.from(items).filter((id) => !moverOf(id)?.shown),
+        );
+      }
+    }
   };
 
   /**
@@ -1826,13 +2205,23 @@ export function createStage(
    * or has left keeps it silent, as it does a library sound.
    */
   const say = (entry: Entry, data: string) => {
-    if (entry.element.kind !== "sound" || silent || hidden(entry)) return;
+    if (entry.element.kind !== "sound" || silent) return;
+    // Its group's wrapper, not its own body, whose seconds are over while the
+    // message before it still plays
+    if (entry.el.closest(".studio-hidden")) return;
     if (entry.speech) {
       entry.speech.next = data;
       return;
     }
     if (typeof AudioContext !== "function") return;
-    const audio = (context ??= new AudioContext());
+    if (!context) {
+      context = new AudioContext();
+      // Chromium stops it when its audio process dies
+      context.onstatechange = () => {
+        if (context?.state === "suspended") void context.resume();
+      };
+    }
+    const audio = context;
     if (audio.state === "suspended") return;
     const speech: Speech = { stop: undefined, next: undefined };
     entry.speech = speech;
@@ -1885,6 +2274,7 @@ export function createStage(
   return {
     update,
     react,
+    clear,
     slot: (elementId) =>
       entries
         .get(elementId)

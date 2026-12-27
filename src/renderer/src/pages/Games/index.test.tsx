@@ -781,7 +781,7 @@ describe("Games", () => {
     const every = likes.getByRole("spinbutton", { name: "Likes per run" });
     expect(every).toHaveValue(100);
     await user.clear(every);
-    await user.type(every, "50");
+    await user.type(every, "50{Enter}");
 
     await wait(300);
     const [keyword, joined, liked] = saves().at(-1)!.actions;

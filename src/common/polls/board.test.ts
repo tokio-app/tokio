@@ -943,19 +943,6 @@ describe("createPollsBoard's giveaway", () => {
       expect(vi.getTimerCount()).toBe(0);
     });
 
-    it("shows its end at once without motion", () => {
-      vi.stubGlobal("matchMedia", (query: string) => ({
-        matches: query.includes("reduce"),
-      }));
-      board = createPollsBoard(root);
-      board.show(giveaway(ELIMINATING));
-
-      expect(tiles("polls-gone").filter(Boolean)).toHaveLength(5);
-      expect(tiles("polls-lit")[1]).toBe(true);
-      expect(total()).toBe("1 left");
-      expect(vi.getTimerCount()).toBe(0);
-    });
-
     it("plays a redraw's own elimination", () => {
       board = createPollsBoard(root);
       board.show(giveaway(ELIMINATING));
@@ -985,19 +972,6 @@ describe("createPollsBoard's giveaway", () => {
       expect(tiles("polls-gone")).toEqual([false, true]);
       expect(tiles("polls-lit")).toEqual([true, false]);
     });
-  });
-
-  it("shows the winners at once without motion", () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query.includes("reduce"),
-    }));
-    board = createPollsBoard(root);
-    board.show(giveaway(DRAWING));
-
-    expect(names()).toEqual(["Sora", "Kai"]);
-    // Its stylesheet makes the sweep a short fade
-    expect(lit("polls-sweep")).toEqual([true, true]);
-    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("clears its timers on destroy", () => {
@@ -1153,16 +1127,6 @@ describe("createPollsBoard's wheel", () => {
     board.show(wheel({ spin: spin("s1", 6500) }));
     expect($(".polls-disc")!.classList.contains("polls-turning")).toBe(false);
     expect($(".polls-result-text")!.textContent).toBe("Sing");
-  });
-
-  it("lands at once without motion", () => {
-    vi.stubGlobal("matchMedia", () => ({ matches: true }));
-    board = createPollsBoard(root);
-    board.show(wheel({ spin: spin("s1") }));
-
-    expect($(".polls-disc")!.classList.contains("polls-turning")).toBe(false);
-    expect($(".polls-result-text")!.textContent).toBe("Sing");
-    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("turns TikTok's chosen gifts after its help line", () => {

@@ -82,12 +82,13 @@ describe("polls overlay page", () => {
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toMatch(/^text\/html/);
       const html = await res.text();
-      expect(html.match(/url\(data:font\/woff2;base64,/g)).toHaveLength(1);
+      // Archivo, and its letters for names in Polish, Turkish or Czech
+      expect(html.match(/url\(data:font\/woff2;base64,/g)).toHaveLength(2);
       expect(html).toContain(STYLES);
       expect(html).toContain(BOARD);
-      expect(html).not.toMatch(/__ARCHIVO__|__STYLES__|__BOARD__/);
-      // Only its own two scripts end: the board can't close one early
-      expect(html.match(/<\/script/gi)).toHaveLength(2);
+      expect(html).not.toMatch(/__(FONTS|STYLES|PAGE|PAGE_VERSION|BOARD)__/);
+      // Only its own three scripts end: the board can't close one early
+      expect(html.match(/<\/script/gi)).toHaveLength(3);
     }
   });
 

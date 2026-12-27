@@ -87,18 +87,23 @@ export function TriggerSelect<T extends Row>({
       onChange={(type) => onChange(retype(trigger, type))}
     />
   );
+  // Those that send one of the editor's events: a Studio gift element's
+  // only event comes from none of Twitch's or Kick's
+  const sending = platforms.filter(
+    (p) => eventsFor(values, platforms, p).length > 0,
+  );
   // A Studio goal comes from no platform
   const pickPlatform =
     isAlertTrigger(trigger.type) &&
-    (platforms.length > 1 || trigger.platform !== undefined);
+    (sending.length > 1 || trigger.platform !== undefined);
   if (!pickPlatform) {
     return event(className);
   }
 
   // The profile's, and one saved that it no longer uses
   const picks = [
-    ...platforms,
-    ...(trigger.platform && !platforms.includes(trigger.platform)
+    ...sending,
+    ...(trigger.platform && !sending.includes(trigger.platform)
       ? [trigger.platform]
       : []),
   ];

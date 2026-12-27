@@ -23,8 +23,8 @@ interface Props {
   media: MediaFile[];
   // The library has none
   empty: boolean;
-  // An upload or a deletion failed
-  failed: boolean;
+  // Why an upload or a deletion failed
+  failed: string | null;
 }
 
 export function MediaTab({ media, empty, failed }: Props) {
@@ -112,9 +112,7 @@ export function MediaTab({ media, empty, failed }: Props) {
         </div>
       )}
 
-      {failed && (
-        <p className={styles.error}>{t("alerts.library.mediaError")}</p>
-      )}
+      {failed && <p className={styles.error}>{failed}</p>}
     </>
   );
 }

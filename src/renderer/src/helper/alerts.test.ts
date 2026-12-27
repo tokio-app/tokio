@@ -62,7 +62,34 @@ describe("queueAlert", () => {
 
     await queueAlert(queue, { id: "alert-1", data, key: "tts:hi" });
 
-    expect(queue.enqueue).toHaveBeenCalledWith(data, {});
+    expect(queue.enqueue).toHaveBeenCalledWith(data, {
+      onFailed: expect.any(Function),
+    });
+  });
+
+  it("tells main about a sound that can't play", async () => {
+    const queue = fakeQueue();
+    await queueAlert(queue, { id: "alert-1", data });
+
+    queue.enqueue.mock.calls[0][1]?.onFailed?.(new Error("Unable to decode"));
+
+    expect(sent(APP_EVENTS.ALERT_PROBLEM)).toEqual([
+      { problem: "sound", id: "alert-1" },
+    ]);
+  });
+
+  it("gives a video's place a moment more, which it takes to start", async () => {
+    const queue = fakeQueue();
+    const clip = { ...media, file: "party.mp4" };
+    await queueAlert(queue, { id: "alert-1", media: clip, test: true });
+
+    const [[seconds, options]] = queue.wait.mock.calls;
+    expect(seconds).toBe(5.5);
+    // On stream it plays for its own time
+    options?.onScheduled?.(2, 5.5);
+    expect(sent(APP_EVENTS.SHOW_ALERT_MEDIA)).toEqual([
+      expect.objectContaining({ delay: 2, duration: 5, test: true }),
+    ]);
   });
 
   it("passes what fetches a library sound sent by key", async () => {

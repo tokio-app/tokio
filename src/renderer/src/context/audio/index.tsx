@@ -1,5 +1,11 @@
 import { AudioQueue, decodeSound } from "@/helper/audio";
-import React, { createContext, useCallback, useMemo, useRef } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
 import * as Tone from "tone";
 
 export interface AudioContextType {
@@ -40,6 +46,22 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({
       await Tone.start();
     }
   }, []);
+
+  // Chromium stops the audio clock when its audio process dies: what's
+  // queued would wait for good, alerts' pictures too
+  useEffect(() => {
+    const context = Tone.getContext();
+    const onState = () => {
+      if (context.state === "closed") return;
+      resumeContext().catch((error: unknown) =>
+        console.error("Unable to resume the audio:", error),
+      );
+    };
+    context.on("statechange", onState);
+    return () => {
+      context.off("statechange", onState);
+    };
+  }, [resumeContext]);
 
   const value = useMemo(
     () => ({

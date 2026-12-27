@@ -3,6 +3,7 @@ import {
   AlertSound,
   AlertTts,
   GOAL_TRIGGER,
+  STUDIO_TEXT_MAX_LENGTH,
   StudioAlign,
   StudioCounter,
   StudioCrop,
@@ -26,7 +27,14 @@ import {
   type StageFit,
   unionBox,
 } from "@/common/studio/stage";
-import { CustomGift, Platform, StudioView, TOKIO_EVENTS } from "@/common/types";
+import {
+  AlertTrigger,
+  CustomGift,
+  EMOTE_TRIGGER,
+  Platform,
+  StudioView,
+  TOKIO_EVENTS,
+} from "@/common/types";
 import {
   ALERT_MESSAGE_VARIABLES,
   Currency,
@@ -182,6 +190,100 @@ export function retype(
   return { ...trigger, type };
 }
 
+// Events no viewer sends, so a viewer's picture can't react to them, nor
+// to a goal
+const NO_VIEWER: StudioTrigger["type"][] = [
+  GOAL_TRIGGER,
+  TOKIO_EVENTS.ENVELOPE,
+  TOKIO_EVENTS.SUPER_FAN_BOX,
+  TOKIO_EVENTS.MUSIC_CHANGE,
+];
+
+/**
+ * The trigger that sends what a gift or emote element shows: the gift or the
+ * emote sent. Null for a picked one, and for the other kinds.
+ */
+export const sentBy = (element: StudioElement): AlertTrigger | null =>
+  element.kind === "gift" && element.gift === null
+    ? TOKIO_EVENTS.GIFT
+    : element.kind === "emote" && element.emote === null
+      ? EMOTE_TRIGGER
+      : null;
+
+/**
+ * Whether an element can react to the event: what's sent only shows on its
+ * own, a viewer's picture needs the viewer it brings, and a message says
+ * what it brings, which a goal has none of.
+ */
+export function reactsTo(element: StudioElement, type: StudioTrigger["type"]) {
+  const sent = sentBy(element);
+  if (sent) return type === sent;
+  if (element.kind === "viewer") return !NO_VIEWER.includes(type);
+  return type !== GOAL_TRIGGER || !(element.kind === "sound" && element.tts);
+}
+
+/**
+ * A new element for a group: one that waits for an event hides it until
+ * then, so it reacts to the same one, as far as its kind can.
+ */
+export function onEventOf(
+  element: StudioElement,
+  group: StudioGroup | undefined,
+): StudioElement {
+  if (group?.when !== "event") return element;
+  const [trigger, ...others] = triggersOf(group).filter(({ type }) =>
+    reactsTo(element, type),
+  );
+  if (!trigger) return element;
+  return {
+    ...element,
+    trigger,
+    // What's sent keeps one trigger
+    also_triggers: sentBy(element) ? [] : others,
+    likes_every: group.likes_every,
+  };
+}
+
+// Whether two lists of picked gifts or emotes, [] for any, share one
+const overlap = <T>(a: readonly T[], b: readonly T[]) =>
+  a.length === 0 || b.length === 0 || a.some((picked) => b.includes(picked));
+
+// Whether one event can set off both triggers: an emote comes in a chat
+function meet(a: StudioTrigger, b: StudioTrigger) {
+  if (a.type === GOAL_TRIGGER || b.type === GOAL_TRIGGER) {
+    return a.type === b.type;
+  }
+  const eventOf = ({ type }: Trigger) =>
+    type === EMOTE_TRIGGER ? TOKIO_EVENTS.CHAT : type;
+  return (
+    eventOf(a) === eventOf(b) &&
+    (!a.platform || !b.platform || a.platform === b.platform) &&
+    (a.type !== TOKIO_EVENTS.GIFT || overlap(a.gifts, b.gifts)) &&
+    (a.type !== b.type ||
+      a.type !== EMOTE_TRIGGER ||
+      overlap(a.emotes, b.emotes))
+  );
+}
+
+/**
+ * Why an element that waits for an event never plays on stream: its group
+ * hides it until its own event, which can't be the same one, or leaves
+ * before the element's delay is over. Test plays it all the same. Null when
+ * it can play, and for an embedded alert, which follows its alert.
+ */
+export function neverPlays(
+  element: StudioElement,
+  group: StudioGroup | undefined,
+): MessageKey | null {
+  if (group?.when !== "event" || element.when !== "event") return null;
+  if (isAlertEmbed(element)) return null;
+  const events = triggersOf(element);
+  if (!triggersOf(group).some((a) => events.some((b) => meet(a, b)))) {
+    return "studio.group.otherEvent";
+  }
+  return element.delay >= group.seconds ? "studio.group.lateDelay" : null;
+}
+
 /**
  * An element's or a group's When, as the layers list says it, its triggers
  * joined as the language joins alternatives. A sound plays, and an embedded
@@ -237,6 +339,54 @@ export function counterWarning(
     return "studio.counters.taken";
   }
   return null;
+}
+
+/**
+ * The overlay with a counter renamed, and with it the goals, goal bars and
+ * texts that name it. They keep the old name when it wasn't the counter's
+ * alone, or when the new one can't work (counterWarning).
+ */
+export function renameCounter(
+  overlay: StudioOverlay,
+  index: number,
+  name: string,
+): StudioOverlay {
+  const { name: before } = overlay.counters[index];
+  const counters = overlay.counters.map((c, i) =>
+    i === index ? { ...c, name } : c,
+  );
+  const next = { ...overlay, counters };
+  if (
+    counterWarning(overlay.counters, index) ||
+    counterWarning(counters, index)
+  ) {
+    return next;
+  }
+  const goal = (trigger: StudioTrigger): StudioTrigger =>
+    trigger.type === GOAL_TRIGGER && trigger.number === before
+      ? { ...trigger, number: name }
+      : trigger;
+  const reacting = <T extends StudioItem>(item: T): T => ({
+    ...item,
+    trigger: goal(item.trigger),
+    also_triggers: item.also_triggers.map(goal),
+  });
+  const items = mapElements(next.items, (element) => {
+    const renamed = reacting(element);
+    if (renamed.kind === "bar" && renamed.number === before) {
+      return { ...renamed, number: name };
+    }
+    if (renamed.kind !== "text") return renamed;
+    const text = renamed.text.replaceAll(`{${before}}`, `{${name}}`);
+    // Past the cap, main would refuse every save
+    return text.length > STUDIO_TEXT_MAX_LENGTH
+      ? renamed
+      : { ...renamed, text };
+  });
+  return {
+    ...next,
+    items: items.map((item) => (item.kind === "group" ? reacting(item) : item)),
+  };
 }
 
 /**

@@ -18,6 +18,8 @@ import {
   alignEach,
   copyItem,
   counterWarning,
+  neverPlays,
+  renameCounter,
   retype,
   boxOn,
   cornerOf,
@@ -328,6 +330,108 @@ describe("retype", () => {
       TriggerSchema.parse({ type: EMOTE_TRIGGER, gifts: [] }),
     );
     shaped(emote);
+  });
+});
+
+describe("neverPlays", () => {
+  const on = (
+    type: StudioElement["trigger"]["type"],
+    patch: object = {},
+  ): StudioElement["trigger"] =>
+    StudioTriggerSchema.parse(
+      type === GOAL_TRIGGER ? { type } : { type, gifts: [], ...patch },
+    );
+  const inGroup = (
+    group: Partial<StudioGroup>,
+    element: Partial<StudioElementOf<"shape">>,
+  ) =>
+    neverPlays(
+      StudioElementSchema.parse({
+        ...newStudioElement("shape", "portrait"),
+        when: "event",
+        ...element,
+      }),
+      { ...newStudioGroup("G"), when: "event", ...group },
+    );
+  const other = "studio.group.otherEvent";
+
+  it("says when no event sets off both an element and the group that hides it", () => {
+    const { GIFT, FOLLOW, CHAT } = TOKIO_EVENTS;
+    const rose = on(GIFT, { gifts: [5655] });
+    expect(inGroup({ trigger: on(GIFT) }, { trigger: on(FOLLOW) })).toBe(other);
+    expect(inGroup({ trigger: on(GIFT) }, { trigger: rose })).toBeNull();
+    // A Rose group copied for the Lion, its elements left behind
+    const lion = on(GIFT, { gifts: [6369] });
+    expect(inGroup({ trigger: lion }, { trigger: rose })).toBe(other);
+    expect(
+      inGroup(
+        { trigger: lion, also_triggers: [on(FOLLOW)] },
+        { trigger: on(FOLLOW) },
+      ),
+    ).toBeNull();
+    // An emote comes in a chat
+    expect(
+      inGroup({ trigger: on(CHAT) }, { trigger: on(EMOTE_TRIGGER) }),
+    ).toBeNull();
+    expect(
+      inGroup({ trigger: on(GOAL_TRIGGER) }, { trigger: on(FOLLOW) }),
+    ).toBe(other);
+    expect(
+      inGroup(
+        { trigger: on(FOLLOW, { platform: "twitch" }) },
+        { trigger: on(FOLLOW, { platform: "tiktok" }) },
+      ),
+    ).toBe(other);
+  });
+
+  it("says when its group leaves before its delay is over", () => {
+    expect(inGroup({ seconds: 5 }, { delay: 5 })).toBe(
+      "studio.group.lateDelay",
+    );
+    expect(inGroup({ seconds: 5 }, { delay: 4.9 })).toBeNull();
+  });
+
+  it("says nothing while the group is on screen, or for what shows with it", () => {
+    const gift = { trigger: on(TOKIO_EVENTS.GIFT) };
+    expect(inGroup({ ...gift, when: "animate" }, {})).toBeNull();
+    expect(inGroup(gift, { when: "always" })).toBeNull();
+    expect(inGroup(gift, { when: "animate" })).toBeNull();
+    expect(
+      neverPlays(newStudioElement("viewer", "portrait"), undefined),
+    ).toBeNull();
+  });
+});
+
+describe("renameCounter", () => {
+  const trigger = TriggerSchema.parse({ type: TOKIO_EVENTS.GIFT, gifts: [] });
+  const withText = (text: string, ...names: string[]) =>
+    studioOverlay("Main", {
+      counters: names.map((name) => ({ name, trigger })),
+      items: [
+        StudioElementSchema.parse({
+          ...newStudioElement("text", "portrait"),
+          text,
+        }),
+      ],
+    });
+  const words = ({ items: [item] }: ReturnType<typeof withText>) =>
+    item.kind === "text" ? item.text : null;
+
+  it("leaves the texts when the name wasn't the counter's alone, or the new one can't work", () => {
+    // {likes} is the LIVE's, not the counter's
+    expect(words(renameCounter(withText("{likes}", "likes"), 0, "taps"))).toBe(
+      "{likes}",
+    );
+    expect(words(renameCounter(withText("{a}", "a", "a"), 0, "b"))).toBe("{a}");
+    expect(words(renameCounter(withText("{a}", "a"), 0, ""))).toBe("{a}");
+    expect(words(renameCounter(withText("{a}", "a", "b"), 0, "b"))).toBe("{a}");
+  });
+
+  it("keeps a text main would refuse for its length as it was", () => {
+    const long = "{a}".repeat(100);
+    const renamed = renameCounter(withText(long, "a"), 0, "counter");
+    expect(renamed.counters[0].name).toBe("counter");
+    expect(words(renamed)).toBe(long);
   });
 });
 

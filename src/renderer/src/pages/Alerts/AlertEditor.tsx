@@ -14,6 +14,7 @@ import {
   formatAdded,
   getAlertOverlayURL,
   mediaKind,
+  newRowTrigger,
   roleName,
   rowRoles,
   rowStreaks,
@@ -198,10 +199,6 @@ type TriggerTabProps = {
   onChange: (alert: Alert) => void;
 };
 
-// What a new trigger row starts as, the schema's default
-const newTrigger = () =>
-  TriggerSchema.parse({ type: TOKIO_EVENTS.FOLLOW, gifts: [] });
-
 function TriggerTab({ alert, gifts, emotes, onChange }: TriggerTabProps) {
   const t = useT();
   const triggers = useOptions(TRIGGER_OPTIONS);
@@ -299,7 +296,10 @@ function TriggerTab({ alert, gifts, emotes, onChange }: TriggerTabProps) {
       onAdd={() =>
         onChange({
           ...alert,
-          also_triggers: [...alert.also_triggers, newTrigger()],
+          also_triggers: [
+            ...alert.also_triggers,
+            TriggerSchema.parse({ type: newRowTrigger(platforms), gifts: [] }),
+          ],
         })
       }
       onRemove={(index) =>
@@ -422,6 +422,8 @@ function MediaTab({ alert, onChange, onPick }: TabProps) {
   const [length, setLength] = useState<{ file: string; seconds: number }>();
   // The file whose preview plays, so another one picked meanwhile doesn't
   const [playing, setPlaying] = useState<string | null>(null);
+  // A video no browser shows: broken, or in a format only its own app plays
+  const [unshown, setUnshown] = useState<string | null>(null);
   const player = useRef<HTMLVideoElement>(null);
 
   const video = media ? mediaKind(media.file) === "video" : false;
@@ -468,6 +470,7 @@ function MediaTab({ alert, onChange, onPick }: TabProps) {
             playing={playing === media.file}
             onLength={(s) => setLength({ file: media.file, seconds: s })}
             onPlaying={(on) => setPlaying(on ? media.file : null)}
+            onUnshown={() => setUnshown(media.file)}
           />
         ) : (
           <span className={styles.preview_empty}>
@@ -491,6 +494,12 @@ function MediaTab({ alert, onChange, onPick }: TabProps) {
             </span>
           </div>
 
+          {media && unshown === media.file && (
+            <p className={styles.error} role="alert">
+              {t("alerts.editor.unshown")}
+            </p>
+          )}
+
           {/* None while the preview reads the video's length */}
           {media && (!video || (read && !cuttable)) && (
             <Field label={t("alerts.editor.duration")}>
@@ -511,7 +520,13 @@ function MediaTab({ alert, onChange, onPick }: TabProps) {
                   ),
                 })}
               </span>
-              <p className={styles.note}>{t("alerts.editor.durationNote")}</p>
+              <p className={styles.note}>
+                {t(
+                  video
+                    ? "alerts.editor.videoDurationNote"
+                    : "alerts.editor.durationNote",
+                )}
+              </p>
             </Field>
           )}
 
@@ -546,6 +561,7 @@ function MediaTab({ alert, onChange, onPick }: TabProps) {
             }
             onChange={setCut}
             onSeek={seek}
+            max={MEDIA_MAX_DURATION}
           />
         </Field>
       )}
@@ -575,12 +591,15 @@ function MediaPreview({
   playing,
   onLength,
   onPlaying,
+  onUnshown,
 }: {
   media: AlertMedia;
   ref: RefObject<HTMLVideoElement | null>;
   playing: boolean;
   onLength: (seconds: number) => void;
   onPlaying: (playing: boolean) => void;
+  // It can't be shown, here or on stream
+  onUnshown: () => void;
 }) {
   const t = useT();
   const [length, setLength] = useState(NaN);
@@ -634,11 +653,16 @@ function MediaPreview({
           const el = e.currentTarget;
           setLength(el.duration);
           onLength(el.duration);
+          // Chromium plays the sound of one whose picture it can't read
+          if (el.videoWidth === 0) onUnshown();
           // Its first frame is the cut's
           if (start > 0) el.currentTime = start;
         }}
         // Its length unknown, the duration is typed
-        onError={() => onLength(NaN)}
+        onError={() => {
+          onLength(NaN);
+          onUnshown();
+        }}
         onPlaying={(e) => {
           onPlaying(true);
           window.clearTimeout(stop.current);
@@ -671,7 +695,9 @@ function MediaPreview({
       </Btn>
       {Number.isFinite(length) && length > 0 && (
         <span className={styles.preview_length}>
-          {formatAdded(partLength(media, length) * 1000)}
+          {formatAdded(
+            Math.min(partLength(media, length), MEDIA_MAX_DURATION) * 1000,
+          )}
         </span>
       )}
     </span>

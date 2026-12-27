@@ -9,7 +9,7 @@ import { newRowTrigger, triggersFor } from "@/common/util";
 import {
   Btn,
   EmoteOption,
-  Input,
+  SettledInput,
   TRIGGER_OPTIONS,
   TriggerFilter,
   TriggerSelect,
@@ -26,6 +26,8 @@ type Props = {
   gifts: CustomGift[];
   emotes: EmoteOption[];
   onChange: (counters: StudioCounter[]) => void;
+  // A name typed in, which the overlay's goals and texts follow
+  onRename: (index: number, name: string) => void;
 };
 
 // What a new counter counts: gifts, the schema's default, where the
@@ -43,9 +45,15 @@ const newCounter = (platforms: readonly Platform[]): StudioCounter => ({
 /**
  * The overlay's counters, each a name its texts show as {name} and the
  * trigger it counts during the LIVE. A name that can't work is warned
- * about, never refused: main would refuse every autosave while it's typed.
+ * about, never refused.
  */
-export function CountersFields({ counters, gifts, emotes, onChange }: Props) {
+export function CountersFields({
+  counters,
+  gifts,
+  emotes,
+  onChange,
+  onRename,
+}: Props) {
   const t = useT();
   const platforms = usePlatforms();
   const title = useId();
@@ -78,20 +86,18 @@ export function CountersFields({ counters, gifts, emotes, onChange }: Props) {
                 <div className={styles.counter_head}>
                   <span className={styles.counter_name}>
                     <span aria-hidden>{"{"}</span>
-                    <Input
+                    <SettledInput
                       aria-label={t("common.name")}
                       aria-describedby={warning ? warningId : undefined}
                       maxLength={STUDIO_COUNTER_NAME_MAX_LENGTH}
                       value={counter.name}
-                      onChange={(e) =>
-                        set(index, {
-                          ...counter,
-                          // Only what {name} finds in a text
-                          name: e.target.value
-                            .replace(/\W/g, "")
-                            .slice(0, STUDIO_COUNTER_NAME_MAX_LENGTH),
-                        })
+                      // Only what {name} finds in a text
+                      clean={(typed) =>
+                        typed
+                          .replace(/\W/g, "")
+                          .slice(0, STUDIO_COUNTER_NAME_MAX_LENGTH)
                       }
+                      onChange={(name) => onRename(index, name)}
                     />
                     <span aria-hidden>{"}"}</span>
                   </span>

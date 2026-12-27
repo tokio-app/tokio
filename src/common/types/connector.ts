@@ -48,8 +48,8 @@ export interface Fan {
   // TikTok's; 0 on the other platforms
   fanLevel: number;
   fanBadge: string;
-  // A Super Fan subscriber, as their last chat, gift or Super Fan event said.
-  // Always true on the other platforms, whose fans are their subscribers.
+  // A Super Fan subscriber, as their latest events said. Always true on the
+  // other platforms, whose fans are their subscribers.
   superfan: boolean;
   // Months subscribed or a member, on the other platforms, when known
   months?: number;

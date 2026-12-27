@@ -12,7 +12,14 @@ const mocks = vi.hoisted(() => {
     }
   }
   const created: FakeQueue[] = [];
-  return { FakeQueue, created, tone: { state: "suspended", start: vi.fn() } };
+  // What Tone's context tells when its clock stops
+  const listeners = new Set<() => void>();
+  return {
+    FakeQueue,
+    created,
+    listeners,
+    tone: { state: "suspended", start: vi.fn(async () => {}) },
+  };
 });
 
 vi.mock("@/helper/audio", () => ({
@@ -21,7 +28,13 @@ vi.mock("@/helper/audio", () => ({
 }));
 
 vi.mock("tone", () => ({
-  getContext: () => ({ state: mocks.tone.state }),
+  getContext: () => ({
+    get state() {
+      return mocks.tone.state;
+    },
+    on: (_: string, listener: () => void) => mocks.listeners.add(listener),
+    off: (_: string, listener: () => void) => mocks.listeners.delete(listener),
+  }),
   start: mocks.tone.start,
 }));
 
@@ -81,6 +94,19 @@ describe("AudioProvider", () => {
     mocks.tone.state = "running";
     await act(() => result.current.resumeContext());
     expect(mocks.tone.start).toHaveBeenCalledOnce();
+  });
+
+  it("starts Tone again when Chromium stops its clock", async () => {
+    mocks.tone.state = "running";
+    const { unmount } = setup();
+    expect(mocks.tone.start).not.toHaveBeenCalled();
+
+    mocks.tone.state = "suspended";
+    await act(async () => mocks.listeners.forEach((listener) => listener()));
+    expect(mocks.tone.start).toHaveBeenCalledOnce();
+
+    unmount();
+    expect(mocks.listeners.size).toBe(0);
   });
 
   it("is required by useAudio", () => {

@@ -97,6 +97,8 @@
    inside the box that cuts it; the margins take it back. Set on each text:
    on .games, the shadow's em would follow a font size it doesn't have. */
 .games-text {
+  /* The app's previews reset it, and would cut a text sooner than the stream */
+  box-sizing: content-box;
   min-width: 0;
   max-width: 13em;
   margin: -0.4em;

@@ -53,6 +53,7 @@ import {
   Samples,
   settleViews,
   studioCameraPath,
+  studioDelay,
   studioElements,
   studioView,
   testable,
@@ -128,6 +129,7 @@ import {
   moveElement,
   moveItem,
   moveItems,
+  onEventOf,
   Point,
   pictureSource,
   recrop,
@@ -681,13 +683,13 @@ function Editor({ saved }: { saved: StudioOverlay }) {
 
   // The Canvas field, one step on the overlay as saved. Both lays out the
   // other view by Tokio's rule (settleViews) and shows it; one canvas from
-  // both keeps that view's layout only, which Undo brings back.
+  // both keeps that view's layout only, and the other canvas is laid out by
+  // the same rule, which Undo brings back.
   const onCanvas = (canvas: StudioSize | "both") => {
     history.change((o) => {
       if (canvas === "both") {
         return o.both_views ? o : settleViews({ ...o, both_views: true });
       }
-      if (!o.both_views) return { ...o, size: canvas };
       const kept = canvas === o.size ? o : otherView(o);
       return settleViews({ ...kept, both_views: false });
     });
@@ -750,7 +752,10 @@ function Editor({ saved }: { saved: StudioOverlay }) {
 
   const add = (kind: StudioElementKind) => {
     if (elements.length >= STUDIO_MAX_ELEMENTS) return;
-    const added = newStudioElement(kind, overlay.size, platforms);
+    const added = onEventOf(
+      newStudioElement(kind, overlay.size, platforms),
+      target,
+    );
     // In front in its group, which unfolds to show it, else in front of all
     if (target) {
       changeGroup(target.id, (g) => ({
@@ -979,6 +984,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   // alert at once with its alert's media in its box, for as long (nothing
   // when it has none)
   const playTest = (item: StudioItem, used: Samples) => {
+    const delay = studioDelay(item, holderOf(item.id));
     if (item.kind === "overlay" && item.source?.type === "alert") {
       const alertId = item.source.id;
       const media = profile?.alerts.items.find((a) => a.id === alertId)?.media;
@@ -1006,7 +1012,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
         volume: item.volume,
         studio: { overlay: overlay.id, element: item.id },
       });
-      later(item.id, item.delay, () => {
+      later(item.id, delay, () => {
         void spoken.then((speech) => {
           if (speech) stage.current?.react({ element: item.id, speech });
         });
@@ -1017,7 +1023,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
       item.kind === "group"
         ? { element: item.id }
         : sampleReact(item, used, language, sampleCounts(overlay));
-    later(item.id, item.delay, () => stage.current?.react(react));
+    later(item.id, delay, () => stage.current?.react(react));
   };
 
   // Plays every element and group that reacts, or one item (testedItems; a
@@ -1257,6 +1263,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
               <GroupSettings
                 key={group.id}
                 group={group}
+                names={names}
                 frame={frame}
                 linked={linked}
                 onLinked={setLinked}
@@ -1281,6 +1288,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
               <ElementSettings
                 key={element.id}
                 element={element}
+                group={holderOf(element.id)}
                 autoName={autoNames[element.id]}
                 canvas={canvas}
                 linked={linked}

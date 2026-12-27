@@ -6,6 +6,7 @@ import styles from "./serveroffnotice.module.css";
 interface Props {
   // The page's text, its <link> going to Settings
   message:
+    | "alerts.serverOff"
     | "polls.page.serverOff"
     | "studio.serverOff"
     | "tools.countdown.serverOff"

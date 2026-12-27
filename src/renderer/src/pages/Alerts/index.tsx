@@ -3,10 +3,18 @@ import { APP_EVENTS_RESPONSE } from "@/common/types";
 import {
   createAlert,
   defaultProfile,
+  mediaKind,
   newRowTrigger,
   triggersOf,
 } from "@/common/util";
-import { Btn, MediaPicker, Page, SoundPicker } from "@/components";
+import {
+  AlertsOffNotice,
+  Btn,
+  MediaPicker,
+  Page,
+  ServerOffNotice,
+  SoundPicker,
+} from "@/components";
 import {
   useAlertTest,
   useAudio,
@@ -123,15 +131,19 @@ export function Alerts() {
     setOutput(res.id, { sound: res.sound, tts: null });
   });
 
-  // Another file keeps the alert's duration and volume, and plays whole.
+  // Another file keeps the alert's volume, and its duration unless one is a
+  // video, whose length no image should take. It plays whole.
   const setMedia = (id: string, file: MediaFile | null) => {
     update((s) => {
       const alert = s.items.find((a) => a.id === id);
       if (!alert) return;
       const cut = alert.media?.file === file?.file ? alert.media : null;
+      const image = [file, alert.media].every(
+        (f) => f && mediaKind(f.file) === "image",
+      );
       alert.media = file && {
         ...file,
-        duration: alert.media?.duration ?? MEDIA_DURATION,
+        duration: ((cut || image) && alert.media?.duration) || MEDIA_DURATION,
         volume: alert.media?.volume ?? 100,
         start: cut?.start ?? 0,
         end: cut?.end ?? null,
@@ -178,6 +190,10 @@ export function Alerts() {
   return (
     <PlatformsContext value={platforms}>
       <Page width="wide">
+        <AlertsOffNotice />
+        {settings.items.some((alert) => alert.media) && (
+          <ServerOffNotice message="alerts.serverOff" />
+        )}
         <HeaderSection
           simultaneous={settings.simultaneous}
           queueLength={settings.queue_length}

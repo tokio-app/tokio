@@ -103,13 +103,14 @@ describe("studio overlay page", () => {
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toMatch(/^text\/html/);
       const html = await res.text();
-      // Archivo, upright and italic
-      expect(html.match(/url\(data:font\/woff2;base64,/g)).toHaveLength(2);
+      // Archivo, upright and italic, each with its letters for names in
+      // Polish, Turkish or Czech
+      expect(html.match(/url\(data:font\/woff2;base64,/g)).toHaveLength(4);
       expect(html).toContain(STYLES);
       expect(html).toContain(STAGE);
-      expect(html).not.toMatch(/__ARCHIVO|__STYLES__|__STAGE__/);
-      // Only its own two scripts end: the stage can't close one early
-      expect(html.match(/<\/script/gi)).toHaveLength(2);
+      expect(html).not.toMatch(/__(FONTS|STYLES|PAGE|PAGE_VERSION|STAGE)__/);
+      // Only its own three scripts end: the stage can't close one early
+      expect(html.match(/<\/script/gi)).toHaveLength(3);
     }
   });
 

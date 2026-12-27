@@ -28,6 +28,7 @@ paths:
 
 - It saves `SAVE_DELAY` after the last change, and sends a change still waiting when the field unmounts, the window closes or `flushSettings()` runs (both hooks join one set through `useFlush`).
 - It starts over when `saved` changes, except for main's echo of one of its own saves, which would undo what was typed since. Its fourth value counts those starts over: a version from elsewhere, or main's own copy after a failed save.
+- It compares a change with the last value sent, not with `saved`: one undone before main answered was never sent.
 - It keeps every value sent and not echoed yet, so several saves can be in flight: an echo settles that one and the ones before it.
 - Its delay keys on `prevSaved`, which changes only when `saved` changes by value. So a parent that passes a new but equal object, like the countdown timer's pushes, doesn't keep restarting it.
 
@@ -35,6 +36,7 @@ paths:
 
 Audio plays through named `AudioQueue`s (`helper/audio.ts`) from `useAudio().getQueue(name)`.
 
+- The context resumes on its own `statechange` (`context/audio`): Chromium stops the audio clock when its audio process dies, and what's queued, alerts' pictures too, would wait for good.
 - `enqueue` adds a sound, `wait` a silent place that speed changes don't stretch. Both resolve to whether the item got its place.
 - Items get their places in the order they came, however long each takes to decode; decoding starts at once.
 - `onScheduled(delay, duration)` measures the delay until it's heard from `Tone.immediate()`: `Tone.now()` runs ahead by the look-ahead.

@@ -25,7 +25,7 @@ import { IconType } from "react-icons";
 import { FiLock, FiTrash2, FiUnlock, FiX } from "react-icons/fi";
 import { LuSeparatorHorizontal, LuSeparatorVertical } from "react-icons/lu";
 import { CountersFields } from "./CountersFields";
-import { Axis, AXES, withGuide } from "./helper";
+import { Axis, AXES, renameCounter, withGuide } from "./helper";
 import styles from "./studioeditor.module.css";
 
 // The Canvas field's choices: one canvas, or both views
@@ -132,6 +132,9 @@ export function OverlaySettings({
         gifts={gifts}
         emotes={emotes}
         onChange={(counters) => onChange({ ...overlay, counters })}
+        onRename={(index, name) =>
+          onChange(renameCounter(overlay, index, name))
+        }
       />
       {overlay.rulers && (
         <Guides

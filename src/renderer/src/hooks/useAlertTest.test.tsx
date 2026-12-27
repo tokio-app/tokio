@@ -53,6 +53,7 @@ describe("useAlertTest", () => {
       key: "alert-1",
       onEnded: expect.any(Function),
       onScheduled: expect.any(Function),
+      onFailed: expect.any(Function),
       speed: 1.2,
       pitch: 0.9,
     });
@@ -265,6 +266,7 @@ describe("useAlertTest", () => {
         volume: 60,
         start: 0,
         end: null,
+        test: true,
       },
     ]);
     // The media's place isn't a sound's length.
@@ -322,6 +324,50 @@ describe("useAlertTest", () => {
 
     expect(result.current.testing).toBeNull();
     expect(queue.stop).toHaveBeenCalled();
+  });
+
+  it("hides an alert's picture on stream when its test is stopped", async () => {
+    const { result } = setup();
+    const media = {
+      name: "Party",
+      file: "party.mp4",
+      duration: 30,
+      volume: 100,
+      start: 0,
+      end: null,
+    };
+    act(() => result.current.toggle(airhorn));
+    act(() => result.current.stop());
+    expect(sent(APP_EVENTS.HIDE_ALERT_MEDIA)).toEqual([]);
+
+    await act(async () =>
+      result.current.toggle({ id: "alert-2", volume: 100, media }),
+    );
+    act(() => result.current.stop());
+    expect(sent(APP_EVENTS.HIDE_ALERT_MEDIA)).toEqual([{ id: "alert-2" }]);
+  });
+
+  it("hides it too when another alert's test starts, or the page goes", async () => {
+    const { result, unmount } = setup();
+    const media = {
+      name: "Party",
+      file: "party.mp4",
+      duration: 30,
+      volume: 100,
+      start: 0,
+      end: null,
+    };
+    const play = (id: string) =>
+      act(async () => result.current.toggle({ id, volume: 100, media }));
+    await play("alert-1");
+    await play("alert-2");
+    expect(sent(APP_EVENTS.HIDE_ALERT_MEDIA)).toEqual([{ id: "alert-1" }]);
+
+    unmount();
+    expect(sent(APP_EVENTS.HIDE_ALERT_MEDIA)).toEqual([
+      { id: "alert-1" },
+      { id: "alert-2" },
+    ]);
   });
 
   it("stops its sound and stops listening when it unmounts", () => {

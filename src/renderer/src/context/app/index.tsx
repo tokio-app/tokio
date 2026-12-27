@@ -20,6 +20,9 @@ import React, {
   useState,
 } from "react";
 
+// How far behind the LIVE alerts can run before the streamer hears of it
+const LATE_SECONDS = 60;
+
 // Starts the tour. Outside AppProvider, as pages are in their own tests, it
 // does nothing.
 const TourContext = createContext<() => void>(() => {});
@@ -87,6 +90,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!res) return;
     const queue = getQueue(res.channel);
     queue.setQueueOptions({ maxQueueLength: res.maxQueueLength, gapTime: 0.2 });
+    // How long after its event it plays: what waits before it, and what its
+    // message took to make
+    const waited = res.at === undefined ? 0 : (Date.now() - res.at) / 1000;
+    const seconds = Math.round(waited + queue.behind());
+    const id = queue.busiest() ?? res.id;
     // The copies share one decode by cacheKey: the first one starts it at once
     const copies = Array.from({ length: res.repeat ?? 1 }, () =>
       queueAlert(queue, res, {
@@ -98,6 +106,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...res.filters,
       }),
     );
+    // Longer alerts than the LIVE leaves room for: they'd come later and later
+    void Promise.all(copies).then(([queued]) => {
+      if (!queued || seconds < LATE_SECONDS) return;
+      const problem = "late";
+      window.api.emit(APP_EVENTS.ALERT_PROBLEM, { problem, id, seconds });
+    });
     // Messages are mostly said once, so they aren't kept decoded
     const { key } = res;
     if (key?.startsWith("tts:")) {

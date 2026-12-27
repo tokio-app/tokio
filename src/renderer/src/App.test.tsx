@@ -15,7 +15,7 @@ vi.mock("@/helper/audio", () => ({
   decodeSound: vi.fn(),
 }));
 vi.mock("tone", () => ({
-  getContext: () => ({ state: "running" }),
+  getContext: () => ({ state: "running", on: vi.fn(), off: vi.fn() }),
   start: vi.fn(),
 }));
 

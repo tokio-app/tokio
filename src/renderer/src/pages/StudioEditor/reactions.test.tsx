@@ -4,11 +4,13 @@ import {
   AlertMedia,
   GOAL_TRIGGER,
   StudioElementOf,
+  StudioTriggerSchema,
   TriggerSchema,
 } from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
+  EMOTE_TRIGGER,
   Platform,
   TOKIO_EVENTS,
 } from "@/common/types";
@@ -55,6 +57,8 @@ import {
   addMenu,
   sized,
   handle,
+  press,
+  undo,
 } from "@test/studio";
 
 describe("StudioEditor", () => {
@@ -84,7 +88,7 @@ describe("StudioEditor", () => {
       name: "Likes per reaction",
     });
     await user.clear(likes);
-    await user.type(likes, "50");
+    await user.type(likes, "50{Enter}");
 
     await waitFor(() =>
       expect(savedElement()).toMatchObject({
@@ -164,6 +168,35 @@ describe("StudioEditor", () => {
           p.platforms = platforms;
         }),
       );
+
+    it("offers a gift's picture only the platforms with gifts", async () => {
+      const { user } = await open(scene(elementOf("gift")));
+      await usingPlatforms(["tiktok", "twitch"]);
+      await user.click(row(/^Gift/));
+      const platform = () =>
+        page().queryByRole("combobox", { name: "Platform" });
+      expect(platform()).not.toBeInTheDocument();
+
+      await usingPlatforms(["tiktok", "youtube", "kick"]);
+      await user.click(platform()!);
+      expect(inList(platform()!, "YouTube")).not.toBeNull();
+      expect(inList(platform()!, "Kick")).toBeNull();
+    });
+
+    it("starts another trigger on an event they send", async () => {
+      const shape = elementOf("shape", { when: "event" });
+      const { user } = await open(scene(shape));
+      await usingPlatforms(["youtube"]);
+      await user.click(row(/^Rectangle/));
+
+      await user.click(page().getByRole("button", { name: "Add a trigger" }));
+
+      await waitFor(() =>
+        expect(savedElement()?.also_triggers).toMatchObject([
+          { type: TOKIO_EVENTS.SUBSCRIBE },
+        ]),
+      );
+    });
 
     it("adds a Gift element only where gifts come", async () => {
       const { user } = await open(holding());
@@ -564,7 +597,7 @@ describe("StudioEditor", () => {
     await user.click(inList(goal, "{roses}")!);
     const value = within(goal).getByRole("spinbutton", { name: "Goal" });
     await user.clear(value);
-    await user.type(value, "500");
+    await user.type(value, "500{Enter}");
     await waitFor(() =>
       expect(savedElement()?.also_triggers).toEqual([
         { type: GOAL_TRIGGER, number: "roses", goal: 500 },
@@ -637,7 +670,7 @@ describe("StudioEditor", () => {
     ).toHaveLength(1);
     const input = minimum.getByRole("spinbutton");
     await user.clear(input);
-    await user.type(input, "100");
+    await user.type(input, "100{Enter}");
 
     await waitFor(() =>
       expect(savedElement()).toMatchObject({
@@ -707,7 +740,7 @@ describe("StudioEditor", () => {
     await pick(user, "Trigger 2", "Follow", "Goal reached");
     const value = field("Trigger 2").getByRole("spinbutton", { name: "Goal" });
     await user.clear(value);
-    await user.type(value, "20");
+    await user.type(value, "20{Enter}");
 
     await waitFor(() =>
       expect(savedGroup(0)).toMatchObject({
@@ -741,6 +774,8 @@ describe("StudioEditor", () => {
 
     // Only what a text's {name} finds
     await user.type(name, "big roses!");
+    expect(name).toHaveValue("bigroses");
+    await user.tab();
     await waitFor(() => expect(counters()?.[0].name).toBe("bigroses"));
     expect(first.queryByText(/Name it/)).toBeNull();
     await pick(user, "Counter 1", "Gift", "Follow");
@@ -752,18 +787,18 @@ describe("StudioEditor", () => {
 
     await user.click(add);
     const second = field("Counter 2").getByRole("textbox", { name: "Name" });
-    await user.type(second, "bigroses");
+    await user.type(second, "bigroses{Enter}");
     expect(second).toHaveAccessibleDescription(
       "Another counter has this name. Texts show only one of them.",
     );
     expect(name).toHaveAccessibleDescription(/Another counter/);
     await user.clear(second);
-    await user.type(second, "likes");
+    await user.type(second, "likes{Enter}");
     expect(second).toHaveAccessibleDescription(
       /^A LIVE number or an event's value already has this name/,
     );
     await user.clear(second);
-    await user.type(second, "username");
+    await user.type(second, "username{Enter}");
     expect(second).toHaveAccessibleDescription(/already has this name/);
     // Warned, never refused
     await waitFor(() => expect(counters()?.[1].name).toBe("username"));
@@ -772,6 +807,125 @@ describe("StudioEditor", () => {
     await waitFor(() =>
       expect(counters()?.map((c) => c.name)).toEqual(["username"]),
     );
+  });
+
+  it("saves a goal typed in once its field is left, however it's left", async () => {
+    const goal = { type: GOAL_TRIGGER, number: "likes", goal: 1000 };
+    const shape = elementOf("shape", {
+      when: "event",
+      trigger: StudioTriggerSchema.parse(goal),
+    });
+    const other = elementOf("bar");
+    const { user } = await open(scene(shape, other));
+    await user.click(row(/^Rectangle/));
+    const value = field("Trigger").getByRole("spinbutton", { name: "Goal" });
+    await user.clear(value);
+    await user.type(value, "5000");
+    // Past the autosave's wait: 5 likes would already have played it
+    await act(() => new Promise((done) => setTimeout(done, 400)));
+    expect(lastSave()).toBeUndefined();
+
+    // The canvas picks another element on the press, before the field blurs
+    sized();
+    press(other.x + 10, other.y + 10);
+    expect(page().queryByRole("spinbutton", { name: "Goal" })).toHaveValue(
+      1000,
+    );
+    await waitFor(() =>
+      expect(savedElement()?.trigger).toMatchObject({ goal: 5000 }),
+    );
+  });
+
+  it("renames a counter in the goals, goal bars and texts that name it", async () => {
+    const gifts = TriggerSchema.parse({ type: TOKIO_EVENTS.GIFT, gifts: [] });
+    const goal = StudioTriggerSchema.parse({
+      type: GOAL_TRIGGER,
+      number: "roses",
+      goal: 10,
+    });
+    const { user } = await open(
+      studioOverlay("Main", {
+        id: ID,
+        counters: [{ name: "roses", trigger: gifts }],
+        items: [
+          group(
+            "Group 1",
+            [
+              text({ text: "{roses} of {likes}", also_triggers: [goal] }),
+              elementOf("bar", { number: "roses" }),
+            ],
+            { trigger: goal },
+          ),
+        ],
+      }),
+    );
+    const name = field("Counter 1").getByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "rosas{Enter}");
+
+    await waitFor(() => expect(lastSave()?.counters[0].name).toBe("rosas"));
+    const renamed = savedGroup(0);
+    expect(renamed?.trigger).toMatchObject({ number: "rosas" });
+    expect(renamed?.elements).toMatchObject([
+      { text: "{rosas} of {likes}", also_triggers: [{ number: "rosas" }] },
+      { number: "rosas" },
+    ]);
+    // One step back
+    await user.click(undo());
+    await waitFor(() => expect(lastSave()?.counters[0].name).toBe("roses"));
+    expect(savedGroup(0)?.elements[0]).toMatchObject({
+      text: "{roses} of {likes}",
+    });
+  });
+
+  it("starts a new element on its group's event, as far as its kind can", async () => {
+    const lion = TriggerSchema.parse({
+      type: TOKIO_EVENTS.GIFT,
+      gifts: [6369],
+    });
+    const goal = StudioTriggerSchema.parse({ type: GOAL_TRIGGER });
+    const { user } = await open(
+      holding(
+        group("Lion", [text()], {
+          when: "event",
+          trigger: lion,
+          also_triggers: [goal],
+        }),
+      ),
+    );
+    const added = async (name: string) => {
+      const before = savedGroup(0)?.elements.length ?? 1;
+      await user.click(row(/^Lion/));
+      await user.click(addMenu());
+      await user.click(addItems().getByRole("button", { name }));
+      await waitFor(() =>
+        expect(savedGroup(0)?.elements).toHaveLength(before + 1),
+      );
+      return savedGroup(0)!.elements.at(-1)!;
+    };
+
+    expect(await added("Shape")).toMatchObject({
+      when: "always",
+      trigger: lion,
+      also_triggers: [goal],
+    });
+    // No viewer reaches a goal
+    expect(await added("Viewer's picture")).toMatchObject({
+      when: "event",
+      trigger: lion,
+      also_triggers: [],
+    });
+    // A chat's emote never comes with a gift: it keeps its own
+    expect((await added("Emote")).trigger.type).toBe(EMOTE_TRIGGER);
+    expect(
+      page().getByText(/^Won't play on stream: its group waits for another/),
+    ).toBeVisible();
+    await user.click(row(/^Lion/));
+    expect(
+      page().getByText(
+        "Won't play on stream, waiting for another event: Emote",
+      ),
+    ).toBeVisible();
   });
 
   it("lists the overlay's counters with the LIVE numbers, filled with samples", async () => {
@@ -806,7 +960,10 @@ describe("StudioEditor", () => {
       when: "animate",
       delay: 1,
     });
-    await open(holding(group("Group 1", [now, later]), moves));
+    // Its group hides it until that comes in: it waits for both
+    const inside = text({ text: "Inside", when: "event", delay: 0.5 });
+    const pop = group("Pop", [inside], { when: "event", delay: 1 });
+    await open(holding(group("Group 1", [now, later]), moves, pop));
     const entered = (id: string) =>
       /studio-enter-/.test(drawn(id).querySelector(".studio-body")!.className);
     const played = () =>
@@ -832,7 +989,10 @@ describe("StudioEditor", () => {
 
       // Another Test clears the waits the last one left
       fireEvent.click(testButton);
-      act(() => vi.advanceTimersByTime(1500));
+      act(() => vi.advanceTimersByTime(1000));
+      expect(entered(inside.id)).toBe(false);
+      act(() => vi.advanceTimersByTime(500));
+      expect(entered(inside.id)).toBe(true);
       expect(entered(later.id)).toBe(false);
       act(() => vi.advanceTimersByTime(500));
       expect(entered(later.id)).toBe(true);

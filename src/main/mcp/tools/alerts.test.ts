@@ -1,4 +1,4 @@
-import type { Alert, Profile } from "@/common/schemas";
+import type { Alert, MediaFile, Profile } from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
@@ -26,7 +26,12 @@ const alert = (changes: Partial<Alert> = {}): Alert => ({
 function setup(items: Alert[] = [alert()]) {
   const profile: Profile = structuredClone({
     ...defaultProfile,
-    alerts: { simultaneous: false, queue_length: 10, items },
+    alerts: {
+      simultaneous: false,
+      queue_length: 10,
+      queues: "alert",
+      items,
+    },
     emotes: [
       { id: "7001", image: "https://example.com/1.png" },
       { id: "7002", image: "https://example.com/2.png" },
@@ -109,6 +114,7 @@ function setup(items: Alert[] = [alert()]) {
       success: true,
       data: { name, file: "dl.mp3" },
     })),
+    hevcOf: vi.fn(async (_files: MediaFile[]): Promise<MediaFile[]> => []),
     downloadMedia: vi.fn(
       async (
         _url: string,
@@ -202,6 +208,7 @@ describe("alerts MCP tools", () => {
           settings: {
             simultaneous: true,
             queue_length: 10,
+            queues: "alert",
             items: [alert()],
           },
         },

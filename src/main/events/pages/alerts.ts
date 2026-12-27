@@ -1,4 +1,4 @@
-import type { MessageKey } from "@/common/i18n";
+import { listOf, type MessageKey } from "@/common/i18n";
 import { AlertSound, AlertTts, MediaFile } from "@/common/schemas";
 import {
   AlertTrigger,
@@ -7,16 +7,24 @@ import {
   APP_EVENTS_RESPONSE,
   FEEDBACK_CODES,
   Platform,
+  TOKIO_EVENTS,
 } from "@/common/types";
 import {
+  alertName,
   AUDIO_EXTENSIONS,
   generateTriggerSample,
   MEDIA_EXTENSIONS,
+  triggersOf,
 } from "@/common/util";
 import { showOpenDialog } from "@/helper/dialog";
 import { createStack, replyFailure } from "@/helper/events";
-import { AppFailure, LoggedError, saveFailure } from "@/helper/feedback";
-import { t } from "@/helper/i18n";
+import {
+  AppFailure,
+  LoggedError,
+  REPEAT_NOTICE_MS,
+  saveFailure,
+} from "@/helper/feedback";
+import { language, t } from "@/helper/i18n";
 import { addToLibrary, upload } from "@/helper/library";
 import { sendStudioOverlays } from "@/helper/studio";
 import type { MediaRefusal } from "@/services/alerts";
@@ -24,6 +32,34 @@ import type { ServiceResult } from "@/services/shared";
 import { AppHandlerVariables, ReplyEvent } from "@/types";
 
 const events = createStack("alerts");
+
+// A LIVE with more alerts than time stays behind: said now and then
+const LATE_NOTICE_MS = 10 * 60 * 1000;
+
+// Says files were added to the media library, or which of them a streaming
+// app may not show
+const noticeAdded = async (
+  { alertsService, notifier }: AppHandlerVariables,
+  files: MediaFile[],
+  code: FEEDBACK_CODES,
+  message: string,
+) => {
+  const hevc = files.length > 0 ? await alertsService.hevcOf(files) : [];
+  if (hevc.length === 0) {
+    notifier.success("alerts", code, message);
+    return;
+  }
+  notifier.warn(
+    "alerts",
+    FEEDBACK_CODES.MEDIA_HEVC,
+    t("main.alerts.mediaHevc", {
+      names: listOf(
+        language(),
+        hevc.map((file) => file.name),
+      ),
+    }),
+  );
+};
 
 events.push(
   APP_EVENTS.UPDATE_ALERTS_SETTINGS,
@@ -157,11 +193,8 @@ events.push(
 // The picker stays open after a pick, so its list gets the new file too.
 events.push(
   APP_EVENTS.IMPORT_MEDIA,
-  async (
-    { win, alertsService, storeManagerService, notifier },
-    e,
-    { id, request },
-  ) => {
+  async (services, e, { id, request }) => {
+    const { win, alertsService, storeManagerService } = services;
     const diagRes = await showOpenDialog(win, {
       title: t("main.dialog.selectMedia"),
       properties: ["openFile"],
@@ -189,8 +222,9 @@ events.push(
       data: storeManagerService.getMedia(),
     });
     if (!saved) throw saveFailure();
-    notifier.success(
-      "alerts",
+    await noticeAdded(
+      services,
+      [res.data],
       FEEDBACK_CODES.MEDIA_ADDED,
       t("main.alerts.mediaAdded", { name: res.data.name }),
     );
@@ -216,6 +250,63 @@ events.push(
   APP_EVENTS.SHOW_ALERT_MEDIA,
   ({ alertsService }, _, data) => {
     alertsService.showMedia(data);
+  },
+  { notify: false },
+);
+
+// A stopped Test's video would play on, on stream
+events.push(
+  APP_EVENTS.HIDE_ALERT_MEDIA,
+  ({ alertsService }, _, { id }) => alertsService.hideMedia(id),
+  { notify: false },
+);
+
+// The window's queue can't play an alert's sound, or runs far behind the LIVE
+events.push(
+  APP_EVENTS.ALERT_PROBLEM,
+  async ({ notifier, storeManagerService }, _, data) => {
+    const alerts = t("nav.alerts");
+    const profile = await storeManagerService.getProfileData();
+    const items = profile?.alerts.items ?? [];
+    const index = items.findIndex((a) => a.id === data.id);
+    const alert = items.find((a) => a.id === data.id);
+    // None for a sound tried in the picker, before an alert has it
+    const name = alert ? alertName(alert.name, index) : "";
+    if (data.problem === "late") {
+      if (!alert) return;
+      const late = {
+        seconds: Math.round(data.seconds),
+        name,
+        length: t("common.maxQueueLength"),
+        alerts,
+      };
+      const option = t("alerts.header.simultaneous");
+      // One viewer's streak queues it as many times as its gifts
+      const everyGift = triggersOf(alert).some(
+        (row) => row.type === TOKIO_EVENTS.GIFT && row.every_gift,
+      );
+      // In its own queue it holds up nothing else, and each gift plays, as picked
+      const apart = profile?.alerts.simultaneous;
+      if (apart && everyGift) return;
+      let message = t("main.alerts.late", { ...late, option });
+      if (apart) message = t("main.alerts.lateApart", late);
+      else if (everyGift) {
+        message = t("main.alerts.lateGifts", { ...late, option });
+      }
+      notifier.warn("alerts", FEEDBACK_CODES.ALERTS_LATE, message, {
+        key: "alerts:late",
+        windowMs: LATE_NOTICE_MS,
+      });
+      return;
+    }
+    notifier.warn(
+      "alerts",
+      FEEDBACK_CODES.ALERT_SOUND_BROKEN,
+      name
+        ? t("main.alerts.soundBroken", { name, alerts })
+        : t("main.alerts.fileBroken"),
+      { key: `alert:${data.id}:sound`, windowMs: REPEAT_NOTICE_MS },
+    );
   },
   { notify: false },
 );
@@ -474,7 +565,7 @@ function pushUpload(
   events.push(
     event,
     async (services, e) => {
-      const { win, storeManagerService: store, notifier } = services;
+      const { win, storeManagerService: store } = services;
       const diagRes = await showOpenDialog(win, {
         title: t(dialog.title),
         properties: ["openFile", "multiSelections"],
@@ -482,7 +573,7 @@ function pushUpload(
       });
       if (diagRes.canceled) return;
 
-      const { failed, added } = await upload(
+      const { failed, added, imported } = await upload(
         diagRes.filePaths,
         (path) => library.importFile(services, path),
         {
@@ -500,8 +591,9 @@ function pushUpload(
 
       library.reply(e, store, error);
       if (added > 0) {
-        notifier.success(
-          "alerts",
+        await noticeAdded(
+          services,
+          library === MEDIA ? imported : [],
           codes.uploaded,
           t(text.uploaded, { count: added }),
         );
@@ -571,7 +663,7 @@ const REFUSED: Record<MediaRefusal, MessageKey> = {
 events.push(
   APP_EVENTS.ADD_MEDIA_URL,
   async (services, e, { url }) => {
-    const { alertsService, storeManagerService: store, notifier } = services;
+    const { alertsService, storeManagerService: store } = services;
     const res = await alertsService.downloadMedia(url);
     if (!res.data) {
       if (!res.refused) throw new LoggedError(res.error);
@@ -594,8 +686,9 @@ events.push(
     }
     e.reply(APP_EVENTS_RESPONSE.ADD_MEDIA_URL, { success: true, url, media });
     if (added > 0) {
-      notifier.success(
-        "alerts",
+      await noticeAdded(
+        services,
+        [media],
         FEEDBACK_CODES.MEDIA_ADDED,
         t("main.alerts.mediaAdded", { name: media.name }),
       );

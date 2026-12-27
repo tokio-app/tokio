@@ -19,7 +19,7 @@ import {
   GOAL_TRIGGER,
 } from "@/common/schemas";
 import { CustomGift, TOKIO_EVENTS } from "@/common/types";
-import { triggersOf } from "@/common/util";
+import { newRowTrigger, triggersOf } from "@/common/util";
 import {
   EmoteOption,
   Field,
@@ -36,6 +36,7 @@ import {
 import { usePlatforms } from "@/context/platforms";
 import { rich, useOptions, useT } from "@/ui/i18n";
 import { ReactNode } from "react";
+import { FiAlertTriangle } from "react-icons/fi";
 import { goalNumbers, retype } from "./helper";
 import styles from "./studioeditor.module.css";
 
@@ -101,16 +102,14 @@ type Props<R extends Reaction> = {
   moves?: boolean;
   // Whether it has triggers and a delay: an embedded alert follows its alert
   ownTrigger?: boolean;
+  // What never plays on stream and why (neverPlays), under its triggers
+  warning?: string | null;
   gifts: CustomGift[];
   emotes: EmoteOption[];
   // The overlay's, which a goal can watch
   counters: StudioCounter[];
   onChange: (value: R) => void;
 };
-
-// What a new trigger row starts as, the schema's default
-const newTrigger = () =>
-  StudioTriggerSchema.parse({ type: TOKIO_EVENTS.FOLLOW, gifts: [] });
 
 // Whole hundredths: a scrub's 0.1 steps add up to 0.30000000000000004
 const hundredths = (seconds: number) => Math.round(seconds * 100) / 100;
@@ -126,6 +125,7 @@ export function ReactionFields<R extends Reaction>({
   untilEnd,
   moves = true,
   ownTrigger = true,
+  warning = null,
   gifts,
   emotes,
   counters,
@@ -140,9 +140,10 @@ export function ReactionFields<R extends Reaction>({
   const rows = triggersOf(value);
   // likes_every is one for all the Like rows, shown with the first
   const likesRow = rows.findIndex((r) => r.type === TOKIO_EVENTS.LIKE);
+  const platforms = usePlatforms();
   const numbers = goalNumbers(
     counters,
-    usePlatforms(),
+    platforms,
     rows.flatMap((r) => (r.type === GOAL_TRIGGER ? [r.number] : [])),
   );
 
@@ -180,6 +181,7 @@ export function ReactionFields<R extends Reaction>({
               <NumberInput
                 className={styles.number}
                 scrub
+                settle
                 aria-label={t("studio.goal.goal")}
                 integer
                 min={1}
@@ -199,6 +201,7 @@ export function ReactionFields<R extends Reaction>({
               <NumberInput
                 className={styles.number}
                 scrub
+                settle
                 aria-label={t("studio.fields.likesPerReaction")}
                 integer
                 min={1}
@@ -250,7 +253,13 @@ export function ReactionFields<R extends Reaction>({
       onAdd={() =>
         onChange({
           ...value,
-          also_triggers: [...value.also_triggers, newTrigger()],
+          also_triggers: [
+            ...value.also_triggers,
+            StudioTriggerSchema.parse({
+              type: newRowTrigger(platforms),
+              gifts: [],
+            }),
+          ],
         })
       }
       onRemove={(index) =>
@@ -289,6 +298,12 @@ export function ReactionFields<R extends Reaction>({
       {when === "event" && (
         <>
           {ownTrigger && triggerFields}
+          {warning && (
+            <p className={styles.counter_warning}>
+              <FiAlertTriangle size={14} aria-hidden />
+              {warning}
+            </p>
+          )}
           {moves && (
             <div className={styles.pair}>
               <Field label={t("studio.fields.entrance")}>

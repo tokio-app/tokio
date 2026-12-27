@@ -71,6 +71,25 @@ describe("useAutosave", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it("saves a change undone before main has answered it", async () => {
+    const { save, type, value, rerender, unmount } = setup("key");
+    type("key2");
+    await wait(300);
+    type("key");
+    await wait(300);
+    expect(save.mock.calls).toEqual([["key2"], ["key"]]);
+    rerender({ saved: "key2" });
+    rerender({ saved: "key" });
+    expect(value()).toBe("key");
+
+    // Or right before leaving
+    type("key3");
+    await wait(300);
+    type("key");
+    unmount();
+    expect(save.mock.calls.slice(2)).toEqual([["key3"], ["key"]]);
+  });
+
   it("keeps what was typed after a save when main sends that save back", async () => {
     const { save, type, value, rerender } = setup();
     type("abc");

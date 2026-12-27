@@ -90,6 +90,9 @@ export const ALERT_MESSAGE_VARIABLES: Record<AlertTrigger, string[]> = {
   [TOKIO_EVENTS.KICKS]: [...USER, "count", "comment"],
   [TOKIO_EVENTS.MUSIC_CHANGE]: ["song"],
 };
+const MESSAGE_VARIABLES = new Set(
+  Object.values(ALERT_MESSAGE_VARIABLES).flat(),
+);
 
 /**
  * What a game action or an Overlay Studio text can say, by trigger: an
@@ -149,17 +152,21 @@ export function messageValues(payload: TokioEventMap[AppEvents]) {
 /**
  * Fills a TTS alert's message, or a game action's text, with the live
  * event's values. Variables the event doesn't have stay as written.
+ * `spoken` leaves out the ones another event would fill: an alert that also
+ * plays on a follow would say "{gift}".
  */
 export function formatAlertMessage(
   message: string,
   payload: TokioEventMap[AppEvents],
   // Applied to each value, so viewer text can't break a game command
   escape: (value: string) => string = (value) => value,
+  spoken = false,
 ): string {
   const values = messageValues(payload);
   return message.replace(/\{(\w+)\}/g, (match, name: string) => {
     const value = values.get(name);
-    return value === undefined ? match : escape(value);
+    if (value !== undefined) return escape(value);
+    return spoken && MESSAGE_VARIABLES.has(name) ? "" : match;
   });
 }
 

@@ -13,6 +13,7 @@ import {
   alertMedia,
   mediaFile,
   profileReply,
+  settingsReply,
   voice,
 } from "@test/fixtures";
 import { intersect } from "@test/dom";
@@ -201,8 +202,9 @@ describe("Alerts", () => {
     await wait(300);
     expect(saves()).toEqual([
       {
-        simultaneous: false,
-        queue_length: 100,
+        simultaneous: true,
+        queue_length: 10_000,
+        queues: "alert",
         items: [
           {
             id: expect.any(String),
@@ -419,7 +421,41 @@ describe("Alerts", () => {
     expect(addAlert()).toHaveFocus();
   });
 
-  it("plays alerts simultaneously and limits their queue", async () => {
+  it("says that alerts are off on Home, and turns them on", async () => {
+    const { user } = await load([alert("alert-1")]);
+    const off = () => screen.queryByText(/^Alerts are off/);
+    // Not until the settings say
+    expect(off()).toBeNull();
+    await send(
+      APP_EVENTS_RESPONSE.GET_SETTINGS,
+      settingsReply((s) => {
+        s.settings.activeFeatures.alerts = false;
+      }),
+    );
+    expect(off()).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Turn on" }));
+
+    expect(sent(APP_EVENTS.ACTIVE_FEATURES)).toEqual([{ alerts: true }]);
+    expect(off()).toBeNull();
+  });
+
+  it("says that the overlay server is off once an alert has a picture to show", async () => {
+    const serverOff = () => screen.queryByText(/^The overlay server is off/);
+    const settings = settingsReply((s) => {
+      s.settings.server.enabled = false;
+    });
+    const { unmount } = await load([alert("alert-1")]);
+    await send(APP_EVENTS_RESPONSE.GET_SETTINGS, settings);
+    expect(serverOff()).toBeNull();
+    unmount();
+
+    await load([alert("alert-1", { media: alertMedia("Party") })]);
+    await send(APP_EVENTS_RESPONSE.GET_SETTINGS, settings);
+    expect(serverOff()).toBeVisible();
+  });
+
+  it("plays alerts at the same time or one by one, and limits their queue", async () => {
     const { user } = await load([]);
     const simultaneous = screen.getByRole("checkbox", {
       name: "Play alerts at the same time",
@@ -427,17 +463,18 @@ describe("Alerts", () => {
     const queueLength = screen.getByRole("spinbutton", {
       name: "Max queue length",
     });
-    expect(simultaneous).not.toBeChecked();
-    expect(queueLength).toHaveValue(100);
+    // On in a new profile, so a gift's streak holds up no other alert
+    expect(simultaneous).toBeChecked();
+    expect(queueLength).toHaveValue(10_000);
 
     await user.click(simultaneous);
     fireEvent.change(queueLength, { target: { value: "5" } });
 
-    expect(simultaneous).toBeChecked();
+    expect(simultaneous).not.toBeChecked();
     expect(queueLength).toHaveValue(5);
     await wait(300);
     expect(saves()).toEqual([
-      { simultaneous: true, queue_length: 5, items: [] },
+      { simultaneous: false, queue_length: 5, queues: "alert", items: [] },
     ]);
   });
 
@@ -455,7 +492,7 @@ describe("Alerts", () => {
 
     // Leaving the field shows the saved length again
     fireEvent.blur(queueLength);
-    expect(queueLength).toHaveValue(100);
+    expect(queueLength).toHaveValue(10_000);
 
     fireEvent.change(queueLength, { target: { value: "25" } });
     await wait(300);
@@ -484,8 +521,13 @@ describe("Alerts", () => {
 
     expect(screen.getByRole("dialog", { name: "Chat alert" })).toBeVisible();
 
+    // Half a keyword isn't one a LIVE should match
     await wait(300);
-    expect(saves()[0].items[0].trigger).toEqual({
+    expect(saves().at(-1)!.items[0].trigger.keyword).toBe("");
+    // Closed with the field still focused
+    await user.keyboard("{Escape}");
+    await wait(300);
+    expect(saves().at(-1)!.items[0].trigger).toEqual({
       ...trigger(TOKIO_EVENTS.CHAT),
       keyword: "hello",
     });
@@ -512,6 +554,7 @@ describe("Alerts", () => {
         target: { value: "50" },
       },
     );
+    fireEvent.blur(other.getByRole("spinbutton", { name: "Worth at least" }));
 
     // Each row keeps its own: the chat's keyword, the gift's coins
     expect(opened.getByPlaceholderText("Any message")).toHaveValue("hello");
@@ -789,13 +832,13 @@ describe("Alerts", () => {
     await user.click(browse());
 
     await send(APP_EVENTS_RESPONSE.SET_ALERT_SOUND, {
-      ...failure(),
+      ...failure("Pick a sound up to 8 MB."),
       id: "alert-1",
       // The picker shows only its latest request's failure
       request: sent(APP_EVENTS.IMPORT_SOUND).at(-1)!.request,
     });
 
-    expect(dialogs().at(-1)).toHaveTextContent("Couldn't save that sound.");
+    expect(dialogs().at(-1)).toHaveTextContent("Pick a sound up to 8 MB.");
     await wait(300);
     expect(saves()).toEqual([]);
   });
@@ -1414,6 +1457,9 @@ describe("Alerts", () => {
         {
           target: { value: "100" },
         },
+      );
+      fireEvent.blur(
+        opened.getByRole("spinbutton", { name: "Worth at least" }),
       );
       await user.click(opened.getByRole("checkbox", { name: "Moderators" }));
       await user.click(opened.getByRole("checkbox", { name: "Super Fans" }));

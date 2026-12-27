@@ -485,7 +485,7 @@ describe("Redeem and platforms", () => {
     expect(sum(" Hydrate ")).toBe("Reward “Hydrate”");
   });
 
-  it("types the reward in the filter", async () => {
+  it("types the reward in the filter, reported once it's whole", async () => {
     const onChange = vi.fn();
     render(
       <TriggerFilter
@@ -496,10 +496,13 @@ describe("Redeem and platforms", () => {
       />,
     );
 
-    await userEvent.type(screen.getByPlaceholderText("Any reward"), "H");
+    const reward = screen.getByPlaceholderText("Any reward");
+    await userEvent.type(reward, "Hydrate");
+    expect(onChange).not.toHaveBeenCalled();
+    await userEvent.type(reward, "{Enter}");
 
-    expect(onChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ keyword: "H" }),
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ keyword: "Hydrate" }),
     );
   });
 

@@ -48,6 +48,8 @@ const CONTROLS: Record<
       if (win.isDestroyed()) break;
       win.webContents.send(APP_EVENTS_RESPONSE.ALERT_AUDIO, {
         ...audio,
+        // Not late: it's played again
+        at: undefined,
         repeat: 1,
       });
     }

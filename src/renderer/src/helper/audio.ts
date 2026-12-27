@@ -27,6 +27,9 @@ export interface EnqueueOptions {
   // Called once the item has its place: seconds until it starts, and how
   // long its place lasts
   onScheduled?: (delay: number, duration: number) => void;
+  // Called when the sound can't be decoded. With a minDuration the item
+  // keeps its place, silent.
+  onFailed?: (error: unknown) => void;
 }
 
 interface ActiveItem {
@@ -35,6 +38,8 @@ interface ActiveItem {
   // Fades out a sound cut before its end
   fade?: Tone.Gain;
   key?: string;
+  // Seconds of its place
+  length: number;
   // Has its own speed and pitch, which setFilters leaves alone
   ownFilters: boolean;
 }
@@ -286,7 +291,17 @@ export class AudioQueue {
         return true;
       } catch (error) {
         console.error("Failed to decode Tone audio:", error);
-        return false;
+        if (generation !== this.generation) return false;
+        item.onFailed?.(error);
+        if (!item.minDuration) return false;
+        this.schedule(silence(item.minDuration), {
+          ...item,
+          speed: 1,
+          pitch: 1,
+          start: undefined,
+          end: undefined,
+        });
+        return true;
       } finally {
         // stop() already gave the places back
         if (generation === this.generation) this.decoding--;
@@ -294,6 +309,21 @@ export class AudioQueue {
     });
     this.tail = placed;
     return placed;
+  }
+
+  /** Seconds until the next item would start: what's scheduled before it. */
+  behind() {
+    return Math.max(0, this.nextPlayTime - Tone.now());
+  }
+
+  /** The key that fills most of what's scheduled, none when nothing is. */
+  busiest() {
+    const seconds = new Map<string, number>();
+    for (const { key, length } of this.active) {
+      if (key) seconds.set(key, (seconds.get(key) ?? 0) + length);
+    }
+    const [most] = Array.from(seconds).sort(([, a], [, b]) => b - a);
+    return most?.[0];
   }
 
   /**
@@ -391,6 +421,7 @@ export class AudioQueue {
       gainNode,
       fade,
       key,
+      length: Math.max(length, minDuration),
       ownFilters: next.speed !== undefined || next.pitch !== undefined,
     });
 

@@ -611,6 +611,38 @@ describe("StudioEditor", () => {
       ]);
     });
 
+    it("lays out what one canvas holds for the other it's pasted on", async () => {
+      // Near the portrait canvas's foot, past the landscape one's
+      const shape = elementOf("shape", {
+        x: 100,
+        y: 1700,
+        width: 400,
+        height: 200,
+      });
+      const main = holding(shape);
+      const other = studioOverlay("Other", { size: "landscape" });
+      const { user, router } = await open(main);
+      await user.click(row(/^Rectangle/));
+      key("c");
+      await studio(main, other);
+      await act(() =>
+        router.navigate({
+          to: "/tools/studio/$id",
+          params: { id: other.id },
+        }),
+      );
+      expect(
+        await page().findByRole("heading", { name: "Other" }),
+      ).toBeVisible();
+      key("v");
+
+      // 20 px from the foot, then a paste's step
+      await waitFor(() => expect(lastSave()?.id).toBe(other.id));
+      expect(lastSave()!.items).toMatchObject([
+        { x: 120, y: 880, width: 400, height: 200, other: null },
+      ]);
+    });
+
     describe("a deleted file", () => {
       const removed = () =>
         send(APP_EVENTS_RESPONSE.ALERT_FILE_REMOVED, {
