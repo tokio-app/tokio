@@ -14,8 +14,13 @@ import Logger from "@/logger";
 import type { IncomingMessage } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
 
-/** What a mod's step does: one of its game's actions, with an amount. */
-export type ModRequest = { action: string; amount: number };
+/**
+ * What a mod's step does: one of its game's actions, with an amount.
+ * `waiting` is how many more of it Tokio still has to send, for the game to
+ * show the whole of a rain: with those of every action its game counts
+ * together (`counts`).
+ */
+export type ModRequest = { action: string; amount: number; waiting?: number };
 
 /**
  * The viewer who set the step off and what they did, for the game's own
@@ -206,7 +211,11 @@ export class ModConnection {
         JSON.stringify({
           id,
           action: request.action,
-          ...(known?.amount && { amount: request.amount }),
+          ...(known?.amount && {
+            amount: request.amount,
+            waiting: request.waiting,
+          }),
+          ...(known?.counts && { counts: t(known.counts) }),
           ...capped("who", viewer.who, 50),
           ...capped("cause", viewer.cause, 60),
           // For the game to show, in the app's language

@@ -12,6 +12,8 @@ type Request = {
   id: number;
   action: string;
   amount?: number;
+  waiting?: number;
+  counts?: string;
   who?: string;
   cause?: string;
 };
@@ -133,7 +135,7 @@ describe("ModConnection", () => {
     expect(connection.status("playrooms").state).toBe("waiting");
   });
 
-  it("sends each request with its own id, the amount only for actions that take one", async () => {
+  it("sends each request with its own id, the amount and how many more wait only for actions that take one", async () => {
     const { connection } = await listen();
     const fake = await mod(connection.port);
     await connected(connection);
@@ -142,25 +144,33 @@ describe("ModConnection", () => {
       await connection.send("playrooms", { action: "rain_balls", amount: 10 }),
     ).toEqual({ command: "Rain balls ×10", ok: true, message: "" });
     expect(
-      await connection.send("playrooms", { action: "sunrise", amount: 5 }),
+      await connection.send("playrooms", {
+        action: "sunrise",
+        amount: 5,
+        waiting: 5,
+      }),
     ).toEqual({ command: "Sunrise", ok: true, message: "" });
     // One Tokio doesn't list still goes, for the mod to answer
     await connection.send("playrooms", { action: "fly", amount: 1 });
     expect(
-      await connection.send("playrooms", { action: "rain_balls", amount: 1 }),
+      await connection.send("playrooms", {
+        action: "rain_balls",
+        amount: 1,
+        waiting: 300,
+      }),
     ).toMatchObject({ command: "Rain balls" });
 
-    expect(fake.requests).toMatchObject([
+    const numbers = fake.requests.map(({ id, action, amount, waiting }) => ({
+      id,
+      action,
+      amount,
+      waiting,
+    }));
+    expect(numbers).toEqual([
       { id: 1, action: "rain_balls", amount: 10 },
       { id: 2, action: "sunrise" },
       { id: 3, action: "fly" },
-      { id: 4, action: "rain_balls", amount: 1 },
-    ]);
-    expect(fake.requests.map((request) => "amount" in request)).toEqual([
-      true,
-      false,
-      false,
-      true,
+      { id: 4, action: "rain_balls", amount: 1, waiting: 300 },
     ]);
   });
 
@@ -177,7 +187,7 @@ describe("ModConnection", () => {
     );
   });
 
-  it("sends each action's name and what the step does, in the app's language", async () => {
+  it("sends each action's name, what the step does and what it counts, in the app's language", async () => {
     setLanguage("es-419");
     const { connection } = await listen();
     const fake = await mod(connection.port);
@@ -192,6 +202,7 @@ describe("ModConnection", () => {
         id: 1,
         action: "rain_balls",
         amount: 10,
+        counts: "Pelotas",
         name: "Lluvia de pelotas",
         text: "Lluvia de pelotas ×10",
       },

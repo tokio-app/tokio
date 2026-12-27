@@ -31,6 +31,8 @@ import {
   IMAGE_EXTENSIONS,
   isModGame,
   isRobloxGame,
+  MOD_ACTIONS,
+  modAction,
   ROBLOX_STEP_NAMES,
   robloxResultKey,
 } from "@/common/util";
@@ -156,6 +158,8 @@ type Batch = {
   mods?: ModStep[];
   viewer?: ModViewer;
   times: number;
+  // While a mod game's run is being sent: its steps the game answered busy
+  sent?: ModStep[];
   // _switches when it was queued: a batch from before a switch or a pause
   // is dropped
   switches: number;
@@ -208,6 +212,19 @@ const STATES: Record<GameStatus["state"] | "unpaired", string> = {
   connected: "is connected",
   error: "can't work",
 };
+
+// An action of a mod with those its game counts together
+const countedWith = (game: ModGame, action: string) => {
+  const counts = modAction(game, action)?.counts;
+  const all = MOD_ACTIONS[game].filter((a) => a.counts === counts);
+  return new Set(counts ? all.map(({ id }) => id) : [action]);
+};
+
+// What the steps of some of a mod's actions add up to
+const amountOf = (steps: ModStep[], actions: Set<string>) =>
+  steps
+    .filter((step) => actions.has(step.action))
+    .reduce((sum, step) => sum + step.amount, 0);
 
 /**
  * Runs the game actions of the active profile when their trigger fires, in
@@ -774,11 +791,45 @@ export class GamesService extends Service {
   }
 
   // One request per step, all sent at once: the mod does them in order. A
-  // refused step doesn't stop the ones after it.
-  private _sendMods(game: ModGame, steps: ModStep[], viewer: ModViewer) {
+  // refused step doesn't stop the ones after it. Each says how many more of
+  // what it brings are still to come, itself aside when it goes `again`.
+  private _sendMods(
+    game: ModGame,
+    steps: ModStep[],
+    viewer: ModViewer,
+    again = false,
+  ) {
     return Promise.all(
-      steps.map((step) => this._mods.send(game, step, viewer)),
+      steps.map((step) => {
+        const waiting =
+          this._waiting(game, countedWith(game, step.action)) -
+          (again ? step.amount : 0);
+        return this._mods.send(
+          game,
+          waiting > 0 ? { ...step, waiting } : step,
+          viewer,
+        );
+      }),
     );
+  }
+
+  // What some of a mod's actions still have to bring, in every backlog: the
+  // runs not sent yet, and the steps the game answered busy. Not what's on its
+  // way for the first time: the game is taking it, and would count it twice.
+  private _waiting(game: ModGame, actions: Set<string>) {
+    return [...this._backlogs.values()]
+      .flat()
+      .filter(
+        ({ edition, switches }) =>
+          edition === game && switches === this._switches,
+      )
+      .reduce(
+        (sum, { mods = [], times, sent }) =>
+          sum +
+          amountOf(mods, actions) * (sent ? times - 1 : times) +
+          amountOf(sent ?? [], actions),
+        0,
+      );
   }
 
   // A step the game answers busy (a scare playing, the player dying, the next
@@ -792,20 +843,25 @@ export class GamesService extends Service {
     steps: ModStep[],
     viewer: ModViewer,
     stopped: () => boolean,
+    batch?: Batch,
   ) {
+    if (batch) batch.sent = [];
     const results = await this._sendMods(game, steps, viewer);
     let waiting = results.flatMap((result, i) => (result.busy ? [i] : []));
     while (waiting.length > 0) {
+      if (batch) batch.sent = waiting.map((i) => steps[i]);
       await delay(MOD_RETRY_MS);
       if (stopped()) break;
       const again = await this._sendMods(
         game,
         waiting.map((i) => steps[i]),
         viewer,
+        batch !== undefined,
       );
       waiting.forEach((step, i) => (results[step] = again[i]));
       waiting = waiting.filter((step) => results[step].busy);
     }
+    if (batch) batch.sent = [];
     return results;
   }
 
@@ -923,6 +979,7 @@ export class GamesService extends Service {
                 () =>
                   stale() ||
                   !this._games.actions.find((a) => a.id === id)?.enabled,
+                batch,
               )
             ).filter((result) => !result.busy)
           : await this._send(batch.commands, edition, stale);
@@ -948,6 +1005,7 @@ export class GamesService extends Service {
           }
           if (offline) break;
         }
+        batch.sent = undefined;
         if (--batch.times === 0) backlog.shift()?.resolve();
       }
       for (const batch of backlog) batch.resolve();

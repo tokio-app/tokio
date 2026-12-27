@@ -691,6 +691,21 @@ describe("Mod games", () => {
     expect(modAction("playrooms", "constructor")).toBeUndefined();
   });
 
+  it("counts what rains and bursts together, for the games with one counter", () => {
+    const counted = Object.entries(MOD_ACTIONS).flatMap(([game, actions]) =>
+      actions.filter((a) => a.counts).map((a) => `${game} ${a.id}`),
+    );
+    expect(counted).toEqual([
+      "playrooms rain_balls",
+      "playrooms rain_balls_around",
+      "playrooms rain_golden",
+      "playrooms rain_rainbow",
+      "playrooms ball_burst",
+      "quadrillioncarrots carrot_rain",
+      "quadrillioncarrots carrot_burst",
+    ]);
+  });
+
   it("marks the actions that need a run of the game's holiday event", () => {
     expect(
       MOD_ACTIONS.playrooms.filter((a) => a.holiday).map(({ id }) => id),
@@ -709,6 +724,7 @@ describe("Mod games", () => {
 
   it("lists each action's id once, as the mod tells them apart by it", () => {
     const ids = MOD_ACTIONS.playrooms.map(({ id }) => id);
+    expect(ids).toHaveLength(56);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toEqual(
       expect.arrayContaining([
@@ -754,28 +770,10 @@ describe("Mod games", () => {
     expect(gameStepsText(yard, "es-419")).toBe(
       "Dar dinero $500, Lluvia de pelotas ×1000",
     );
-    // The ids of the mod's ACTIONS (native/ballpicker/src/game/mod.rs), and
-    // which of them take an amount
-    expect(
-      MOD_ACTIONS.ballpicker
-        .map(({ id, amount }) => `${id}${amount ? "+" : ""}`)
-        .sort(),
-    ).toEqual([
-      "camera_shake+",
-      "cart_kick",
-      "cart_recall",
-      "empty_bag",
-      "fast_walk+",
-      "fly+",
-      "money_give+",
-      "money_take+",
-      "rain_balls+",
-      "slow_walk+",
-      "spin",
-      "super_collect+",
-      "teleport",
-      "tiny_bag+",
-    ]);
+    // The ids of the mod's catalog, and which of them take an amount
+    const all = MOD_ACTIONS.ballpicker;
+    expect(new Set(all.map((a) => a.id)).size).toBe(33);
+    expect(all.filter((a) => a.amount)).toHaveLength(19);
   });
 
   it("gives PEAK its own actions, with statuses in percent", () => {
@@ -822,8 +820,8 @@ describe("Mod games", () => {
     expect(modAction("onemillioncoins", "coins")?.max).toBeUndefined();
     // The ids of the mod's catalog, and which of them take an amount
     const all = MOD_ACTIONS.onemillioncoins;
-    expect(new Set(all.map((a) => a.id)).size).toBe(30);
-    expect(all.filter((a) => a.amount)).toHaveLength(22);
+    expect(new Set(all.map((a) => a.id)).size).toBe(55);
+    expect(all.filter((a) => a.amount)).toHaveLength(41);
   });
 
   it("gives Shred a Billion its own actions, in bills, percent and seconds", () => {
@@ -847,8 +845,8 @@ describe("Mod games", () => {
     expect(modAction("shredabillion", "bills")?.max).toBeUndefined();
     // The ids of the mod's catalog, and which of them take an amount
     const all = MOD_ACTIONS.shredabillion;
-    expect(new Set(all.map((a) => a.id)).size).toBe(58);
-    expect(all.filter((a) => a.amount)).toHaveLength(37);
+    expect(new Set(all.map((a) => a.id)).size).toBe(68);
+    expect(all.filter((a) => a.amount)).toHaveLength(47);
   });
 
   it("gives Quadrillion Carrots its own actions, in carrots, percent and seconds", () => {

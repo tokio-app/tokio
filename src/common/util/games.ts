@@ -101,6 +101,9 @@ export type ModAction = {
   amount?: true;
   unit?: ModUnit;
   max?: number;
+  // What its amount is, for the one counter the game's screen has for every
+  // action with the same
+  counts?: MessageKey;
   // Only in a run of the game's holiday event, the mod's rule (it answers not_now otherwise): the step
   // picker says so
   holiday?: true;
@@ -116,18 +119,21 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
       name: "mods.games.playrooms.actions.rain_balls",
       amount: true,
       max: 10_000,
+      counts: "mods.games.playrooms.balls",
     },
     {
       id: "rain_balls_around",
       name: "mods.games.playrooms.actions.rain_balls_around",
       amount: true,
       max: 10_000,
+      counts: "mods.games.playrooms.balls",
     },
     {
       id: "rain_golden",
       name: "mods.games.playrooms.actions.rain_golden",
       amount: true,
       max: 10_000,
+      counts: "mods.games.playrooms.balls",
       holiday: true,
     },
     {
@@ -135,12 +141,14 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
       name: "mods.games.playrooms.actions.rain_rainbow",
       amount: true,
       max: 10_000,
+      counts: "mods.games.playrooms.balls",
     },
     {
       id: "ball_burst",
       name: "mods.games.playrooms.actions.ball_burst",
       amount: true,
       max: 1_000,
+      counts: "mods.games.playrooms.balls",
     },
     {
       id: "clean_balls",
@@ -288,6 +296,85 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
     { id: "banana", name: "mods.games.playrooms.actions.banana" },
     { id: "lemon", name: "mods.games.playrooms.actions.lemon" },
     { id: "pear", name: "mods.games.playrooms.actions.pear" },
+    // The tools viewers hand over and take away, until the shift ends or for a while
+    { id: "broom_on", name: "mods.games.playrooms.actions.broom_on" },
+    { id: "broom_off", name: "mods.games.playrooms.actions.broom_off" },
+    {
+      id: "broom_lend",
+      name: "mods.games.playrooms.actions.broom_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "broom_take",
+      name: "mods.games.playrooms.actions.broom_take",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "hand_vacuum_on",
+      name: "mods.games.playrooms.actions.hand_vacuum_on",
+    },
+    {
+      id: "hand_vacuum_off",
+      name: "mods.games.playrooms.actions.hand_vacuum_off",
+    },
+    {
+      id: "hand_vacuum_lend",
+      name: "mods.games.playrooms.actions.hand_vacuum_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "hand_vacuum_take",
+      name: "mods.games.playrooms.actions.hand_vacuum_take",
+      amount: true,
+      unit: "seconds",
+    },
+    { id: "flashlight_on", name: "mods.games.playrooms.actions.flashlight_on" },
+    {
+      id: "flashlight_off",
+      name: "mods.games.playrooms.actions.flashlight_off",
+    },
+    {
+      id: "flashlight_lend",
+      name: "mods.games.playrooms.actions.flashlight_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "flashlight_take",
+      name: "mods.games.playrooms.actions.flashlight_take",
+      amount: true,
+      unit: "seconds",
+    },
+    { id: "scanner_on", name: "mods.games.playrooms.actions.scanner_on" },
+    { id: "scanner_off", name: "mods.games.playrooms.actions.scanner_off" },
+    {
+      id: "scanner_lend",
+      name: "mods.games.playrooms.actions.scanner_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "scanner_take",
+      name: "mods.games.playrooms.actions.scanner_take",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "tool_jam",
+      name: "mods.games.playrooms.actions.tool_jam",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "bare_hands",
+      name: "mods.games.playrooms.actions.bare_hands",
+      amount: true,
+      unit: "seconds",
+    },
+    { id: "random_tool", name: "mods.games.playrooms.actions.random_tool" },
   ],
   ballpicker: [
     // Balls
@@ -352,6 +439,76 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
     // The cart
     { id: "cart_kick", name: "mods.games.ballpicker.actions.cart_kick" },
     { id: "cart_recall", name: "mods.games.ballpicker.actions.cart_recall" },
+    // The tools and the cart viewers hand over and take away, until the save loads again or for a while
+    { id: "sweeper_on", name: "mods.games.ballpicker.actions.sweeper_on" },
+    { id: "sweeper_off", name: "mods.games.ballpicker.actions.sweeper_off" },
+    {
+      id: "sweeper_lend",
+      name: "mods.games.ballpicker.actions.sweeper_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "sweeper_take",
+      name: "mods.games.ballpicker.actions.sweeper_take",
+      amount: true,
+      unit: "seconds",
+    },
+    { id: "picker_on", name: "mods.games.ballpicker.actions.picker_on" },
+    { id: "picker_off", name: "mods.games.ballpicker.actions.picker_off" },
+    {
+      id: "picker_lend",
+      name: "mods.games.ballpicker.actions.picker_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "picker_take",
+      name: "mods.games.ballpicker.actions.picker_take",
+      amount: true,
+      unit: "seconds",
+    },
+    { id: "vacuum_on", name: "mods.games.ballpicker.actions.vacuum_on" },
+    { id: "vacuum_off", name: "mods.games.ballpicker.actions.vacuum_off" },
+    {
+      id: "vacuum_lend",
+      name: "mods.games.ballpicker.actions.vacuum_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "vacuum_take",
+      name: "mods.games.ballpicker.actions.vacuum_take",
+      amount: true,
+      unit: "seconds",
+    },
+    { id: "cart_on", name: "mods.games.ballpicker.actions.cart_on" },
+    { id: "cart_off", name: "mods.games.ballpicker.actions.cart_off" },
+    {
+      id: "cart_lend",
+      name: "mods.games.ballpicker.actions.cart_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "cart_take",
+      name: "mods.games.ballpicker.actions.cart_take",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "tool_jam",
+      name: "mods.games.ballpicker.actions.tool_jam",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "bare_hands",
+      name: "mods.games.ballpicker.actions.bare_hands",
+      amount: true,
+      unit: "seconds",
+    },
+    { id: "random_tool", name: "mods.games.ballpicker.actions.random_tool" },
   ],
   peak: [
     // The scout
@@ -730,6 +887,134 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
     { id: "spin", name: "mods.games.onemillioncoins.actions.spin" },
     { id: "teleport", name: "mods.games.onemillioncoins.actions.teleport" },
     { id: "to_start", name: "mods.games.onemillioncoins.actions.to_start" },
+    // The tools viewers hand over and take away, until the vault loads again or for a while. The game never gives the
+    // ones that are only lent
+    { id: "shovel_on", name: "mods.games.onemillioncoins.actions.shovel_on" },
+    { id: "shovel_off", name: "mods.games.onemillioncoins.actions.shovel_off" },
+    {
+      id: "shovel_lend",
+      name: "mods.games.onemillioncoins.actions.shovel_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "shovel_take",
+      name: "mods.games.onemillioncoins.actions.shovel_take",
+      amount: true,
+      unit: "seconds",
+    },
+    { id: "magnet_on", name: "mods.games.onemillioncoins.actions.magnet_on" },
+    { id: "magnet_off", name: "mods.games.onemillioncoins.actions.magnet_off" },
+    {
+      id: "magnet_lend",
+      name: "mods.games.onemillioncoins.actions.magnet_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "magnet_take",
+      name: "mods.games.onemillioncoins.actions.magnet_take",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "pocket_bank_on",
+      name: "mods.games.onemillioncoins.actions.pocket_bank_on",
+    },
+    {
+      id: "pocket_bank_off",
+      name: "mods.games.onemillioncoins.actions.pocket_bank_off",
+    },
+    {
+      id: "pocket_bank_lend",
+      name: "mods.games.onemillioncoins.actions.pocket_bank_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "pocket_bank_take",
+      name: "mods.games.onemillioncoins.actions.pocket_bank_take",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "vacuum_lend",
+      name: "mods.games.onemillioncoins.actions.vacuum_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "tiny_magnet_lend",
+      name: "mods.games.onemillioncoins.actions.tiny_magnet_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "winch_lend",
+      name: "mods.games.onemillioncoins.actions.winch_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "singularity_lend",
+      name: "mods.games.onemillioncoins.actions.singularity_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "rake_lend",
+      name: "mods.games.onemillioncoins.actions.rake_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "railgun_lend",
+      name: "mods.games.onemillioncoins.actions.railgun_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "drillvac_lend",
+      name: "mods.games.onemillioncoins.actions.drillvac_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "grenade_lend",
+      name: "mods.games.onemillioncoins.actions.grenade_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "blunderbuss_lend",
+      name: "mods.games.onemillioncoins.actions.blunderbuss_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "stormfork_lend",
+      name: "mods.games.onemillioncoins.actions.stormfork_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "thumper_lend",
+      name: "mods.games.onemillioncoins.actions.thumper_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "prism_lend",
+      name: "mods.games.onemillioncoins.actions.prism_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "transmitter_lend",
+      name: "mods.games.onemillioncoins.actions.transmitter_lend",
+      amount: true,
+      unit: "seconds",
+    },
     // The view
     {
       id: "upside_down",
@@ -870,14 +1155,74 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
     // What viewers hand over and take away
     { id: "bucket_on", name: "mods.games.shredabillion.actions.bucket_on" },
     { id: "bucket_off", name: "mods.games.shredabillion.actions.bucket_off" },
+    {
+      id: "bucket_lend",
+      name: "mods.games.shredabillion.actions.bucket_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "bucket_take",
+      name: "mods.games.shredabillion.actions.bucket_take",
+      amount: true,
+      unit: "seconds",
+    },
     { id: "shovel_on", name: "mods.games.shredabillion.actions.shovel_on" },
     { id: "shovel_off", name: "mods.games.shredabillion.actions.shovel_off" },
+    {
+      id: "shovel_lend",
+      name: "mods.games.shredabillion.actions.shovel_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "shovel_take",
+      name: "mods.games.shredabillion.actions.shovel_take",
+      amount: true,
+      unit: "seconds",
+    },
     { id: "vacuum_on", name: "mods.games.shredabillion.actions.vacuum_on" },
     { id: "vacuum_off", name: "mods.games.shredabillion.actions.vacuum_off" },
+    {
+      id: "vacuum_lend",
+      name: "mods.games.shredabillion.actions.vacuum_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "vacuum_take",
+      name: "mods.games.shredabillion.actions.vacuum_take",
+      amount: true,
+      unit: "seconds",
+    },
     { id: "jetpack_on", name: "mods.games.shredabillion.actions.jetpack_on" },
     { id: "jetpack_off", name: "mods.games.shredabillion.actions.jetpack_off" },
+    {
+      id: "jetpack_lend",
+      name: "mods.games.shredabillion.actions.jetpack_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "jetpack_take",
+      name: "mods.games.shredabillion.actions.jetpack_take",
+      amount: true,
+      unit: "seconds",
+    },
     { id: "drones_on", name: "mods.games.shredabillion.actions.drones_on" },
     { id: "drones_off", name: "mods.games.shredabillion.actions.drones_off" },
+    {
+      id: "drones_lend",
+      name: "mods.games.shredabillion.actions.drones_lend",
+      amount: true,
+      unit: "seconds",
+    },
+    {
+      id: "drones_take",
+      name: "mods.games.shredabillion.actions.drones_take",
+      amount: true,
+      unit: "seconds",
+    },
     // Help
     {
       id: "super_collect",
@@ -1025,11 +1370,13 @@ export const MOD_ACTIONS: Record<ModGame, readonly ModAction[]> = {
       id: "carrot_rain",
       name: "mods.games.quadrillioncarrots.actions.carrot_rain",
       amount: true,
+      counts: "mods.games.quadrillioncarrots.carrots",
     },
     {
       id: "carrot_burst",
       name: "mods.games.quadrillioncarrots.actions.carrot_burst",
       amount: true,
+      counts: "mods.games.quadrillioncarrots.carrots",
     },
     // The inventory
     { id: "fill_bag", name: "mods.games.quadrillioncarrots.actions.fill_bag" },
