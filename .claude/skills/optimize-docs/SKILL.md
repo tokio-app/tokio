@@ -44,7 +44,7 @@ You're trimming agent docs in the Tokio repo (<repo path>). Docs only, no code c
 
 ## The standard
 
-A rule loads when an agent reads a file its `paths` match, so its reader is about to change that code and can read it too. The standard is the Writing section of `.claude/skills/sync-docs/SKILL.md` and the paragraph under AGENTS.md's Topic rules list: read both. For this trim:
+A rule loads when an agent reads a file its `paths` match, so its reader is about to change that code and can read it too. The standard is the Writing section of `.claude/skills/sync-docs/SKILL.md`: read it. For this trim:
 
 - Keep every user's call, once, inline, marked "(the user's call)", and each gotcha's reason in one clause.
 - Drop what reading the code shows, constants' values that aren't decisions or platform facts (keep the name), history unless "not X: it broke Y" stops a revert, and anything AGENTS.md (always loaded) or another rule says.

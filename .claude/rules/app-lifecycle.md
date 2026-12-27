@@ -14,7 +14,7 @@ paths:
 
 - Only one Tokio runs per userData folder: `requestSingleInstanceLock` in `src/main/index.ts`, after `TOKIO_HOME` sets it.
 - A second launch quits and brings the running one to the front, out of the tray too.
-- `yarn dev` and the installed app share that folder on Windows and macOS, so quit Tokio before `yarn dev`.
+- `yarn dev` and the installed app share that folder on Windows and macOS.
 
 ## Tray and closing
 
@@ -26,13 +26,12 @@ paths:
 ## Quitting
 
 - Every quit (the tray's menu, Cmd+Q, an update, Playwright's `close()`) goes through `app.quit()`, whose `before-quit` lets the window close.
-- `Handler` tracks every handler run for the quit's wait, and `writeFileAtomic`, `updateFile`, the store's save queue and `Logger` track their writes.
-- The first `will-quit` with work pending is held (`src/main/index.ts`), and the app quits again once it settles. Not `before-quit`: on Cmd+Q it comes before the windows send their last saves on `pagehide`.
+- The first `will-quit` with work pending (IPC handlers and file writes, `track` in `src/main/helper/quit.ts`) is held up to 3 s, and the app quits again once it settles. Not `before-quit`: on Cmd+Q it comes before the windows send their last saves on `pagehide`.
 - An update settles before it installs (`.claude/rules/updates.md`).
 
 ## Windows
 
-- The main window plays every sound, so it has `backgroundThrottling: false` like the music windows: Chromium never treats it as a background page, minimized or in the tray. The music windows keep it so music plays without affecting the user (the user's call), though Electron then draws the whole window and a minimized player keeps its drawing memory.
+- The main window plays every sound, so it has `backgroundThrottling: false` like the music windows: Chromium never treats it as a background page. The music windows keep it so music plays without affecting the user (the user's call), though Electron then draws the whole window and a minimized player keeps its drawing memory.
 - The main window also captures the cameras Overlay Studio's pages show (`.claude/rules/studio-camera.md`), so that keeps going while it's in the tray.
 - A page whose renderer process dies for any reason but a clean exit is reloaded (`reloadWhenGone`, `src/main/helper/network.ts`): the main window's and the music windows' views.
 - Main pushes each window's state when it changes (`RESIZE_WINDOW`, `RESIZE_MUSIC_WINDOW`), and each `TitleBar` asks for it when it mounts (`GET_WINDOW_STATE`, `GET_MUSIC_WINDOW_STATE`), so a page reloaded while its window is maximized shows Restore.

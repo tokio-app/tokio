@@ -30,7 +30,7 @@ paths:
 - Test IPC handlers with `createHandler(stubs)` from `@test/handler`: partial service stubs (anything else the handler reaches for fails the test), fake windows and a real `Notifier`. `invoke(stack, APP_EVENTS.X, data)` runs a page's handler as the Handler does; read `replies(channel)`, `pushed(channel)`, `notices`, or `sent()` for all in order.
   - `createHandler(stubs, { stack })` gives code that runs a request in main a `handler.invoke` that runs that stack's handlers: its replies reach `pushed`, all but `PRIVATE_REPLIES`.
   - `eventSource()` stands in for the connector's and the music service's live events.
-- `test/setup.ts` also resets main's language to English (`resetLanguage`). The fake `app.getPreferredSystemLanguages` gives `["en-US"]`; `setLanguage("es-419")` tests the Spanish.
+- Main's language is English in every test; `setLanguage("es-419")` tests the Spanish.
 - Give services a temp folder (`mkdtemp`) through their setters or `initialize`, stub `fetch` with `vi.stubGlobal`, and use fake timers for the queues.
 - The Windows TTS script runs for real, on Windows only (`describe.runIf`).
 - Pages main serves, like the alert overlay page, run in `JSDOM` (`runScripts: "dangerously"`), loaded from a real `ServerService(0)` so their WebSocket connects (`src/main/services/server/index.test.ts`). jsdom doesn't play media: stub `HTMLMediaElement.prototype.play` in `beforeParse`. Close the window before the server stops, or the page keeps reconnecting.
@@ -44,11 +44,10 @@ paths:
   - Components never reach Tone.js; `audio.queue(name)` is the fake queue they got, and `audio.value.decode` gives a 2 second sound of 8 samples.
   - Builders and replies are in `@test/fixtures`. Entry points (`main.tsx`) run with `runEntry` from `@test/entry`, which gives them their `#root`.
 - The renderer project runs on `pool: "vmThreads"`: one jsdom per worker instead of per file, which halves the suite's time.
-  - Each file still runs in its own realm, so objects from Node's globals carry the outer realm's `Object` and `Array`, and `fast-deep-equal` calls them unequal to the same data. `test/renderer/setup.ts` rebuilds `structuredClone`'s copies in the file's realm.
-  - A test that fails only there, comparing equal data, likely meets another outer-realm object.
+  - Each file still runs in its own realm, so objects from Node's globals carry the outer realm's `Object` and `Array`, and `fast-deep-equal` calls them unequal to the same data. `test/renderer/setup.ts` rebuilds `structuredClone`'s copies in the file's realm; other outer-realm objects still fail there.
 - A test that makes React or the router log on purpose spies on `console.error` or `console.warn` and checks the call: Vitest hides a passing test's console output when an AI agent runs it, but CI shows it.
-- Only `yarn dev` runs each state update twice (`StrictMode` in `main.tsx`). Code that keeps a ref across updates, like Overlay Studio's group frame, gets a test with `{ reactStrictMode: true }` (`renderApp`'s and `render`'s option), as an impure updater only breaks there.
-- jsdom has no layout. `test/renderer/dom.ts` gives elements a size (virtualized lists like `Select` render nothing at zero), fakes the observers (`intersect()` fires `IntersectionObserver`), `scrollTo` and `scrollIntoView`, and quiets media's `load`, `pause` and `play` (which resolves). Spy on them to test playback.
+- Only `yarn dev` runs each state update twice (`StrictMode` in `main.tsx`). Code that keeps a ref across updates, like Overlay Studio's group frame, gets a test with `{ reactStrictMode: true }` (`renderApp`'s and `render`'s option).
+- jsdom has no layout. `test/renderer/dom.ts` gives elements a size (virtualized lists render nothing at zero), fakes the observers (`intersect()` fires `IntersectionObserver`), `scrollTo` and `scrollIntoView`, and quiets media's `load`, `pause` and `play` (which resolves). Spy on them to test playback.
 - A `jest` shim lets Testing Library run with `vi.useFakeTimers()`; give user-event `advanceTimers: (ms) => vi.advanceTimersByTime(ms)`.
 - Query by role and visible text. `Field` (and `SettingField`) names a group after its label, not the control: use `within(getByRole("group", { name }))` or placeholders. `Select` is a clickable div with a portaled list. `@test/queries` has `inList` (an item of a portaled list) and `section` (queries inside a section, by its heading).
 - user-event's `setup()` stubs `navigator.clipboard`: check a copy with `navigator.clipboard.readText()`, or spy on `writeText` under fake timers, where `readText` never resolves. Spy on `window.open`.

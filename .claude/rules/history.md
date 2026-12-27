@@ -28,20 +28,17 @@ paths:
   - The key is the viewer's id, or without one their platform's (`""` for TikTok, then `"kick:"`, `"twitch:"` and `"youtube:"`). A key's platform comes from its prefix (`idPlatform`), so the minutes keep the currencies apart with no new field.
   - A Super Chat that waited for the rates goes back to its own minute, which is copied first: a save in flight may still hold it.
 - Pictures are saved although TikTok's links expire within days (the user's call): overlays and the page fall back to the initial.
-- Nothing is recorded before a load, or for a profile whose index doesn't load.
 
 ## The files
 
-- `history/<profile name>/` (`folders.historyFolder`, the profile file's name without `.json`).
 - `index.json`: the finished LIVEs' summaries, all time's gifters, and `newest`, the newest `startedAt` it ever listed (deleted LIVEs included, reset by a clear). Written when a LIVE ends, after a recovery or a delete, and to retry a failed save.
 - `<startedAt>.json`: one `LiveRecord` per LIVE, with all its gifters and its minutes, which stay out of the index.
   - The LIVE in progress rewrites only its own file on every save (`HISTORY_SAVE_MS`, and a delete's, the cap's or a clear's), with `endedAt` set to the save's time, so a quiet LIVE's end keeps up too.
-  - A finished LIVE's file is never rewritten, so a periodic save stays small however many LIVEs there are.
+  - A finished LIVE's file is never rewritten, so a periodic save stays small.
 - When a LIVE ends, its file is written one last time, then the index with its summary appended and its gifters added to all time. When an ended LIVE's file fails, the index waits for the next save, which writes both.
 - Past `MAX_LIVES`, the oldest LIVEs go as a delete would, gifts included, after an end (`_cap`, which reads their files after the end's save) and when a profile loads. The user's call: All time always adds up to the LIVEs kept.
 - `byAmount` (and `bySubs`, for Home's Top gifted subs, `src/common/util/history.ts`) compares two currencies as plain numbers, so a mixed list is in each platform's own order, which is all its readers use: they filter by platform.
 - `MAX_GIFTERS` caps each platform's gifters of all time on its own, dropping who gave least first. The page shows only the top `SHOWN_GIFTERS` and each LIVE keeps all its own gifters, so nobody shown is dropped.
-- On a quit or crash the next load adds what the last save missed from the LIVE's file.
 - Saves run one after another through `_saving`, so an older index can't land after a newer one, as when a LIVE's end races the cap's drop.
 - Reading a LIVE (`_readLive`) waits for `_saving` too, since a save takes the ended LIVEs out of `_ended` before writing their files and a read in between got the older file. A save never waits on a read.
 
@@ -61,23 +58,20 @@ paths:
 - `{ type: "tokio:gifters", data: { live, allTime } }`, each the top `TOP_GIFTERS` as `TopGifter`. `live` is `[]` outside a LIVE.
 - `allTime` merges a cached top of the finished LIVEs (`_best`) with this LIVE's gifters, so a push never sorts all of all time.
 - Each client gets it as it connects, then after each load, a LIVE's start and end, a delete or a clear, and gifts that count, through a `GIFTERS_PUSH_MS` `throttle` that reads the lists when it fires.
-- `tokio:gifters` stays as overlays read it: `top()` takes TikTok's gifters with coins (`overlaid`), ranked by coins. Twitch's, YouTube's and Kick's supporters stay out of it, so Kicks never rank with coins.
+- `tokio:gifters` stays as overlays read it: `top()` takes only TikTok's gifters with coins (`overlaid`), so Kicks never rank with coins.
 - Home's top gifters (`LIVE_GIFTERS`) go out in the same throttled push as `byPlatform`: each platform's own top (`topByPlatform`) in `byAmount` order, as `Gifter` records with this LIVE's numbers, gifted subs included. Overlays don't get it; Studio's gifters lists and MCP's `get_activity` use it too. `end()` empties them, so the push after a LIVE ends carries none.
-- Test sends a sample (see Previews in `.claude/rules/overlays.md`).
-- The SDK (`@tokioapp/overlay`) types it as `TOKIO_EVENTS.GIFTERS`. Overlays on an older version log it as an unknown type.
+- The SDK (`@tokioapp/overlay`) types it as `TOKIO_EVENTS.GIFTERS`.
 
 ## The page's data
 
 - LIVE history ranks money and gifted subs apart, as Home does: main gives two lists wherever it cuts or ranks one (`rankings`), so one read of the LIVEs' files serves both. The money list holds only who sent an amount, the subs list only who gifted subs.
 - `GET_LIVES` replies `LIVES`: the finished LIVEs and all time's tops. The LIVE in progress joins when it ends, when main pushes `LIVES` again; Home shows it until then. The page and Tools' list ask again on each `GET_PROFILE` reply (a profile switch), and the page then drops its `GIFTERS` replies, which the same range would still match.
-- `GET_LIVE { startedAt }` replies `LIVE` with that LIVE's record, failures with the `startedAt` too.
-- `GET_GIFTERS { from?, to?, query? }` replies `GIFTERS` with the tops of the finished LIVEs from `from` (included) to `to` (left out), each gifter ranked among their own platform's (`RankedGifter`); the page filters by its tab's platform. The reply carries the range and the query, failures included.
+- `GET_GIFTERS { from?, to?, query? }` replies `GIFTERS` with the tops of the finished LIVEs from `from` (included) to `to` (left out), each gifter ranked among their own platform's (`RankedGifter`). The reply carries the range and the query, failures included.
   - A LIVE is in the dates when it starts in them or runs into them (`inRange`, `src/common/util/history.ts`). One they cut (not `allInRange`) counts only its gifts in them, from its minutes: a minute counts when any of it is in them.
   - A query matches name or @handle through `viewerMatcher` (`src/common/util/history.ts`), which the Fans page's search uses too.
   - Every LIVE whole reads all time's list. Other dates are added up by `getGifters` one file at a time, so a year of LIVEs isn't held at once, leaving out a file that doesn't load.
   - When another profile loads while `getTotals` or `getGifters` reads, they give null and the handler sends nothing more: the page asks again. With nothing loaded they give zeros and `[]`. A newer `GET_GIFTERS` of the same kind (dates, or a search) aborts the one before it (one `AbortController` per kind in `lives.ts`).
   - Dates without a query get their `totals` (`getTotals`, which reads only the files of the LIVEs they cut) in a first reply, then again with the gifters.
-- `DELETE_LIVE` and `CLEAR_LIVES` reply `LIVES` with what main holds, then send `LIVE_DELETED` or `HISTORY_CLEARED`. A failed save after a delete throws `HISTORY_SAVE_FAILED`, a refused clear `HISTORY_CLEAR_FAILED`.
 
 ## The page
 
@@ -87,10 +81,9 @@ paths:
   - The list holds only the LIVEs that were on it, in its money (`liveValue`).
   - Its gifters are main's lists filtered by `platformOf`, in main's order and with its ranks. A selected LIVE's come from its record, which holds all its gifters in `byAmount` order: the page keeps those with an amount, or sorts those with gifted subs by `bySubs`.
   - Where the platform sends gifted subs, **Rank by** switches between its money's top and its gifted subs'. Another platform's tab opens on its money; a new selection or dates keep the pick.
-  - The title names what the list ranks, as Home does.
 - **All:** a money tile per platform, every gift and gifted sub, and the list by gift count, whose totals row says so ("1.5K gifts", the user's call) so it isn't read as money. It has no ranking and no search.
 - A selected LIVE that isn't on the picked tab stays selected for when its tab comes back.
-- The Tools row counts the LIVEs it keeps, as the other tools' rows count theirs (the user's call: a LIVE's money there stopped making sense once the page became the history).
+- The Tools row counts the LIVEs it keeps, as the other tools' rows count theirs, not a LIVE's money (the user's call).
 - The bar under each LIVE, in Iron and scaled to the best LIVE in the tab's money (gifts on All), is the page's one bold element. Hovered rows use Field (`--background-secondary`), since Iron would hide the bars.
 - Selection: the newest LIVE, or All time when there are none. After a delete, the one that took its place (`keepSelection`). A LIVE that ends and joins keeps the selection; another profile's `LIVES` starts from its newest.
 - The date presets count back from `now`, set with the filter and again when `LIVES` comes, so it doesn't move on every render.
@@ -99,4 +92,3 @@ paths:
 - The gifter search goes to main (`GET_GIFTERS`), so it finds anyone, not only the gifters listed, and looks in the list shown. The selected LIVE goes as its own span (`startedAt` to `endedAt`), or the filter's range.
 - Clear history shows only on All time, since it takes every LIVE. Its dialog (and Polls' Clear winners) closes on any `GET_PROFILE` reply: main clears the active profile, so confirming after a switch (an AI's) would clear the other one.
 - A LIVE's channel shows as `@` and its username, but one typed as a link (with a `/`) as typed, as Home's connect notice does (`handleOf` in `home.ts`).
-- A Spanish long date is capitalized for the title (`capitalize`).

@@ -11,23 +11,23 @@ Profile sections save through `useEditableSettings`, single fields through `useA
 ## Pages and components
 
 - Each page is a folder `src/renderer/src/pages/<Page>/` with `index.tsx`, `<page>.module.css`, an optional `helper.ts` and `sections/*Section.tsx`, built from `components/Page` (`Page`, `Section`, `Field`, `FormGrid`, `EmptyState`). The `new-page` skill has the steps.
-- Home is the one page without `Page`: its grid cancels Layout's padding with negative margins, so change `.content`'s padding with it (`.claude/rules/live-session.md`).
+- Home is the one page without `Page`: its grid cancels Layout's `.content` padding, so change both together (`.claude/rules/live-session.md`).
 - A page opened from another page (Official overlays, the tools) gets a path under its parent's (`/overlays/official`, `/tools/fans`), which keeps the parent's sidebar item active, and a `BackButton` before its first heading (`Section`'s `icon`).
-- Tools lists its tools one row each: a link named by the tool, with what it holds now in the readout on the right. No icons, chevrons or cards (the user's call). A new tool gets a page under `/tools/` and a row there.
+- Tools lists its tools one row each, with no icons, chevrons or cards (the user's call). A new tool gets a page under `/tools/` and a row there.
 - Leave room for Spanish, which runs about 25% longer.
 - A secret the window shows (a key, the remote's link and QR, Twitch's sign-in code) stays hidden until **Show**: streamers show their screen.
 - Components are folders re-exported from `components/index.tsx`. Use the primitives in `components/Elements` before creating new ones; they take colors from the tokens, not props.
 - `Modal` is the only modal shell. A search in a header is a `SearchToggle`, a media library to pick from a `LibraryPicker`, a value to copy a `CopyField` (its `title` says what it copies) or a row's `CopyButton`.
-- An overlay's font is a `FontSelect`: `queryLocalFonts()` lists this computer's families. Its rows use `content-visibility`, so opening it doesn't load every font.
+- An overlay's font is a `FontSelect`: its rows use `content-visibility`, so opening it doesn't load every font.
 - Fonts, cameras and the microphone need `framePermitted` (`src/main/helper/network.ts`): Tokio's own pages and overlays get every permission, a web page Overlay Studio shows gets none.
-- Deleting or removing something asks with its modal in `components/DeleteModals`, which sends the request itself. `DeleteSoundModal`'s `onDelete` runs before the request, to stop the sound's test. `DeleteAlertModal` and `DeleteActionModal` send no request: their `onDelete` takes the row out, and the page's autosave deletes it.
+- Deleting or removing something asks with its modal in `components/DeleteModals`, which sends the request itself. Not `DeleteAlertModal` and `DeleteActionModal`: their `onDelete` takes the row out, and the page's autosave deletes it.
 - A viewer's picture is an `Avatar`: their initial when there's none or the link fails, as TikTok's do after a couple of days.
 - Loaders use `Spinner`, announced as a `status` named "Loading". A button showing it is named by it, so one named only by its `title` also needs an `aria-label`, as `PlayButton` has.
 
 ## Media elements
 
 - Every video player loads its own URL: `useVideoURL(file)` (`components/MediaPicker`) adds a `?player=` query from `useId`, which `mediaFile` ignores, and Overlay Studio's stage keys it by element id. Chromium fails every player that loads one `tokio-media:` URL at once (error 4), and the URL stays failed.
-- `SoundLength` and `MediaThumbnail` mount their player only while in view (`useNearView`), so lists of 1000 files don't load 1000 at once. A sound's `<audio>` leaves once its length is read. A video's comes and goes with its tile, each mount with its own `useVideoURL`, since its last URL was just released. Tests call `intersect()` (`@test/dom`) before looking for them.
+- `SoundLength` and `MediaThumbnail` mount their player only while in view (`useNearView`), so a long list doesn't load every file at once. A sound's `<audio>` leaves once its length is read. A video's comes and goes with its tile, each mount with its own `useVideoURL`, since its last URL was just released. Tests call `intersect()` (`@test/dom`) before looking for them.
 - Every `<audio>` and `<video>` takes `releaseOnUnmount` (`src/renderer/src/helper/media.ts`) as its ref, or calls it from its own: Chromium keeps a detached player that has a source alive, with the page section it was in. It waits a microtask and leaves an element still in the document, since StrictMode attaches refs again at once in development.
 
 ## CSP
@@ -55,16 +55,16 @@ The look follows the `frontend-design` skill. The palette's values and the logos
 - Type is Archivo, at 400 for text, 500 for labels and controls, 600 for titles. Live numbers use the readout: `font-stretch: var(--stretch-readout)`, 700, `tabular-nums`.
 - A page of settings uses `<Page width="wide" layout="aside">`, with each section's header beside its content. An editor whose canvas is the page uses `width="full"`.
 - Section descriptions are a few words, not explanations, and a section's actions go on the title's row as icon buttons with a `title` (the user's call).
-- `TitleBar`'s `live` prop draws the tally on every page: a rose line at the top's center, fading out to both sides, with no "LIVE" label (the user's call). "LIVE" is said only to screen readers.
+- `TitleBar`'s `live` prop draws the tally on every page: a rose line at the top's center, fading out to both sides. Its "LIVE" label is only for screen readers (the user's call).
 - The sidebar shows icons only, each page's name shown on hover and focus. Opacity hides the name, not `visibility`, so it still names the link. Escape hides it until the pointer or focus moves to another link (WCAG 1.4.13).
 
 ## Keyboard
 
-- Don't remove focus outlines: anything without its own focus style gets `base.css`'s rose `:focus-visible` ring, drawn inset on the title bar's controls and in the sidebar.
+- Don't remove focus outlines: anything without its own focus style gets `base.css`'s rose `:focus-visible` ring.
 - `Modal` takes the focus while open and gives it back (to the dialog under it, or the page's `main`, when its opener left), and keeps Tab inside it, `video[controls]` and `audio[controls]` included. A media element's controls live in its shadow DOM, so Tab from a video skips them (a known limit).
-- While a `Modal` is open, everything behind the top one is `inert`, lower dialogs too. What carries `data-over-dialogs` stays live: the title bar's window controls, drawn over the backdrop so the window never looks stuck, and the toasts. Popovers portaled to `<body>` mount after the dialog, so they stay live. Not native `<dialog>`: its top layer would cover those portaled popovers.
+- While a `Modal` is open, everything behind the top one is `inert`, lower dialogs too. What carries `data-over-dialogs` stays live: the title bar's window controls, so the window never looks stuck, and the toasts. So do popovers portaled to `<body>`, which mount after the dialog. Not native `<dialog>`: its top layer would cover those portaled popovers.
 - Escape closes the innermost `Modal`; popovers inside it (`Select`, `Color`) handle Escape first and stop it.
-- A focused control that moves in the DOM, or leaves it, drops the focus on `<body>` in Chromium. A `Modal` still takes Escape and Tab from there, and takes the focus back after a click on its backdrop. A control that moves should keep the focus, so the user keeps their place: put it back after a `flushSync`, as `TableField`, the games builder's rows and Overlay Studio's Elements list do. jsdom keeps the focus on a moved element, so only the real app shows it.
+- A focused control that moves in the DOM, or leaves it, drops the focus on `<body>` in Chromium. A `Modal` still takes Escape and Tab from there, and takes the focus back after a click on its backdrop. Put it back on a control that moves, after a `flushSync`, as `TableField`, the games builder's rows and Overlay Studio's Elements list do. jsdom keeps the focus on a moved element, so only the real app shows it.
 - `Color`'s picker is portaled: its text field takes the focus when it opens, and Tab out of it goes back to its swatch.
 - Overlay previews (`Iframe`) are out of the Tab order.
 - `Select`'s `OPTION_HEIGHT` is the item's `--control-height` plus the row's 2px padding on each side, so change them together.

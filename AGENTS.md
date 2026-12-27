@@ -103,7 +103,7 @@ Notes for one area live in `.claude/rules/`. Claude Code loads each one when it 
 - `studio-editor.md`: Overlay Studio's editor
 - `served-pages.md`: what every page the overlay server serves itself must follow
 
-A rule holds what its reader can't get quickly from the code: the user's calls, marked "(the user's call)"; gotchas, with the reason the obvious way breaks; contracts that other code, saved data or other repos depend on; and couplings between files. It leaves out what reading the code shows, history, and what AGENTS.md or another rule already says. When a change alters what a rule says, update the rule with it. A new area gets its own rule with `paths`.
+When a change alters what a rule says, update the rule with it; a new area gets its own rule with `paths`. A rule holds the user's calls (marked "(the user's call)"), gotchas, contracts and couplings, never what reading the code shows: see Writing in the `sync-docs` skill.
 
 ## Skills
 
@@ -141,19 +141,17 @@ Tokio is in English and Spanish, following the system's language unless **Settin
 ### Services (main process)
 
 - Each service lives in `src/main/services/<name>/index.ts` and extends `Service` (or `ProviderService<T>`) from `src/main/services/shared`. It's created once in `src/main/index.ts`, added to `AppServices` (`src/main/types`) and injected into `AppHandler`.
-- Swappable backends (TikTok's connector, TTS, music) use providers: `addProvider(name, provider, start?)` / `setProvider(name, key?)` (without a key the provider keeps its own; `""` clears it). Providers live in `services/<name>/providers/<provider>/` with `common/` and `config/` subfolders. Each service starts a provider in its constructor, so `_current` is always set. TTS uses every provider at once, as engines (`.claude/rules/tts.md`).
-- Classes that send live events to listeners (`MusicProvider` in `services/music/common`, `MusicQueue`, `ConnectorProvider`) extend `TokioEmitter` (`services/shared/emitter`): a typed `on`/`off` and a protected `emit`.
+- Swappable backends (TikTok's connector, TTS, music) use providers, in `services/<name>/providers/<provider>/` with `common/` and `config/` subfolders: `addProvider(name, provider, start?)` and `setProvider(name, key?)` (without a key the provider keeps its own; `""` clears it). Each service starts a provider in its constructor, so `_current` is always set. TTS uses every provider at once, as engines (`.claude/rules/tts.md`).
+- Classes that send live events to listeners (`MusicProvider`, `MusicQueue`, `ConnectorProvider`) extend `TokioEmitter` (`services/shared/emitter`).
 - Log through `Logger` (`@/logger`) with the service's `_logFile` and a `<ServiceName>` prefix, e.g. ``Logger.error(`<Connector> ...`, this._logFile)``. Format errors with `formatError` from `@/common/util`. Routine traffic goes to `Logger.debug`, which only Detailed logs writes (`.claude/rules/logging.md`).
 - Fallible service methods return `ServiceResult<T>` (`{ success, error?, data? }`, in `services/shared`) instead of throwing.
 
 ### IPC events
 
-All renderer ↔ main communication is typed. The `ipc-event` skill has the steps and the code shapes.
+All renderer ↔ main communication is typed. The `ipc-event` skill has where the types go (`src/common/types/events/`), the steps and the code shapes.
 
-- Requests go in `APP_EVENTS` and `AppEventsMap` (`src/common/types/events/req.ts`), named `app:<area>:<action>`. Replies and pushes go in `APP_EVENTS_RESPONSE` and `AppEventsResponseMap` (`res.ts`).
-- Handlers live in `src/main/events/pages/<page>.ts`, registered with `events.push(event, handler, options)`. Don't wrap them in try/catch; throw and let `options` handle it (see Feedback). A new page stack goes in `mergeStacks` (`src/main/events/index.ts`).
+- Handlers live in `src/main/events/pages/<page>.ts`. Don't wrap them in try/catch: throw, and let the `options` of `events.push(event, handler, options)` handle it (see Feedback).
 - `invoke(event, data)` (in the handler variables) runs a request's handler in main as if the window had sent it, so global shortcuts, the remote's API and MCP get the UI's checks, saving and notices. Handlers only call `e.reply`. Each reply also reaches the main window, except `PRIVATE_REPLIES` (`src/main/helper/events.ts`): a page would take those as the answer to its own request.
-- The renderer sends with `window.api.emit` and listens with the `useIpcRequest` / `useIpcListener` hooks. Main pushes without a request with `win.webContents.send(APP_EVENTS_RESPONSE.Y, data)`; a `void` response still needs `undefined` as payload.
 - Handlers open file dialogs with `showOpenDialog` / `showSaveDialog` from `@/helper/dialog`, which start in the last folder used. Electron's own start in Downloads.
 - A request about one item (an overlay, a document, a test) gets its id back in the reply, failures included, so the renderer ignores a late reply for another one (see `GET_OVERLAY_CONFIG`).
 
@@ -164,7 +162,6 @@ Live stream events (`TOKIO_EVENTS` / `TokioEventMap`) come from the connector, w
 Main tells the renderer what failed so it can show notifications. Types are in `src/common/types/feedback.ts`, helpers in `src/main/helper/feedback.ts` and `src/main/helper/events.ts`.
 
 - Replies use `Reply<{ ... }>`, which adds `error?: AppError` (`{ code: FEEDBACK_CODES, message }`). The message is plain text for the user, in their language (`t()`); details go only to the logs, in English.
-- `createStack(source)` sets the `FeedbackSource` (and log file) of a page's handlers.
 - `push` options: `failure` (`{ code, message }` for unexpected throws, its message a locale key that `runEvent` translates when it reports), `onError(e, error, data, services)` to send the failure reply (`replyFailure(APP_EVENTS_RESPONSE.X)` for a plain `{ success: false, error }`), `notify: false` when the page already shows the failure or for status probes, and `source` to override the stack's.
 - Throw `new AppFailure(code, message, { level: "warning", cause })` for an expected failure with its own message or level. A canceled dialog is not a failure: just `return`.
 - Log failures once. If a service already logged it, throw `new LoggedError(res.error)` or pass `{ logged: true }` to `AppFailure`. A warning is logged only with a `cause`.
@@ -172,8 +169,8 @@ Main tells the renderer what failed so it can show notifications. Types are in `
 - `notifier` (in the handler's services) pushes `APP_EVENTS_RESPONSE.NOTIFY`. `report({ source, error, fallback })` logs and notifies; `error/warn/info/success(source, code, message, { key, windowMs })` sends a notice. Repeated warnings and errors are dropped within `windowMs` (`DEDUPE_MS` by default).
 - User actions that change something call `notifier.success(...)` after the reply. Reads, status checks, tests, autosaves (TTS, music, alerts, the keys in Settings) and controls whose state the UI already shows (Home's feature switches) send nothing.
 - Success codes are past tense (`PROFILE_CREATED`); failures end in `_FAILED`.
-- Background failures (TTS, music playback, missing alert sounds, gifts, server port, reconnects, LIVE ending, game actions) are reported from `src/main/events/init.ts` through service callbacks; services don't know about the notifier. One that can repeat on every live event gets a longer `windowMs`, and its service doesn't log it: `init.ts` logs it only when its notice goes out, so the window limits the log too.
-- The renderer shows notices via `NotificationsProvider` (mounted above `AppProvider`, since load-time notices arrive before the splash closes): `Toasts` and the title bar's `NotificationBell`. Pages don't show notices themselves.
+- Background failures (speech, a reconnect, a game action) are reported from `src/main/events/init.ts` through service callbacks; services don't know about the notifier. One that can repeat on every live event gets a longer `windowMs`, and its service doesn't log it: `init.ts` does, only when its notice goes out, so the window limits the log too.
+- `NotificationsProvider` shows the notices (`Toasts` and the title bar's `NotificationBell`), never the pages.
 
 ### Persistence
 
@@ -183,19 +180,18 @@ Main tells the renderer what failed so it can show notifications. Types are in `
 - What a profile collects that isn't settings, like its fans or its LIVEs, goes in its own file or folder named after the profile's (`fans/<profile file>`, `winners/<profile file>`, `history/<profile file without .json>/`), so a rename moves nothing: exports, clones and `GET_PROFILE` carry the whole profile.
 - Services that hold a profile's data in memory (the countdown timer, fans, history) take the file and the data before any `await`, so a save racing a profile switch lands in the file the data came from (the timer passes it to `updateProfileData`). They save on an interval and before a `SET_PROFILE` switch, which a failed save refuses, and never on quit (`shortcut:`): a quit or crash loses up to one interval. A later `load` wins over one still reading. Fans and winners keep their file through `ProfileFile` (`src/main/services/shared/profileFile.ts`).
 - Provider keys (the Euler key, voice engine keys, Twitch's refresh token) are saved encrypted with `safeStorage`'s async calls. The store decrypts them once at startup and reads them from memory, so `getSettings` stays synchronous. Never log a provider key, and never ship a shared one.
-- Quitting waits up to 3s for IPC handlers and file writes still running (`track`/`settle`, `src/main/helper/quit.ts`, `.claude/rules/app-lifecycle.md`).
-- Write files through `writeFileAtomic` (`src/main/helper/fs.ts`) or the file managers, so a quit waits for them and a quit or crash midway leaves the old file whole. `writeFileAtomic` flushes the temp file to disk before the rename, so a power cut can't leave a file of NULs, and runs writes to one file in the order they came.
+- Write files through `writeFileAtomic` (`src/main/helper/fs.ts`) or the file managers: a quit waits for them (`.claude/rules/app-lifecycle.md`), and a quit, crash or power cut midway leaves the old file whole.
 
 ## Licensing
 
 Tokio's source is MIT; treat license compliance as part of every change.
 
 - **LGPL code stays isolated.** `src/main/services/tts/providers/edge/common/drm-v2.ts` is LGPL-3.0-only (derived from edge-tts). Code ported from edge-tts goes only into its own LGPL file with the same header (SPDX line, upstream commit, authors, dated modification notice). Never copy upstream code into MIT files.
-- **The distributed app is MIT too**, with that one LGPL file and the Archivo font files (`@fontsource-variable/archivo`). The font stays under the SIL OFL 1.1, which the user approved: it allows bundling with any software. Keep it that way: no other copyleft dependency, and no code from `tiktok-live-connector` 2.4.1 or later or `tiktok-live-proto` 0.2.4 or later (AGPL). Twitch connects through its official API with each user's own sign-in, YouTube by reading a LIVE's public chat the way youtube.com does, and Kick by reading its website API and chat feed the way kick.com's page does, with an honest User-Agent. No code is copied from any Twitch, YouTube or Kick library: read only MIT, BSD or Apache ones as references.
+- **The distributed app is MIT too**, with that one LGPL file and the Archivo font files (`@fontsource-variable/archivo`). The font stays under the SIL OFL 1.1, which the user approved: it allows bundling with any software. Keep it that way: no other copyleft dependency, and no code from `tiktok-live-connector` 2.4.1 or later or `tiktok-live-proto` 0.2.4 or later (AGPL). Twitch connects through its official API with each user's own sign-in, YouTube and Kick by reading what their own pages read. No code is copied from any Twitch, YouTube or Kick library: read only MIT, BSD or Apache ones as references.
 - **The ad blocker's filter lists are other authors' data under the GPL-3.0 or CC BY-SA.** Each user's Tokio downloads them at runtime (`@tokioapp/adblock`, ours, MIT). Never ship them in the app, bundle a copy for a first start, or commit them.
 - **Check licenses when adding or upgrading a dependency**, even minor bumps (tiktok-live-connector went MIT → AGPL in 2.4.1), with the `add-dependency` skill. Ask before adding anything copyleft (GPL, AGPL, LGPL, MPL, CC BY-SA).
 - **react-icons:** only use the sets listed under Icons in `THIRD_PARTY_NOTICES.md`, and add a row for any new set.
-- **Keep the notices in sync** when licensed components or online services change: `THIRD_PARTY_NOTICES.md` and `LICENSES/`, the license banner in `electron.vite.config.ts` (the bundler strips header comments), and `COMPONENTS` and `SERVICES` in `src/renderer/src/pages/About/helper.ts`, which mirror the non-npm parts of `THIRD_PARTY_NOTICES.md`. `src/renderer/src/pages/About/notices.test.ts` fails when they drift; the `add-dependency` skill says what each change needs.
+- **Keep the notices in sync** when licensed components or online services change: `THIRD_PARTY_NOTICES.md` and `LICENSES/`, the license banner in `electron.vite.config.ts` (the bundler strips header comments), and `COMPONENTS` and `SERVICES` in `src/renderer/src/pages/About/helper.ts`. Its `notices.test.ts` fails when they drift; the `add-dependency` skill says what each change needs.
 - The About page shows the license notices; keep it reachable from the sidebar.
 - Keep `"license": "MIT"` in `package.json`; it describes the repository's own code.
 
@@ -211,7 +207,7 @@ The website (`https://tokio.ialfaro.com`, repo `tokio-app/website`, locally `../
 
 - features, settings, the platforms Tokio connects to and their setup, chat commands or install steps (its docs describe them in full; the README only sums them up)
 - the overlay format (`info.yaml`, `OverlayConfigSchema`, the `tokio-setup` script block), the server port or hostname, `TOKIO_EVENTS` names and payloads (including `platform` on users and gifters), or the other messages overlays get (`TokioPayload`)
-- the URL or behavior of Tokio's own overlays: the alerts' (`getAlertOverlayURL`), the countdown timer's (`TIMER_PATH`), the polls overlay's (`POLLS_PATH`), Minecraft's (`getMinecraftOverlayURL`), every other game's (`getGameOverlayURL`) and Overlay Studio's (`getStudioOverlayURL`), the phone remote's page and API (`getRemoteURL`, `/remote/api/*`), and the MCP server's address and tools (`MCP_URL`)
+- a URL Conventions lists as stable, or what's behind it: Tokio's own overlays, the phone remote's page and API, the MCP server and its tools
 - package file names (its `src/lib/release.ts` matches them)
 - the Services list in `THIRD_PARTY_NOTICES.md` or the licensing
 
