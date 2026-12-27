@@ -181,6 +181,13 @@ const MOD_GAMES = [
     gift: "Galaxy",
     onGift: { action: "Kraken", amount: "" },
   },
+  {
+    name: "How to Fish",
+    id: "howtofish",
+    follow: { action: "Fish rain", amount: "20" },
+    gift: "Galaxy",
+    onGift: { action: "Boss: The Old Pike", amount: "" },
+  },
 ];
 
 // Their actions, by the id their name's key ends in
@@ -198,6 +205,8 @@ const ACTION_IDS = {
   Mandrake: "mandrake",
   "Lend a whale": "whale_lend",
   Kraken: "kraken",
+  "Fish rain": "fish_rain",
+  "Boss: The Old Pike": "old_pike",
 };
 
 // LIVE history's and Fans' data, sent as main's replies: the LIVEs newest first
@@ -977,7 +986,7 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
   const pickOption = async (combobox, name) => {
     await combobox.click();
     const option = page.getByRole("option", { name, exact: true });
-    for (let i = 0; i < 60 && !(await option.isVisible()); i++) {
+    for (let i = 0; i < 130 && !(await option.isVisible()); i++) {
       await combobox.press("ArrowDown");
     }
     await option.click();

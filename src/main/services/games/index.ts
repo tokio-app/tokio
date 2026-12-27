@@ -367,6 +367,7 @@ export class GamesService extends Service {
       shredabillion: this._mods.status("shredabillion"),
       quadrillioncarrots: this._mods.status("quadrillioncarrots"),
       drinktheocean: this._mods.status("drinktheocean"),
+      howtofish: this._mods.status("howtofish"),
     };
   }
 

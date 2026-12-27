@@ -595,6 +595,7 @@ describe("Roblox games", () => {
       ["shredabillion", "mod", "games/shredabillion"],
       ["quadrillioncarrots", "mod", "games/quadrillioncarrots"],
       ["drinktheocean", "mod", "games/drinktheocean"],
+      ["howtofish", "mod", "games/howtofish"],
     ]);
     expect(gameOf("java")).toBe("minecraft");
     expect(gameOf("runner")).toBe("roblox");
@@ -703,6 +704,7 @@ describe("Mod games", () => {
       "playrooms ball_burst",
       "quadrillioncarrots carrot_rain",
       "quadrillioncarrots carrot_burst",
+      "howtofish fish_rain",
     ]);
   });
 
@@ -899,6 +901,34 @@ describe("Mod games", () => {
     const all = MOD_ACTIONS.drinktheocean;
     expect(new Set(all.map((a) => a.id)).size).toBe(49);
     expect(all.filter((a) => a.amount)).toHaveLength(40);
+  });
+
+  it("gives How to Fish its own actions, in fish, seconds, euros and percent", () => {
+    const island = action((a) => {
+      a.edition = "howtofish";
+      a.steps = [
+        step("fish_rain", 200),
+        step("rifle_lend", 60),
+        step("give_euros", 5),
+        step("lava_whale", 1),
+      ];
+    });
+
+    expect(gameStepsText(island, "en")).toBe(
+      "Fish rain ×200, Lend an assault rifle 60 s, Give euros 5 €, Boss: Mutated Bowhead Whale",
+    );
+    expect(gameStepsText(island, "es-419")).toBe(
+      "Lluvia de peces ×200, Prestar un fusil de asalto 60 s, Dar euros 5 €, Jefe: Ballena boreal mutada",
+    );
+    // What a rain brings goes on the game's one counter, without a cap
+    expect(modAction("howtofish", "fish_rain")).toMatchObject({
+      counts: "mods.games.howtofish.fish",
+    });
+    expect(modAction("howtofish", "fish_rain")?.max).toBeUndefined();
+    // The ids of the mod's catalog, and which of them take an amount
+    const all = MOD_ACTIONS.howtofish;
+    expect(new Set(all.map((a) => a.id)).size).toBe(119);
+    expect(all.filter((a) => a.amount)).toHaveLength(69);
   });
 
   it("gives each viewer effect its game's cap", () => {

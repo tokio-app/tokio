@@ -87,6 +87,7 @@ export const defaultStoreData: StoreSchema = {
       shredabillion: { enabled: false },
       quadrillioncarrots: { enabled: false },
       drinktheocean: { enabled: false },
+      howtofish: { enabled: false },
     },
     shortcuts: {
       skipSong: "",

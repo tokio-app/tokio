@@ -1370,6 +1370,7 @@ describe("init events", () => {
                 shredabillion: profile.games.overlay,
                 quadrillioncarrots: profile.games.overlay,
                 drinktheocean: profile.games.overlay,
+                howtofish: profile.games.overlay,
               },
               rows: [
                 {

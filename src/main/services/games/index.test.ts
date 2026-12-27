@@ -1986,6 +1986,7 @@ describe("GamesService with a mod game", () => {
     expect(mods.setEnabled).toHaveBeenCalledWith("shredabillion", false);
     expect(mods.setEnabled).toHaveBeenCalledWith("quadrillioncarrots", false);
     expect(mods.setEnabled).toHaveBeenCalledWith("drinktheocean", false);
+    expect(mods.setEnabled).toHaveBeenCalledWith("howtofish", false);
     await games.configure(gamesSettings());
     expect(mods.setEnabled).toHaveBeenCalledWith("playrooms", false);
     expect(listener).toHaveBeenLastCalledWith(gamesStatus());
