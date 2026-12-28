@@ -356,10 +356,10 @@ export const sections: Sections = {
 
 // What each Playrooms action does, for the kind's notes
 const PLAYROOMS_ACTIONS = [
-  "rain_balls: balls fall near the player, 200 a second (amount: how many, at most 10,000)",
-  "rain_balls_around: balls fall all around (amount, at most 10,000)",
-  "rain_golden: golden balls fall near the player (amount, at most 10,000)",
-  "rain_rainbow: rainbow balls fall near the player (amount, at most 10,000)",
+  "rain_balls: balls fall near the player, 200 a second (amount: how many, at most 200,000)",
+  "rain_balls_around: balls fall all around (amount, at most 200,000)",
+  "rain_golden: golden balls fall near the player (amount, at most 200,000)",
+  "rain_rainbow: rainbow balls fall near the player (amount, at most 200,000)",
   "ball_burst: balls burst out around the player (amount, at most 1,000)",
   "clean_balls: clears balls near the player (amount)",
   "clean_balls_around: clears balls all around (amount)",
