@@ -44,6 +44,7 @@ import {
   both,
   otherBox,
   viewTab,
+  pickerTab,
   tile,
 } from "@test/studio";
 
@@ -1642,7 +1643,8 @@ describe("StudioEditor", () => {
       await user.click(
         field("Overlay").getByRole("button", { name: "Countdown" }),
       );
-      await user.click(tile("Games", "PEAK"));
+      await user.click(pickerTab("Games"));
+      await user.click(tile("PEAK"));
       await waitFor(() =>
         expect(lastSave()?.items[0]).toMatchObject({
           source: { type: "games", game: "peak", column: null },

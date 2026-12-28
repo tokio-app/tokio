@@ -1309,6 +1309,8 @@
 
 /* THE OVERLAY PICKER: the media library's tiles, larger, so a preview reads */
 
+/* A tab's: three rows of four fit, and the dialog keeps its size between
+   tabs */
 .sources {
   display: flex;
   flex-direction: column;
@@ -1333,7 +1335,7 @@
   list-style: none;
 }
 
-/* Further from the next group than from its own title */
+/* A search's: further from the next group than from its own title */
 .sources_list:not(:last-child) {
   margin-bottom: var(--space-3);
 }

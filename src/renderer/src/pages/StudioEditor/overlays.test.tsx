@@ -16,6 +16,7 @@ import {
   open,
   page,
   picker,
+  pickerTab,
   row,
   studio,
   text,
@@ -30,10 +31,14 @@ const addFromMenu = async (user: User, name: string) => {
   await user.click(addMenu());
   await user.click(addItems().getByRole("button", { name }));
 };
-const names = (list: string) =>
-  within(picker().getByRole("list", { name: list }))
-    .getAllByRole("button")
-    .map((button) => button.textContent);
+const texts = (elements: HTMLElement[]) =>
+  elements.map((element) => element.textContent);
+// The overlays on a tab, once it's opened
+const onTab = async (user: User, name: string) => {
+  await user.click(pickerTab(name));
+  const panel = within(picker().getByRole("tabpanel", { name }));
+  return texts(panel.getAllByRole("button"));
+};
 
 describe("the overlay picker", () => {
   const profile = (recipe?: Parameters<typeof profileReply>[0]) =>
@@ -68,15 +73,16 @@ describe("the overlay picker", () => {
       ],
     });
 
-  it("lists every overlay by the page that sets it up, and adds nothing until one is picked", async () => {
+  it("has a tab for each page that sets overlays up, and adds nothing until one is picked", async () => {
     const { user } = await open(studioOverlay("Main", { id: ID }));
     await installed();
     await profile();
 
     await addFromMenu(user, "Overlay");
-    expect(names("Overlays")).toEqual(["Gift Jar", "Top Likes"]);
+    expect(pickerTab("Overlays")).toHaveAttribute("aria-selected", "true");
+    expect(await onTab(user, "Overlays")).toEqual(["Gift Jar", "Top Likes"]);
     // Every game of the Games page, so none of Tokio's Roblox games
-    expect(names("Games")).toEqual([
+    expect(await onTab(user, "Games")).toEqual([
       "Minecraft",
       "Playrooms",
       "Ball Picker",
@@ -87,17 +93,19 @@ describe("the overlay picker", () => {
       "Drink the Ocean",
       "How to Fish",
     ]);
-    expect(names("Tools")).toEqual(["Countdown", "Polls and giveaways"]);
+    expect(await onTab(user, "Tools")).toEqual([
+      "Countdown",
+      "Polls and giveaways",
+    ]);
     // Only an alert with an image or video has something to show
-    expect(names("Alerts")).toEqual(["Party"]);
-    // A new one has nothing chosen
-    expect(document.querySelector("[aria-current=true]")).toBeNull();
+    expect(await onTab(user, "Alerts")).toEqual(["Party"]);
     await user.click(picker().getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(lastSave()).toBeUndefined();
 
     await addFromMenu(user, "Overlay");
-    await user.click(tile("Games", "PEAK"));
+    await user.click(pickerTab("Games"));
+    await user.click(tile("PEAK"));
     expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(() => expect(lastSave()?.items).toHaveLength(1));
     expect(lastSave()!.items[0]).toMatchObject({
@@ -112,7 +120,20 @@ describe("the overlay picker", () => {
     await waitFor(() => expect(lastSave()?.items).toHaveLength(0));
   });
 
-  it("finds an overlay by its name, in any group", async () => {
+  it("says why a tab has nothing to pick", async () => {
+    const { user } = await open(studioOverlay("Main", { id: ID }));
+    await profile((p) => {
+      p.alerts.items = p.alerts.items.slice(0, 1);
+    });
+    await addFromMenu(user, "Overlay");
+
+    const panel = () => picker().getByRole("tabpanel");
+    expect(panel()).toHaveTextContent(/^No overlays yet\./);
+    await user.click(pickerTab("Alerts"));
+    expect(panel()).toHaveTextContent("No alerts with an image or video yet.");
+  });
+
+  it("finds an overlay by its name on any tab, until one is opened", async () => {
     const { user } = await open(studioOverlay("Main", { id: ID }));
     await installed();
     await profile();
@@ -120,13 +141,28 @@ describe("the overlay picker", () => {
 
     await user.click(picker().getByRole("button", { name: "Search" }));
     const search = picker().getByPlaceholderText("Search overlays...");
-    await user.type(search, "pi");
-    expect(names("Games")).toEqual(["Ball Picker"]);
-    expect(picker().getAllByRole("list")).toHaveLength(1);
+    await user.type(search, "p");
+    const found = (list: string) =>
+      texts(
+        within(picker().getByRole("list", { name: list })).getAllByRole(
+          "button",
+        ),
+      );
+    expect(picker().getAllByRole("list")).toHaveLength(4);
+    expect(found("Overlays")).toEqual(["Top Likes"]);
+    expect(found("Games")).toEqual(["Playrooms", "Ball Picker", "PEAK"]);
+    expect(found("Tools")).toEqual(["Polls and giveaways"]);
+    expect(found("Alerts")).toEqual(["Party"]);
+    expect(picker().queryByRole("tab", { selected: true })).toBeNull();
 
     await user.type(search, "zz");
     expect(picker().queryAllByRole("list")).toHaveLength(0);
     expect(picker().getByText("No overlays found.")).toBeVisible();
+
+    await user.click(pickerTab("Tools"));
+    expect(search).toHaveValue("");
+    expect(tile("Countdown")).toBeVisible();
+    expect(picker().getAllByRole("list")).toHaveLength(1);
   });
 
   it("swaps an element's overlay, uncropped in the same box, and marks the one it shows", async () => {
@@ -142,16 +178,14 @@ describe("the overlay picker", () => {
 
     // The one it shows changes nothing
     await user.click(button());
-    expect(tile("Overlays", "Gift Jar")).toHaveAttribute(
-      "aria-current",
-      "true",
-    );
-    await user.click(tile("Overlays", "Gift Jar"));
+    expect(tile("Gift Jar")).toHaveAttribute("aria-current", "true");
+    await user.click(tile("Gift Jar"));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(lastSave()).toBeUndefined();
 
     await user.click(button());
-    await user.click(tile("Tools", "Countdown"));
+    await user.click(pickerTab("Tools"));
+    await user.click(tile("Countdown"));
     await waitFor(() =>
       expect(lastSave()?.items).toEqual([
         expect.objectContaining({
@@ -163,6 +197,11 @@ describe("the overlay picker", () => {
       ]),
     );
     expect(button()).toHaveTextContent("Countdown");
+
+    // Opened again, on the tab of the one it shows now
+    await user.click(button());
+    expect(pickerTab("Tools")).toHaveAttribute("aria-selected", "true");
+    expect(tile("Countdown")).toHaveAttribute("aria-current", "true");
   });
 
   it("offers a game's columns only when its own overlay has several, or it kept one", async () => {
@@ -191,7 +230,7 @@ describe("the overlay picker", () => {
     );
     // The picker marks its game, whatever column it shows
     await user.click(field("Overlay").getByRole("button"));
-    expect(tile("Games", "PEAK")).toHaveAttribute("aria-current", "true");
+    expect(tile("PEAK")).toHaveAttribute("aria-current", "true");
     await user.keyboard("{Escape}");
 
     // Side by side they're rows, and one the overlay lost stays

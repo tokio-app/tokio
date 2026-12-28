@@ -60,6 +60,7 @@ import {
   handle,
   press,
   picker,
+  pickerTab,
   tile,
   undo,
 } from "@test/studio";
@@ -1463,7 +1464,9 @@ describe("StudioEditor", () => {
       field("Overlay").getByRole("button", { name: "Alert: Party" }),
     );
 
-    expect(tile("Alerts", "Party")).toHaveAttribute("aria-current", "true");
+    // On the tab of the one it shows
+    expect(pickerTab("Alerts")).toHaveAttribute("aria-selected", "true");
+    expect(tile("Party")).toHaveAttribute("aria-current", "true");
     expect(picker().queryByRole("button", { name: "Quiet" })).toBeNull();
   });
 

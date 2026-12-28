@@ -25,7 +25,7 @@ Builds on `.claude/rules/studio.md` (the data) and `.claude/rules/studio-stage.m
 
 ## Overlays and web pages
 
-- **+ → Overlay** opens a picker with a picture of each overlay (`OverlayPicker`), and adds nothing until one is picked (the user's call). Its groups take the sidebar's names, so each says where its overlays are set up.
+- **+ → Overlay** opens a picker with a picture of each overlay (`OverlayPicker`), and adds nothing until one is picked (the user's call). Its tabs, not one long scroll (the user's call), take the sidebar's names, so each says where its overlays are set up. A search looks through all of them.
 - A web page has its own entry in the **+** menu (the user's call), and its own name and icon (`isWebPage`, `kindName`). It's saved as an overlay element with a `url` source all the same, so MCP and older versions read it.
 - Its URL field takes the focus only right after it's added (`typeURL`): on every selection, it would take the arrows from the Elements list.
 - A tile's button is stretched over it from beside the preview: an iframe can't be inside a button.

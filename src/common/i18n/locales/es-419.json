@@ -819,6 +819,7 @@
   "studio.embed.gamesColumn": "Columna {column} de {game}",
   "studio.embed.gamesRow": "Fila {row} de {game}",
   "studio.embed.gamesEmpty": "Agrega una acción en Juegos para mostrarla aquí.",
+  "studio.embed.noAlerts": "Aún no hay alertas con imagen o video.",
   "studio.fields.allColumns": "Todas las columnas",
   "studio.fields.allRows": "Todas las filas",
   "studio.embed.web": "Página web",

@@ -9,6 +9,8 @@ import {
   Modal,
   OverlayPreview,
   SearchToggle,
+  tabPanel,
+  Tabs,
 } from "@/components";
 import picker from "@/components/MediaPicker/mediapicker.module.css";
 import { cx } from "@/helper/cx";
@@ -22,6 +24,13 @@ import { gameName, sourceValue } from "./helper";
 import styles from "./studioeditor.module.css";
 
 type Choice = { source: StudioSource; name: string; picture: ReactNode };
+// A tab's name is the page's that sets up its overlays
+type Group = {
+  title: MessageKey;
+  choices: Choice[];
+  // What it says with none, for one that can have none
+  empty?: MessageKey;
+};
 
 type Props = {
   // What the element shows now, null for a new one
@@ -36,9 +45,10 @@ type Props = {
 };
 
 /**
- * Picks what an overlay element shows, each with its picture, under the name
- * of the page that sets it up. A game's overlay is picked whole: its columns
- * are the element's to choose.
+ * Picks what an overlay element shows, each with its picture, on a tab named
+ * after the page that sets it up. It opens on the tab of the one shown now,
+ * and a search looks through them all. A game's overlay is picked whole: its
+ * columns are the element's to choose.
  */
 export function OverlayPicker({
   source,
@@ -52,6 +62,8 @@ export function OverlayPicker({
   const t = useT();
   const id = useId();
   const [search, setSearch] = useState("");
+  // The tab opened, null until one is
+  const [opened, setOpened] = useState<string | null>(null);
 
   // As the canvas shows it, which only the countdown and polls need
   const drawn = (shown: StudioSource) => (
@@ -63,9 +75,10 @@ export function OverlayPicker({
       polls={polls}
     />
   );
-  const groups: { title: MessageKey; choices: Choice[] }[] = [
+  const groups: Group[] = [
     {
       title: "nav.overlays",
+      empty: "overlays.gallery.empty",
       choices: installed.map((overlay) => ({
         source: { type: "installed", id: overlay.id },
         name: overlay.name,
@@ -97,6 +110,7 @@ export function OverlayPicker({
     },
     {
       title: "nav.alerts",
+      empty: "studio.embed.noAlerts",
       // Its overlay shows only its image or video
       choices: alerts.flatMap((alert, index) =>
         alert.media
@@ -112,14 +126,58 @@ export function OverlayPicker({
     },
   ];
 
-  const needle = search.trim().toLowerCase();
-  const shown = groups.flatMap(({ title, choices }) => {
-    const found = choices.filter((c) => c.name.toLowerCase().includes(needle));
-    return found.length > 0 ? [{ title, choices: found }] : [];
-  });
   // Whatever column of its game's overlay it shows
   const chosen = sourceValue(
     source?.type === "games" ? { ...source, column: null } : source,
+  );
+  const holds = ({ choices }: Group) =>
+    choices.some((choice) => sourceValue(choice.source) === chosen);
+  const open =
+    groups.find((group) => group.title === opened) ??
+    groups.find(holds) ??
+    groups[0];
+
+  const needle = search.trim().toLowerCase();
+  const found = groups.flatMap((group) => {
+    const choices = group.choices.filter((choice) =>
+      choice.name.toLowerCase().includes(needle),
+    );
+    return choices.length > 0 ? [{ ...group, choices }] : [];
+  });
+  // No tab is the search's: it finds in all of them
+  const tab = needle ? null : open.title;
+
+  const list = (choices: Choice[], labelledBy?: string) => (
+    <ul aria-labelledby={labelledBy} className={styles.sources_list}>
+      {choices.map((choice) => {
+        const value = sourceValue(choice.source);
+        const current = value === chosen;
+        return (
+          <li
+            key={value}
+            className={cx(picker.choice, current && picker.chosen)}
+          >
+            <div className={styles.source_picture} aria-hidden>
+              {choice.picture}
+            </div>
+            {/* It covers the tile: a preview's frame can't be inside a
+                button */}
+            <button
+              type="button"
+              className={cx(picker.file_name, styles.source_name)}
+              aria-current={current || undefined}
+              title={choice.name}
+              onClick={() => (current ? onClose() : onPick(choice.source))}
+            >
+              {choice.name}
+            </button>
+            {current && (
+              <FiCheck size={14} className={picker.check} aria-hidden />
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 
   return (
@@ -136,52 +194,34 @@ export function OverlayPicker({
       }
       footer={<Btn onClick={onClose}>{t("common.cancel")}</Btn>}
     >
-      <div className={styles.sources}>
-        {shown.length === 0 && (
+      <Tabs
+        tabs={groups.map(({ title }) => ({ value: title, label: t(title) }))}
+        value={tab}
+        onChange={(title) => {
+          setSearch("");
+          setOpened(title);
+        }}
+        panelId={id}
+      />
+      <div {...tabPanel(id, tab)} className={styles.sources}>
+        {tab ? (
+          open.choices.length > 0 ? (
+            list(open.choices)
+          ) : (
+            open.empty && <EmptyState>{t(open.empty)}</EmptyState>
+          )
+        ) : found.length > 0 ? (
+          found.map(({ title, choices }) => (
+            <Fragment key={title}>
+              <h3 id={`${id}-${title}`} className={styles.sources_title}>
+                {t(title)}
+              </h3>
+              {list(choices, `${id}-${title}`)}
+            </Fragment>
+          ))
+        ) : (
           <EmptyState>{t("overlays.gallery.notFound")}</EmptyState>
         )}
-        {shown.map(({ title, choices }) => (
-          <Fragment key={title}>
-            <h3 id={`${id}-${title}`} className={styles.sources_title}>
-              {t(title)}
-            </h3>
-            <ul
-              aria-labelledby={`${id}-${title}`}
-              className={styles.sources_list}
-            >
-              {choices.map((choice) => {
-                const value = sourceValue(choice.source);
-                const current = value === chosen;
-                return (
-                  <li
-                    key={value}
-                    className={cx(picker.choice, current && picker.chosen)}
-                  >
-                    <div className={styles.source_picture} aria-hidden>
-                      {choice.picture}
-                    </div>
-                    {/* It covers the tile: a preview's frame can't be inside
-                        a button */}
-                    <button
-                      type="button"
-                      className={cx(picker.file_name, styles.source_name)}
-                      aria-current={current || undefined}
-                      title={choice.name}
-                      onClick={() =>
-                        current ? onClose() : onPick(choice.source)
-                      }
-                    >
-                      {choice.name}
-                    </button>
-                    {current && (
-                      <FiCheck size={14} className={picker.check} aria-hidden />
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </Fragment>
-        ))}
       </div>
     </Modal>
   );
