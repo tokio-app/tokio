@@ -19,7 +19,6 @@ import {
   POLLS_MESSAGE,
   MINECRAFT_EDITION_NAMES,
   ModInstall,
-  Platform,
   PLATFORMS,
   TOKIO_EVENTS,
   TokioEventMap,
@@ -60,6 +59,7 @@ import {
   refreshTikTokGifts,
   usesTikTok,
 } from "@/helper/gifts";
+import { createBeat } from "@/helper/beat";
 import { language, onLanguage, setLanguage, t } from "@/helper/i18n";
 import { countLikes } from "@/helper/likes";
 import { isBlocked } from "@/helper/permissions";
@@ -76,6 +76,7 @@ import {
 } from "@/helper/studio";
 import { applyStoredShortcuts, warnTaken } from "@/helper/shortcuts";
 import { throttle } from "@/helper/throttle";
+import { windowShown } from "@/helper/window";
 import Logger from "@/logger";
 import { createMcpRoutes } from "@/mcp";
 import { mediaShow, type AlertAudio } from "@/services/alerts";
@@ -441,37 +442,34 @@ const createLiveHub = (handler: AppHandlerVariables) => {
   const {
     connectorService: conn,
     win,
+    storeManagerService: store,
     liveService: live,
     serverService: server,
   } = handler;
-  // Busy lives send many of these, the UI only needs the latest few a second.
-  // A throttled push can come after the window closed on quit.
-  const sendViews = throttle(
-    (
-      views: number,
-      viewers: number,
-      platformViewers: Partial<Record<Platform, number>>,
-    ) => {
-      if (win.isDestroyed()) return;
-      win.webContents.send(APP_EVENTS_RESPONSE.VIEWS, {
-        data: { views, viewers, platformViewers },
-      });
-    },
-    STATS_THROTTLE_MS,
-  );
-  const sendLikes = throttle((likes: number) => {
+  // Busy lives send many of these, the UI only needs the latest few a second,
+  // together, and none while nobody sees it. Overlays don't wait for it.
+  // A push that waited can come after the window closed on quit.
+  const beat = createBeat(STATS_THROTTLE_MS, windowShown(win));
+  const sendViews = beat.add(() => {
     if (win.isDestroyed()) return;
+    const { views, viewers } = store.getLiveStats();
+    win.webContents.send(APP_EVENTS_RESPONSE.VIEWS, {
+      // The room adds up the platforms' viewers; Home also shows each one's
+      data: { views, viewers, platformViewers: conn.viewers() },
+    });
+  });
+  const sendLikes = beat.add(() => {
+    if (win.isDestroyed()) return;
+    const { likes } = store.getLiveStats();
     win.webContents.send(APP_EVENTS_RESPONSE.LIKES, { likes });
-  }, STATS_THROTTLE_MS);
-
-  // The Home page's feed and totals, throttled like the stats.
-  const pushSession = () => {
+  });
+  // The Home page's feed and totals
+  const sendSession = beat.add(() => {
     if (win.isDestroyed()) return;
     win.webContents.send(APP_EVENTS_RESPONSE.LIVE_SESSION, {
       data: live.getSession(),
     });
-  };
-  const sendSession = throttle(pushSession, STATS_THROTTLE_MS);
+  });
   // The platforms the LIVE is on, read when it goes: the connector changes
   // them before CONNECTED, DISCONNECTED and onPlatform fire
   const liveMessage = (): TokioPayload => ({
@@ -491,9 +489,9 @@ const createLiveHub = (handler: AppHandlerVariables) => {
   };
 
   return {
+    beat,
     sendViews,
     sendLikes,
-    pushSession,
     sendSession,
     liveMessage,
     sendLive,
@@ -519,16 +517,14 @@ const registerStats = (
     countLikes(d, hub.likes);
     hub.likes = Math.max(hub.likes, d.totalLikes);
     store.updateLiveStats({ likes: hub.likes });
-    sendLikes(hub.likes);
+    sendLikes();
   });
 
   // Home's chart gets the session again as each minute of viewers ends
   conn.on(TOKIO_EVENTS.ROOM_USER, (d) => {
     store.updateLiveStats({ viewers: d.viewers, views: d.views });
-    // The room adds up the platforms' viewers; Home also shows each one's
-    const platformViewers = conn.viewers();
-    sendViews(d.views, d.viewers, platformViewers);
-    if (live.recordViewers(d.viewers, platformViewers)) sendSession();
+    sendViews();
+    if (live.recordViewers(d.viewers, conn.viewers())) sendSession();
   });
 };
 
@@ -542,7 +538,7 @@ const registerSession = (
   }: AppHandlerVariables,
   hub: LiveHub,
 ) => {
-  const { pushSession, sendSession, liveMessage, sendLive } = hub;
+  const { sendSession, liveMessage, sendLive } = hub;
   for (const type of ACTIVITY_EVENTS) {
     conn.on(type, (d) => {
       if (live.record(type, d)) sendSession();
@@ -554,8 +550,7 @@ const registerSession = (
   // by the time the connect is answered.
   conn.on(TOKIO_EVENTS.CONNECTED, () => {
     live.start();
-    sendSession.cancel();
-    pushSession();
+    sendSession.now();
     sendLive();
     // So YouTube's Super Chats show in dollars from the first one
     if (conn.status().youtube) void rates.refresh();
@@ -580,14 +575,7 @@ const registerConnection = (
   }: AppHandlerVariables,
   hub: LiveHub,
 ) => {
-  const {
-    sendViews,
-    sendLikes,
-    pushSession,
-    sendSession,
-    sendLive,
-    pushConnection,
-  } = hub;
+  const { sendViews, sendLikes, sendSession, sendLive, pushConnection } = hub;
   conn.on(TOKIO_EVENTS.DISCONNECTED, (d) => {
     sendLive();
     // After an abnormal stop TikTok looks for its LIVE again, which says
@@ -625,11 +613,10 @@ const registerConnection = (
     // A late stats update would overwrite the reset below.
     sendViews.cancel();
     sendLikes.cancel();
-    sendSession.cancel();
     hub.likes = 0;
     store.updateLiveStats(EMPTY_LIVE_STATS);
     live.end();
-    pushSession();
+    sendSession.now();
     music.clearHandler();
     tts.clearTalk();
     alerts.clear();
@@ -690,7 +677,7 @@ const registerConnection = (
     if (platform === "tiktok" && change === "up") {
       hub.likes = 0;
       store.updateLiveStats({ likes: hub.likes });
-      sendLikes(hub.likes);
+      sendLikes();
     }
     const params = { platform: PLATFORM_LABELS[platform] };
     // Apart from the session's own, which can come right after
@@ -1558,13 +1545,16 @@ const registerFans = ({
 
 // The profile keeps each LIVE and its gifters, whatever features are on.
 // Overlays get the top gifters as they connect, and again when they change.
-const registerHistory = ({
-  connectorService: conn,
-  historyService: history,
-  serverService: server,
-  win,
-  notifier,
-}: AppHandlerVariables) => {
+const registerHistory = (
+  {
+    connectorService: conn,
+    historyService: history,
+    serverService: server,
+    win,
+    notifier,
+  }: AppHandlerVariables,
+  hub: LiveHub,
+) => {
   conn.on(TOKIO_EVENTS.CONNECTED, () => {
     history.start(conn.username);
     // The platform that started it; the others join through onPlatform
@@ -1581,17 +1571,20 @@ const registerHistory = ({
     type: "tokio:gifters",
     data: history.top(),
   });
-  // The lists are read when the push goes, so they're never old ones. Home's
-  // tabs get each platform's top gifters with the overlays' push.
-  const push = throttle(() => {
-    server.sendToAll(message());
+  // The lists are read when a push goes, so they're never old ones
+  const push = throttle(() => server.sendToAll(message()), GIFTERS_PUSH_MS);
+  // Home's tabs get each platform's top gifters, on the stats' beat
+  const pushHome = hub.beat.add(() => {
     if (win.isDestroyed()) return;
     win.webContents.send(APP_EVENTS_RESPONSE.LIVE_GIFTERS, {
       byPlatform: history.topByPlatform(),
       subsByPlatform: history.topSubGifters(),
     });
   }, GIFTERS_PUSH_MS);
-  history.onChange(push);
+  history.onChange(() => {
+    push();
+    pushHome();
+  });
   server.onConnect((id) => server.sendToClient(id, message()));
 
   const save = saveOrWarn(
@@ -1827,7 +1820,7 @@ const startApp = async (handler: AppHandlerVariables) => {
     registerPolls(handler);
     registerGames(handler);
     registerFans(handler);
-    registerHistory(handler);
+    registerHistory(handler, hub);
     // After registerStats and registerSession, see registerStudio
     registerStudio(handler);
     registerCameras(handler);

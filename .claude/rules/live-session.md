@@ -3,6 +3,7 @@ paths:
   - "src/main/services/live/**"
   - "src/main/services/rates/**"
   - "src/main/helper/amount.ts"
+  - "src/main/helper/beat.ts"
   - "src/common/types/live.ts"
   - "src/renderer/src/pages/Home/**"
 ---
@@ -10,6 +11,7 @@ paths:
 # Live session
 
 - `LiveService` keeps the connected LIVE in memory for Home. `registerSession` (`src/main/events/init.ts`) starts it on `CONNECTED` and `registerConnection` ends it on `DISCONNECTED`. They share their throttled pushes and the likes with `registerStats` through `createLiveHub`.
+- `VIEWS`, `LIKES`, `LIVE_SESSION` and `LIVE_GIFTERS` go out on one beat (`createBeat`, `src/main/helper/beat.ts`), so Home draws once for the four. None goes while the window is in the tray or minimized; the ones that changed go once when it shows. So each reads its data when it goes, never when it's asked for, and nothing on stream may use the beat.
 - Every `CONNECTED` reply and push comes from `connectionState` (`src/main/helper/events.ts`). Its `live` is true once the session has started (`startedAt !== null`), so a reconnect stays live and a connect in progress isn't. Home and the title bar's tally show LIVE from it, and Home keeps its spinner while `success` is true without `live` or `waiting`. `success` (any platform on, connecting included) is the profile lock.
   - `reconnecting`: the session goes on. Home's status line says Reconnecting… in place of the timer (the user's call).
   - `waiting`: the connector looks for a LIVE that stopped on its own (`.claude/rules/connector.md`), with no session.
@@ -20,7 +22,7 @@ paths:
 - The likes stat is the highest `totalLikes` seen (`registerStats`), since TikTok sometimes lowers its total for 30–50 s. It goes back to 0 with the other stats on `DISCONNECTED`, and when TikTok comes back up (`onPlatform`) while other platforms kept the LIVE, since its new room counts from 0.
 - `viewers` holds each minute's highest viewer count from `ROOM_USER` since `startedAt`, index = whole minutes since it. A minute without a reading repeats the last count.
 - `platforms` keeps each platform's own totals and minutes, for Home's tabs. A platform's minutes start at the session's first, 0 before its first count and after it left, so the tooltip's times stay right.
-  - Minute 0's counts push nothing. The first count of each later minute pushes the session once, through its throttle, and `DISCONNECTED` cancels a push still waiting.
+  - Minute 0's counts push nothing. The first count of each later minute pushes the session once, on the beat, and `DISCONNECTED` cancels a push still waiting.
   - Home draws every minute but the last, then the live `VIEWS` count, so the chart's end moves with the readout.
 - The feed and the viewers stay after the LIVE ends, until the next one starts.
 - `settings.activityFeed` picks the kinds of events the feed keeps from each platform, for every profile. With two or more platforms Home's `FeedModal` has a tab for each (the user's call). Saving drops the items it now hides. Hidden events aren't kept but still count toward the totals.

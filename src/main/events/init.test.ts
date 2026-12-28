@@ -357,7 +357,9 @@ function setup() {
     getActiveFeatures: () => features,
     getProfileData: vi.fn(async (): Promise<Profile | null> => profile),
     getProfiles: vi.fn(() => profiles),
-    updateLiveStats: vi.fn(),
+    updateLiveStats: vi.fn((data: Partial<typeof stats>) => {
+      Object.assign(stats, data);
+    }),
     updateTwitchAccount: vi.fn(
       async (
         ..._args: Parameters<StoreManagerService["updateTwitchAccount"]>
@@ -1582,9 +1584,6 @@ describe("init events", () => {
         }),
       ]);
       // The stats' listener comes first, as in the app
-      s.storeManagerService.updateLiveStats.mockImplementation((data: object) =>
-        Object.assign(s.stats, data),
-      );
 
       s.conn.emit(TOKIO_EVENTS.LIKE, like(2500));
 
@@ -1870,9 +1869,6 @@ describe("init events", () => {
         counters: [],
         items: itemsOf([element("p", { kind: "text", text: "Hi" })]),
       });
-      s.storeManagerService.updateLiveStats.mockImplementation((data: object) =>
-        Object.assign(s.stats, data),
-      );
       s.serverService.sendToClient.mockClear();
 
       s.conn.emit(TOKIO_EVENTS.ROOM_USER, roomUser(100, 10));
@@ -1977,9 +1973,6 @@ describe("init events", () => {
           text: "{likes}!",
         }),
       ]);
-      s.storeManagerService.updateLiveStats.mockImplementation((data: object) =>
-        Object.assign(s.stats, data),
-      );
       s.serverService.sendToClient.mockClear();
 
       s.conn.emit(TOKIO_EVENTS.LIKE, like(1200));
@@ -2047,9 +2040,6 @@ describe("init events", () => {
       vi.useFakeTimers();
       const s = await live();
       withOverlay(s, [element("t", { kind: "text", text: "{likes}" })]);
-      s.storeManagerService.updateLiveStats.mockImplementation((data: object) =>
-        Object.assign(s.stats, data),
-      );
       const clear = vi.spyOn(s.studioService, "clear");
       s.conn.emit(TOKIO_EVENTS.LIKE, like(2000));
       s.conn.emit(TOKIO_EVENTS.LIKE, like(3000));
@@ -2258,21 +2248,19 @@ describe("init events", () => {
       expect(s.h.pushed(APP_EVENTS_RESPONSE.VIEWS)).toEqual([
         { data: { views: 10, viewers: 1, platformViewers: {} } },
       ]);
-      expect(s.h.pushed(APP_EVENTS_RESPONSE.LIKES)).toEqual([{ likes: 100 }]);
+      // On the views' beat
+      expect(s.h.pushed(APP_EVENTS_RESPONSE.LIKES)).toEqual([]);
 
       vi.advanceTimersByTime(249);
       expect(s.h.pushed(APP_EVENTS_RESPONSE.VIEWS)).toHaveLength(1);
-      expect(s.h.pushed(APP_EVENTS_RESPONSE.LIKES)).toHaveLength(1);
+      expect(s.h.pushed(APP_EVENTS_RESPONSE.LIKES)).toEqual([]);
 
       vi.advanceTimersByTime(1);
       expect(s.h.pushed(APP_EVENTS_RESPONSE.VIEWS)).toEqual([
         { data: { views: 10, viewers: 1, platformViewers: {} } },
         { data: { views: 30, viewers: 3, platformViewers: {} } },
       ]);
-      expect(s.h.pushed(APP_EVENTS_RESPONSE.LIKES)).toEqual([
-        { likes: 100 },
-        { likes: 300 },
-      ]);
+      expect(s.h.pushed(APP_EVENTS_RESPONSE.LIKES)).toEqual([{ likes: 300 }]);
     });
 
     it("pushes each platform's viewers with the room's, and keeps their minutes", async () => {
@@ -2358,7 +2346,7 @@ describe("init events", () => {
       vi.advanceTimersByTime(250);
 
       expect(s.h.pushed(APP_EVENTS_RESPONSE.VIEWS)).toHaveLength(1);
-      expect(s.h.pushed(APP_EVENTS_RESPONSE.LIKES)).toHaveLength(1);
+      expect(s.h.pushed(APP_EVENTS_RESPONSE.LIKES)).toEqual([]);
     });
   });
 
@@ -2547,11 +2535,14 @@ describe("init events", () => {
       expect(sessions(s)).toHaveLength(1);
 
       viewers(20);
+      // On the viewers' beat
+      vi.advanceTimersByTime(250);
       expect(sessions(s)).toHaveLength(2);
       vi.advanceTimersByTime(30_000);
       viewers(25);
       vi.advanceTimersByTime(30_000);
       viewers(15);
+      vi.advanceTimersByTime(250);
 
       expect(sessions(s).map((session) => session.viewers)).toEqual([
         [],
@@ -3489,6 +3480,179 @@ describe("init events", () => {
     });
   });
 
+  describe("Home's pushes", () => {
+    const { VIEWS, LIKES, LIVE_SESSION, LIVE_GIFTERS, CONNECTED } =
+      APP_EVENTS_RESPONSE;
+    const held: string[] = [VIEWS, LIKES, LIVE_SESSION, LIVE_GIFTERS];
+    const channels = (s: Setup) =>
+      s.h.win.webContents.send.mock.calls.map(([channel]) => channel);
+    // The held ones since the last look
+    const taken = (s: Setup) => {
+      const sent = channels(s).filter((channel) => held.includes(channel));
+      s.h.win.webContents.send.mockClear();
+      return sent;
+    };
+    // A LIVE on, in a window that was shown
+    const shown = async () => {
+      vi.useFakeTimers();
+      const s = await live();
+      s.h.win.show();
+      s.conn.emit(TOKIO_EVENTS.CONNECTED, undefined);
+      taken(s);
+      return s;
+    };
+    // Something for each of the four
+    const change = (s: Setup, n: number) => {
+      s.conn.emit(TOKIO_EVENTS.ROOM_USER, roomUser(n * 10, n));
+      s.conn.emit(TOKIO_EVENTS.LIKE, like(n * 100));
+      s.conn.emit(TOKIO_EVENTS.CHAT, chat(`chat ${n}`));
+      for (const [listener] of s.historyService.onChange.mock.calls) listener();
+    };
+    const session = (s: Setup) => s.h.pushed(LIVE_SESSION).at(-1)?.data;
+
+    it("go out together, at most every 250ms, the gifters every second", async () => {
+      const s = await shown();
+
+      change(s, 1);
+      expect(taken(s)).toEqual([VIEWS]);
+      vi.advanceTimersByTime(249);
+      expect(taken(s)).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(taken(s)).toEqual([LIKES, LIVE_SESSION, LIVE_GIFTERS]);
+
+      const beats: string[][] = [];
+      for (let n = 2; n < 6; n++) {
+        change(s, n);
+        expect(taken(s)).toEqual([]);
+        vi.advanceTimersByTime(250);
+        beats.push(taken(s).sort());
+      }
+      const three = [VIEWS, LIKES, LIVE_SESSION].sort();
+      expect(beats).toEqual([three, three, three, [...held].sort()]);
+    });
+
+    it.each(["hide", "minimize"] as const)(
+      "wait after a %s, then go once, as they are then",
+      async (leave) => {
+        const s = await shown();
+        s.h.win[leave]();
+        change(s, 1);
+        vi.advanceTimersByTime(5000);
+        change(s, 2);
+        vi.advanceTimersByTime(5000);
+        expect(taken(s)).toEqual([]);
+
+        // What main holds changed with no push of its own
+        s.connectorService.viewers.mockReturnValue({ kick: 2 });
+        if (leave === "hide") s.h.win.show();
+        else s.h.win.restore();
+
+        expect(s.h.pushed(VIEWS)).toEqual([
+          { data: { views: 20, viewers: 2, platformViewers: { kick: 2 } } },
+        ]);
+        expect(s.h.pushed(LIKES)).toEqual([{ likes: 200 }]);
+        expect(session(s)?.activity).toMatchObject([
+          { text: "chat 2" },
+          { text: "chat 1" },
+        ]);
+        expect(taken(s).sort()).toEqual([...held].sort());
+        vi.advanceTimersByTime(5000);
+        expect(taken(s)).toEqual([]);
+      },
+    );
+
+    it("keep one that waited for the beat as the window hid", async () => {
+      const s = await shown();
+      s.conn.emit(TOKIO_EVENTS.LIKE, like(1));
+      s.conn.emit(TOKIO_EVENTS.LIKE, like(2));
+      s.h.win.hide();
+      vi.advanceTimersByTime(5000);
+      expect(s.h.pushed(LIKES)).toEqual([{ likes: 1 }]);
+
+      s.h.win.show();
+
+      expect(s.h.pushed(LIKES)).toEqual([{ likes: 1 }, { likes: 2 }]);
+    });
+
+    it("send only the ones that changed", async () => {
+      const s = await shown();
+      s.h.win.hide();
+      s.conn.emit(TOKIO_EVENTS.LIKE, like(1));
+
+      s.h.win.show();
+
+      expect(taken(s)).toEqual([LIKES]);
+    });
+
+    it("show a LIVE that ended while the window was hidden", async () => {
+      const s = await shown();
+      s.h.win.hide();
+      change(s, 5);
+      s.conn.emit(TOKIO_EVENTS.DISCONNECTED, undefined);
+      // Everything but the four still goes
+      expect(channels(s)).toEqual(
+        expect.arrayContaining([
+          CONNECTED,
+          APP_EVENTS_RESPONSE.TTS_CLEAR,
+          APP_EVENTS_RESPONSE.ALERT_CLEAR,
+          APP_EVENTS_RESPONSE.LIVES,
+        ]),
+      );
+      expect(s.h.pushed(CONNECTED).at(-1)?.stats).toEqual(noLiveStats);
+      expect(taken(s)).toEqual([]);
+
+      s.h.win.show();
+
+      // Its views and likes would show over the zeros
+      expect(s.h.pushed(VIEWS)).toEqual([]);
+      expect(s.h.pushed(LIKES)).toEqual([]);
+      expect(session(s)).toMatchObject({
+        startedAt: null,
+        activity: [{ text: "chat 5" }],
+      });
+    });
+
+    it("show the LIVE that started again while the window was hidden", async () => {
+      const s = await shown();
+      s.h.win.hide();
+      change(s, 5);
+      s.conn.emit(TOKIO_EVENTS.DISCONNECTED, undefined);
+      vi.advanceTimersByTime(60_000);
+      const startedAt = Date.now();
+      s.conn.emit(TOKIO_EVENTS.CONNECTED, undefined);
+      change(s, 1);
+      expect(taken(s)).toEqual([]);
+
+      s.h.win.show();
+
+      expect(s.h.pushed(VIEWS)).toEqual([
+        { data: { views: 10, viewers: 1, platformViewers: {} } },
+      ]);
+      expect(s.h.pushed(LIKES)).toEqual([{ likes: 100 }]);
+      expect(s.h.pushed(LIVE_SESSION)).toHaveLength(1);
+      expect(session(s)).toMatchObject({
+        startedAt,
+        activity: [{ text: "chat 1" }],
+      });
+    });
+
+    it("leave the overlays' as they were while the window is hidden", async () => {
+      const s = await shown();
+      s.h.win.hide();
+      s.serverService.sendToAll.mockClear();
+
+      change(s, 1);
+      change(s, 2);
+      vi.advanceTimersByTime(1000);
+
+      expect(
+        s.serverService.sendToAll.mock.calls.filter(
+          ([{ type }]) => type === "tokio:gifters",
+        ),
+      ).toHaveLength(2);
+    });
+  });
+
   describe("disconnect", () => {
     it("drops the stats still waiting to be pushed", async () => {
       vi.useFakeTimers();
@@ -3502,7 +3666,7 @@ describe("init events", () => {
       vi.advanceTimersByTime(1000);
 
       expect(s.h.pushed(APP_EVENTS_RESPONSE.VIEWS)).toHaveLength(1);
-      expect(s.h.pushed(APP_EVENTS_RESPONSE.LIKES)).toHaveLength(1);
+      expect(s.h.pushed(APP_EVENTS_RESPONSE.LIKES)).toEqual([]);
     });
 
     it("stops music requests, TTS and alerts, and resets the stats", async () => {
