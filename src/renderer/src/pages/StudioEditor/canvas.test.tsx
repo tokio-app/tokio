@@ -836,6 +836,22 @@ describe("StudioEditor", () => {
       expect(guideLines("x")).toHaveLength(1);
     });
 
+    it("keeps the rulers' observer when the fit changes: a new one made in a resize is an error in Chromium", async () => {
+      const { user } = await open(ruled({}));
+      viewSized();
+      const ticks = () => ruler("top").querySelector("path")!.getAttribute("d");
+      const before = ticks();
+      const observe = vi.spyOn(ResizeObserver.prototype, "observe");
+
+      await user.click(
+        page().getByRole("button", { name: "Zoom in (Ctrl++)" }),
+      );
+
+      // They follow the new fit all the same
+      expect(ticks()).not.toBe(before);
+      expect(observe).not.toHaveBeenCalled();
+    });
+
     it("adds a guide with Ctrl and a drag from a ruler, where it's let go", async () => {
       await open(ruled({}));
       viewSized();
