@@ -42,7 +42,6 @@
 /* Only the rows in view are there, each placed where it goes */
 .fan {
   position: absolute;
-  top: 0;
   right: 0;
   left: 0;
   display: grid;

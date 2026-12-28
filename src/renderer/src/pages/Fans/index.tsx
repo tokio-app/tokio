@@ -26,8 +26,14 @@ import styles from "./fans.module.css";
 
 type FansTab = Platform | "all";
 
-// A row's min-height, until it's measured
-const ROW_HEIGHT = 52;
+// A row's height, until it's measured: the scrollbar goes by it
+const ROW_HEIGHT = 57.5;
+
+// Its half pixel too, which the virtualizer's own measure rounds away. jsdom
+// gives an offsetHeight alone.
+const rowHeight = (row: Element) =>
+  row.getBoundingClientRect().height ||
+  (row instanceof HTMLElement ? row.offsetHeight : 0);
 
 // Draws the rows in view alone: a profile keeps thousands of fans. Apart from
 // the page, so a scroll doesn't filter and sort them all again.
@@ -51,6 +57,7 @@ function FanList({
     count: fans.length,
     getScrollElement: () => listRef.current,
     estimateSize: () => ROW_HEIGHT,
+    measureElement: rowHeight,
     getItemKey,
     overscan: 5,
   });
@@ -65,7 +72,8 @@ function FanList({
           ref={virtualizer.measureElement}
           data-index={item.index}
           className={styles.fan}
-          style={{ transform: `translateY(${item.start}px)` }}
+          // Not a transform, which blurs the text at half a pixel
+          style={{ top: item.start }}
           aria-setsize={fans.length}
           aria-posinset={item.index + 1}
         >

@@ -357,11 +357,12 @@ describe("Fans", () => {
     const many = Array.from({ length: 5000 }, (_, i) =>
       fan(`Fan ${i + 1}`, 5000 - i, { superfan: i >= 4000 }),
     );
-    // jsdom has no layout: a row is as tall as here, the list 600px
+    // jsdom has no layout: a row is as tall as in the app, the list 600px
+    const ROW = 57.5;
     beforeEach(() => {
       vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(
         function (this: HTMLElement) {
-          return this.tagName === "LI" ? 52 : 600;
+          return this.tagName === "LI" ? ROW : 600;
         },
       );
     });
@@ -384,34 +385,35 @@ describe("Fans", () => {
       expect(place(rows()[0])).toEqual(["1", "5000"]);
       expect(place(rows()[1])).toEqual(["2", "5000"]);
       // As tall as all of them
-      expect(list().firstElementChild).toHaveStyle({ height: "260000px" });
+      expect(list().firstElementChild).toHaveStyle({
+        height: `${5000 * ROW}px`,
+      });
     });
 
     it("reaches the last one by scrolling", async () => {
       renderWithProviders(<Fans />);
       await fans(many);
 
-      scrollTo(5000 * 52 - 600);
+      scrollTo(5000 * ROW - 600);
 
       expect(names().at(-1)).toBe("Fan 5000");
       expect(place(rows().at(-1)!)).toEqual(["5000", "5000"]);
-      expect(rows().at(-1)).toHaveStyle({
-        transform: `translateY(${4999 * 52}px)`,
-      });
+      // Not the last one: jsdom keeps six digits, which drops its half pixel
+      expect(rows().at(-2)).toHaveStyle({ top: `${4998 * ROW}px` });
       expect(rows().length).toBeLessThan(40);
     });
 
     it("keeps the scroll through a pushed list", async () => {
       renderWithProviders(<Fans />);
       await fans(many);
-      scrollTo(52_000);
+      scrollTo(1000 * ROW);
       const before = list();
       const moved = vi.spyOn(Element.prototype, "scrollTo");
 
       await fans([fan("New", 6000), ...many]);
 
       expect(list()).toBe(before);
-      expect(list().scrollTop).toBe(52_000);
+      expect(list().scrollTop).toBe(1000 * ROW);
       expect(moved).not.toHaveBeenCalled();
       expect(names()).toContain("Fan 1000");
       expect(rows()[0]).toHaveAttribute("aria-setsize", "5001");
