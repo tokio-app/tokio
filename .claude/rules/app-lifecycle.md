@@ -5,6 +5,8 @@ paths:
   - "src/main/services/tray/**"
   - "src/main/helper/quit.ts"
   - "src/main/helper/network.ts"
+  - "src/main/helper/window.ts"
+  - "src/renderer/src/hooks/useWindowRest.ts"
   - "src/renderer/src/pages/Settings/sections/TraySection.tsx"
 ---
 
@@ -32,6 +34,10 @@ paths:
 ## Windows
 
 - The main window plays every sound, so it has `backgroundThrottling: false` like the music windows: Chromium never treats it as a background page. The music windows keep it so music plays without affecting the user (the user's call), though Electron then draws the whole window and a minimized player keeps its drawing memory.
+- So main tells the page when nobody sees it, in the tray or minimized (`windowShown`, `src/main/helper/window.ts`; `WINDOW_SHOWN`), and the page rests (`useWindowRest`): its CSS animations pause at once, and overlay previews (`Iframe`) unload after 30 s.
+  - Never hide the page itself: `display: none` drops the focus, commits half-typed fields and gives pages that measure themselves a size of 0.
+  - Main holds only Home's four live pushes meanwhile (`.claude/rules/live-session.md`). Sounds, clears, cameras and notices always go.
+  - A window that hasn't been shown yet counts as shown: it loads behind the splash and must draw.
 - The main window also captures the cameras Overlay Studio's pages show (`.claude/rules/studio-camera.md`), so that keeps going while it's in the tray.
 - A page whose renderer process dies for any reason but a clean exit is reloaded (`reloadWhenGone`, `src/main/helper/network.ts`): the main window's and the music windows' views.
 - Main pushes each window's state when it changes (`RESIZE_WINDOW`, `RESIZE_MUSIC_WINDOW`), and each `TitleBar` asks for it when it mounts (`GET_WINDOW_STATE`, `GET_MUSIC_WINDOW_STATE`), so a page reloaded while its window is maximized shows Restore.

@@ -1,8 +1,14 @@
 import { APP_EVENTS, APP_EVENTS_RESPONSE } from "@/common/types";
-import { notification, profileReply, settingsReply } from "@test/fixtures";
+import { REST_AFTER_MS } from "@/hooks";
+import {
+  notification,
+  overlayApp,
+  profileReply,
+  settingsReply,
+} from "@test/fixtures";
 import { send, sent, sentEvents } from "@test/ipc";
 import { renderApp } from "@test/render";
-import { screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const sidebar = () => within(screen.getByRole("navigation"));
@@ -232,6 +238,72 @@ describe("Layout", () => {
 
     // The toast and the bell's list
     expect(screen.getAllByText("Profile saved.")).toHaveLength(2);
+  });
+
+  describe("while nobody sees the window", () => {
+    const show = (shown: boolean) =>
+      send(APP_EVENTS_RESPONSE.WINDOW_SHOWN, { shown });
+    const pass = (ms: number) =>
+      act(async () => {
+        vi.advanceTimersByTime(ms);
+      });
+    const preview = () =>
+      screen.queryByTitle<HTMLIFrameElement>("Viewer for gift-jar");
+    const openOverlays = async () => {
+      vi.useFakeTimers();
+      await renderApp("/overlays");
+      await send(APP_EVENTS_RESPONSE.GET_OVERLAYS, {
+        success: true,
+        data: [overlayApp("gift-jar")],
+      });
+      fireEvent.load(preview()!);
+    };
+
+    it("asks whether it's shown, and pauses the animations while it isn't", async () => {
+      const { unmount } = await renderApp();
+      const root = document.documentElement;
+      expect(sent(APP_EVENTS.GET_WINDOW_SHOWN)).toHaveLength(1);
+      expect(root).not.toHaveAttribute("data-window");
+
+      await show(false);
+      expect(root).toHaveAttribute("data-window", "hidden");
+      await show(true);
+      expect(root).not.toHaveAttribute("data-window");
+
+      await show(false);
+      unmount();
+      expect(root).not.toHaveAttribute("data-window");
+    });
+
+    it("unloads the overlay previews after 30 s, and loads them again once it shows", async () => {
+      await openOverlays();
+      const before = preview();
+
+      await show(false);
+      await pass(REST_AFTER_MS - 1);
+      expect(preview()).toBe(before);
+      await pass(1);
+      expect(preview()).not.toBeInTheDocument();
+
+      await show(true);
+      expect(preview()).not.toBe(before);
+      expect(preview()).not.toBeVisible();
+      fireEvent.load(preview()!);
+      expect(preview()).toBeVisible();
+    });
+
+    it("reloads nothing after a moment out of sight", async () => {
+      await openOverlays();
+      const before = preview();
+
+      await show(false);
+      await pass(REST_AFTER_MS - 1);
+      await show(true);
+      await pass(REST_AFTER_MS);
+
+      expect(preview()).toBe(before);
+      expect(preview()).toBeVisible();
+    });
   });
 
   it("resumes the audio context when it mounts", async () => {

@@ -28,6 +28,7 @@ The gifts `OverlayService.recordGift` saves are described in `.claude/rules/aler
 - Overlay code can load any `local-resource:` URL, so the handler serves only files inside the overlays folder (`previewFile`). Don't widen it.
 - `getConfig`, `saveConfig` and `remove` refuse an id that isn't stored (`_isStored`), so the renderer's id can't point outside the overlays folder.
 - `Iframe` shows a preview once its page posts `PREVIEW_READY`, from the script `withPreviewStyles` adds, on `DOMContentLoaded`, or on `load` when the overlay's CSP blocks that script. Not on `load` alone: it waits for every picture, and a photo host that never answered kept previews behind the spinner. `onLoad`, which the settings dialog waits for before posting its settings, fires then too.
+- `Iframe` takes its frame out of the page while the window rests (`useResting`, `.claude/rules/app-lifecycle.md`) and loads a new one after, so what was posted to a preview must be posted again on its next `onLoad`, as the settings dialog does.
 - `withPreviewStyles` gives previews the app's background (for ClearType text) and hides scrollbars, as OBS's default CSS does. A URL with `?transparent` (Overlay Studio's editor) keeps its own background; the scrollbar rule stays.
 
 ## Files
