@@ -121,23 +121,29 @@ type Props = {
 };
 
 /**
- * A game's overlay for Overlay Studio's canvas, which scales it: each column
- * side by side (each row under the last, when horizontal), with nothing
- * around them.
+ * A game's overlay for Overlay Studio's canvas, which scales it, as at
+ * /games/<game>/: each column that has rows side by side (each row under the
+ * last, when horizontal), with nothing around them.
  */
 export function OverlayPreview({ look, rows }: Omit<Props, "run">) {
+  const columns = [...new Set(rows.map((row) => row.column))].sort(
+    (a, b) => a - b,
+  );
   return (
     <div
       className={cx(
         styles.preview,
+        "games-columns",
+        // Not games-horizontal: its rules for the rows would take it for the
+        // overlay itself
         look.layout === "horizontal" && styles.preview_rows,
       )}
     >
-      {Array.from({ length: look.columns }, (_, i) => (
+      {columns.map((column) => (
         <PreviewColumn
-          key={i}
+          key={column}
           look={look}
-          rows={rows.filter((row) => row.column === i + 1)}
+          rows={rows.filter((row) => row.column === column)}
         />
       ))}
     </div>

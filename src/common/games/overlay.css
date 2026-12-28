@@ -40,15 +40,21 @@
   --games-event-scale: 1.5;
 }
 
-/* A larger count hangs further off its picture's corner, which fitting
-   doesn't measure, so the overlay keeps room around it */
 .games.games-count-medium {
   --games-count-scale: 1.25;
-  padding: 0.2em;
 }
 
 .games.games-count-large {
   --games-count-scale: 1.5;
+}
+
+/* A larger count hangs further off its picture's corner, which fitting
+   doesn't measure, so each column keeps room around it */
+.games-count-medium .games-rows {
+  padding: 0.2em;
+}
+
+.games-count-large .games-rows {
   padding: 0.3em;
 }
 
@@ -449,6 +455,19 @@
 /* With the texts below, every row hangs from the pictures' line */
 .games-horizontal.games-text-below .games-rows {
   align-items: flex-start;
+}
+
+/* EVERY COLUMN, at /games/<game>/ and on Overlay Studio's canvas: side by
+   side, HORIZONTAL's rows each under the last. */
+.games-columns {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8em 1.6em;
+}
+
+.games-columns.games-horizontal {
+  flex-direction: column;
 }
 
 /* ONE AT A TIME: every row in the same place, the current one shown. The
