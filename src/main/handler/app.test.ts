@@ -167,6 +167,83 @@ describe("AppHandler", () => {
       ]);
     });
 
+    describe("whether it's shown", () => {
+      const pushes = (h: ReturnType<typeof start>) =>
+        h
+          .pushed(APP_EVENTS_RESPONSE.WINDOW_SHOWN)
+          .map(({ shown }: { shown: boolean }) => shown);
+
+      it("tells the page as it goes to the tray and back", () => {
+        const h = start();
+        h.win.show();
+
+        h.win.close();
+        h.win.show();
+
+        expect(pushes(h)).toEqual([false, true]);
+      });
+
+      it.each(["restore", "maximize"] as const)(
+        "tells the page as it's minimized and comes back with %s",
+        (back) => {
+          const h = start();
+          h.win.show();
+
+          h.win.minimize();
+          h.win[back]();
+
+          expect(pushes(h)).toEqual([false, true]);
+        },
+      );
+
+      it("sees it's back when it only gets the focus", () => {
+        const h = start();
+        h.win.show();
+        h.win.minimize();
+        vi.spyOn(h.win, "isMinimized").mockReturnValue(false);
+
+        h.win.emit("focus");
+
+        expect(pushes(h)).toEqual([false, true]);
+      });
+
+      it("says nothing when it didn't change", () => {
+        const h = start();
+        h.win.show();
+
+        h.win.maximize();
+        h.win.emit("focus");
+        h.win.minimize();
+        // Into the tray from the taskbar
+        h.win.hide();
+        // Still in the tray
+        h.win.restore();
+
+        expect(pushes(h)).toEqual([false]);
+      });
+
+      it("counts as shown while it loads behind the splash", () => {
+        const h = start();
+        vi.spyOn(h.win, "isVisible").mockReturnValue(false);
+
+        h.win.emit("hide");
+        h.win.maximize();
+        send(APP_EVENTS.GET_WINDOW_SHOWN);
+
+        expect(pushes(h)).toEqual([true]);
+      });
+
+      it("tells the page when it asks, as after a reload in the tray", () => {
+        const h = start();
+        h.win.show();
+        h.win.close();
+
+        send(APP_EVENTS.GET_WINDOW_SHOWN);
+
+        expect(pushes(h)).toEqual([false, false]);
+      });
+    });
+
     it("stays on its page, but lets it reload", () => {
       const { win } = start();
       void win.loadURL("http://localhost:5173/index.html#/settings");
