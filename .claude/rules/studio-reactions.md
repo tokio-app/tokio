@@ -74,7 +74,7 @@ Builds on `.claude/rules/studio.md` (the data). How `StudioService` (`src/main/s
 
 ## Messages
 
-- The page connects with the socket id `studio:<id>` (`studioSocketId`); `onConnect` sends it its view.
+- The page connects with the socket id `studio:<id>` (`studioSocketId`); `onConnect` sends it its view. So `sendStudioOverlays` builds and sends only the views of overlays with a page connected: nothing else may hang off building one.
 - `tokio:studio` (`{ view, other }`), `tokio:studio:react` and `tokio:studio:clear` are private to the page (not in `TokioPayload`). `tokio:studio:turn` is the only message a page sends back. A react's `speech` reaches every page of the overlay; a long SAPI message is about 1 MB of base64.
 - `other` is a two-view overlay's second view, built with the same deps from `otherView`, else null. Both views' pages share the socket id and get both, so nothing main sends is per view.
 - A removed overlay, or an id main doesn't hold, gets `{ view: null, other: null }`, which clears the page.
