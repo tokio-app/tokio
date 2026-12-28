@@ -88,11 +88,8 @@ export const GAMES_PATH = "games";
 // NOTE: DO NOT CHANGE. Browser sources point at Minecraft's overlay: every
 // column at /games/minecraft/, one at /games/minecraft/<column>/. Its
 // pictures are under /games/minecraft/pictures/.
-export const MINECRAFT_OVERLAY_PATH = `${GAMES_PATH}/minecraft`;
+const MINECRAFT_OVERLAY_PATH = `${GAMES_PATH}/minecraft`;
 export const MINECRAFT_PICTURES_PATH = `${MINECRAFT_OVERLAY_PATH}/pictures`;
-
-export const getMinecraftOverlayURL = (column?: number) =>
-  `http://${APP_HOSTNAME}:${SERVER_PORT}/${MINECRAFT_OVERLAY_PATH}/${column ? `${column}/` : ""}`;
 
 // NOTE: DO NOT CHANGE. Each game's overlay, Minecraft's (MINECRAFT_OVERLAY_PATH)
 // and each Roblox or mod game's: /games/<game>/, one column at

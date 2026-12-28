@@ -4,7 +4,6 @@ import {
   STUDIO_MAX_ELEMENTS,
   STUDIO_MAX_GROUPS,
   StudioElement,
-  StudioElementKind,
   StudioGroup,
   StudioItem,
   StudioSize,
@@ -35,7 +34,7 @@ import {
   FiUnlock,
 } from "react-icons/fi";
 import { LuGripVertical } from "react-icons/lu";
-import { findElement, KIND_NAMES } from "./helper";
+import { AddedKind, findElement, KIND_NAMES } from "./helper";
 import { LayerThumb } from "./LayerThumb";
 import styles from "./studioeditor.module.css";
 
@@ -63,7 +62,7 @@ type Props = {
   // Picks these groups and elements, [] to let go of the selection
   onSelect: (ids: string[]) => void;
   onAddGroup: () => void;
-  onAdd: (kind: StudioElementKind) => void;
+  onAdd: (kind: AddedKind) => void;
   // Deletes groups with their elements, and elements
   onDelete: (ids: string[]) => void;
   // The list's view, which Undo leaves alone
@@ -149,7 +148,10 @@ export function LayersPanel({
   const caption = useId();
   // A gift's picture needs a platform that sends gifts: TikTok or YouTube
   const sendsGifts = triggersFor(usePlatforms()).includes(TOKIO_EVENTS.GIFT);
-  const kinds = STUDIO_KINDS.filter((kind) => kind !== "gift" || sendsGifts);
+  const kinds: AddedKind[] = [
+    ...STUDIO_KINDS.filter((kind) => kind !== "gift" || sendsGifts),
+    "web",
+  ];
   const list = useRef<HTMLUListElement>(null);
   // The row being dragged, whether it's a group's, and the row it's over
   const [drag, setDrag] = useState<{
@@ -632,7 +634,7 @@ export function LayersPanel({
                     onAdd(kind);
                   }}
                 >
-                  {t(KIND_NAMES[kind])}
+                  {t(kind === "web" ? "studio.embed.web" : KIND_NAMES[kind])}
                 </button>
               ))}
             </div>

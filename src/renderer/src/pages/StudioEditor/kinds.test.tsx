@@ -917,22 +917,11 @@ describe("StudioEditor", () => {
     const checks = () => sent(APP_EVENTS.CHECK_WEB_PAGE);
 
     it("saves a typed URL once it's a web page's, in the browser's form", async () => {
+      const source = { type: "url", url: "" } as const;
       const { user } = await open(
-        scene(elementOf("overlay", { label: "Embed" })),
+        scene(elementOf("overlay", { label: "Embed", source })),
       );
       await user.click(row(/^Embed/));
-
-      const overlay = field("Overlay");
-      await user.click(overlay.getByText("Pick an overlay"));
-      await user.click(
-        inList(page().getByRole("group", { name: "Overlay" }), "Web page")!,
-      );
-      await waitFor(() =>
-        expect(savedElement()).toMatchObject({
-          source: { type: "url", url: "" },
-        }),
-      );
-      await studio(lastSave()!);
       expect(checks()).toEqual([]);
 
       // Not saved: no scheme, then Tokio's own port
@@ -945,7 +934,7 @@ describe("StudioEditor", () => {
       await user.type(urlField(), "http://localhost:37891/studio/x/");
       await user.tab();
       expect(screen.getByRole("alert")).toBeVisible();
-      expect(savedElement()).toMatchObject({ source: { url: "" } });
+      expect(lastSave()).toBeUndefined();
 
       await user.clear(urlField());
       expect(screen.queryByRole("alert")).toBeNull();

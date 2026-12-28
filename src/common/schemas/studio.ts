@@ -8,6 +8,7 @@ import {
   isRecord,
   kicksRow,
   MAX_TRIGGERS,
+  MOD_GAMES,
   TriggerSchema,
 } from "./profile";
 import { isWebPageURL } from "../util/web";
@@ -106,6 +107,10 @@ export const STUDIO_LIST_SOURCES = [
   "gifts",
   "chat",
 ] as const;
+
+// The games whose overlay an element can frame, in the Games page's order.
+// Not ROBLOX_GAMES while that page hides them: MCP's describe lists these.
+export const STUDIO_GAMES = ["minecraft", ...MOD_GAMES] as const;
 
 // The most groups an overlay holds
 export const STUDIO_MAX_GROUPS = 100;
@@ -481,7 +486,7 @@ export const StudioElementSchema = z.discriminatedUnion("kind", [
     volume: z.number().min(0).max(100).default(100),
   }),
   // An installed overlay, an alert's overlay, the countdown timer, the polls
-  // overlay or the games overlay, framed at its own path, or a web page
+  // overlay or a game's overlay, framed at its own path, or a web page
   // (sandboxed, never same-origin with the Studio page)
   z.object({
     ...ELEMENT,
@@ -496,7 +501,9 @@ export const StudioElementSchema = z.discriminatedUnion("kind", [
         z.object({ type: z.literal("polls") }),
         z.object({
           type: z.literal("games"),
-          // One column of the games overlay (a row when it's horizontal),
+          // Overlays saved before it only framed Minecraft's
+          game: z.enum(STUDIO_GAMES).default("minecraft"),
+          // One column of the game's overlay (a row when it's horizontal),
           // null for all of them
           column: z
             .number()

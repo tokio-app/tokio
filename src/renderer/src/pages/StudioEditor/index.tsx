@@ -1,6 +1,5 @@
 import { MessageKey } from "@/common/i18n";
 import {
-  Alert,
   AlertMedia,
   AlertSound,
   AlertTts,
@@ -30,10 +29,11 @@ import {
 import {
   alertName,
   defaultProfile,
+  gameLook,
   gameOverlayRows,
   getAlertOverlayURL,
+  getGameOverlayURL,
   getMediaPreviewURL,
-  getMinecraftOverlayURL,
   getOverlayURL,
   getPicturePreviewURL,
   getSoundPreviewURL,
@@ -71,7 +71,6 @@ import {
   MediaPicker,
   Page,
   Section,
-  SelectOption,
   ServerOffNotice,
   SoundPicker,
   Spinner,
@@ -113,17 +112,20 @@ import { PiShootingStarThin } from "react-icons/pi";
 import { ElementSettings } from "./ElementSettings";
 import { AlertTest, Embed } from "./Embed";
 import {
+  AddedKind,
   alignEach,
   alignTo,
   Box,
   extent,
   flipInFrame,
+  gameName,
   groupElements,
   groupFrame,
   reframe,
   spaceEvenly,
   Turned,
   elementName,
+  kindName,
   messageTriggers,
   mapElements,
   moveElement,
@@ -135,7 +137,6 @@ import {
   recrop,
   recropOther,
   fitText,
-  sourceValue,
   stepElement,
   whenText,
   WHOLE,
@@ -147,6 +148,7 @@ import * as clipboard from "./clipboard";
 import { GroupSettings } from "./GroupSettings";
 import { ElementFlags, GroupFlags, LayersPanel } from "./LayersPanel";
 import { MultiSettings } from "./MultiSettings";
+import { OverlayPicker } from "./OverlayPicker";
 import { OverlaySettings } from "./OverlaySettings";
 import { StudioStage } from "./StudioStage";
 import styles from "./studioeditor.module.css";
@@ -295,6 +297,14 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   const [mediaFor, setMediaFor] = useState<string | null>(null);
   // The sound element whose sound or message is being picked
   const [soundFor, setSoundFor] = useState<string | null>(null);
+  // The element whose overlay is being picked, a null id for a new one, which
+  // is only added once it has an overlay
+  const [overlayFor, setOverlayFor] = useState<{ id: string | null } | null>(
+    null,
+  );
+  // The web page just added, whose URL field takes the focus. Picked again,
+  // it doesn't: the focus stays on its row or the canvas.
+  const [typeURL, setTypeURL] = useState<string | null>(null);
   // A sound's preview, in its fields and its picker
   const soundTest = useAlertTest();
   // Width and height change together, in the fields and on the canvas, for
@@ -461,8 +471,6 @@ function Editor({ saved }: { saved: StudioOverlay }) {
 
   const alerts = profile?.alerts.items;
   const games = profile?.games;
-  // The games page calls its columns rows when they sit side by side
-  const gamesRows = games?.overlay.layout === "horizontal";
 
   // An embed's name, for its box and its row
   const label = (source: StudioSource): string => {
@@ -489,11 +497,13 @@ function Editor({ saved }: { saved: StudioOverlay }) {
           ? t("studio.embed.webPage", { host: new URL(source.url).host })
           : t("studio.embed.web");
       default: {
-        if (source.column === null) return t("studio.embed.games");
+        const game = t(gameName(source.game));
+        if (source.column === null) return t("studio.embed.games", { game });
         const n = String(source.column);
-        return gamesRows
-          ? t("studio.embed.gamesRow", { row: n })
-          : t("studio.embed.gamesColumn", { column: n });
+        // Its page calls its columns rows when they sit side by side
+        return games && gameLook(games, source.game).layout === "horizontal"
+          ? t("studio.embed.gamesRow", { game, row: n })
+          : t("studio.embed.gamesColumn", { game, column: n });
       }
     }
   };
@@ -521,7 +531,10 @@ function Editor({ saved }: { saved: StudioOverlay }) {
                   ? getOverlayURL(POLLS_PATH)
                   : source.type === "url"
                     ? source.url
-                    : getMinecraftOverlayURL(source.column ?? undefined),
+                    : getGameOverlayURL(
+                        source.game,
+                        source.column ?? undefined,
+                      ),
         // The stage shows it straight from this window (previewCamera), so
         // its src only names the camera and its quality
         camera: (element) =>
@@ -529,21 +542,20 @@ function Editor({ saved }: { saved: StudioOverlay }) {
         ...sampleDeps(samples, language, sampleCounts(overlay)),
         label,
       }),
-    // label reads installed, alerts, the games layout and t
-    [overlay, giftChoices, installed, alerts, gamesRows, samples, language, t],
+    // label reads installed, alerts, games and t
+    [overlay, giftChoices, installed, alerts, games, samples, language, t],
   );
 
   const gamesPreview = useMemo(
     () =>
       games && {
-        look: games.overlay,
-        // The stream frames /games/minecraft/, so only Minecraft's rows
+        settings: games,
         rows: gameOverlayRows(games, {
           gifts: giftChoices,
           emotes,
           mediaURL: getPicturePreviewURL,
           language,
-        }).filter((row) => row.game === "minecraft"),
+        }),
       },
     [games, giftChoices, emotes, language],
   );
@@ -571,42 +583,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     [polls, giftChoices, language, platforms],
   );
 
-  // Each column of the games overlay can be placed on its own, and so can one
-  // an element kept after the games overlay lost it
   const elements = studioElements(overlay);
-  const gameColumns = Math.max(
-    games?.overlay.columns ?? 1,
-    ...elements.map((e) =>
-      e.kind === "overlay" && e.source?.type === "games"
-        ? (e.source.column ?? 1)
-        : 1,
-    ),
-  );
-  const sources: SelectOption<string>[] = [
-    ...installed.map((o) => ({ value: `installed:${o.id}`, label: o.name })),
-    { value: "timer", label: t("tools.countdown.title") },
-    { value: "polls", label: t("studio.embed.polls") },
-    { value: "games", label: t("studio.embed.games") },
-    ...(gameColumns > 1
-      ? Array.from({ length: gameColumns }, (_, i) => {
-          const source = { type: "games", column: i + 1 } as const;
-          return { value: sourceValue(source)!, label: label(source) };
-        })
-      : []),
-    { value: "url", label: t("studio.embed.web") },
-    ...(alerts ?? []).flatMap((alert: Alert, index) =>
-      alert.media
-        ? [
-            {
-              value: `alert:${alert.id}`,
-              label: t("studio.embed.alert", {
-                name: alertName(alert.name, index),
-              }),
-            },
-          ]
-        : [],
-    ),
-  ];
 
   // What each element's row calls it with no label
   const autoNames = Object.fromEntries(
@@ -623,7 +600,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   const names = Object.fromEntries([
     ...elements.map((element) => {
       const name = element.label.trim() || autoNames[element.id];
-      const kind = t(`studio.kinds.${element.kind}`);
+      const kind = t(kindName(element));
       const when = whenText(element, t, language);
       // An element named after its kind doesn't say its kind twice
       const meta =
@@ -723,6 +700,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   // Picks these groups and elements, [] for none. An element whose group is
   // picked too goes with it, and one in a folded group unfolds it.
   const select = (ids: string[]) => {
+    setTypeURL(null);
     const picked = [...new Set(ids)].filter((id) => {
       const holder = holderOf(id);
       return !holder || !ids.includes(holder.id);
@@ -750,10 +728,12 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     setSelected([added.id]);
   };
 
-  const add = (kind: StudioElementKind) => {
+  // An overlay element comes with what it frames
+  const add = (kind: StudioElementKind, source: StudioSource | null = null) => {
     if (elements.length >= STUDIO_MAX_ELEMENTS) return;
+    const made = newStudioElement(kind, overlay.size, platforms);
     const added = onEventOf(
-      newStudioElement(kind, overlay.size, platforms),
+      made.kind === "overlay" ? { ...made, source } : made,
       target,
     );
     // In front in its group, which unfolds to show it, else in front of all
@@ -767,6 +747,27 @@ function Editor({ saved }: { saved: StudioOverlay }) {
       setItems((items) => [...items, added]);
     }
     setSelected([added.id]);
+    if (source?.type === "url") setTypeURL(added.id);
+  };
+
+  // The + menu: an overlay is picked first, a web page's URL typed after
+  const onAdd = (kind: AddedKind) => {
+    if (kind === "overlay") setOverlayFor({ id: null });
+    else if (kind === "web") add("overlay", { type: "url", url: "" });
+    else add(kind);
+  };
+
+  // The picker's overlay, on a new element or in the place of another's,
+  // which starts uncropped and keeps its box
+  const pickOverlay = (id: string | null, source: StudioSource) => {
+    setOverlayFor(null);
+    if (id === null) {
+      add("overlay", source);
+      return;
+    }
+    changeElement(id, (e) =>
+      e.kind === "overlay" ? { ...e, source, crop: WHOLE } : e,
+    );
   };
 
   // Groups with their elements, and elements, in one step
@@ -1096,6 +1097,9 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   const soundElement = elements.find(
     (e) => e.id === soundFor && e.kind === "sound",
   );
+  const overlayElement = elements.find(
+    (e) => e.id === overlayFor?.id && e.kind === "overlay",
+  );
 
   return (
     <PlatformsContext value={platforms}>
@@ -1157,7 +1161,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
             target={target}
             onSelect={select}
             onAddGroup={addGroup}
-            onAdd={add}
+            onAdd={onAdd}
             onDelete={remove}
             onFold={fold}
             onFlags={(id, flags: GroupFlags) =>
@@ -1302,7 +1306,8 @@ function Editor({ saved }: { saved: StudioOverlay }) {
                   ) {
                     fitting.current = changed.id;
                   }
-                  // Another gift, emote or embed starts uncropped
+                  // Another gift, emote, column or web page starts
+                  // uncropped
                   const other =
                     "crop" in changed &&
                     pictureSource(changed) !== pictureSource(element);
@@ -1313,7 +1318,10 @@ function Editor({ saved }: { saved: StudioOverlay }) {
                 gifts={giftChoices}
                 emotes={emoteChoices}
                 counters={overlay.counters}
-                sources={sources}
+                games={games}
+                sourceLabel={label}
+                onPickOverlay={() => setOverlayFor({ id: element.id })}
+                typeURL={typeURL === element.id}
                 onPickMedia={() => setMediaFor(element.id)}
                 onCrop={(crop) => cropElement(element.id, crop)}
                 onCropCanvas={() => setCropping(element.id)}
@@ -1355,6 +1363,20 @@ function Editor({ saved }: { saved: StudioOverlay }) {
             setMediaFor(null);
           }}
           onClose={() => setMediaFor(null)}
+        />
+      )}
+
+      {overlayFor && (overlayFor.id === null || overlayElement) && (
+        <OverlayPicker
+          source={
+            overlayElement?.kind === "overlay" ? overlayElement.source : null
+          }
+          installed={installed}
+          alerts={alerts ?? []}
+          timer={timer}
+          polls={pollsPreview ?? null}
+          onPick={(source) => pickOverlay(overlayFor.id, source)}
+          onClose={() => setOverlayFor(null)}
         />
       )}
 

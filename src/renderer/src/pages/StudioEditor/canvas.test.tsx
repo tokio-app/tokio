@@ -4,7 +4,6 @@ import { StudioElementOf, StudioItem, StudioOverlay } from "@/common/schemas";
 import { APP_EVENTS_RESPONSE } from "@/common/types";
 import { studioOverlay } from "@test/fixtures";
 import { send } from "@test/ipc";
-import { inList } from "@test/queries";
 import {
   act,
   fireEvent,
@@ -45,6 +44,7 @@ import {
   both,
   otherBox,
   viewTab,
+  tile,
 } from "@test/studio";
 
 describe("StudioEditor", () => {
@@ -1639,12 +1639,13 @@ describe("StudioEditor", () => {
       const { user } = await open(holding(cropped));
       await user.click(row(/^Frame/));
 
-      const overlay = () => page().getByRole("group", { name: "Overlay" });
-      await user.click(within(overlay()).getByText("Countdown"));
-      await user.click(inList(overlay(), "Games overlay")!);
+      await user.click(
+        field("Overlay").getByRole("button", { name: "Countdown" }),
+      );
+      await user.click(tile("Games", "PEAK"));
       await waitFor(() =>
         expect(lastSave()?.items[0]).toMatchObject({
-          source: { type: "games", column: null },
+          source: { type: "games", game: "peak", column: null },
           crop: WHOLE,
           width: 400,
         }),

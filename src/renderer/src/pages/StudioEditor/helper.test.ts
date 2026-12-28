@@ -6,6 +6,7 @@ import {
   StudioElementSchema,
   StudioGroup,
   StudioItem,
+  StudioSource,
   StudioTriggerSchema,
   TriggerSchema,
 } from "@/common/schemas";
@@ -32,6 +33,7 @@ import {
   recropOther,
   WHOLE,
   elementName,
+  kindName,
   guideAt,
   metLines,
   nearGuide,
@@ -61,7 +63,6 @@ import {
   groupElements,
   spaceEvenly,
   roundBox,
-  sourceOf,
   sourceValue,
   rulerTicks,
   whenText,
@@ -117,10 +118,7 @@ describe("elementName", () => {
       ),
     ).toBe("Emote 1");
     expect(
-      elementName(
-        element("overlay", { source: { type: "games", column: null } }),
-        context,
-      ),
+      elementName(element("overlay", { source: { type: "timer" } }), context),
     ).toBe("Gift jar");
   });
 
@@ -456,19 +454,33 @@ describe("counterWarning", () => {
   });
 });
 
-describe("sourceValue and sourceOf", () => {
-  it("round-trips every source", () => {
-    for (const source of [
+describe("sourceValue", () => {
+  it("tells every source apart, a game's by its column and a page by its URL", () => {
+    const sources: StudioSource[] = [
       { type: "installed", id: "gift-jar" },
-      { type: "alert", id: "a:1" },
+      { type: "alert", id: "gift-jar" },
       { type: "timer" },
       { type: "polls" },
-      { type: "games", column: null },
-      { type: "games", column: 2 },
-    ] as const) {
-      expect(sourceOf(sourceValue(source)!)).toEqual(source);
-    }
-    expect(sourceValue(null)).toBeUndefined();
+      { type: "games", game: "minecraft", column: null },
+      { type: "games", game: "minecraft", column: 2 },
+      { type: "games", game: "peak", column: null },
+      { type: "games", game: "peak", column: 2 },
+      { type: "url", url: "" },
+      { type: "url", url: "https://example.com/" },
+    ];
+    expect(new Set(sources.map(sourceValue)).size).toBe(sources.length);
+    expect(sourceValue(null)).toBeNull();
+  });
+});
+
+describe("kindName", () => {
+  it("tells a web page from the overlays, which are saved as one kind", () => {
+    const page = { type: "url", url: "" } as const;
+    expect(t(kindName(element("overlay", { source: page })))).toBe("Web page");
+    const timer = { type: "timer" } as const;
+    expect(t(kindName(element("overlay", { source: timer })))).toBe("Overlay");
+    expect(t(kindName(element("overlay")))).toBe("Overlay");
+    expect(t(kindName(element("bar")))).toBe("Goal bar");
   });
 });
 

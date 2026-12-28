@@ -121,6 +121,13 @@ export const addMenu = () =>
 // The + menu's buttons, while it's open
 export const addItems = () =>
   within(addMenu().parentElement!.querySelector<HTMLElement>(":scope > div")!);
+// The overlay picker while it's open, and one of its overlays by its group
+export const picker = () =>
+  within(screen.getByRole("dialog", { name: "Pick an overlay" }));
+export const tile = (list: string, name: string) =>
+  within(picker().getByRole("list", { name: list })).getByRole("button", {
+    name,
+  });
 export const deleteButton = (name: string) =>
   page().getByRole("button", { name });
 export const undo = () => page().getByRole("button", { name: "Undo (Ctrl+Z)" });

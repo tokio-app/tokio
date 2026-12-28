@@ -9,6 +9,8 @@ import styles from "./studioeditor.module.css";
 
 type Props = {
   url: string;
+  // Takes the focus as it opens, for a page just added
+  autoFocus: boolean;
   onChange: (url: string) => void;
 };
 
@@ -25,7 +27,7 @@ const normalized = (typed: string) => {
  * Main then reads the site's headers, and a site that refuses to be shown
  * inside another page gets a warning.
  */
-export function WebPageFields({ url, onChange }: Props) {
+export function WebPageFields({ url, autoFocus, onChange }: Props) {
   const t = useT();
   const id = useId();
   const [draft, setDraft] = useState(url);
@@ -65,6 +67,7 @@ export function WebPageFields({ url, onChange }: Props) {
     <Field label={t("studio.fields.pageUrl")}>
       <Input
         type="url"
+        autoFocus={autoFocus}
         inputMode="url"
         autoComplete="off"
         spellCheck={false}

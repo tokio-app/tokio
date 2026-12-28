@@ -146,7 +146,8 @@ describe("StudioEditor", () => {
       "Viewer's picture",
       "Goal bar",
       "List",
-      "Overlay",
+      // An overlay is picked first: overlays.test.tsx
+      "Web page",
     ];
 
     await user.click(addMenu());

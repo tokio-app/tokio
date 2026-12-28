@@ -18,10 +18,10 @@ import {
   ALERTS_PATH,
   alertSoundPath,
   formatError,
+  gameOverlayPath,
   goalValue,
   listInUsd,
   listRow,
-  MINECRAFT_OVERLAY_PATH,
   sampleCounts,
   sampleDeps,
   Samples,
@@ -129,9 +129,8 @@ const embedPath = (source: StudioSource) => {
   if (source.type === "polls") return `/${POLLS_PATH}/`;
   if (source.type === "url") return source.url;
   // One column's page, or every column's
-  return source.column === null
-    ? `/${MINECRAFT_OVERLAY_PATH}/`
-    : `/${MINECRAFT_OVERLAY_PATH}/${source.column}/`;
+  const path = `/${gameOverlayPath(source.game)}/`;
+  return source.column === null ? path : `${path}${source.column}/`;
 };
 
 function viewOf(

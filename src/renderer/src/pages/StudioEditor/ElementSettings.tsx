@@ -1,5 +1,6 @@
 import { MessageKey } from "@/common/i18n";
 import {
+  Profile,
   STUDIO_MAX_BORDER,
   STUDIO_MAX_OUTLINE,
   STUDIO_NAME_MAX_LENGTH,
@@ -9,6 +10,7 @@ import {
   StudioCrop,
   StudioElement,
   StudioGroup,
+  StudioSource,
   StudioWhen,
   Trigger,
 } from "@/common/schemas";
@@ -23,7 +25,6 @@ import {
   whenOf,
 } from "@/common/util";
 import {
-  AlertsOffNotice,
   Btn,
   Check,
   Color,
@@ -34,7 +35,6 @@ import {
   NumberInput,
   RadioGroup,
   Select,
-  SelectOption,
   TestState,
   VariableList,
 } from "@/components";
@@ -52,16 +52,15 @@ import { FontFields } from "./FontFields";
 import { GradientFields } from "./GradientFields";
 import {
   alignTo,
-  KIND_NAMES,
+  kindName,
   neverPlays,
   reactsTo,
   retype,
   sentBy,
-  sourceOf,
-  sourceValue,
   Words,
 } from "./helper";
 import { ListFields } from "./ListFields";
+import { OverlayFields } from "./OverlayFields";
 import { PictureFields } from "./PictureFields";
 import { ReactionFields, STUDIO_TRIGGERS, WHENS } from "./ReactionFields";
 import { ShapeFields } from "./ShapeFields";
@@ -117,8 +116,14 @@ type Props = {
   emotes: EmoteOption[];
   // The overlay's, which its texts show and its goals watch
   counters: StudioCounter[];
-  // What an overlay element can frame
-  sources: SelectOption<string>[];
+  // The active profile's, for the columns of a game's overlay
+  games: Profile["games"] | undefined;
+  // An embed's name
+  sourceLabel: (source: StudioSource) => string;
+  // Opens the overlay picker for an overlay element
+  onPickOverlay: () => void;
+  // A web page just added, whose URL is typed next
+  typeURL: boolean;
   // Opens the media library for a media element
   onPickMedia: () => void;
   // A picture's crop typed in, and cropping it on the canvas
@@ -154,7 +159,10 @@ export function ElementSettings({
   gifts,
   emotes,
   counters,
-  sources,
+  games,
+  sourceLabel,
+  onPickOverlay,
+  typeURL,
   onPickMedia,
   onCrop,
   onCropCanvas,
@@ -548,39 +556,32 @@ export function ElementSettings({
     case "list":
       own = <ListFields element={element} onChange={onChange} />;
       break;
-    case "overlay": {
-      const { source } = element;
-      own = (
-        <>
-          {alert && <AlertsOffNotice />}
-          <Field label={t("studio.fields.overlay")}>
-            <Select
-              placeholder={t("studio.fields.pickOverlay")}
-              options={sources}
-              value={sourceValue(source)}
-              onChange={(value) =>
-                onChange({ ...element, source: sourceOf(value) })
-              }
-            />
-          </Field>
-          {source?.type === "url" && (
-            <WebPageFields
-              key={element.id}
-              url={source.url}
-              onChange={(url) =>
-                onChange({ ...element, source: { type: "url", url } })
-              }
-            />
-          )}
-        </>
-      );
+    case "overlay":
+      own =
+        element.source?.type === "url" ? (
+          <WebPageFields
+            key={element.id}
+            url={element.source.url}
+            autoFocus={typeURL}
+            onChange={(url) =>
+              onChange({ ...element, source: { type: "url", url } })
+            }
+          />
+        ) : (
+          <OverlayFields
+            element={element}
+            games={games}
+            label={sourceLabel}
+            onChange={onChange}
+            onPick={onPickOverlay}
+          />
+        );
       break;
-    }
   }
 
   return (
     <>
-      <PanelHeader title={t(KIND_NAMES[element.kind])} onTest={onTest} />
+      <PanelHeader title={t(kindName(element))} onTest={onTest} />
       <div className={styles.settings}>
         <Field label={t("common.name")}>
           <Input
@@ -590,7 +591,9 @@ export function ElementSettings({
             onChange={(e) => onChange({ ...element, label: e.target.value })}
           />
         </Field>
-        {/* Right under the name: it decides what the text's variables are */}
+        {/* What it frames comes first: the rest is about that */}
+        {element.kind === "overlay" && own}
+        {/* Before a text's own fields: it decides what its variables are */}
         <ReactionFields
           // An embedded alert saved moving shows always
           value={alert ? { ...element, when: whenOf(element) } : element}
@@ -606,7 +609,7 @@ export function ElementSettings({
           counters={counters}
           onChange={onChange}
         />
-        {own}
+        {element.kind !== "overlay" && own}
         {"crop" in element && (
           <PictureFields
             crop={element.crop}

@@ -23,6 +23,14 @@ Builds on `.claude/rules/studio.md` (the data) and `.claude/rules/studio-stage.m
 - An element whose group is selected too leaves the selection (`select`). The history joins a run of changes only with the same selection. A click in the list past the items clears it (the user's call), as Escape and a click on the empty canvas do.
 - A text's variables are in two rows: **LIVE numbers** (`STUDIO_NUMBERS` and the overlay's counters), always, and **From the event** (`studioEventVariables`), only while it reacts to one (the user's call). Both take the text's cap (`VariableList`'s `maxLength`): the input's own `maxLength` only stops typing, and past `STUDIO_TEXT_MAX_LENGTH` main refuses every save of the overlay.
 
+## Overlays and web pages
+
+- **+ → Overlay** opens a picker with a picture of each overlay (`OverlayPicker`), and adds nothing until one is picked (the user's call). Its groups take the sidebar's names, so each says where its overlays are set up.
+- A web page has its own entry in the **+** menu (the user's call), and its own name and icon (`isWebPage`, `kindName`). It's saved as an overlay element with a `url` source all the same, so MCP and older versions read it.
+- Its URL field takes the focus only right after it's added (`typeURL`): on every selection, it would take the arrows from the Elements list.
+- A tile's button is stretched over it from beside the preview: an iframe can't be inside a button.
+- A game's overlay is picked whole, and **Column** (`OverlayFields`) shows only when that game's look has several, or for one an element kept after the overlay lost it. A column's name starts with its number ("Column 2 of PEAK"): a row cuts long names short, and two columns would read the same.
+
 ## The canvas
 
 - The stage picks by geometry, not the DOM: the pointer in canvas px (`fit()`), then the front-most element whose turned box holds it, skipping locked groups and elements, so a click goes through them (the user's call).
@@ -54,7 +62,7 @@ Builds on `.claude/rules/studio.md` (the data) and `.claude/rules/studio-stage.m
 
 ## Fields
 
-- **When** (`ReactionFields`) comes right after **Name**: it decides which variables a text offers.
+- **When** (`ReactionFields`) comes right after **Name**, since it decides which variables a text offers, but after what an overlay or a web page shows.
 - **Test** is off while no element or shown group reacts to an event and there's no embedded alert, when it would show nothing. A group offers every When and trigger, a goal too; an element's kind rules (a viewer, a gift or emote showing what's sent) stay in `ElementSettings` and hold for every trigger row.
   - Each element's and group's settings have their own Test (`testable`). One that waits for no event keeps the button, off, so the row doesn't shift when When changes; a sound with something to play and an embedded alert keep it on whatever their When. It keeps the canvas's samples, so nothing else moves (the header's makes new ones). No Test in the Elements list's rows: they're crowded, and each button adds an Arrow stop.
 - **Max queue length** shows only for what queues (`.claude/rules/studio-reactions.md`). Its hint leaves out the likes' own limit, which didn't fit one line in Spanish.
@@ -71,7 +79,7 @@ Builds on `.claude/rules/studio.md` (the data) and `.claude/rules/studio-stage.m
 - Overlays are shared by every profile, but the editor offers what the active profile's platforms send (`PlatformsContext`, from one page-level `GET_PROFILE`): the triggers, the live numbers (`studioNumbersFor`, as Home's tiles) and goals, the Gift element (only with TikTok or YouTube, whose gifts have pictures), a gift element's picked gift (TikTok's catalog), an emote element's emotes (by `idPlatform`), a list's top's Platform select (`ListFields`), and the lists New followers (`FOLLOW`) and Latest gifts (`GIFT`). A row, platform or goal number saved that the profile no longer uses keeps showing, and a text keeps any number it has.
 - **Link width and height** (`resizeBox`'s `even`) holds in the fields and on the canvas's corners (the user's call). It's the editor's `linked`, until the editor closes, not saved.
 - The editor's number fields drag (`NumberInput`'s `scrub`) (the user's call). The double-arrow cursor shows only once a press is held a quarter second or drags, not on a click, which the user saw flash. The press doesn't focus the field; a click without movement does.
-- **Cropping** (`PictureFields`) never moves or scales a media, gift or emote picture: its box becomes the part it keeps (`recrop`). A viewer's picture fills its circle, so its crop picks what shows there, its box kept, with fields only (the user's call). Another file, gift, emote, embed source or games column starts uncropped, its box kept (`pictureSource`). An embed crops like a media picture, on the canvas too; `stage.picture` gives its whole with no load event.
+- **Cropping** (`PictureFields`) never moves or scales a media, gift or emote picture: its box becomes the part it keeps (`recrop`). A viewer's picture fills its circle, so its crop picks what shows there, its box kept, with fields only (the user's call). Another file, gift, emote, embed source or game's column starts uncropped, its box kept (`pictureSource`). An embed crops like a media picture, on the canvas too; `stage.picture` gives its whole with no load event.
 - On the canvas, a double-click or **Crop on the canvas** starts it (`cropping`), drawing the whole picture unrounded under the crop frame. Keeping it is one step; Escape cancels. Undo, Redo, copy and paste wait meanwhile. The thumbnails show the crop through `object-view-box`, which the app's own Chromium has.
 - **A video's settings** (`VideoFields`): the canvas is its preview, with no second player (the user's call). **Cut** is the alerts' `CutTrack` (see `.claude/rules/alerts.md`).
   - While a cut handle moves, the canvas holds the video on that frame (`Stage.hold`), and `HOLD_MS` after the last move plays its cut again. The stage lets go on its own, so a selection that changes mid-drag can't leave it frozen.
@@ -85,13 +93,12 @@ Builds on `.claude/rules/studio.md` (the data) and `.claude/rules/studio-stage.m
 
 ## Embed previews
 
-- An installed overlay previews from disk in an `Iframe` with `transparent` (see `.claude/rules/overlays.md`). The countdown timer and the games overlay show their pages' previews in a `FitBox`: close to the stream, not exact (the user's call). It scales them to the text size their pages take (`clockSize` and `gamesSize` copy `--size` in `timer.html` and `--games-size` in `games.html`: change them together). The polls overlay mounts the real board (`PollsPreview`), so it shows the stream's anchor and size. An alert's overlay is a labeled box, since it shows media only while its alert plays; a Test shows that media in the box (`AlertMediaPreview`), timed as `alert.html` times it and heard only with **Canvas sound**.
+- An installed overlay previews from disk in an `Iframe` with `transparent` (see `.claude/rules/overlays.md`). The countdown timer and a game's overlay show their pages' previews in a `FitBox`: close to the stream, not exact (the user's call). It scales them to the text size their pages take (`clockSize` and `gamesSize` copy `--size` in `timer.html` and `--games-size` in `games.html`: change them together). The polls overlay mounts the real board (`PollsPreview`), so it shows the stream's anchor and size. An alert's overlay is a labeled box, since it shows media only while its alert plays; a Test shows that media in the box (`AlertMediaPreview`), timed as `alert.html` times it and heard only with **Canvas sound**.
 - A web page previews live (`WebPagePreview`), sandboxed as on stream, with `allow=""` and `credentialless` (no cookies), spread as a plain attribute since React has no prop for it. It's another site, so it runs in its own process, which no preload reaches.
   - It plays its own sound whatever **Canvas sound** says: the app's `autoplay-policy` switch (`src/main/index.ts`) skips a frame's `autoplay` policy, and Chromium mutes only a whole window, so muting it would take a `<webview>`.
   - The packaged editor is a `file:` page, which `frame-ancestors *` doesn't match, so such a site stays blank in the editor but shows on stream.
   - A page on the editor's own origin is never framed (`sameOrigin`): in `yarn dev` that's Vite's server, where it could lift its sandbox and reach `window.api`.
 - Previews can't frame the real pages live: the app's session cancels every WebSocket to the overlay server (`initSession` in `src/main/handler/app.ts`, `URL_FILTER`).
-- The games column picker keeps a column an element saved after the games overlay dropped it.
 - A preview fills its slot, a cropped embed's too: the stage lays that out whole and clips it.
 
 ## Undo and redo

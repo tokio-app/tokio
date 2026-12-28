@@ -40,7 +40,8 @@ import { StatusLine } from "./StatusLine";
 let requests = 0;
 
 // shortcut: Tokio's Roblox games stay hidden until their fixes land (the
-// user's call); drop this filter and the skip in cards.test.tsx to show them
+// user's call); drop this filter and the skip in cards.test.tsx, and add them
+// to STUDIO_GAMES, to show them
 const SHOWN_GAMES = GAMES.filter((entry) => entry.kind !== "roblox");
 
 // Main's games, its first push and then each change. A failed one keeps

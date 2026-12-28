@@ -156,6 +156,14 @@ describe("sendStudioOverlays", () => {
           source: { type: "games", column: null },
         }),
         element("2", { kind: "overlay", source: { type: "games", column: 2 } }),
+        element("P", {
+          kind: "overlay",
+          source: { type: "games", game: "peak", column: null },
+        }),
+        element("3", {
+          kind: "overlay",
+          source: { type: "games", game: "peak", column: 3 },
+        }),
         element("w", {
           kind: "overlay",
           source: { type: "url", url: "https://example.com/a?b=1" },
@@ -183,6 +191,9 @@ describe("sendStudioOverlays", () => {
       "/games/minecraft/",
       // One column's page
       "/games/minecraft/2/",
+      // Another game's
+      "/games/peak/",
+      "/games/peak/3/",
       // A web page at its own URL
       "https://example.com/a?b=1",
     ]);

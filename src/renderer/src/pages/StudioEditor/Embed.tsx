@@ -1,14 +1,14 @@
 import { createPollsBoard } from "@/common/polls/board";
 import "@/common/polls/overlay.css";
 import { WEB_FRAME_SANDBOX } from "@/common/studio/stage";
-import { AlertMedia, GamesOverlay } from "@/common/schemas";
+import { AlertMedia, Profile } from "@/common/schemas";
 import {
   GameOverlayRow,
   OverlayApp,
   PollsBoard,
   PollsBoardView,
 } from "@/common/types";
-import { getMediaPreviewURL, mediaKind } from "@/common/util";
+import { gameLook, getMediaPreviewURL, mediaKind } from "@/common/util";
 import { Iframe } from "@/components";
 import { useVideoURL } from "@/components/MediaPicker";
 import { releaseOnUnmount } from "@/helper/media";
@@ -92,7 +92,7 @@ function AlertMediaPreview({
   );
 }
 
-// The px of the timer's clock and of the games overlay's text on a browser
+// The px of the timer's clock and of a game's overlay's text on a browser
 // source this size, as their pages set them (--size, --games-size)
 const clockSize = (width: number, height: number) =>
   Math.min(width * 0.26, height * 0.46);
@@ -131,7 +131,7 @@ function FitBox({
         (clientWidth * 0.94) / width,
         (clientHeight * 0.94) / height,
       );
-      // Not --fit, which the games overlay's own text follows
+      // Not --fit, which a game's overlay's own text follows
       inner.style.setProperty("--box-fit", String(scale));
     };
     fit();
@@ -222,10 +222,11 @@ function Placeholder({ title, text }: { title?: string; text: string }) {
 }
 
 type Props = {
-  element: EmbedView;
+  element: Pick<EmbedView, "source" | "src" | "label">;
   installed: OverlayApp[];
   timer: TimerPush | null;
-  games: { look: GamesOverlay; rows: GameOverlayRow[] } | null;
+  // The active profile's games, for each one's look, and every game's rows
+  games: { settings: Profile["games"]; rows: GameOverlayRow[] } | null;
   // The polls overlay with its tab's poll and sample votes
   polls?: PollsBoardView | null;
   // An embedded alert's media while a Test shows it, and Canvas sound
@@ -236,7 +237,7 @@ type Props = {
 
 /**
  * An embed as the editor shows it: an installed overlay from disk with its
- * own sample data, the timer's and games' previews scaled to the box, the
+ * own sample data, the timer's and a game's previews scaled to the box, the
  * polls board as on stream, an alert's name, since its overlay shows
  * media only while it plays, or its media while a Test shows it, and a web
  * page live.
@@ -291,23 +292,28 @@ export function Embed({
         <TimerPreview timer={timer} settings={timer.data.settings} bare />
       </FitBox>
     );
-  } else {
-    const { column } = source;
-    // One column's page shows only that column's rows, as its only column
-    const shown =
-      games && column !== null
-        ? {
-            look: { ...games.look, columns: 1 },
-            rows: games.rows
-              .filter((row) => row.column === column)
-              .map((row) => ({ ...row, column: 1 })),
-          }
-        : games;
-    content = shown && (
-      <FitBox of=".games" size={gamesSize}>
-        <OverlayPreview look={shown.look} rows={shown.rows} run={null} bare />
-      </FitBox>
-    );
+  } else if (games) {
+    const { game, column } = source;
+    let look = gameLook(games.settings, game);
+    let rows = games.rows.filter((row) => row.game === game);
+    if (column !== null) {
+      // Its page shows only that column's rows, as its only column
+      look = { ...look, columns: 1 };
+      rows = rows
+        .filter((row) => row.column === column)
+        .map((row) => ({ ...row, column: 1 }));
+    }
+    content =
+      rows.length === 0 ? (
+        <Placeholder
+          title={element.label}
+          text={t("studio.embed.gamesEmpty")}
+        />
+      ) : (
+        <FitBox of=".games" size={gamesSize}>
+          <OverlayPreview look={look} rows={rows} run={null} bare />
+        </FitBox>
+      );
   }
   return (
     <div className={styles.embed} aria-hidden>
