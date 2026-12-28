@@ -29,7 +29,7 @@ Builds on `.claude/rules/games.md`. On a game's overlay, each shown action is a 
 - Several pictures crossfade every `ROTATE_MS`. In one at a time a row starts from its first and its turn lasts until each has shown (the page's `turnMs`, the preview's `usePictureTurn`).
 - **Chat** has `withText`: its side never gets `has-picture`, so its message shows by its bubble, with **Pictures only** too, and its settings keep the event text field.
 - With a picture, the first mob's, item's or mod step's amount (`gameCount`) goes on its corner like a stack and leaves the automatic name; without one it stays in the name.
-- A timed morph before any mob or item counts too: its seconds go on the picture's corner and never in the name, so without a picture they don't show (the user's call). In Sticker they, and a mod step's seconds, sit top right, since bottom right runs under the sticker (`games-timed`, the user's call); amounts stay bottom right.
+- A timed morph before any mob or item counts too: its seconds go on the picture's corner and never in the name, so without a picture they don't show (the user's call). In Sticker they, and a mod step's seconds, sit top right, since bottom right runs under the sticker (`games-timed`, the user's call). An amount stays bottom right while it fits beside the sticker, and wraps to the top when it doesn't: the user saw 100000 lose its first digit there. The wrap is the stylesheet's, so it holds for any font and size.
 - **Pictures only** is the look's job, so rows carry both texts: it hides a text next to a picture, and a side without a picture keeps its text.
 
 ## Page and pushes
@@ -52,7 +52,8 @@ Builds on `.claude/rules/games.md`. On a game's overlay, each shown action is a 
 - Arrow with **Text below pictures** tells a text with no picture beside it from the markup's order (`:last-child` on the event's side, `:first-child` on the result's), and keeps it on the pictures' line. Everything aligns to the top so the arrows stay there.
 - `horizontal` is a `layout`, so it can't be on with one at a time. Its gap between rows is wider than any inside one, so each reads as one recipe.
 - **Event pictures** sizes the gifts, emotes and sprites, not the action's picture (`--games-event-scale`). Every size that follows from it is a `calc` of it. The variables hold `em`s, so every element using them has the overlay's font size.
-- **Counts** (`count_size`) scales both `games-count`s by `--games-count-scale`. `fit` measures `.games`, not the overhang, so Medium and Large pad `.games`; Small has none, so older profiles look the same.
+- **Counts** (`count_size`) scales both `games-count`s by `--games-count-scale`. `fit` measures `.games`, not the overhang, so Medium and Large pad `.games`; Small has none, so older profiles look the same. A count wider than its picture shrinks to it (`narrow`, in the page and the preview), or a long one is cut at the source's edge.
+- jsdom lays nothing out, so where the counts go is checked in `e2e/app.spec.ts`.
 
 ## Editor
 

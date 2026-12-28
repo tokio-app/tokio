@@ -38,6 +38,14 @@ const sharpen = (img: HTMLImageElement) =>
     img.naturalWidth > 0 && img.naturalWidth * 2 <= img.clientWidth,
   );
 
+// A count wider than its picture shrinks to it, as the overlay's narrow does
+const narrow = (count: HTMLElement) => {
+  count.style.removeProperty("--games-narrow");
+  const room = count.parentElement!.offsetWidth * 1.15;
+  if (count.offsetWidth > room)
+    count.style.setProperty("--games-narrow", String(room / count.offsetWidth));
+};
+
 /**
  * The turn of pictures that share one place, a gift's and the next's, as
  * the overlay counts them. Each picture shows while `turn % count` is its
@@ -268,6 +276,7 @@ export function PreviewColumn({
         content
           .querySelectorAll<HTMLImageElement>(".games-slot-result img")
           .forEach(sharpen);
+        content.querySelectorAll<HTMLElement>(".games-count").forEach(narrow);
       }
       onDraw?.(rowBoxes(room, rows));
     };

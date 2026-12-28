@@ -204,6 +204,28 @@ describe("games overlay", () => {
       expect(five.classList.contains("games-timed")).toBe(false);
     });
 
+    it("shrinks a count wider than its picture to it", async () => {
+      send([row("a", { count: "100000000" }), row("b", { count: "5" })]);
+      await vi.waitFor(() => expect(rowElements()).toHaveLength(2));
+      const counts = rowElements().map((li) =>
+        li.querySelector<HTMLElement>(".games-slot-result .games-count")!,
+      );
+      // jsdom lays nothing out
+      const width = (el: Element, value: number) =>
+        Object.defineProperty(el, "offsetWidth", { value });
+      counts.forEach((count) => width(count.parentElement, 100));
+      width(counts[0], 230);
+      width(counts[1], 20);
+
+      dom.window.dispatchEvent(new dom.window.Event("resize"));
+
+      const [wide, short] = counts.map((count) =>
+        count.style.getPropertyValue("--games-narrow"),
+      );
+      expect(Number(wide)).toBeCloseTo(0.5);
+      expect(short).toBe("");
+    });
+
     it("marks a row whose count is a morph's seconds", async () => {
       send([row("a", { count: "30 s", timed: true })]);
       await vi.waitFor(() => expect(rowElements()).toHaveLength(1));

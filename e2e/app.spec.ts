@@ -7,7 +7,14 @@ import {
 } from "@playwright/test";
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import {
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
@@ -304,6 +311,80 @@ test("serves a new Overlay Studio overlay", async () => {
       return res?.ok ? await res.text() : "";
     })
     .toContain("TokioStage.createStage");
+});
+
+// Here because jsdom lays nothing out
+test("keeps a games overlay's numbers whole, clear of the event's sticker", async () => {
+  await mkdir(data("games", "minecraft"), { recursive: true });
+  await copyFile("resources/icon.png", data("games", "minecraft", "icon.png"));
+  const { games } = JSON.parse(
+    await readFile(data("profiles", "default.json"), "utf8"),
+  );
+  const actions = [5, 200_000, 100_000_000].map((amount) => ({
+    id: crypto.randomUUID(),
+    enabled: true,
+    edition: "shredabillion",
+    trigger: {
+      type: "tokio:event:follow",
+      gifts: [],
+      every_gift: false,
+      emotes: [],
+      keyword: "",
+      user: "",
+      min_coins: 0,
+      roles: [],
+    },
+    likes_every: 100,
+    steps: [{ type: "mod", action: "bills", amount }],
+    overlay: {
+      show: true,
+      image: { name: "Icon", file: "icon.png" },
+      event: "",
+      name: "A name that takes the whole row up",
+      column: 1,
+    },
+  }));
+  const looks = {
+    shredabillion: {
+      ...games.overlay,
+      format: "sticker",
+      count_size: "large",
+    },
+  };
+  await page.evaluate(
+    (settings) =>
+      Reflect.get(globalThis, "api").emit("app:games:update:settings", {
+        settings,
+      }),
+    { ...games, actions, looks },
+  );
+
+  // In a session of its own, as the app's cancels the overlays' sockets
+  await app.evaluate(({ BrowserWindow }) => {
+    const { webContents } = new BrowserWindow({
+      show: false,
+      width: 420,
+      height: 600,
+      webPreferences: { partition: "stream" },
+    });
+    return webContents.loadURL("http://127.0.0.1:37891/games/shredabillion/");
+  });
+  const overlay = await windowWith("games/shredabillion/");
+  const counts = overlay.locator(".games-slot-result .games-count");
+  await expect(counts).toHaveText(["5", "200000", "100000000"]);
+
+  for (const row of await overlay.locator(".games-row").all()) {
+    const count = row.locator(".games-slot-result .games-count");
+    const box = (await count.boundingBox())!;
+    const sticker = (await row
+      .locator(".games-event .games-slot")
+      .boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(
+      box.x >= sticker.x + sticker.width || box.y + box.height <= sticker.y,
+    ).toBe(true);
+  }
+  await overlay.close();
 });
 
 // The src main gives the overlay's first camera element, over its socket

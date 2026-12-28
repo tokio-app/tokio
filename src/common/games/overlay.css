@@ -171,8 +171,10 @@
   position: absolute;
   right: -0.15em;
   bottom: -0.2em;
-  /* The offsets are in its own em, so a larger count keeps to the corner */
-  font-size: calc(0.8em * var(--games-count-scale));
+  /* The offsets are in its own em, so a larger count keeps to the corner.
+     --games-narrow shrinks one wider than its picture (the page and the
+     preview set it, see narrow). */
+  font-size: calc(0.8em * var(--games-count-scale) * var(--games-narrow, 1));
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -312,6 +314,30 @@
   align-self: start;
   width: 3.2em;
   height: 3.2em;
+  /* The count's place: the bottom right, beside the sticker's part of the
+     picture (::before), while it fits there. Wider, it would run under the
+     sticker, so it wraps onto a line of its own, at the top. */
+  flex-wrap: wrap-reverse;
+  align-content: space-between;
+  justify-content: flex-end;
+}
+
+.games-sticker .games-slot-result::before {
+  flex-shrink: 0;
+  width: calc(var(--games-sticker) - var(--games-overhang));
+  content: "";
+}
+
+/* Seconds are always at the top */
+.games-sticker .games-timed .games-slot-result::before {
+  width: 100%;
+}
+
+/* In the line, so its offsets are margins: they hold at the top too */
+.games-sticker .games-slot-result .games-count {
+  position: relative;
+  inset: auto;
+  margin: -0.2em -0.15em -0.2em 0;
 }
 
 .games-sticker .games-event .games-slot {
@@ -321,13 +347,6 @@
   align-self: end;
   width: var(--games-sticker);
   height: var(--games-sticker);
-}
-
-/* A morph's "30 s" is too wide for the bottom right, where it would run
-   under the sticker */
-.games-sticker .games-timed .games-slot-result .games-count {
-  top: -0.2em;
-  bottom: auto;
 }
 
 /* Without the action's picture, the event's takes its place (the page and

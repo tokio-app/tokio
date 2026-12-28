@@ -20,6 +20,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GamePage } from ".";
 import { createAction } from "@/common/util";
+import styles from "./games.module.css";
 
 const action = (id: string, patch: Partial<GameAction> = {}): GameAction => ({
   ...createAction("bedrock"),
@@ -1300,6 +1301,36 @@ describe("Games overlay", () => {
     expect(
       previewRows()[0].querySelector(".games-slot-result .games-count"),
     ).toHaveTextContent("5");
+  });
+
+  it("shrinks a count wider than its picture to it", async () => {
+    await load([
+      action("a1", {
+        overlay: { ...overlay, image: TNT },
+        steps: [{ type: "spawn", mob: "zombie", amount: 100, name: "" }],
+      }),
+    ]);
+    const count = preview().querySelector<HTMLElement>(
+      ".games-slot-result .games-count",
+    )!;
+    // jsdom lays nothing out
+    const width = (el: Element, name: string, value: number) =>
+      Object.defineProperty(el, name, { value });
+    width(
+      preview().querySelector(`.${styles.preview_column}`)!,
+      "clientWidth",
+      600,
+    );
+    width(count.parentElement!, "offsetWidth", 100);
+    width(count, "offsetWidth", 230);
+
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+
+    expect(Number(count.style.getPropertyValue("--games-narrow"))).toBeCloseTo(
+      0.5,
+    );
   });
 
   it("hides a picture that doesn't load", async () => {
