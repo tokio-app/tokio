@@ -9,6 +9,7 @@ import { GIFT_CURRENCY, PLATFORM_LABELS, platformOf } from "@/common/util";
 import { languageName } from "@/helper/voices";
 import { Avatar, Btn } from "@/components";
 import { cx, PLATFORM_ICONS } from "@/helper";
+import { useSlowMotion } from "@/hooks";
 import { amountLabel } from "@/helper/gifts";
 import { rich, useLanguage, useT } from "@/ui/i18n";
 import { memo } from "react";
@@ -252,6 +253,7 @@ export function ActivitySection({
 }: Props) {
   const t = useT();
   const { name, artist } = songParts(song?.title ?? "");
+  const slowly = useSlowMotion();
   return (
     <section className={styles.rail}>
       <header className={styles.rail_header}>
@@ -294,7 +296,7 @@ export function ActivitySection({
               </span>
             )}
           </p>
-          <span className={styles.bars} aria-hidden="true">
+          <span ref={slowly} className={styles.bars} aria-hidden="true">
             <span />
             <span />
             <span />

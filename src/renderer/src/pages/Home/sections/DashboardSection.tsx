@@ -9,7 +9,7 @@ import {
 } from "@/common/util";
 import { Btn, Input, Tabs } from "@/components";
 import { cx, formatDuration, PLATFORM_ICONS } from "@/helper";
-import { useMenu } from "@/hooks";
+import { useMenu, useSlowMotion } from "@/hooks";
 import { rich, useT } from "@/ui/i18n";
 import { Link } from "@tanstack/react-router";
 import { type Ref, useEffect, useRef, useState } from "react";
@@ -185,6 +185,7 @@ export function DashboardSection(props: Props) {
   const [pending, setPending] = useState<Platform[]>([]);
   const menu = useMenu();
   const slate = useRef<HTMLElement>(null);
+  const slowly = useSlowMotion();
 
   useEffect(() => setPending([]), [status]);
 
@@ -357,6 +358,7 @@ export function DashboardSection(props: Props) {
             {/* A ring while the connection is away: rose while the LIVE
                 goes on */}
             <span
+              ref={away ? slowly : undefined}
               className={cx(
                 styles.dot,
                 connected && styles.dot_live,
