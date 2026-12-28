@@ -29,7 +29,7 @@ With an argument, work on those rules and the facts they share; otherwise on all
 
 ## 2. Trim in parallel
 
-- Give each Opus 5.5 agent its own rules, about 35–45 KB of them, at the effort AGENTS.md's Agent models gives: high for a split or for rules full of measured facts (games), medium for the rest. Docs only, so they share the main checkout, with no worktrees.
+- Give each Opus 5.6 agent its own rules, about 35–45 KB of them, at the effort AGENTS.md's Agent models gives: high for a split or for rules full of measured facts (games), medium for the rest. Docs only, so they share the main checkout, with no worktrees.
 - Brief each with the template below, filled in. Meanwhile, do AGENTS.md and the skills yourself, the facts moving into AGENTS.md included.
 - One or two rules don't need agents: do them yourself, with the brief as your checklist.
 

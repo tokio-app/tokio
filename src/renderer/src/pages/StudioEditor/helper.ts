@@ -2,6 +2,7 @@ import { listOf, MessageKey, Params } from "@/common/i18n";
 import {
   AlertSound,
   AlertTts,
+  GameId,
   GOAL_TRIGGER,
   STUDIO_TEXT_MAX_LENGTH,
   StudioAlign,
@@ -38,6 +39,7 @@ import {
 import {
   ALERT_MESSAGE_VARIABLES,
   Currency,
+  GAMES,
   isAlertEmbed,
   PLATFORM_CURRENCY,
   STUDIO_NUMBERS,
@@ -62,6 +64,20 @@ export const KIND_NAMES: Record<StudioElementKind, MessageKey> = {
   overlay: "studio.kinds.overlay",
 };
 
+// What the + menu adds: an element of a kind, or a web page, which is saved
+// as an overlay element that frames a URL
+export type AddedKind = StudioElementKind | "web";
+
+export const isWebPage = (element: StudioElement) =>
+  element.kind === "overlay" && element.source?.type === "url";
+
+/** What the editor calls an element: its kind, or a web page. */
+export const kindName = (element: StudioElement): MessageKey =>
+  isWebPage(element) ? "studio.embed.web" : KIND_NAMES[element.kind];
+
+export const gameName = (game: GameId): MessageKey =>
+  GAMES.find((entry) => entry.id === game)!.name;
+
 /**
  * What a goal or a goal bar can watch, as a Select's options shown the way a
  * text writes them: the LIVE numbers the profile's platforms fill but uptime,
@@ -85,29 +101,18 @@ export const goalNumbers = (
   ].map((name) => ({ value: name, label: `{${name}}` }));
 };
 
-// An embed's source as a Select's value ("games:2" for one column), and back
+/**
+ * What an embed frames as text, null for nothing, to tell two apart: another
+ * game, column or web page is another one.
+ */
 export function sourceValue(source: StudioSource | null) {
-  if (!source) return undefined;
+  if (!source) return null;
   if ("id" in source) return `${source.type}:${source.id}`;
-  if (source.type === "games" && source.column !== null) {
-    return `games:${source.column}`;
+  if (source.type === "url") return `url:${source.url}`;
+  if (source.type === "games") {
+    return `games:${source.game}:${source.column ?? ""}`;
   }
   return source.type;
-}
-
-export function sourceOf(value: string): StudioSource {
-  if (value === "timer" || value === "polls") return { type: value };
-  if (value === "games") return { type: value, column: null };
-  if (value === "url") return { type: value, url: "" };
-  const at = value.indexOf(":");
-  const type = value.slice(0, at);
-  if (type === "games") {
-    return { type, column: Number(value.slice(at + 1)) };
-  }
-  return {
-    type: type === "alert" ? "alert" : "installed",
-    id: value.slice(at + 1),
-  };
 }
 
 type NameContext = {
@@ -1606,8 +1611,5 @@ export const pictureSource = (element: StudioElement) =>
       : element.kind === "emote"
         ? (element.emote?.id ?? null)
         : element.kind === "overlay"
-          ? // Another page is another source too
-            element.source?.type === "url"
-            ? `url:${element.source.url}`
-            : (sourceValue(element.source) ?? null)
+          ? sourceValue(element.source)
           : null;

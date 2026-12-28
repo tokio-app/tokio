@@ -2,6 +2,7 @@
 // platforms, effects and animations, counters, tests and media files
 import {
   AlertMedia,
+  GamesOverlaySchema,
   GOAL_TRIGGER,
   StudioElementOf,
   StudioTriggerSchema,
@@ -58,6 +59,9 @@ import {
   sized,
   handle,
   press,
+  picker,
+  pickerTab,
+  tile,
   undo,
 } from "@test/studio";
 
@@ -1285,12 +1289,18 @@ describe("StudioEditor", () => {
     expect(drawn(gone.id)).toHaveTextContent(/^This overlay was removed\./);
   });
 
-  it("draws the timer's and the games overlay's previews without their panels", async () => {
+  it("draws the timer's and each game's previews without their panels", async () => {
     const timer = elementOf("overlay", { source: { type: "timer" } });
     const games = elementOf("overlay", {
-      source: { type: "games", column: null },
+      source: { type: "games", game: "minecraft", column: null },
     });
-    await open(scene(timer, games));
+    const peak = elementOf("overlay", {
+      source: { type: "games", game: "peak", column: null },
+    });
+    const none = elementOf("overlay", {
+      source: { type: "games", game: "playrooms", column: null },
+    });
+    await open(scene(timer, games, peak, none));
 
     await send(APP_EVENTS_RESPONSE.TIMER, timerReply());
     await send(
@@ -1307,18 +1317,19 @@ describe("StudioEditor", () => {
               column: 1,
             },
           },
-          // The stream frames Minecraft's overlay, not a Roblox game's
+          // Each shows its own game's, in its own look
           {
-            ...createAction("runner"),
+            ...createAction("peak"),
             overlay: {
               show: true,
               image: null,
               event: "",
-              name: "Wall",
+              name: "Bees",
               column: 1,
             },
           },
         ];
+        p.games.looks.peak = GamesOverlaySchema.parse({ format: "sticker" });
       }),
     );
 
@@ -1329,10 +1340,18 @@ describe("StudioEditor", () => {
       drawn(timer.id).querySelector("[class*=preview_bare]"),
     ).not.toBeNull();
     expect(drawn(games.id)).toHaveTextContent("TNT rain");
-    expect(drawn(games.id)).not.toHaveTextContent("Wall");
+    expect(drawn(games.id)).not.toHaveTextContent("Bees");
     expect(
       drawn(games.id).querySelector("[class*=preview_bare]"),
     ).not.toBeNull();
+    expect(drawn(games.id).querySelector(".games-sticker")).toBeNull();
+    expect(drawn(peak.id)).toHaveTextContent("Bees");
+    expect(drawn(peak.id)).not.toHaveTextContent("TNT rain");
+    expect(drawn(peak.id).querySelector(".games-sticker")).not.toBeNull();
+    // Nothing on it yet
+    expect(drawn(none.id)).toHaveTextContent(
+      "Playrooms overlayAdd an action in Games to show it here.",
+    );
   });
 
   it("draws the polls overlay's real board with its tab's poll", async () => {
@@ -1363,13 +1382,14 @@ describe("StudioEditor", () => {
     expect(board.querySelector(".polls-time")).toHaveTextContent("1:00");
 
     await user.click(row(/^Polls/));
-    await user.click(field("Overlay").getByText("Polls and giveaways"));
-    expect(screen.getAllByText("Countdown").length).toBeGreaterThan(0);
+    expect(
+      field("Overlay").getByRole("button", { name: "Polls and giveaways" }),
+    ).toBeVisible();
   });
 
-  it("places one column of the games overlay on its own", async () => {
+  it("places one column of a game's overlay on its own", async () => {
     const column = elementOf("overlay", {
-      source: { type: "games", column: 2 },
+      source: { type: "games", game: "minecraft", column: 2 },
     });
     const { user } = await open(scene(column));
     const action = (name: string, n: number) => ({
@@ -1388,13 +1408,26 @@ describe("StudioEditor", () => {
     expect(drawn(column.id)).toHaveTextContent("Creeper party");
     expect(drawn(column.id)).not.toHaveTextContent("TNT rain");
 
-    await user.click(row(/^Games overlay, column 2/));
-    await user.click(field("Overlay").getByText("Games overlay, column 2"));
-    await user.click(screen.getByText("Games overlay, column 1"));
-
+    await user.click(row(/^Column 2 of Minecraft/));
+    // The picker's is the whole overlay, its column a field of its own
+    expect(
+      field("Overlay").getByRole("button", { name: "Minecraft overlay" }),
+    ).toBeVisible();
+    const columns = () => page().getByRole("group", { name: "Column" });
+    await user.click(within(columns()).getByText("Column 2"));
+    await user.click(inList(columns(), "Column 1")!);
     await waitFor(() =>
       expect(savedElement()).toMatchObject({
-        source: { type: "games", column: 1 },
+        source: { type: "games", game: "minecraft", column: 1 },
+      }),
+    );
+
+    await studio(lastSave()!);
+    await user.click(within(columns()).getByText("Column 1"));
+    await user.click(inList(columns(), "All columns")!);
+    await waitFor(() =>
+      expect(savedElement()).toMatchObject({
+        source: { type: "games", game: "minecraft", column: null },
       }),
     );
   });
@@ -1427,10 +1460,14 @@ describe("StudioEditor", () => {
 
     expect(drawn(embed.id)).toHaveTextContent("Alert: Party");
     await user.click(row(/^Alert: Party/));
-    await user.click(field("Overlay").getByText("Alert: Party"));
+    await user.click(
+      field("Overlay").getByRole("button", { name: "Alert: Party" }),
+    );
 
-    expect(screen.queryByText("Alert: Quiet")).not.toBeInTheDocument();
-    expect(screen.getAllByText("Countdown").length).toBeGreaterThan(0);
+    // On the tab of the one it shows
+    expect(pickerTab("Alerts")).toHaveAttribute("aria-selected", "true");
+    expect(tile("Party")).toHaveAttribute("aria-current", "true");
+    expect(picker().queryByRole("button", { name: "Quiet" })).toBeNull();
   });
 
   describe("an embedded alert's Test", () => {

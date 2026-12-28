@@ -1,6 +1,12 @@
 import { StageFit } from "@/common/studio/stage";
 import { useT } from "@/ui/i18n";
-import { PointerEvent, RefObject, useLayoutEffect, useState } from "react";
+import {
+  PointerEvent,
+  RefObject,
+  useEffectEvent,
+  useLayoutEffect,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import { Axis, rulerTicks } from "./helper";
 import styles from "./studioeditor.module.css";
@@ -47,24 +53,32 @@ export function Rulers({ scroller, root, fit, onGuide, mark }: Props) {
     height: 0,
   });
 
+  const measure = useEffectEvent(() => {
+    const pane = scroller.current;
+    const canvas = root.current;
+    if (!pane || !canvas) return;
+    const view = pane.getBoundingClientRect();
+    const box = canvas.getBoundingClientRect();
+    const next = {
+      x: box.left + fit.left - view.left - pane.clientLeft,
+      y: box.top + fit.top - view.top - pane.clientTop,
+      width: pane.clientWidth,
+      height: pane.clientHeight,
+    };
+    setPlace((last) => (samePlace(last, next) ? last : next));
+  });
+
+  useLayoutEffect(() => measure(), [fit]);
+
+  // One observer while they show, not one per fit: a resize changes the fit
+  // in its own callback, too late for a new one to hear it, which Chromium
+  // reports as an error on every resize
   useLayoutEffect(() => {
     const pane = scroller.current;
     const canvas = root.current;
     if (!pane || !canvas) return undefined;
-    const measure = () => {
-      const view = pane.getBoundingClientRect();
-      const box = canvas.getBoundingClientRect();
-      const next = {
-        x: box.left + fit.left - view.left - pane.clientLeft,
-        y: box.top + fit.top - view.top - pane.clientTop,
-        width: pane.clientWidth,
-        height: pane.clientHeight,
-      };
-      setPlace((last) => (samePlace(last, next) ? last : next));
-    };
-    measure();
     // In the frame the canvas moved in, not the one after
-    const now = () => flushSync(measure);
+    const now = () => flushSync(() => measure());
     pane.addEventListener("scroll", now, { passive: true });
     const observer = new ResizeObserver(now);
     observer.observe(pane);
@@ -73,7 +87,7 @@ export function Rulers({ scroller, root, fit, onGuide, mark }: Props) {
       pane.removeEventListener("scroll", now);
       observer.disconnect();
     };
-  }, [scroller, root, fit]);
+  }, [scroller, root]);
 
   const hint = t("studio.editor.guideHint");
   // A vertical guide's place is across, on the top ruler

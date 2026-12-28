@@ -45,7 +45,7 @@ paths:
 - The game mods' installs (the user's call: program code going into a game's folder): `INSTALL_MOD`, `REMOVE_MOD`, `PICK_MOD_FOLDER` and `SET_MOD_UPDATES`, so the `app` section has no `mod_updates`. The games' sections only report the mod (`.claude/rules/mod-installs.md`).
 - `SET_SERVER`, which would cut MCP and every overlay, and the remote settings.
 - `SEND_OVERLAY_DATA` and `CLONE_VOICE`.
-- Tokio's Roblox games, for now, as the Games page hides them (the user's call): no `roblox` or `runner_overlay` section, no `unpair_roblox`, and no game actions (`ActionSchema` in `tools/games.ts`).
+- Tokio's Roblox games, for now, as the Games page hides them (the user's call): no `roblox` or `runner_overlay` section, no `unpair_roblox`, no game actions (`ActionSchema` in `tools/games.ts`), and no overlay of theirs in Overlay Studio (`STUDIO_GAMES`).
 - The window's own protocol: `TTS_PLAYED`, `SHOW_ALERT_MEDIA`, `CAMERA_*`, `GET_SOUND_DATA`, `ASK_MICROPHONE`.
 - Any key read.
 

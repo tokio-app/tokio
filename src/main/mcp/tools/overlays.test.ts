@@ -1184,6 +1184,40 @@ describe("overlays MCP tools", () => {
         expect(held[0].items.some((i) => i.id === "f")).toBe(false);
       });
 
+      it("saves a game's overlay, and never offers or takes a Roblox game's", async () => {
+        const { h, held } = seeded();
+
+        const res = await edit(h, [
+          {
+            op: "add",
+            item: {
+              kind: "overlay",
+              id: "embed",
+              source: { type: "games", game: "peak" },
+            },
+          },
+        ]);
+
+        expect(res.isError).toBe(false);
+        expect(held[0].items.find((i) => i.id === "embed")).toMatchObject({
+          source: { type: "games", game: "peak", column: null },
+        });
+
+        const { call } = await mcpClient(h.handler);
+        const { value } = await call("describe", { name: "studio_overlay" });
+        expect(JSON.stringify(value)).toMatch(/"peak"/);
+        // Tokio's Roblox games are hidden for now
+        expect(JSON.stringify(value)).not.toMatch(/roblox|runner/i);
+        const bad = await edit(h, [
+          {
+            op: "change",
+            id: "embed",
+            set: { source: { type: "games", game: "runner" } },
+          },
+        ]);
+        expect(bad.isError).toBe(true);
+      });
+
       it("saves a web page's URL, and refuses one that isn't a web page's", async () => {
         const { h, held } = seeded();
         const page = { type: "url", url: "https://example.com/chat" };

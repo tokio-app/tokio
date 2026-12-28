@@ -4,7 +4,6 @@ import { StudioElementOf, StudioItem, StudioOverlay } from "@/common/schemas";
 import { APP_EVENTS_RESPONSE } from "@/common/types";
 import { studioOverlay } from "@test/fixtures";
 import { send } from "@test/ipc";
-import { inList } from "@test/queries";
 import {
   act,
   fireEvent,
@@ -45,6 +44,8 @@ import {
   both,
   otherBox,
   viewTab,
+  pickerTab,
+  tile,
 } from "@test/studio";
 
 describe("StudioEditor", () => {
@@ -833,6 +834,22 @@ describe("StudioEditor", () => {
       expect(toggle()).toHaveAttribute("aria-pressed", "true");
       expect(document.querySelectorAll("[data-ruler]")).toHaveLength(2);
       expect(guideLines("x")).toHaveLength(1);
+    });
+
+    it("keeps the rulers' observer when the fit changes: a new one made in a resize is an error in Chromium", async () => {
+      const { user } = await open(ruled({}));
+      viewSized();
+      const ticks = () => ruler("top").querySelector("path")!.getAttribute("d");
+      const before = ticks();
+      const observe = vi.spyOn(ResizeObserver.prototype, "observe");
+
+      await user.click(
+        page().getByRole("button", { name: "Zoom in (Ctrl++)" }),
+      );
+
+      // They follow the new fit all the same
+      expect(ticks()).not.toBe(before);
+      expect(observe).not.toHaveBeenCalled();
     });
 
     it("adds a guide with Ctrl and a drag from a ruler, where it's let go", async () => {
@@ -1639,12 +1656,14 @@ describe("StudioEditor", () => {
       const { user } = await open(holding(cropped));
       await user.click(row(/^Frame/));
 
-      const overlay = () => page().getByRole("group", { name: "Overlay" });
-      await user.click(within(overlay()).getByText("Countdown"));
-      await user.click(inList(overlay(), "Games overlay")!);
+      await user.click(
+        field("Overlay").getByRole("button", { name: "Countdown" }),
+      );
+      await user.click(pickerTab("Games"));
+      await user.click(tile("PEAK"));
       await waitFor(() =>
         expect(lastSave()?.items[0]).toMatchObject({
-          source: { type: "games", column: null },
+          source: { type: "games", game: "peak", column: null },
           crop: WHOLE,
           width: 400,
         }),

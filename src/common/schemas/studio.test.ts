@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TOKIO_EVENTS } from "../types/connector";
 import { defaultStoreData } from "../util/constants/store";
+import { MOD_GAMES } from "./profile";
 import { StoreZodSchema } from "./store";
 import {
   STUDIO_CAMERA_MAX_LENGTH,
@@ -319,14 +320,22 @@ describe("StudioElementSchema", () => {
     expect(embed(undefined)).toBe(false);
   });
 
-  it("takes one of the games overlay's columns, or all of them", () => {
+  it("takes any shown game's overlay, one of its columns or all of them", () => {
     const embed = (source: unknown) =>
       StudioElementSchema.safeParse(element({ kind: "overlay", source }));
 
-    // Without a column, it frames them all
+    // Saved before it named its game: Minecraft's, every column
     expect(embed({ type: "games" }).data).toMatchObject({
-      source: { type: "games", column: null },
+      source: { type: "games", game: "minecraft", column: null },
     });
+    for (const game of MOD_GAMES) {
+      expect(embed({ type: "games", game }).data).toMatchObject({
+        source: { type: "games", game, column: null },
+      });
+    }
+    // Tokio's Roblox games are hidden for now
+    expect(embed({ type: "games", game: "runner" }).success).toBe(false);
+    expect(embed({ type: "games", game: "chess" }).success).toBe(false);
     expect(embed({ type: "games", column: 4 }).success).toBe(true);
     expect(embed({ type: "games", column: 5 }).success).toBe(false);
     expect(embed({ type: "games", column: 1.5 }).success).toBe(false);

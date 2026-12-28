@@ -10,6 +10,7 @@ import {
   LuAppWindow,
   LuCircleUserRound,
   LuGift,
+  LuGlobe,
   LuHeartHandshake,
   LuImage,
   LuMessagesSquare,
@@ -19,6 +20,7 @@ import {
   LuVolume2,
   LuWebcam,
 } from "react-icons/lu";
+import { isWebPage } from "./helper";
 import styles from "./studioeditor.module.css";
 
 // A list's icon, by what it lists
@@ -194,8 +196,8 @@ export function LayerThumb({
     }
     case "list":
       return icon(LIST_ICONS[element.source]);
-    // An embedded overlay
+    // An embedded overlay, or a web page
     default:
-      return icon(LuAppWindow);
+      return icon(isWebPage(element) ? LuGlobe : LuAppWindow);
   }
 }
