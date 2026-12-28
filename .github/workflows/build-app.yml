@@ -14,8 +14,10 @@ jobs:
           - name: windows
             os: windows-latest
             flag: --win
+          # shortcut: an Intel Mac for both Mac versions, while GitHub is short of the Apple silicon ones.
+          # Back to macos-latest once it isn't (around February 2027), see .claude/rules/ci.md
           - name: mac
-            os: macos-latest
+            os: macos-26-intel
             flag: --mac
           - name: linux
             os: ubuntu-22.04

@@ -9,7 +9,7 @@ paths:
 # CI, packaging and releases
 
 - `chore(release): ...` pushes to `dev` skip `ci.yml`'s `build` job: their tag runs `release.yml`, which packages the same commit. `release.yml` runs no tests, so a release starts from a `dev` commit whose CI passed.
-- The Mac tests run on Intel (`macos-26-intel`), since GitHub is short of Apple silicon Macs (`macos-latest`) until about February 2027: look at it again then (the user's call). A job that gets no Mac in 15 minutes is cancelled ("not acquired by Runner"): `gh run rerun <id> --failed` restarts only that one. `build-app.yml` stays on `macos-latest`.
+- The Mac tests run on Intel (`macos-26-intel`), and the Mac app is built there, both of its versions, since GitHub is short of Apple silicon Macs (`macos-latest`) until about February 2027: look at it again then (the user's call). A job that gets no Mac in 15 minutes is cancelled ("not acquired by Runner"): `gh run rerun <id> --failed` restarts only that one.
 - GitHub's rule "Main and dev" (Settings → Rules) requires the `checks` and `e2e` jobs on both branches, by name, the machine's label included: rename one in both places. It can't require `build`, which pull requests don't run.
 - `main` takes `dev`'s commit as it is (`git push origin dev:main`), never a merge or a pull request of `dev`: the release notes read the merges along one line (`--first-parent`), so all of a release's pull requests would count as that one.
 - A fix that can't wait for what's on `dev`: branch from `main`, open its pull request against `main`, release from there, then merge `main` into `dev`, or the next release can't move `main` forward.
