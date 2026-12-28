@@ -1,48 +1,33 @@
-import { GameId, MediaFile } from "@/common/schemas";
+import { GameId } from "@/common/schemas";
 import { APP_EVENTS, APP_EVENTS_RESPONSE, GamesData } from "@/common/types";
 import {
   defaultProfile,
   gameIdOf,
-  GAMES,
   isModGame,
   isRobloxGame,
 } from "@/common/util";
 import { Page, Section } from "@/components";
 import { PlatformsContext } from "@/context/platforms";
-import {
-  useEditableSettings,
-  useIpcListener,
-  useIpcRequest,
-  useServerEnabled,
-} from "@/hooks";
-import { useTriggerChoices } from "@/pages/Alerts/useTriggerChoices";
+import { useIpcListener, useIpcRequest } from "@/hooks";
 import { useLanguage, useT } from "@/ui/i18n";
 import { Link, Navigate, useParams } from "@tanstack/react-router";
-import { ReactNode, useId, useRef, useState } from "react";
+import { ReactNode, useId, useState } from "react";
 import { GameArt } from "./GameArt";
 import styles from "./games.module.css";
 import {
   inRobloxGame,
   modStatusText,
   robloxStatusText,
+  SHOWN_GAMES,
   statusText,
 } from "./helper";
-import { PicturePicker } from "./PicturePicker";
 import { ActionsSection } from "./sections/ActionsSection";
 import { MinecraftSection } from "./sections/MinecraftSection";
 import { ModSection } from "./sections/ModSection";
 import { OverlaySection } from "./sections/OverlaySection";
 import { RobloxSection } from "./sections/RobloxSection";
 import { StatusLine } from "./StatusLine";
-
-// Numbers the browses, kept while the page is away so a browse made on its
-// return can't get an older one's number
-let requests = 0;
-
-// shortcut: Tokio's Roblox games stay hidden until their fixes land (the
-// user's call); drop this filter and the skip in cards.test.tsx, and add them
-// to STUDIO_GAMES, to show them
-const SHOWN_GAMES = GAMES.filter((entry) => entry.kind !== "roblox");
+import { useGameSettings } from "./useGameSettings";
 
 // Main's games, its first push and then each change. A failed one keeps
 // the last shown.
@@ -165,67 +150,21 @@ export function Game() {
 }
 
 /**
- * A game's page: its connection, then its actions and its overlay. The
- * actions are one list for every game (games.actions); the page shows and
- * changes only its game's.
+ * A game's page: its connection, then its actions, and its overlay, which
+ * has an editor of its own (pages/GameOverlay). The actions are one list for
+ * every game (games.actions); the page shows and changes only its game's.
  */
 export function GamePage({ game }: { game: GameId }) {
   const [games, setGames] = useGames();
-  const { giftChoices, emoteChoices, emotes, setEmotes } = useTriggerChoices();
-  // Id of the action whose overlay picture is being picked
-  const [pictureFor, setPictureFor] = useState<string | null>(null);
-  // Actions waiting for main to save browsed pictures. A pick made since
-  // drops the action, so a slow dialog can't replace it.
-  const asked = useRef(new Set<string>());
-  // The newest browse applied per action, so a late reply to an older
-  // browse can't replace a newer one
-  const applied = useRef(new Map<string, number>());
   // Each profile loaded, which the actions open on, on the tab of an
   // edition that has some
   const [loads, setLoads] = useState(0);
-
   const [platforms, setPlatforms] = useState(defaultProfile.platforms);
-  const { settings, update } = useEditableSettings(
-    "games",
-    (profile, switched) => {
-      setEmotes(profile.emotes);
+  const { settings, update, giftChoices, emoteChoices, emotes } =
+    useGameSettings((profile, switched) => {
       setPlatforms(profile.platforms);
-      if (switched) {
-        // A clone has the same action ids: a browse for the last profile
-        // mustn't land in this one
-        asked.current.clear();
-        setLoads((n) => n + 1);
-      }
-    },
-  );
-
-  const serverEnabled = useServerEnabled();
-
-  const setPicture = (id: string, picture: MediaFile | null) =>
-    update((s) => {
-      const action = s.actions.find((a) => a.id === id);
-      if (action) action.overlay.image = picture;
+      if (switched) setLoads((n) => n + 1);
     });
-
-  // A browse still applies after its picker closed
-  useIpcListener(APP_EVENTS_RESPONSE.SET_MINECRAFT_PICTURE, (res) => {
-    if (!res?.success || !res.picture || !asked.current.has(res.id)) return;
-    if (res.request <= (applied.current.get(res.id) ?? 0)) return;
-    applied.current.set(res.id, res.request);
-    setPicture(res.id, res.picture);
-  });
-
-  // A deleted picture leaves the actions shown, as main took it off every
-  // profile's: the next save mustn't bring it back
-  useIpcListener(APP_EVENTS_RESPONSE.MINECRAFT_PICTURE_REMOVED, (res) => {
-    if (!res) return;
-    update((s) => {
-      for (const action of s.actions) {
-        if (action.overlay.image?.file === res.file)
-          action.overlay.image = null;
-      }
-    });
-  });
 
   // Only the game's switch, so the others stay as saved
   const setEnabled = (changed: Partial<GamesData["settings"]>) => {
@@ -235,7 +174,6 @@ export function GamePage({ game }: { game: GameId }) {
     setGames({ ...games, settings: { ...games.settings, ...changed } });
   };
 
-  const pictureAction = settings.actions.find((a) => a.id === pictureFor);
   const actions = settings.actions.filter(
     (action) => gameIdOf(action.edition) === game,
   );
@@ -284,27 +222,8 @@ export function GamePage({ game }: { game: GameId }) {
           games={settings}
           gifts={giftChoices}
           emotes={emotes}
-          serverEnabled={serverEnabled}
-          update={update}
-          onPickPicture={setPictureFor}
         />
       </Page>
-
-      {pictureAction && (
-        <PicturePicker
-          id={pictureAction.id}
-          picture={pictureAction.overlay.image}
-          onRequest={() => {
-            asked.current.add(pictureAction.id);
-            return ++requests;
-          }}
-          onSelect={(picture) => {
-            asked.current.delete(pictureAction.id);
-            setPicture(pictureAction.id, picture);
-          }}
-          onClose={() => setPictureFor(null)}
-        />
-      )}
     </PlatformsContext>
   );
 }

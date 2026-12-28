@@ -881,50 +881,69 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
     .fill(say("say {username} sent {count} {gift}"));
   await crop("games-actions", actions);
 
-  // The overlay: the gift action on a Rose, and each action with a picture
-  // browsed into the Minecraft library (pixel art drawn for these shots)
-  // Exact: each row's trash is named after its action, "Remove Any gift"
+  // The gift action on a Rose. Exact: each row's trash is named after its
+  // action, "Remove Any gift".
   await actions
     .getByRole("button", { name: tr("Any gift"), exact: true })
     .click();
   await dialog.getByTitle("Rose", { exact: true }).click();
   await dialog.getByRole("button", { name: tr("Done") }).click();
   await dialog.waitFor({ state: "detached" });
-  const overlay = section(tr("Overlay"));
+  // The overlay's editor: each action with a picture browsed into the
+  // library (pixel art drawn for these shots) and a name
+  const inMinecraft = { game: "Minecraft" };
+  await page.getByRole("button", { name: tr("Edit overlay") }).click();
+  const preview = page.getByRole("group", { name: tr("Overlay preview") });
+  await preview.waitFor();
   const pictures = join(import.meta.dirname, "pictures");
   for (const [index, [file, name]] of [
     ["zombie.png", "Zombie"],
     ["tnt.png", "TNT"],
   ].entries()) {
-    await overlay
-      .getByRole("button", { name: tr("Pick a picture") })
+    await page
+      .locator("[data-action]")
+      .nth(index)
+      .locator("button[aria-pressed]")
       .first()
       .click();
     await pick(join(pictures, file));
+    await page
+      .getByRole("group", { name: tr("Picture") })
+      .getByRole("button")
+      .click();
     await dialog.getByRole("button", { name: tr("Browse files...") }).click();
     await dialog.getByRole("button", { name: tr("Done") }).click();
     await dialog.waitFor({ state: "detached" });
-    await overlay
-      .getByRole("textbox", { name: tr("Name on the overlay") })
-      .nth(index)
+    await page
+      .getByRole("textbox", { name: tr("Name"), exact: true })
       .fill(name);
   }
-  await crop("games-overlay", overlay);
+  // The last action's settings still open beside the stage
+  await crop(
+    "games-overlay",
+    toolSection(tr("{game} overlay", undefined, inMinecraft)),
+  );
+  // The overlay with the world around it in each look, then as before. Its
+  // radios are hidden under their drawings.
+  await page.getByRole("main").getByTitle(tr("Close"), { exact: true }).click();
+  const drawn = preview.locator(".games");
+  const look = (name) =>
+    page.getByRole("radio", { name: tr(name) }).check({ force: true });
+  await crop("games-preview", drawn, { pad: 32 });
+  await look("Sticker");
+  await crop("games-preview-sticker", drawn, { pad: 32 });
+  await look("Arrow");
+  await look("Horizontal");
+  // As wide as the stage, whose own margin this is
+  await crop("games-preview-horizontal", drawn, { pad: 16 });
+  await look("Vertical");
   // The README's: the actions, and the overlay that shows them under them
+  await page
+    .getByTitle(tr("Back to {game}", undefined, inMinecraft), { exact: true })
+    .click();
+  await push("app:games:res:games", games("connected"));
   await actions.evaluate((el) => el.scrollIntoView({ block: "start" }));
   await shoot("games");
-  const preview = overlay.locator('[class*="_preview_"]').first();
-  await crop("games-preview", preview, { pad: 12 });
-  // Sticker, then back to Arrow so the later shots are as before
-  await overlay.getByRole("radio", { name: tr("Sticker") }).check();
-  await crop("games-preview-sticker", preview, { pad: 12 });
-  await overlay.getByRole("radio", { name: tr("Arrow") }).check();
-  // Horizontal's strip, with the world around it, then back to Vertical
-  await overlay.getByRole("radio", { name: tr("Horizontal") }).check();
-  await crop("games-preview-horizontal", preview.locator(".games"), {
-    pad: 32,
-  });
-  await overlay.getByRole("radio", { name: tr("Vertical") }).check();
 
   // A test of the follow action, once it has three steps: no game answers,
   // so push the replies Bedrock gives. Its anvil can't drop under a roof.

@@ -1,4 +1,4 @@
-import { GameAction, GameStep } from "@/common/schemas";
+import { GameAction, GamesOverlay, GameStep } from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
@@ -19,7 +19,6 @@ import { renderWithProviders } from "@test/render";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GamePage } from ".";
-import styles from "./games.module.css";
 import { createAction } from "@/common/util";
 
 const action = (id: string, patch: Partial<GameAction> = {}): GameAction => ({
@@ -39,12 +38,16 @@ function setup() {
   });
 }
 
-async function load(actions: GameAction[] = []) {
+async function load(
+  actions: GameAction[] = [],
+  look: Partial<GamesOverlay> = {},
+) {
   const app = setup();
   await send(
     APP_EVENTS_RESPONSE.GET_PROFILE,
     profileReply((p) => {
       p.games.actions = actions;
+      Object.assign(p.games.overlay, look);
     }),
   );
   return app;
@@ -1102,37 +1105,18 @@ describe("Games", () => {
 
 describe("Games overlay", () => {
   const TNT = mediaFile("TNT");
-  const CREEPER = mediaFile("Creeper");
   const { trigger, overlay } = createAction("bedrock");
-  const giftAction = (id: string, patch: Partial<GameAction> = {}) =>
+  // On a follow, with a name of its own on the overlay
+  const named = (id: string, name: string, column = 1) =>
+    action(id, { overlay: { ...overlay, name, column } });
+  const giftAction = (id: string, gifts: number[], name = "") =>
     action(id, {
-      trigger: { ...trigger, type: TOKIO_EVENTS.GIFT, gifts: [5655] },
-      ...patch,
+      trigger: { ...trigger, type: TOKIO_EVENTS.GIFT, gifts },
+      overlay: { ...overlay, name },
     });
-  const likeAction = (id: string, patch: Partial<GameAction> = {}) =>
-    action(id, { trigger: { ...trigger, type: TOKIO_EVENTS.LIKE }, ...patch });
-  const chatAction = (id: string, patch: Partial<GameAction> = {}) =>
-    action(id, {
-      trigger: { ...trigger, type: TOKIO_EVENTS.CHAT, keyword: "tnt" },
-      ...patch,
-    });
-  const rose = () =>
-    send(APP_EVENTS_RESPONSE.GET_GIFTS, { data: [gift(5655, "Rose")] });
 
-  // The builder's rows, one per action
-  const recipeElements = () =>
-    within(
-      screen.getByRole("list", { name: "Actions on the overlay" }),
-    ).getAllByRole("listitem");
-  const recipes = () => recipeElements().map((li) => within(li));
-  const savedOverlays = () =>
-    saves()
-      .at(-1)!
-      .actions.map((a) => a.overlay);
-
-  // The preview's rows
-  const preview = () => screen.queryByRole("list", { name: "Overlay preview" });
-  const previewRows = () => [...preview()!.querySelectorAll(".games-row")];
+  const preview = () => screen.getByRole("group", { name: "Overlay preview" });
+  const previewRows = () => [...preview().querySelectorAll(".games-row")];
   const previewTexts = () =>
     previewRows().map((li) =>
       [...li.querySelectorAll(".games-text")].map((t) => t.textContent),
@@ -1141,494 +1125,74 @@ describe("Games overlay", () => {
     previewRows()
       .filter((li) => li.classList.contains("games-lit"))
       .map((li) => li.querySelector(".games-name")?.textContent);
+  // The row one at a time shows
+  const current = () =>
+    preview().querySelector(".games-current .games-name")?.textContent;
   const testButton = () =>
     screen.getByRole("button", { name: "Light up the next action" });
+  const editButton = () => screen.getByRole("button", { name: "Edit overlay" });
 
-  it("says when there are no actions, and has nothing to test or style", async () => {
+  it("has only its URL until there's an action", async () => {
     await load([]);
 
     expect(
       section("Overlay").getByText("Add an action to put it on the overlay."),
     ).toBeInTheDocument();
-    // Only the URL until there's an action to show
-    expect(screen.getByTitle("Copy the overlay's URL")).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "Layout" })).toBeNull();
-    expect(screen.queryByRole("group", { name: "Font" })).toBeNull();
-    expect(
-      section("Overlay").queryByText(
-        "Pick a picture or name an action to show it here.",
-      ),
-    ).toBeNull();
     expect(testButton()).toBeDisabled();
-  });
-
-  it("gives the overlay's URL to copy", async () => {
-    await load([]);
-
+    expect(editButton()).toBeDisabled();
     expect(screen.getByTitle("Copy the overlay's URL")).toHaveTextContent(
       /^http:\/\/tokio-app\.local:37891\/games\/minecraft\/$/,
     );
   });
 
-  it("splits the overlay into columns, each with its URL and its preview", async () => {
-    const { user } = await load([
-      giftAction("a1", { overlay: { ...overlay, name: "TNT" } }),
-      likeAction("a2", { overlay: { ...overlay, name: "Creeper" } }),
-    ]);
-    await rose();
-
-    await user.click(
-      within(screen.getByRole("group", { name: "Columns" })).getByRole(
-        "radio",
-        { name: "2" },
-      ),
-    );
-    // The second action goes in the second column
-    await user.click(recipes()[1].getByRole("combobox", { name: "Column" }));
-    await user.click(inList(recipeElements()[1], "Column 2")!);
-    await wait(300);
-
-    expect(saves().at(-1)!.overlay.columns).toBe(2);
-    expect(savedOverlays().map((o) => o.column)).toEqual([1, 2]);
-    expect(screen.queryByTitle("Copy the overlay's URL")).toBeNull();
-    for (const column of [1, 2]) {
-      expect(
-        screen.getByTitle(`Copy column ${column}'s URL`),
-      ).toHaveTextContent(
-        `http://tokio-app.local:37891/games/minecraft/${column}/`,
-      );
-    }
-    const names = (column: number) =>
-      [
-        ...screen
-          .getByRole("list", {
-            name: `Column ${column} of the overlay preview`,
-          })
-          .querySelectorAll(".games-name"),
-      ].map((name) => name.textContent);
-    expect(names(1)).toEqual(["TNT"]);
-    expect(names(2)).toEqual(["Creeper"]);
-  });
-
-  it("lays the overlay side by side with Horizontal, split into rows previewed across the section", async () => {
-    const { user } = await load([
-      giftAction("a1", { overlay: { ...overlay, name: "TNT" } }),
-      likeAction("a2", { overlay: { ...overlay, name: "Creeper" } }),
-    ]);
-    await rose();
-
-    await user.click(
-      within(screen.getByRole("group", { name: "Layout" })).getByRole("radio", {
-        name: "Horizontal",
-      }),
-    );
-    // The columns are rows now
-    expect(screen.queryByRole("group", { name: "Columns" })).toBeNull();
-    await user.click(
-      within(screen.getByRole("group", { name: "Rows" })).getByRole("radio", {
-        name: "2",
-      }),
-    );
-    await user.click(recipes()[1].getByRole("combobox", { name: "Row" }));
-    await user.click(inList(recipeElements()[1], "Row 2")!);
-    await wait(300);
-
-    expect(saves().at(-1)!.overlay).toMatchObject({
-      layout: "horizontal",
-      columns: 2,
-    });
-    expect(savedOverlays().map((o) => o.column)).toEqual([1, 2]);
-    for (const row of [1, 2]) {
-      expect(screen.getByTitle(`Copy row ${row}'s URL`)).toHaveTextContent(
-        `http://tokio-app.local:37891/games/minecraft/${row}/`,
-      );
-    }
-    const strip = (row: number) =>
-      screen.getByRole("list", { name: `Row ${row} of the overlay preview` });
-    const names = (row: number) =>
-      [...strip(row).querySelectorAll(".games-name")].map(
-        (name) => name.textContent,
-      );
-    expect(names(1)).toEqual(["TNT"]);
-    expect(names(2)).toEqual(["Creeper"]);
-    expect(strip(1).parentElement).toHaveClass("games", "games-horizontal");
-    // Above the builder's rows, as wide as the section
-    expect(
-      strip(1).compareDocumentPosition(
-        screen.getByRole("list", { name: "Actions on the overlay" }),
-      ) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
-
-  it("lists a row per action: the event's pictures or text, then its picture", async () => {
+  it("says when none of its actions show", async () => {
     await load([
-      giftAction("a1"),
-      likeAction("a2"),
-      action("a3", {
-        enabled: false,
-        overlay: { ...overlay, image: TNT, name: "TNT" },
-      }),
-      chatAction("a4"),
-      action("a5", { trigger: { ...trigger, type: TOKIO_EVENTS.SUPER_FAN } }),
-      giftAction("a6", {
-        trigger: { ...trigger, type: TOKIO_EVENTS.GIFT, gifts: [] },
-      }),
+      action("a1", { overlay: { ...overlay, show: false, name: "TNT" } }),
     ]);
-    await rose();
 
-    const [gifted, liked, followed, chatted, superFan, anyGift] = recipes();
-    const [giftedRow] = recipeElements();
-    // A gift shows only its picture, named for screen readers
-    const roseGift = gifted.getByRole("img", { name: "Rose" });
-    expect(
-      [...roseGift.querySelectorAll("img")].map((img) =>
-        img.getAttribute("src"),
-      ),
-    ).toEqual(["https://example.com/rose.png"]);
-    expect(gifted.queryByRole("textbox", { name: "Event text" })).toBeNull();
-    // Likes, follows, chat and Super Fans get Tokio's own pictures, the
-    // likes counted
-    const heart = liked.getByRole("img", { name: "100 likes" });
-    expect(heart.querySelector("img")?.getAttribute("src")).toMatch(
-      /^data:image\/svg\+xml,/,
+    expect(preview()).toHaveTextContent(
+      "Pick a picture or name an action to show it here.",
     );
-    expect(heart).toHaveTextContent("100");
-    expect(liked.queryByRole("textbox", { name: "Event text" })).toBeNull();
-    expect(followed.getByRole("img", { name: "Follow" })).toBeInTheDocument();
-    expect(
-      superFan.getByRole("img", { name: "Super Fan" }),
-    ).toBeInTheDocument();
-    expect(superFan.queryByRole("textbox", { name: "Event text" })).toBeNull();
-    // A chat keeps its message's field by its bubble
-    expect(chatted.getByRole("img", { name: "Chat" })).toBeInTheDocument();
-    expect(
-      chatted.getByRole("textbox", { name: "Event text" }),
-    ).toHaveAttribute("placeholder", "“tnt”");
-    // Empty, an event without pictures shows its own text
-    expect(
-      anyGift.getByRole("textbox", { name: "Event text" }),
-    ).toHaveAttribute("placeholder", "Any gift");
-    expect(
-      gifted.getByRole("button", { name: "Pick a picture" }),
-    ).toBeInTheDocument();
-    const change = followed.getByRole("button", { name: "Change the picture" });
-    expect(change.querySelector("img")).toHaveAttribute(
-      "src",
-      "tokio-media:///games/minecraft/tnt.png",
-    );
-    expect(
-      followed.getByRole("textbox", { name: "Name on the overlay" }),
-    ).toHaveValue("TNT");
-    // A disabled action never runs
-    expect(recipeElements()[2]).toHaveClass(styles.recipe_off);
-    expect(giftedRow).not.toHaveClass(styles.recipe_off);
+    expect(testButton()).toBeDisabled();
+    expect(editButton()).toBeEnabled();
   });
 
-  it("saves the rows' edits", async () => {
-    const { user } = await load([giftAction("a1"), chatAction("a2")]);
-    await rose();
-    const [gifted, chatted] = recipes();
-
-    await user.type(
-      chatted.getByRole("textbox", { name: "Event text" }),
-      "Tap tap",
-    );
-    await user.type(
-      gifted.getByRole("textbox", { name: "Name on the overlay" }),
-      "TNT",
-    );
-    await user.click(
-      chatted.getByRole("checkbox", { name: "Show on the overlay" }),
-    );
-    await wait(300);
-
-    expect(savedOverlays()).toEqual([
-      { show: true, image: null, event: "", name: "TNT", column: 1 },
-      { show: false, image: null, event: "Tap tap", name: "", column: 1 },
-    ]);
-  });
-
-  it("moves a row by its handle, dragged or with the arrow keys", async () => {
-    const { user } = await load([
-      action("a1", { overlay: { ...overlay, name: "TNT" } }),
-      action("a2", { overlay: { ...overlay, name: "Creeper" } }),
-      action("a3", { overlay: { ...overlay, name: "Zombie" } }),
-    ]);
-    const handles = () =>
-      screen.getAllByRole("button", {
-        name: "Drag to reorder, or use the arrow keys",
+  it.each([
+    ["Column", "list"],
+    ["Row", "horizontal"],
+  ] as const)(
+    "gives each part its URL and its preview: %s",
+    async (word, layout) => {
+      await load([named("a1", "TNT"), named("a2", "Creeper", 2)], {
+        columns: 2,
+        layout,
       });
-    const savedIds = () =>
-      saves()
-        .at(-1)!
-        .actions.map((a) => a.id);
-    const names = () =>
-      [...preview()!.querySelectorAll(".games-name")].map(
-        (name) => name.textContent,
+
+      expect(screen.queryByTitle("Copy the overlay's URL")).toBeNull();
+      for (const [index, name] of ["TNT", "Creeper"].entries()) {
+        const n = index + 1;
+        const list = screen.getByRole("list", { name: `${word} ${n}` });
+        expect(
+          [...list.querySelectorAll(".games-name")].map((el) => el.textContent),
+        ).toEqual([name]);
+        expect(
+          within(
+            screen.getByRole("group", { name: `${word} ${n}` }),
+          ).getByTitle(`Copy ${word.toLowerCase()} ${n}'s URL`),
+        ).toHaveTextContent(
+          `http://tokio-app.local:37891/games/minecraft/${n}/`,
+        );
+      }
+      expect(!!preview().querySelector(".games-horizontal")).toBe(
+        layout === "horizontal",
       );
-    // jsdom has no DataTransfer
-    const dataTransfer = { setDragImage: vi.fn() };
-
-    // Files or text dragged over the list aren't taken
-    expect(fireEvent.dragOver(recipeElements()[0])).toBe(true);
-
-    // The last row, dropped on the first, lands before it
-    fireEvent.dragStart(handles()[2], { dataTransfer });
-    const dragged = recipeElements()[2];
-    expect(dataTransfer.setDragImage).toHaveBeenCalledWith(
-      dragged,
-      expect.any(Number),
-      expect.any(Number),
-    );
-    fireEvent.dragEnter(recipeElements()[0], { dataTransfer });
-    expect(dragged).toHaveClass(styles.recipe_dragged);
-    expect(recipeElements()[0]).toHaveClass(styles.recipe_before);
-    expect(fireEvent.dragOver(recipeElements()[0], { dataTransfer })).toBe(
-      false,
-    );
-    fireEvent.drop(recipeElements()[0], { dataTransfer });
-    fireEvent.dragEnd(handles()[0], { dataTransfer });
-    await wait(300);
-
-    expect(savedIds()).toEqual(["a3", "a1", "a2"]);
-    expect(names()).toEqual(["Zombie", "TNT", "Creeper"]);
-    expect(recipeElements()[0]).toBe(dragged);
-    expect(dragged).not.toHaveClass(styles.recipe_dragged);
-
-    // A step down keeps the focus on the handle
-    act(() => handles()[0].focus());
-    await user.keyboard("{ArrowDown}");
-    await wait(300);
-    expect(savedIds()).toEqual(["a1", "a3", "a2"]);
-    expect(handles()[1]).toHaveFocus();
-
-    // Nothing is above the top
-    await user.keyboard("{ArrowUp}{ArrowUp}");
-    await wait(300);
-    expect(savedIds()).toEqual(["a3", "a1", "a2"]);
-    expect(handles()[0]).toHaveFocus();
-  });
-
-  it("turns an event's gifts in one place, every 2 s, in the row and the preview", async () => {
-    await load([
-      giftAction("a1", {
-        trigger: { ...trigger, type: TOKIO_EVENTS.GIFT, gifts: [5655, 6369] },
-        overlay: { ...overlay, name: "TNT" },
-      }),
-    ]);
-    const lion = gift(6369, "Lion");
-    await send(APP_EVENTS_RESPONSE.GET_GIFTS, {
-      data: [gift(5655, "Rose"), lion],
-    });
-    const shown = (pictures: Element) =>
-      [...pictures.querySelectorAll("img")]
-        .filter(
-          (img) =>
-            !img.classList.contains(styles.recipe_away) &&
-            !img.classList.contains("games-away"),
-        )
-        .map((img) => img.getAttribute("src"));
-    const row = recipes()[0].getByRole("img", { name: "Rose or Lion" });
-    const slots = previewRows()[0].querySelectorAll(".games-event .games-slot");
-    expect(slots).toHaveLength(1);
-    const [slot] = slots;
-
-    const first = shown(row);
-    expect(first).toHaveLength(1);
-    expect(shown(slot)).toEqual(first);
-    await wait(2000);
-
-    const next = shown(row);
-    expect(next).toHaveLength(1);
-    expect(next).not.toEqual(first);
-    expect(new Set([...first, ...next])).toEqual(
-      new Set(["https://example.com/rose.png", lion.img]),
-    );
-    expect(shown(slot)).toEqual(next);
-  });
-
-  it("picks a picture from the Minecraft library", async () => {
-    const { user } = await load([action("a1")]);
-
-    await user.click(screen.getByRole("button", { name: "Pick a picture" }));
-    const picker = screen.getByRole("dialog", { name: "Select a picture" });
-    expect(sent(APP_EVENTS.GET_MINECRAFT_PICTURES)).toHaveLength(1);
-    await send(APP_EVENTS_RESPONSE.MINECRAFT_PICTURES, {
-      success: true,
-      data: [TNT, CREEPER],
-    });
-    await user.click(within(picker).getByRole("button", { name: "Creeper" }));
-    await wait(300);
-
-    expect(savedOverlays()[0].image).toEqual(CREEPER);
-    // Marked, and still open
-    expect(
-      within(picker).getByRole("button", { current: true }),
-    ).toHaveAccessibleName("Creeper");
-
-    await user.click(within(picker).getByRole("button", { name: "Clear" }));
-    await wait(300);
-    expect(savedOverlays()[0].image).toBeNull();
-
-    await user.click(within(picker).getByRole("button", { name: "Done" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-
-  it("puts a browsed picture only on the action that asked, even after its picker closed", async () => {
-    const { user } = await load([action("a1"), action("a2")]);
-
-    await user.click(
-      recipes()[0].getByRole("button", { name: "Pick a picture" }),
-    );
-    await user.click(screen.getByRole("button", { name: "Browse files..." }));
-    expect(sent(APP_EVENTS.IMPORT_MINECRAFT_PICTURE)).toEqual([
-      { id: "a1", request: expect.any(Number) },
-    ]);
-    await user.click(screen.getByRole("button", { name: "Done" }));
-
-    // Another action's, which didn't ask
-    await send(APP_EVENTS_RESPONSE.SET_MINECRAFT_PICTURE, {
-      success: true,
-      id: "a2",
-      request: 1,
-      picture: CREEPER,
-    });
-    await send(APP_EVENTS_RESPONSE.SET_MINECRAFT_PICTURE, {
-      success: true,
-      id: "a1",
-      request: 1,
-      picture: TNT,
-    });
-    await wait(300);
-
-    expect(savedOverlays().map((o) => o.image)).toEqual([TNT, null]);
-    expect(
-      recipes()[0].getByRole("button", { name: "Change the picture" }),
-    ).toBeInTheDocument();
-  });
-
-  it("drops a browse once a picture is picked for the action", async () => {
-    const { user } = await load([action("a1")]);
-
-    await user.click(screen.getByRole("button", { name: "Pick a picture" }));
-    await user.click(screen.getByRole("button", { name: "Browse files..." }));
-    await send(APP_EVENTS_RESPONSE.MINECRAFT_PICTURES, {
-      success: true,
-      data: [CREEPER],
-    });
-    await user.click(screen.getByRole("button", { name: "Creeper" }));
-    await send(APP_EVENTS_RESPONSE.SET_MINECRAFT_PICTURE, {
-      success: true,
-      id: "a1",
-      request: 1,
-      picture: TNT,
-    });
-    await wait(300);
-
-    expect(savedOverlays()[0].image).toEqual(CREEPER);
-  });
-
-  it("keeps a newer browse when an older one answers late", async () => {
-    const { user } = await load([action("a1")]);
-
-    await user.click(screen.getByRole("button", { name: "Pick a picture" }));
-    const browse = screen.getByRole("button", { name: "Browse files..." });
-    await user.click(browse);
-    await user.click(browse);
-    await send(APP_EVENTS_RESPONSE.SET_MINECRAFT_PICTURE, {
-      success: true,
-      id: "a1",
-      request: 2,
-      picture: CREEPER,
-    });
-    await send(APP_EVENTS_RESPONSE.SET_MINECRAFT_PICTURE, {
-      success: true,
-      id: "a1",
-      request: 1,
-      picture: TNT,
-    });
-    await wait(300);
-
-    expect(savedOverlays()[0].image).toEqual(CREEPER);
-  });
-
-  it("keeps a browse made after the page opened again over an older one", async () => {
-    const before = await load([action("a1")]);
-    await before.user.click(
-      screen.getByRole("button", { name: "Pick a picture" }),
-    );
-    await before.user.click(
-      screen.getByRole("button", { name: "Browse files..." }),
-    );
-    before.unmount();
-    const { user } = await load([action("a1")]);
-    await user.click(screen.getByRole("button", { name: "Pick a picture" }));
-    await user.click(screen.getByRole("button", { name: "Browse files..." }));
-    const [old, latest] = sent(APP_EVENTS.IMPORT_MINECRAFT_PICTURE);
-
-    await send(APP_EVENTS_RESPONSE.SET_MINECRAFT_PICTURE, {
-      success: true,
-      id: "a1",
-      request: old.request,
-      picture: TNT,
-    });
-    await send(APP_EVENTS_RESPONSE.SET_MINECRAFT_PICTURE, {
-      success: true,
-      id: "a1",
-      request: latest.request,
-      picture: CREEPER,
-    });
-    await wait(300);
-
-    expect(savedOverlays().at(-1)!.image).toEqual(CREEPER);
-  });
-
-  it("drops a browse made in another profile", async () => {
-    const { user } = await load([action("a1")]);
-
-    await user.click(screen.getByRole("button", { name: "Pick a picture" }));
-    await user.click(screen.getByRole("button", { name: "Browse files..." }));
-    await user.click(screen.getByRole("button", { name: "Done" }));
-    // A clone, whose action has the same id
-    await send(
-      APP_EVENTS_RESPONSE.GET_PROFILE,
-      profileReply((p) => {
-        p.name = "Clone";
-        p.games.actions = [action("a1")];
-      }),
-    );
-    await send(APP_EVENTS_RESPONSE.SET_MINECRAFT_PICTURE, {
-      success: true,
-      id: "a1",
-      request: 1,
-      picture: TNT,
-    });
-    await wait(300);
-
-    expect(saves()).toEqual([]);
-  });
-
-  it("clears a deleted picture from the actions, so a save can't bring it back", async () => {
-    await load([
-      action("a1", { overlay: { ...overlay, image: TNT } }),
-      action("a2", { overlay: { ...overlay, image: CREEPER } }),
-    ]);
-
-    await send(APP_EVENTS_RESPONSE.MINECRAFT_PICTURE_REMOVED, {
-      file: TNT.file,
-    });
-    await wait(300);
-
-    expect(savedOverlays().map((o) => o.image)).toEqual([null, CREEPER]);
-    expect(
-      recipes()[0].getByRole("button", { name: "Pick a picture" }),
-    ).toBeInTheDocument();
-  });
+    },
+  );
 
   it("says when the overlay server is off", async () => {
     setup();
-    const notice =
-      "The overlay server is off. Enable it in Settings to show this overlay on stream.";
+    const notice = () =>
+      section("Overlay").queryByText(/^The overlay server is off\./);
     // This notice's, and the one behind the actions' {translation}
     expect(sent(APP_EVENTS.GET_SETTINGS)).toHaveLength(2);
 
@@ -1638,7 +1202,7 @@ describe("Games overlay", () => {
         s.settings.server.enabled = false;
       }),
     );
-    expect(section("Overlay").getByText(notice)).toBeInTheDocument();
+    expect(within(notice()!).getByRole("link")).toHaveTextContent("Settings");
 
     await send(
       APP_EVENTS_RESPONSE.GET_SETTINGS,
@@ -1646,131 +1210,99 @@ describe("Games overlay", () => {
         s.settings.server.enabled = true;
       }),
     );
-    expect(screen.queryByText(notice)).not.toBeInTheDocument();
-  });
-
-  it("saves the look, and shows it in the preview", async () => {
-    vi.stubGlobal("queryLocalFonts", async () => [{ family: "Minecrafter" }]);
-    const { user } = await load([
-      action("a1", { overlay: { ...overlay, image: TNT } }),
-    ]);
-
-    await user.click(screen.getByRole("radio", { name: "One at a time" }));
-    await user.click(screen.getByRole("checkbox", { name: "Pictures only" }));
-    await user.click(
-      screen.getByRole("checkbox", { name: "Text below pictures" }),
-    );
-    await user.click(
-      within(screen.getByRole("group", { name: "Event pictures" })).getByRole(
-        "radio",
-        { name: "Large" },
-      ),
-    );
-    await user.click(
-      within(screen.getByRole("group", { name: "Counts" })).getByRole("radio", {
-        name: "Medium",
-      }),
-    );
-    await user.click(
-      within(screen.getByRole("group", { name: "Font" })).getByRole("button"),
-    );
-    await user.click(
-      await screen.findByRole("button", { name: "Minecrafter" }),
-    );
-    await wait(300);
-
-    expect(saves().at(-1)!.overlay).toEqual({
-      ...defaultProfile.games.overlay,
-      layout: "carousel",
-      pictures_only: true,
-      text_below: true,
-      event_size: "large",
-      count_size: "medium",
-      font: "Minecrafter",
-    });
-    const games = preview()!.parentElement!;
-    expect(games).toHaveClass(
-      "games",
-      "games-carousel",
-      "games-pictures-only",
-      "games-text-below",
-      "games-event-large",
-      "games-count-medium",
-    );
-    expect(games.style.fontFamily).toBe(
-      '"Minecrafter", "Archivo Variable", sans-serif',
-    );
-    expect(games.style.getPropertyValue("--games-accent")).toBe(
-      defaultProfile.games.overlay.accent_color,
-    );
-  });
-
-  it("puts the event's picture on the action's with Sticker, which has no arrow", async () => {
-    const { user } = await load([
-      action("a1", { overlay: { ...overlay, image: TNT } }),
-      action("a2", { overlay: { ...overlay, name: "Zombie" } }),
-    ]);
-    const games = () => preview()!.parentElement!;
-    const arrowColor = () => screen.queryByRole("group", { name: "Arrow" });
-    expect(arrowColor()).toBeInTheDocument();
-    expect(games().style.getPropertyValue("--games-arrow")).toBe(
-      defaultProfile.games.overlay.arrow_color,
-    );
-
-    await user.click(screen.getByRole("radio", { name: "Sticker" }));
-    await wait(300);
-
-    expect(saves().at(-1)!.overlay.format).toBe("sticker");
-    expect(games()).toHaveClass("games-sticker");
-    // Without the action's picture, the event's takes its place
-    expect(
-      previewRows().map((li) => li.classList.contains("has-result-picture")),
-    ).toEqual([true, false]);
-    expect(arrowColor()).toBeNull();
+    expect(notice()).toBeNull();
   });
 
   it("previews the shown actions, named after their steps until named", async () => {
-    const { user } = await load([
-      giftAction("a1", { overlay: { ...overlay, image: TNT, name: "TNT" } }),
-      chatAction("a2", { overlay: { ...overlay, name: "Creeper" } }),
+    await load([
+      giftAction("a1", [5655], "TNT"),
+      action("a2", {
+        trigger: { ...trigger, type: TOKIO_EVENTS.CHAT, keyword: "tnt" },
+        overlay: { ...overlay, event: "Tap tap", name: "Creeper" },
+      }),
       action("a3", { overlay: { ...overlay, show: false, name: "Hidden" } }),
       action("a4", { enabled: false, overlay: { ...overlay, name: "Off" } }),
       // Its zombie names it
-      action("a5"),
+      action("a5", { overlay: { ...overlay, image: TNT } }),
       // A command makes nothing to name
       action("a6", { steps: [command("say hi")] }),
     ]);
-    await rose();
+    await send(APP_EVENTS_RESPONSE.GET_GIFTS, { data: [gift(5655, "Rose")] });
 
     expect(previewTexts()).toEqual([
       ["Rose", "TNT"],
-      ["“tnt”", "Creeper"],
+      ["Tap tap", "Creeper"],
       ["Follow", "Zombie"],
     ]);
-    expect(
-      recipes()[4].getByRole("textbox", { name: "Name on the overlay" }),
-    ).toHaveAttribute("placeholder", "Zombie");
-    expect(
-      recipes()[5].getByRole("textbox", { name: "Name on the overlay" }),
-    ).toHaveAttribute("placeholder", "No name");
-    expect(
-      [...previewRows()[0].querySelectorAll("img")].map((img) =>
-        img.getAttribute("src"),
-      ),
-    ).toEqual([
-      "https://example.com/rose.png",
+    const pictures = (index: number) =>
+      [...previewRows()[index].querySelectorAll("img")].map((img) => img.src);
+    expect(pictures(0)).toEqual(["https://example.com/rose.png"]);
+    // Tokio's own drawing of a follow, then the action's
+    expect(pictures(2)).toEqual([
+      expect.stringMatching(/^data:image\/svg\+xml,/),
       "tokio-media:///games/minecraft/tnt.png",
     ]);
-
-    // The event's own text gives way to the one typed
-    await user.type(
-      recipes()[1].getByRole("textbox", { name: "Event text" }),
-      "Tap tap",
-    );
-    expect(previewTexts()[1]).toEqual(["Tap tap", "Creeper"]);
   });
 
-  it("hides a picture that doesn't load in the preview", async () => {
+  it("turns an event's gifts in one place, every 2 s", async () => {
+    await load([giftAction("a1", [5655, 6369], "TNT")]);
+    const lion = gift(6369, "Lion");
+    await send(APP_EVENTS_RESPONSE.GET_GIFTS, {
+      data: [gift(5655, "Rose"), lion],
+    });
+    const slots = previewRows()[0].querySelectorAll(".games-event .games-slot");
+    expect(slots).toHaveLength(1);
+    const shown = () =>
+      [...slots[0].querySelectorAll("img:not(.games-away)")].map((img) =>
+        img.getAttribute("src"),
+      );
+
+    expect(shown()).toEqual(["https://example.com/rose.png"]);
+    await wait(2000);
+    expect(shown()).toEqual([lion.img]);
+  });
+
+  it("waits for a row's gifts to turn before the next row, one at a time", async () => {
+    await load([giftAction("a1", [5655, 6369], "TNT"), named("a2", "Zombie")], {
+      layout: "carousel",
+    });
+    const lion = gift(6369, "Lion");
+    await send(APP_EVENTS_RESPONSE.GET_GIFTS, {
+      data: [gift(5655, "Rose"), lion],
+    });
+    const shownGift = () =>
+      [
+        ...preview().querySelectorAll(
+          ".games-current .games-event img:not(.games-away)",
+        ),
+      ].map((img) => img.getAttribute("src"));
+
+    expect(current()).toBe("TNT");
+    expect(shownGift()).toEqual(["https://example.com/rose.png"]);
+    await wait(2000);
+    expect(shownGift()).toEqual([lion.img]);
+    // Past the 3 s a row with one gift gets
+    await wait(1500);
+    expect(current()).toBe("TNT");
+    await wait(600);
+    expect(current()).toBe("Zombie");
+  });
+
+  it("shows the count on the picture, not in the name", async () => {
+    await load([
+      action("a1", {
+        overlay: { ...overlay, image: TNT },
+        steps: [{ type: "spawn", mob: "zombie", amount: 5, name: "" }],
+      }),
+    ]);
+
+    expect(previewTexts()).toEqual([["Follow", "Zombie"]]);
+    expect(
+      previewRows()[0].querySelector(".games-slot-result .games-count"),
+    ).toHaveTextContent("5");
+  });
+
+  it("hides a picture that doesn't load", async () => {
     await load([action("a1", { overlay: { ...overlay, image: TNT } })]);
 
     act(() => {
@@ -1785,64 +1317,7 @@ describe("Games overlay", () => {
     );
   });
 
-  it("waits for a row's gifts to turn before the next row, one at a time", async () => {
-    const { user } = await load([
-      giftAction("a1", {
-        trigger: { ...trigger, type: TOKIO_EVENTS.GIFT, gifts: [5655, 6369] },
-        overlay: { ...overlay, name: "TNT" },
-      }),
-      action("a2", { overlay: { ...overlay, name: "Zombie" } }),
-    ]);
-    const lion = gift(6369, "Lion");
-    await send(APP_EVENTS_RESPONSE.GET_GIFTS, {
-      data: [gift(5655, "Rose"), lion],
-    });
-    await user.click(
-      within(screen.getByRole("group", { name: "Layout" })).getByRole("radio", {
-        name: "One at a time",
-      }),
-    );
-    const current = () =>
-      preview()!.querySelector(".games-current .games-name")?.textContent;
-    const shownGift = () =>
-      [...preview()!.querySelectorAll(".games-current .games-event img")]
-        .filter((img) => !img.classList.contains("games-away"))
-        .map((img) => img.getAttribute("src"));
-
-    expect(current()).toBe("TNT");
-    expect(shownGift()).toEqual(["https://example.com/rose.png"]);
-    await wait(2000);
-    expect(shownGift()).toEqual([lion.img]);
-    // Past the 3 s a row with one gift gets
-    await wait(1500);
-    expect(current()).toBe("TNT");
-    await wait(600);
-    expect(current()).toBe("Zombie");
-  });
-
-  it("shows the count on the picture, in the row and the preview", async () => {
-    await load([
-      action("a1", {
-        overlay: { ...overlay, image: TNT },
-        steps: [{ type: "spawn", mob: "zombie", amount: 5, name: "" }],
-      }),
-    ]);
-
-    const button = recipes()[0].getByRole("button", {
-      name: "Change the picture",
-    });
-    expect(button).toHaveTextContent("5");
-    // The picture says how many, so the name doesn't
-    expect(
-      recipes()[0].getByRole("textbox", { name: "Name on the overlay" }),
-    ).toHaveAttribute("placeholder", "Zombie");
-    expect(previewTexts()).toEqual([["Follow", "Zombie"]]);
-    expect(
-      previewRows()[0].querySelector(".games-slot-result .games-count"),
-    ).toHaveTextContent("5");
-  });
-
-  it("keeps a small Minecraft picture drawn large sharp in the preview", async () => {
+  it("keeps a small Minecraft picture drawn large sharp", async () => {
     await load([action("a1", { overlay: { ...overlay, image: TNT } })]);
     const img =
       previewRows()[0].querySelector<HTMLImageElement>(".games-result img")!;
@@ -1859,9 +1334,9 @@ describe("Games overlay", () => {
 
   it("lights the next shown row with Test, cycling, for 1.5 s", async () => {
     const { user } = await load([
-      action("a1", { overlay: { ...overlay, name: "TNT" } }),
+      named("a1", "TNT"),
       action("a2", { overlay: { ...overlay, show: false, name: "Hidden" } }),
-      action("a3", { overlay: { ...overlay, name: "Creeper" } }),
+      named("a3", "Creeper"),
     ]);
 
     await user.click(testButton());
@@ -1881,14 +1356,10 @@ describe("Games overlay", () => {
   });
 
   it("turns one row at a time, and turns to the row Test lights", async () => {
-    const { user } = await load([
-      action("a1", { overlay: { ...overlay, name: "TNT" } }),
-      action("a2", { overlay: { ...overlay, name: "Creeper" } }),
-      action("a3", { overlay: { ...overlay, name: "Zombie" } }),
-    ]);
-    const current = () =>
-      preview()!.querySelector(".games-current .games-name")?.textContent;
-    await user.click(screen.getByRole("radio", { name: "One at a time" }));
+    const { user } = await load(
+      [named("a1", "TNT"), named("a2", "Creeper"), named("a3", "Zombie")],
+      { layout: "carousel" },
+    );
     expect(current()).toBe("TNT");
 
     await wait(3000);
@@ -1904,42 +1375,14 @@ describe("Games overlay", () => {
   });
 
   it("keeps the lit row it shows when Test lights another", async () => {
-    const { user } = await load([
-      action("a1", { overlay: { ...overlay, name: "TNT" } }),
-      action("a2", { overlay: { ...overlay, name: "Creeper" } }),
-    ]);
-    const current = () =>
-      preview()!.querySelector(".games-current .games-name")?.textContent;
-    await user.click(screen.getByRole("radio", { name: "One at a time" }));
+    const { user } = await load([named("a1", "TNT"), named("a2", "Creeper")], {
+      layout: "carousel",
+    });
 
     await user.click(testButton());
     await user.click(testButton());
 
     expect(litRows()).toEqual(["TNT", "Creeper"]);
     expect(current()).toBe("TNT");
-  });
-
-  it("stays on the row one at a time shows when a row before it is hidden", async () => {
-    const { user } = await load([
-      action("a1", { overlay: { ...overlay, name: "TNT" } }),
-      action("a2", { overlay: { ...overlay, name: "Creeper" } }),
-      action("a3", { overlay: { ...overlay, name: "Zombie" } }),
-    ]);
-    const current = () =>
-      preview()!.querySelector(".games-current .games-name")?.textContent;
-    await user.click(screen.getByRole("radio", { name: "One at a time" }));
-    await wait(3000);
-    await wait(3000);
-    expect(current()).toBe("Zombie");
-
-    await user.click(
-      recipes()[0].getByRole("checkbox", { name: "Show on the overlay" }),
-    );
-
-    expect(previewTexts()).toEqual([
-      ["Follow", "Creeper"],
-      ["Follow", "Zombie"],
-    ]);
-    expect(current()).toBe("Zombie");
   });
 });

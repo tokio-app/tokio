@@ -10,7 +10,7 @@ import { failure, gamesReply, profileReply } from "@test/fixtures";
 import { send, sent } from "@test/ipc";
 import { inList, section } from "@test/queries";
 import { renderWithProviders } from "@test/render";
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GamePage } from ".";
 
@@ -440,13 +440,8 @@ describe("A Roblox game's page", () => {
   });
 });
 
+// Its editor stays closed while SHOWN_GAMES hides the game
 describe("A Roblox game's overlay", () => {
-  const preview = () => screen.getByRole("list", { name: "Overlay preview" });
-  const recipeElements = () =>
-    within(
-      screen.getByRole("list", { name: "Actions on the overlay" }),
-    ).getAllByRole("listitem");
-
   it("gives its own URL and previews only its actions", async () => {
     await load([
       named("m1", "bedrock", "Creeper"),
@@ -456,79 +451,8 @@ describe("A Roblox game's overlay", () => {
     expect(screen.getByTitle("Copy the overlay's URL")).toHaveTextContent(
       getGameOverlayURL("runner"),
     );
-    expect(preview()).toHaveTextContent("Wall");
-    expect(preview()).not.toHaveTextContent("Creeper");
-    expect(recipeElements()).toHaveLength(1);
-  });
-
-  it("picks a row's picture from the pictures every game shares", async () => {
-    const { user } = await load([named("r1", "runner", "Wall")]);
-    const crate = { name: "Crate", file: "crate.png" };
-
-    await user.click(screen.getByRole("button", { name: "Pick a picture" }));
-    const picker = screen.getByRole("dialog", { name: "Select a picture" });
-    expect(sent(APP_EVENTS.GET_MINECRAFT_PICTURES)).toHaveLength(1);
-    await send(APP_EVENTS_RESPONSE.MINECRAFT_PICTURES, {
-      success: true,
-      data: [crate],
-    });
-    await user.click(within(picker).getByRole("button", { name: "Crate" }));
-    await wait(300);
-
-    expect(saves().at(-1)!.actions[0].overlay.image).toEqual(crate);
-    expect(
-      screen
-        .getByRole("button", { name: "Change the picture" })
-        .querySelector("img"),
-    ).toHaveAttribute("src", "tokio-media:///games/minecraft/crate.png");
-  });
-
-  it("saves its look in its own place, leaving Minecraft's", async () => {
-    const { user } = await load([named("r1", "runner", "Wall")]);
-
-    await user.click(screen.getByRole("radio", { name: "Sticker" }));
-    await wait(300);
-
-    const saved = saves().at(-1)!;
-    expect(saved.looks.runner?.format).toBe("sticker");
-    expect(saved.overlay.format).toBe("arrow");
-    expect(preview().closest(".games")).toHaveClass("games-sticker");
-  });
-
-  it("moves a row among the game's own, at its place in the one list", async () => {
-    const { user } = await load([
-      named("r1", "runner", "Wall"),
-      named("m1", "bedrock", "Creeper"),
-      named("r2", "runner", "Barrel"),
-    ]);
-    const handles = () =>
-      screen.getAllByRole("button", {
-        name: "Drag to reorder, or use the arrow keys",
-      });
-    const savedIds = () =>
-      saves()
-        .at(-1)!
-        .actions.map((a) => a.id);
-    const dataTransfer = { setDragImage: vi.fn() };
-
-    // A step down passes Minecraft's row, to land after the game's next
-    act(() => handles()[0].focus());
-    await user.keyboard("{ArrowDown}");
-    await wait(300);
-    expect(savedIds()).toEqual(["m1", "r2", "r1"]);
-    expect(handles()[1]).toHaveFocus();
-
-    // Nothing of the game's is below its last
-    await user.keyboard("{ArrowDown}");
-    await wait(300);
-    expect(savedIds()).toEqual(["m1", "r2", "r1"]);
-
-    // Its last row, dropped on its first, lands right before it
-    fireEvent.dragStart(handles()[1], { dataTransfer });
-    fireEvent.dragEnter(recipeElements()[0], { dataTransfer });
-    fireEvent.drop(recipeElements()[0], { dataTransfer });
-    fireEvent.dragEnd(handles()[0], { dataTransfer });
-    await wait(300);
-    expect(savedIds()).toEqual(["m1", "r1", "r2"]);
+    const preview = screen.getByRole("group", { name: "Overlay preview" });
+    expect(preview).toHaveTextContent("Wall");
+    expect(preview).not.toHaveTextContent("Creeper");
   });
 });

@@ -311,7 +311,7 @@ export function Embed({
         />
       ) : (
         <FitBox of=".games" size={gamesSize}>
-          <OverlayPreview look={look} rows={rows} run={null} bare />
+          <OverlayPreview look={look} rows={rows} />
         </FitBox>
       );
   }

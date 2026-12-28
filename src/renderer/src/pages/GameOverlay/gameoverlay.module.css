@@ -1,0 +1,175 @@
+/* The editor of a game's overlay, in the frame, panels and rows of Overlay
+   Studio's (studioeditor.module.css) */
+
+/* Narrower sides than the Studio's, so the stage keeps the room */
+.panes {
+  display: grid;
+  grid-template-columns: 272px minmax(0, 1fr) 304px;
+  gap: var(--space-5);
+  flex: 1;
+  min-height: 0;
+}
+
+/* ACTIONS, by column */
+
+.groups {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: 0 var(--space-2) var(--space-3);
+}
+
+/* The last one takes the room under it, so a drop there lands in it */
+.groups > :last-child {
+  flex: 1;
+}
+
+.group_header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: var(--space-2);
+}
+
+.group_header h4 {
+  color: var(--font-secondary);
+  font-size: var(--font-sm);
+  font-weight: 500;
+}
+
+.rows {
+  list-style: none;
+}
+
+/* Grip, picture and texts, eye */
+.row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+/* The picture on the canvas's own color, whole */
+.thumb img {
+  object-fit: contain;
+}
+
+.group_empty {
+  margin: 0 var(--space-2);
+  padding: var(--space-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  color: var(--font-secondary);
+  font-size: var(--font-sm);
+  text-align: center;
+}
+
+.group_over {
+  border-color: var(--accent-primary);
+  color: var(--font-primary);
+}
+
+/* THE PICKED ACTION */
+
+.picture {
+  justify-content: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  height: auto;
+  padding: var(--space-2);
+}
+
+.picture_slot {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-sm);
+  background-color: var(--background-primary);
+  color: var(--font-secondary);
+}
+
+.picture_slot img {
+  width: 80%;
+  height: 80%;
+  object-fit: contain;
+}
+
+/* THE LOOK: drawn choices */
+
+.tiles {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-2);
+}
+
+.tile {
+  flex-direction: column;
+  gap: 2px;
+  height: auto;
+  min-height: var(--control-height);
+  padding: var(--space-1);
+  font-size: var(--font-xs);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.tile > svg {
+  display: block;
+  width: 100%;
+  max-width: 64px;
+}
+
+.tile > svg[width] {
+  width: 24px;
+}
+
+/* Around the sticker, in its tile's own color */
+.cut {
+  fill: var(--background-secondary);
+}
+
+.tile:hover .cut {
+  fill: var(--background-secondary-hover);
+}
+
+.tile:has(input:checked) .cut {
+  fill: color-mix(
+    in srgb,
+    var(--accent-primary) 12%,
+    var(--background-tertiary)
+  );
+}
+
+/* A choice without names, on one line with its label */
+.inline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.inline .tiles {
+  gap: var(--space-1);
+}
+
+.count {
+  font-weight: 800;
+  line-height: 1;
+}
+
+.colors {
+  display: flex;
+  gap: var(--space-6);
+}
+
+/* Each swatch under the middle of its name */
+.color {
+  align-items: center;
+}
+
+.color label {
+  color: var(--font-secondary);
+  font-size: var(--font-xs);
+}

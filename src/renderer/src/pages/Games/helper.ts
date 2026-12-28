@@ -24,6 +24,7 @@ import {
 } from "@/common/types";
 import {
   createStep,
+  GAMES,
   ROBLOX_EFFECT_NAMES,
   ROBLOX_STEP_NAMES,
   ROBLOX_STEPS,
@@ -45,6 +46,11 @@ import {
   WEATHER_NAMES,
 } from "@/common/util";
 import { SelectOption, TRIGGER_OPTIONS } from "@/components";
+
+// shortcut: Tokio's Roblox games stay hidden until their fixes land (the
+// user's call); drop this filter and the skip in cards.test.tsx, and add them
+// to STUDIO_GAMES, to show them
+export const SHOWN_GAMES = GAMES.filter((entry) => entry.kind !== "roblox");
 
 // A Minecraft edition, not a Roblox or mod game, which are one edition each
 export const isMinecraftEdition = (
