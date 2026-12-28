@@ -3,6 +3,7 @@ export * from "./Alerts";
 export * from "./CoinStats";
 export * from "./CountdownTimer";
 export * from "./Fans";
+export * from "./GameOverlay";
 export * from "./Games";
 export * from "./Home";
 export * from "./Library";

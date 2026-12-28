@@ -87,6 +87,17 @@
           img.naturalWidth > 0 && img.naturalWidth * 2 <= img.clientWidth,
         );
 
+      // A count wider than its picture, like 100000000, shrinks to a bit
+      // more than it: it would run over the arrow, or be cut at the
+      // source's edge
+      const narrow = (count) => {
+        count.style.removeProperty("--games-narrow");
+        const room = count.parentElement.offsetWidth * 1.15;
+        if (count.offsetWidth > room) {
+          count.style.setProperty("--games-narrow", room / count.offsetWidth);
+        }
+      };
+
       // How long each of an event's gifts shows in their one slot
       const ROTATE_MS = 2000;
       // The turns so far, so every slot shows its pictures in step
@@ -321,6 +332,7 @@
           root.setProperty("--fit", String(scale));
         }
         list.querySelectorAll(".games-slot-result img").forEach(sharpen);
+        list.querySelectorAll(".games-count").forEach(narrow);
       };
       addEventListener("resize", fit);
       // The fonts' widths are known once they've loaded

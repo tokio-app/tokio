@@ -611,216 +611,134 @@
 
 /* OVERLAY */
 
-.notice {
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--background-tertiary);
-  color: var(--font-secondary);
-  font-size: var(--font-md);
-}
+/* THE STAGE: the overlay over Tokio's drawing of its game */
 
-/* The rows on the left, as wide as they need, and the preview and the look
-   in the rest. Stacked on narrow windows, the preview first. */
-.overlay {
-  display: grid;
-  grid-template-areas: "rows side";
-  grid-template-columns: auto minmax(360px, 1fr);
-  align-items: start;
-  gap: var(--space-6);
-}
-
-@media (max-width: 1100px) {
-  .overlay {
-    grid-template-areas: "side" "rows";
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.overlay_rows {
-  grid-area: rows;
-  min-width: 0;
-}
-
-.overlay_side {
-  grid-area: side;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-/* One row per action, each read like the overlay's: the event, an arrow,
-   then the picture and name, after the handle it's dragged by. The rows
-   share these columns, so the arrows line up, and the event's is as wide as
-   its widest: one picture when every event is a gift, a text field when one
-   isn't. */
-.recipes {
-  display: grid;
-  grid-template-columns:
-    auto 16px auto 14px var(--control-height)
-    minmax(10rem, 1fr);
-  column-gap: var(--space-3);
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background-color: var(--background-tertiary);
-  list-style: none;
-}
-
-/* With columns, each row's column picker comes last */
-.recipes_columns {
-  grid-template-columns:
-    auto 16px auto 14px var(--control-height)
-    minmax(10rem, 1fr) 120px;
-}
-
-/* Narrow, as its dots are */
-.grip {
-  padding: 6px 2px;
-  cursor: grab;
-}
-
-.recipe {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  align-items: center;
-  padding: var(--space-2) 0;
-}
-
-.recipe + .recipe {
-  border-top: 1px solid var(--border);
-}
-
-/* A disabled action doesn't run, so it never lights up */
-.recipe_off {
-  opacity: 0.5;
-}
-
-/* Lifted while it's dragged */
-.recipe_dragged {
-  opacity: 0.4;
-}
-
-/* The line where the dragged row lands, drawn inside so nothing shifts */
-.recipe_before {
-  box-shadow: inset 0 2px var(--accent-primary);
-}
-
-.recipe_after {
-  box-shadow: inset 0 -2px var(--accent-primary);
-}
-
-/* The gifts' or emotes' pictures, right by the check, as big as the
-   action's picture button and taking turns in it */
-.recipe_gift {
+.stage {
   position: relative;
-  flex-shrink: 0;
-  width: var(--control-height);
-  height: var(--control-height);
-}
-
-/* A chat's bubble, then its message */
-.recipe_chat {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.recipe_picture {
-  position: absolute;
-  inset: 0;
-  width: 100%;
+  display: grid;
   height: 100%;
-  object-fit: contain;
-  transition: opacity 0.3s;
-}
-
-.recipe_away {
-  opacity: 0;
-}
-
-.recipe_arrow {
-  width: 14px;
-  height: 12px;
-  fill: var(--font-secondary);
-  shape-rendering: crispEdges;
-}
-
-/* The action's picture, a square control like the row's fields */
-.slot {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--control-height);
-  height: var(--control-height);
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background-color: var(--background-secondary);
-  color: var(--font-secondary);
-  cursor: pointer;
-}
-
-.slot:hover {
-  background-color: var(--background-secondary-hover);
-  color: var(--font-primary);
-}
-
-/* Its count, in the corner as on the overlay */
-.slot_count {
-  position: absolute;
-  right: 2px;
-  bottom: 0;
-  font-size: var(--font-xs);
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-  color: var(--font-primary);
-  text-shadow: 1px 1px 0 rgb(0 0 0 / 80%);
-}
-
-.slot img {
-  width: 78%;
-  height: 78%;
-  object-fit: contain;
-}
-
-/* The overlay over a muted world, a sky above the ground, so its pictures
-   and haloed texts read as they would on stream. --games-size is the
-   overlay's em, which overlay.css sizes everything from. */
-.preview {
-  --games-size: 18px;
-  gap: var(--space-5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 180px;
-  padding: var(--space-6) var(--space-4);
+  min-height: 0;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: linear-gradient(
-    180deg,
-    #5d7d99 0%,
-    #7d9cb4 58%,
-    #5b7a45 58%,
-    #5b7a45 64%,
-    #5e4a36 64%,
-    #4a3a2b 100%
-  );
+  background-color: var(--background-tertiary);
 }
 
-/* As wide as the preview, so long texts are cut short inside it */
-.preview > * {
-  width: 100%;
+/* The drawing fills it, its ground at the bottom, dimmed so the overlay is
+   what stands out. Two classes, to win over the card's. */
+.stage > .art {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+  border: none;
+  opacity: 0.55;
+}
+
+.stage_empty {
+  position: relative;
+  max-width: 32ch;
+  margin: auto;
+  color: var(--font-primary);
+  font-size: var(--font-md);
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* Each column a browser source of its own, a hairline between them */
+.parts {
+  position: relative;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  min-height: 0;
+}
+
+.parts_rows {
+  grid-auto-flow: row;
+  grid-auto-rows: minmax(0, 1fr);
+}
+
+.part {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-4);
+}
+
+.parts:not(.parts_rows) > .part + .part {
+  border-left: 1px solid
+    color-mix(in srgb, var(--font-primary) 16%, transparent);
+}
+
+.parts_rows > .part + .part {
+  border-top: 1px solid color-mix(in srgb, var(--font-primary) 16%, transparent);
+}
+
+.part_name {
+  color: var(--font-secondary);
+  font-size: var(--font-sm);
+  font-weight: 500;
+}
+
+/* What the page sizes its text from is the source's; here, the part's */
+.part_view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+}
+
+.part_drawn {
+  display: contents;
+}
+
+.part_view .preview_column {
+  align-items: center;
+  height: 100%;
+}
+
+.part_view :global(.games) {
+  --games-size: min(8cqw, 30cqh, 44px);
+}
+
+/* Over a row, the button that picks it: a hairline under the pointer, the
+   selection's rose once it's picked, as on Overlay Studio's canvas */
+.row_pick {
+  position: absolute;
+  box-sizing: content-box;
+  margin: -4px;
+  padding: 4px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  cursor: pointer;
+}
+
+.row_pick:hover {
+  outline: 1px solid color-mix(in srgb, var(--font-primary) 45%, transparent);
+}
+
+.row_picked,
+.row_picked:hover {
+  outline: 2px solid var(--accent-primary);
+}
+
+/* Each column's URL under its column */
+.urls {
+  display: grid;
+  gap: var(--space-3) var(--space-4);
+}
+
+.urls_columns {
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
 }
 
 /* Only the overlay, for a layer in Overlay Studio's canvas, which scales it
    to fit */
-.preview_bare {
+.preview {
   --games-size: 18px;
   display: flex;
   align-items: center;
@@ -828,42 +746,8 @@
   gap: var(--space-5);
 }
 
-/* The two layouts side by side */
-/* Layout and Columns, side by side when there's room */
-.look_choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4) var(--space-8);
-}
-
-.layouts > div {
-  flex-direction: row;
-  gap: var(--space-6);
-}
-
-/* The font's field, then a color each */
-.look_fields {
-  display: grid;
-  grid-auto-columns: auto;
-  grid-auto-flow: column;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: end;
-  gap: var(--space-4);
-}
-
-/* Each swatch under the middle of its name */
-.color {
-  align-items: center;
-}
-
-.note {
-  margin-top: calc(-1 * var(--space-2));
-  color: var(--font-secondary);
-  font-size: var(--font-sm);
-}
-
-/* Each column a little overlay, side by side: an equal share of the width,
-   which its overlay shrinks to fit (OverlayPreview) */
+/* Each column an equal share of the width, which its overlay shrinks to fit
+   (PreviewColumn) */
 .preview_column {
   display: flex;
   flex: 1 1 0;
@@ -876,8 +760,7 @@
   width: max-content;
 }
 
-/* Horizontal: each row's overlay under the last, as wide as the preview and
-   as tall as its strip, centered together */
+/* Horizontal: each row's overlay under the last */
 .preview_rows {
   flex-direction: column;
 }

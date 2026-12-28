@@ -290,22 +290,17 @@ describe("Playrooms' page", () => {
 });
 
 describe("Playrooms' overlay", () => {
-  it("gives its own URL, and saves its look in its own place", async () => {
-    const { user } = await load([
+  it("gives its own URL, and previews its own actions", async () => {
+    await load([
+      action("m1", "bedrock"),
       action("p1", "playrooms", { steps: [rain(5)] }),
     ]);
 
     expect(screen.getByTitle("Copy the overlay's URL")).toHaveTextContent(
       getGameOverlayURL("playrooms"),
     );
-    expect(
-      screen.getByRole("list", { name: "Overlay preview" }),
-    ).toHaveTextContent("Rain balls");
-
-    await user.click(screen.getByRole("radio", { name: "Sticker" }));
-    await wait(300);
-    const saved = saves().at(-1)!;
-    expect(saved.looks.playrooms?.format).toBe("sticker");
-    expect(saved.overlay.format).toBe("arrow");
+    const preview = screen.getByRole("group", { name: "Overlay preview" });
+    expect(preview).toHaveTextContent("Rain balls");
+    expect(preview).not.toHaveTextContent("Zombie");
   });
 });

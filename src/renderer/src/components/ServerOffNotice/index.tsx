@@ -7,6 +7,7 @@ interface Props {
   // The page's text, its <link> going to Settings
   message:
     | "alerts.serverOff"
+    | "games.overlay.serverOff"
     | "polls.page.serverOff"
     | "studio.serverOff"
     | "tools.countdown.serverOff"

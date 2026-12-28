@@ -44,6 +44,7 @@ import { AlertTestRequest } from "@/hooks/useAlertTest";
 import { useOptions, useT } from "@/ui/i18n";
 import { ReactNode, useRef } from "react";
 import { PiShootingStarThin } from "react-icons/pi";
+import { VscClose } from "react-icons/vsc";
 import { BarFields } from "./BarFields";
 import { BoxFields } from "./BoxFields";
 import { CameraFields } from "./CameraFields";
@@ -651,14 +652,17 @@ export function ElementSettings({
 
 /**
  * An element's or a group's settings title, with its Test on the title's
- * row, as Multi has its actions. No Test (null) leaves the button off.
+ * row, as Multi has its actions. No Test (null) leaves the button off. A
+ * game's overlay closes an action's here too.
  */
 export function PanelHeader({
   title,
   onTest,
+  onClose,
 }: {
   title: string;
   onTest: (() => void) | null;
+  onClose?: () => void;
 }) {
   const t = useT();
   return (
@@ -674,6 +678,16 @@ export function PanelHeader({
         >
           <PiShootingStarThin size={18} />
         </Btn>
+        {onClose && (
+          <Btn
+            variant="icon"
+            title={t("common.close")}
+            aria-label={t("common.close")}
+            onClick={onClose}
+          >
+            <VscClose size={20} />
+          </Btn>
+        )}
       </div>
     </div>
   );

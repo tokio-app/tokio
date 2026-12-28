@@ -16,6 +16,7 @@ import {
   TOKIO_EVENTS,
 } from "@/common/types";
 import { createAction, createAlert, getMediaPreviewURL } from "@/common/util";
+import gamesStyles from "@/pages/Games/games.module.css";
 import {
   gift,
   overlayApp,
@@ -1341,9 +1342,8 @@ describe("StudioEditor", () => {
     ).not.toBeNull();
     expect(drawn(games.id)).toHaveTextContent("TNT rain");
     expect(drawn(games.id)).not.toHaveTextContent("Bees");
-    expect(
-      drawn(games.id).querySelector("[class*=preview_bare]"),
-    ).not.toBeNull();
+    // Only the overlay, without its page's drawing of the game
+    expect(drawn(games.id).querySelector(`.${gamesStyles.stage}`)).toBeNull();
     expect(drawn(games.id).querySelector(".games-sticker")).toBeNull();
     expect(drawn(peak.id)).toHaveTextContent("Bees");
     expect(drawn(peak.id)).not.toHaveTextContent("TNT rain");

@@ -16,6 +16,7 @@ import {
   CountdownTimer,
   Fans,
   Game,
+  GameOverlay,
   Games,
   Home,
   Library,
@@ -127,6 +128,14 @@ const gameRoute = createRoute({
   component: Game,
 });
 
+// Its overlay's editor, opened from its page. Flat, so the page doesn't
+// stay mounted under it.
+const gameOverlayRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/games/$game/overlay",
+  component: GameOverlay,
+});
+
 const toolsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/tools",
@@ -200,6 +209,7 @@ const routeTree = rootRoute.addChildren([
   musicRoute,
   gamesRoute,
   gameRoute,
+  gameOverlayRoute,
   toolsRoute,
   countdownTimerRoute,
   pollsRoute,

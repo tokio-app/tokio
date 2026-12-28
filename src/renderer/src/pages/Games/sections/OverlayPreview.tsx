@@ -3,10 +3,8 @@
 import "@/common/games/overlay.css";
 import { GamesOverlay } from "@/common/schemas";
 import { GameOverlayRow } from "@/common/types";
-import { EmptyState } from "@/components";
 import { cx } from "@/helper/cx";
 import { fontFamily } from "@/helper/format";
-import { useT } from "@/ui/i18n";
 import {
   CSSProperties,
   useEffect,
@@ -40,13 +38,21 @@ const sharpen = (img: HTMLImageElement) =>
     img.naturalWidth > 0 && img.naturalWidth * 2 <= img.clientWidth,
   );
 
+// A count wider than its picture shrinks to it, as the overlay's narrow does
+const narrow = (count: HTMLElement) => {
+  count.style.removeProperty("--games-narrow");
+  const room = count.parentElement!.offsetWidth * 1.15;
+  if (count.offsetWidth > room)
+    count.style.setProperty("--games-narrow", String(room / count.offsetWidth));
+};
+
 /**
  * The turn of pictures that share one place, a gift's and the next's, as
  * the overlay counts them. Each picture shows while `turn % count` is its
  * index. A new `restart` starts them over from the first, as one at a time
  * does with each row's turn.
  */
-export function usePictureTurn(restart?: string) {
+function usePictureTurn(restart?: string) {
   const [turn, setTurn] = useState(0);
   const [started, setStarted] = useState(restart);
   if (restart !== started) {
@@ -60,8 +66,8 @@ export function usePictureTurn(restart?: string) {
   return turn;
 }
 
-/** The overlay's pixel arrow, also the builder's rows' */
-export function PixelArrow({ className }: { className?: string }) {
+/** The overlay's pixel arrow */
+function PixelArrow({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 11 9" aria-hidden="true">
       <path d="M6 0H7V1H8V2H9V3H10V4H11V5H10V6H9V7H8V8H7V9H6V6H0V3H6Z" />
@@ -69,61 +75,97 @@ export function PixelArrow({ className }: { className?: string }) {
   );
 }
 
+// Where a row shows in its column, in px from the column's corner
+export type RowBox = {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+// Around each row's pictures, texts and arrow: in most formats a row is only
+// cells of its column's grid. One at a time shows one.
+function rowBoxes(column: HTMLElement, rows: GameOverlayRow[]): RowBox[] {
+  const from = column.getBoundingClientRect();
+  return [...column.querySelectorAll(".games-row")].flatMap((row, i) => {
+    if (
+      row.closest(".games-carousel") &&
+      !row.classList.contains("games-current")
+    ) {
+      return [];
+    }
+    const parts = [...row.querySelectorAll(".games-slot, .games-text, svg")]
+      .map((part) => part.getBoundingClientRect())
+      .filter((part) => part.width > 0);
+    if (parts.length === 0) parts.push(from);
+    const left = Math.min(...parts.map((part) => part.left));
+    const top = Math.min(...parts.map((part) => part.top));
+    return [
+      {
+        id: rows[i].id,
+        x: left - from.left,
+        y: top - from.top,
+        width: Math.max(...parts.map((part) => part.right)) - left,
+        height: Math.max(...parts.map((part) => part.bottom)) - top,
+      },
+    ];
+  });
+}
+
 type Props = {
   look: GamesOverlay;
   rows: GameOverlayRow[];
   // The last row Test lit; a new object each press
-  run: { id: string } | null;
+  run?: { id: string } | null;
 };
 
 /**
- * The games overlay as it shows on stream, each column side by side (each
- * row under the last, when horizontal), in the markup of its page
- * (src/main/services/server/games.html): keep the two in step. Bare, for
- * Overlay Studio's canvas, it has no frame, column labels or empty state.
+ * A game's overlay for Overlay Studio's canvas, which scales it: each column
+ * side by side (each row under the last, when horizontal), with nothing
+ * around them.
  */
-export function OverlayPreview({
-  look,
-  rows,
-  run,
-  bare,
-}: Props & { bare?: boolean }) {
-  const t = useT();
-  if (rows.length === 0) {
-    return bare ? null : <EmptyState>{t("games.preview.empty")}</EmptyState>;
-  }
-  const horizontal = look.layout === "horizontal";
+export function OverlayPreview({ look, rows }: Omit<Props, "run">) {
   return (
     <div
       className={cx(
-        bare ? styles.preview_bare : styles.preview,
-        horizontal && styles.preview_rows,
+        styles.preview,
+        look.layout === "horizontal" && styles.preview_rows,
       )}
     >
       {Array.from({ length: look.columns }, (_, i) => (
         <PreviewColumn
           key={i}
-          label={
-            bare
-              ? undefined
-              : look.columns === 1
-                ? t("games.preview.label")
-                : horizontal
-                  ? t("games.preview.row", { row: String(i + 1) })
-                  : t("games.preview.column", { column: String(i + 1) })
-          }
           look={look}
           rows={rows.filter((row) => row.column === i + 1)}
-          run={run}
         />
       ))}
     </div>
   );
 }
 
-// One column's overlay (a row's, when horizontal), at
-// /games/minecraft/<column>/
-function PreviewColumn({ label, look, rows, run }: Props & { label?: string }) {
+type ColumnProps = Props & {
+  label?: string;
+  // The row one at a time turns to and stays on, null to take turns
+  held?: string | null;
+  // Says where its rows are each time it draws them
+  onDraw?: (rows: RowBox[]) => void;
+};
+
+/**
+ * One column of a game's overlay (a row, when horizontal) as it shows on
+ * stream, in the markup of its page (src/main/services/server/games.html):
+ * keep the two in step. It shrinks to fit its box, as the page fits its
+ * browser source.
+ */
+export function PreviewColumn({
+  label,
+  look,
+  rows,
+  run = null,
+  held = null,
+  onDraw,
+}: ColumnProps) {
   const carousel = look.layout === "carousel";
   const [lit, setLit] = useState<string[]>([]);
   // The row one at a time shows, by id, so it stays on it when the rows
@@ -139,6 +181,12 @@ function PreviewColumn({ label, look, rows, run }: Props & { label?: string }) {
   const [broken, setBroken] = useState<string[]>([]);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const [prevRun, setPrevRun] = useState(run);
+  const [prevHeld, setPrevHeld] = useState<string | null>(null);
+  const holding = held !== null && rows.some((row) => row.id === held);
+  if (held !== prevHeld) {
+    setPrevHeld(held);
+    if (held !== null && holding) setShownId(held);
+  }
 
   // One at a time turns to the row Test lit, unless the row it shows is
   // still lit, as on the overlay
@@ -191,29 +239,46 @@ function PreviewColumn({ label, look, rows, run }: Props & { label?: string }) {
   // A lit row holds its turn until it goes out, as on the overlay. Keyed by
   // the rows' ids, as the rows are a new array on every render.
   useEffect(() => {
-    if (!carousel || rows.length < 2) return undefined;
+    if (!carousel || rows.length < 2 || holding) return undefined;
     const next = setTimeout(() => {
       if (litNow.current.includes(currentId)) setWait((w) => w + 1);
       else setShownId(nextId);
     }, turnMs);
     return () => clearTimeout(next);
-  }, [carousel, rows.length, current, currentId, nextId, wait, turnMs]);
+  }, [
+    carousel,
+    rows.length,
+    holding,
+    current,
+    currentId,
+    nextId,
+    wait,
+    turnMs,
+  ]);
 
-  // Shrinks to fit its share of the preview, as the overlay fits its source.
-  // Written to the style, so measuring doesn't render again.
+  // Shrinks to fit its box, as the overlay fits its source. Written to the
+  // style, so measuring doesn't render again.
   const box = useRef<HTMLDivElement>(null);
   const games = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const fit = () => {
-      const room = box.current?.clientWidth;
+      const room = box.current;
       const content = games.current;
       if (!room || !content) return;
-      content.style.setProperty("--fit", "1");
-      const scale = Math.min(1, room / content.offsetWidth);
-      content.style.setProperty("--fit", String(scale));
-      content
-        .querySelectorAll<HTMLImageElement>(".games-slot-result img")
-        .forEach(sharpen);
+      if (room.clientWidth > 0) {
+        content.style.setProperty("--fit", "1");
+        const scale = Math.min(
+          1,
+          room.clientWidth / content.offsetWidth,
+          room.clientHeight / content.offsetHeight,
+        );
+        content.style.setProperty("--fit", String(scale));
+        content
+          .querySelectorAll<HTMLImageElement>(".games-slot-result img")
+          .forEach(sharpen);
+        content.querySelectorAll<HTMLElement>(".games-count").forEach(narrow);
+      }
+      onDraw?.(rowBoxes(room, rows));
     };
     fit();
     addEventListener("resize", fit);
