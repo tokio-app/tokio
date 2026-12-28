@@ -936,13 +936,29 @@ describe("AudioQueue", () => {
       ]);
     });
 
+    it("counts sounds as played that a long freeze ran past, not all at once", async () => {
+      const queue = new AudioQueue();
+      const onEnded = vi.fn();
+      await enqueue(queue, 2);
+      await enqueue(queue, 4, { onEnded });
+
+      // Past the third's and the fourth's places, and into the fifth's
+      tone.clock.now = 18.5;
+      vi.advanceTimersByTime(8500);
+
+      expect(tone.players.map((p) => p.startedAt)).toEqual([10, 12, 18.5, 20]);
+      expect(onEnded).toHaveBeenCalledTimes(2);
+      expect(queue.behind()).toBe(3.5);
+    });
+
     it("goes on after a player that can't be built", async () => {
       const error = vi.spyOn(console, "error").mockImplementation(() => {});
       const queue = new AudioQueue();
       queue.setQueueOptions({ maxQueueLength: 4 });
       const onFailed = vi.fn();
+      const onEnded = vi.fn();
       await enqueue(queue, 2);
-      await queue.enqueue(bytes(), { onFailed });
+      await queue.enqueue(bytes(), { onFailed, onEnded });
       await enqueue(queue, 1);
 
       vi.spyOn(tone.FakePlayer.prototype, "start").mockImplementationOnce(
@@ -953,6 +969,8 @@ describe("AudioQueue", () => {
       play(4);
 
       expect(onFailed).toHaveBeenCalledOnce();
+      // As when it plays, or main would wait for a message's end for good
+      expect(onEnded).toHaveBeenCalledOnce();
       expect(error).toHaveBeenCalledOnce();
       expect(tone.players.at(-1)?.startedAt).toBe(16);
       // It gave its place in the queue back

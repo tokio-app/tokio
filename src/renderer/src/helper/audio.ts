@@ -470,16 +470,28 @@ export class AudioQueue {
       }
 
       this.unbuilt.shift();
+      // The window froze past its whole place: after a long freeze, every
+      // sound it missed would play at once
+      if (item.startAt + item.length <= now) {
+        this.finish(item);
+        continue;
+      }
       // Started in the past, a late one would lose its beginning
       item.startAt = Math.max(item.startAt, now);
       try {
         this.build(item);
       } catch (error) {
         console.error("Failed to build a Tone player:", error);
-        this.active = this.active.filter((other) => other !== item);
         item.onFailed?.(error);
+        // Its caller was told it had a place, so it waits for the end
+        this.finish(item);
       }
     }
+  }
+
+  private finish(item: ActiveItem) {
+    this.active = this.active.filter((other) => other !== item);
+    item.onEnded?.();
   }
 
   private build(item: ActiveItem) {
@@ -514,8 +526,7 @@ export class AudioQueue {
     item.nodes = { player, gainNode, fade };
 
     player.onstop = () => {
-      this.active = this.active.filter((other) => other !== item);
-      item.onEnded?.();
+      this.finish(item);
       // Tone emits stop up to its look ahead before the sound is heard ending
       setTimeout(
         () => {
