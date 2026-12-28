@@ -737,27 +737,11 @@
 }
 
 /* Only the overlay, for a layer in Overlay Studio's canvas, which scales it
-   to fit */
+   to fit. Its columns are laid out by overlay.css (games-columns), in the
+   overlay's text size. */
 .preview {
   --games-size: 18px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-5);
-}
-
-/* Each column an equal share of the width, which its overlay shrinks to fit
-   (PreviewColumn) */
-.preview_column {
-  display: flex;
-  flex: 1 1 0;
-  justify-content: center;
-  min-width: 0;
-}
-
-.preview_column > :global(.games) {
-  flex-shrink: 0;
-  width: max-content;
+  font-size: var(--games-size);
 }
 
 /* Horizontal: each row's overlay under the last */
@@ -765,6 +749,12 @@
   flex-direction: column;
 }
 
-.preview_rows .preview_column {
-  flex: none;
+.preview_column {
+  display: flex;
+  justify-content: center;
+}
+
+.preview_column > :global(.games) {
+  flex-shrink: 0;
+  width: max-content;
 }

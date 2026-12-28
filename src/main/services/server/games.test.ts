@@ -502,6 +502,44 @@ describe("games overlay", () => {
       expect(lit()).toEqual(["A"]);
     });
 
+    it("gives each column its own list, side by side, turning on its own", async () => {
+      const games = document().getElementById("games")!;
+      const lists = () =>
+        [...document().querySelectorAll(".games-rows")].map((list) =>
+          [...list.querySelectorAll(".games-name")].map((n) => n.textContent),
+        );
+      const shown = () =>
+        [...document().querySelectorAll(".games-current .games-name")].map(
+          (name) => name.textContent,
+        );
+      const rows = [
+        row("c", { column: 3 }),
+        row("a"),
+        row("d", { column: 3 }),
+        row("b"),
+      ];
+      send(rows, { layout: "carousel" });
+
+      // In the columns' order, without the one that has none
+      await vi.waitFor(() =>
+        expect(lists()).toEqual([
+          ["A", "B"],
+          ["C", "D"],
+        ]),
+      );
+      expect(games.classList.contains("games-columns")).toBe(true);
+      expect(shown()).toEqual(["A", "C"]);
+
+      // A run turns only its own column to it
+      run("d");
+      await vi.waitFor(() => expect(shown()).toEqual(["A", "D"]));
+      expect(lit()).toEqual(["D"]);
+
+      send([row("a"), row("b")], { layout: "carousel" });
+      await vi.waitFor(() => expect(lists()).toEqual([["A", "B"]]));
+      expect(games.classList.contains("games-columns")).toBe(false);
+    });
+
     it("shows every column's rows, and one column's at its own path", async () => {
       const rows = [row("a"), row("b", { column: 2 }), row("c", { column: 2 })];
       send(rows);

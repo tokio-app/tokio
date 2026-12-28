@@ -1432,6 +1432,41 @@ describe("StudioEditor", () => {
     );
   });
 
+  it("draws each column of a game's overlay that has rows, as its page does", async () => {
+    const all = elementOf("overlay", {
+      source: { type: "games", game: "minecraft", column: null },
+    });
+    await open(scene(all));
+    const action = (name: string, column: number) => ({
+      ...createAction("bedrock"),
+      overlay: { show: true, image: null, event: "", name, column },
+    });
+    await send(
+      APP_EVENTS_RESPONSE.GET_PROFILE,
+      profileReply((p) => {
+        p.games.overlay = {
+          ...p.games.overlay,
+          columns: 3,
+          layout: "horizontal",
+        };
+        p.games.actions = [
+          action("TNT rain", 3),
+          action("Creeper party", 1),
+          action("Zombies", 3),
+        ];
+      }),
+    );
+
+    const columns = drawn(all.id).querySelector(".games-columns")!;
+    expect(
+      [...columns.querySelectorAll(".games-rows")].map((list) =>
+        [...list.querySelectorAll(".games-name")].map((n) => n.textContent),
+      ),
+    ).toEqual([["Creeper party"], ["TNT rain", "Zombies"]]);
+    // The overlay's own class would lay its rows out from here too
+    expect(columns).not.toHaveClass("games-horizontal");
+  });
+
   it("names an alert's embed, and offers only alerts with media", async () => {
     const quiet = { ...createAlert(0), id: "quiet", name: "Quiet" };
     const party = {

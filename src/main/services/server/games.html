@@ -40,9 +40,7 @@
     </style>
   </head>
   <body>
-    <main class="games" id="games">
-      <ol class="games-rows" id="rows"></ol>
-    </main>
+    <main class="games" id="games"></main>
     <template id="arrow">
       <svg class="games-arrow" viewBox="0 0 11 9" aria-hidden="true">
         <path d="M6 0H7V1H8V2H9V3H10V4H11V5H10V6H9V7H8V8H7V9H6V6H0V3H6Z" />
@@ -52,8 +50,8 @@
       /* __PAGE__ */
     </script>
     <script>
-      // A game's overlay, at /games/<game>/ with every column, or at
-      // /games/<game>/<column>/ with one (a row, when the layout is
+      // A game's overlay, at /games/<game>/ with every column side by side,
+      // or at /games/<game>/<column>/ with one (a row, when the layout is
       // horizontal): Minecraft's or a Roblox game's. Main sends every game's
       // shown rows and looks on connect and on every change, and each
       // action's id as it runs (registerGames in init.ts); the page keeps
@@ -63,19 +61,13 @@
       const game = location.pathname.split("/")[2];
       // 0 for every column
       const column = Number(location.pathname.split("/")[3]) || 0;
-      const list = document.getElementById("rows");
       const arrow = document.getElementById("arrow");
       // How long a row stays lit after its last run
       const LIT_MS = 1500;
       // How long one at a time shows each row
       const TURN_MS = 3000;
-      let rows = [];
-      let carousel = false;
-      // The row one at a time shows, and its next turn
-      let turn = 0;
-      let turning = null;
-      // The lit rows' ids, each with the timeout that puts it out
-      const lit = new Map();
+      // How long each of an event's gifts shows in their one slot
+      const ROTATE_MS = 2000;
 
       // A Minecraft picture drawn at twice its size or more, like a 16×16
       // icon, keeps its pixels sharp. Smaller scales stay smooth: Chromium's
@@ -98,60 +90,6 @@
         }
       };
 
-      // How long each of an event's gifts shows in their one slot
-      const ROTATE_MS = 2000;
-      // The turns so far, so every slot shows its pictures in step
-      let tick = 0;
-      // The turn's picture shows; a slot's only one always does
-      const show = (box) =>
-        [...box.querySelectorAll("img")].forEach((img, index, all) =>
-          img.classList.toggle("games-away", index !== tick % all.length),
-        );
-      // From the first picture, then the next every ROTATE_MS
-      let rotating = null;
-      const rotate = () => {
-        clearInterval(rotating);
-        tick = 0;
-        list.querySelectorAll(".games-slot").forEach(show);
-        rotating = setInterval(() => {
-          tick++;
-          list.querySelectorAll(".games-slot").forEach(show);
-        }, ROTATE_MS);
-      };
-      rotate();
-
-      // The pictures of one side, taking turns in one slot. One that doesn't
-      // load goes, and with none left the side shows its text again.
-      const slot = (sources, result) => {
-        const box = document.createElement("span");
-        box.className = result ? "games-slot games-slot-result" : "games-slot";
-        for (const src of sources) {
-          const img = document.createElement("img");
-          img.alt = "";
-          img.addEventListener("error", () => {
-            const side = box.parentElement;
-            const li = side?.parentElement;
-            img.remove();
-            if (!box.querySelector("img")) box.remove();
-            else show(box);
-            side?.classList.toggle(
-              "has-picture",
-              !!side.querySelector(".games-slot"),
-            );
-            li?.classList.toggle(
-              "has-result-picture",
-              !!li.querySelector(".games-slot-result"),
-            );
-            fit();
-          });
-          if (result) img.addEventListener("load", () => sharpen(img));
-          img.src = src;
-          box.append(img);
-        }
-        show(box);
-        return box;
-      };
-
       // Text only, so a name can't add markup
       const text = (value, className) => {
         const span = document.createElement("span");
@@ -160,96 +98,195 @@
         return span;
       };
 
-      // A side's pictures, with how many in the corner like an inventory's
-      // stack
-      const counted = (sources, result, count) => {
-        const box = slot(sources, result);
-        if (count) box.append(text(String(count), "games-count"));
-        return box;
-      };
+      // One column's rows, in a list of their own: one at a time turns in each
+      // on its own, as at its own path
+      const createColumn = () => {
+        const list = document.createElement("ol");
+        list.className = "games-rows";
+        games.append(list);
+        let rows = [];
+        let carousel = false;
+        // The row one at a time shows, and its next turn
+        let turn = 0;
+        let turning = null;
+        // The lit rows' ids, each with the timeout that puts it out
+        const lit = new Map();
+        // The turns so far, so every slot shows its pictures in step
+        let tick = 0;
+        // The turn's picture shows; a slot's only one always does
+        const show = (box) =>
+          [...box.querySelectorAll("img")].forEach((img, index, all) =>
+            img.classList.toggle("games-away", index !== tick % all.length),
+          );
+        // From the first picture, then the next every ROTATE_MS
+        let rotating = null;
+        const rotate = () => {
+          clearInterval(rotating);
+          tick = 0;
+          list.querySelectorAll(".games-slot").forEach(show);
+          rotating = setInterval(() => {
+            tick++;
+            list.querySelectorAll(".games-slot").forEach(show);
+          }, ROTATE_MS);
+        };
+        rotate();
 
-      // The event's pictures, or its text without any (a chat's message
-      // with them too), by the arrow, then the action's picture and name
-      const rowElement = (row) => {
-        const event = document.createElement("span");
-        event.className = "games-side games-event";
-        if (row.event) event.append(text(row.event, "games-text"));
-        if (row.pictures.length > 0) {
-          event.append(counted(row.pictures, false, row.eventCount));
-        }
-        event.classList.toggle(
-          "has-picture",
-          row.pictures.length > 0 && !row.withText,
-        );
-        const result = document.createElement("span");
-        result.className = "games-side games-result";
-        if (row.image) result.append(counted([row.image], true, row.count));
-        if (row.name) result.append(text(row.name, "games-text games-name"));
-        result.classList.toggle("has-picture", !!row.image);
-        const li = document.createElement("li");
-        li.className = "games-row";
-        // The sticker format puts the event's picture on its corner
-        li.classList.toggle("has-result-picture", !!row.image);
-        li.classList.toggle("games-timed", row.timed);
-        li.append(
-          event,
-          arrow.content.firstElementChild.cloneNode(true),
-          result,
-        );
-        return li;
-      };
+        // The pictures of one side, taking turns in one slot. One that doesn't
+        // load goes, and with none left the side shows its text again.
+        const slot = (sources, result) => {
+          const box = document.createElement("span");
+          box.className = result
+            ? "games-slot games-slot-result"
+            : "games-slot";
+          for (const src of sources) {
+            const img = document.createElement("img");
+            img.alt = "";
+            img.addEventListener("error", () => {
+              const side = box.parentElement;
+              const li = side?.parentElement;
+              img.remove();
+              if (!box.querySelector("img")) box.remove();
+              else show(box);
+              side?.classList.toggle(
+                "has-picture",
+                !!side.querySelector(".games-slot"),
+              );
+              li?.classList.toggle(
+                "has-result-picture",
+                !!li.querySelector(".games-slot-result"),
+              );
+              fit();
+            });
+            if (result) img.addEventListener("load", () => sharpen(img));
+            img.src = src;
+            box.append(img);
+          }
+          show(box);
+          return box;
+        };
 
-      // Lit rows, and the one one at a time shows
-      const mark = () => {
-        [...list.children].forEach((li, index) => {
-          li.classList.toggle("games-lit", lit.has(rows[index].id));
-          li.classList.toggle("games-current", index === turn);
-        });
-      };
+        // A side's pictures, with how many in the corner like an inventory's
+        // stack
+        const counted = (sources, result, count) => {
+          const box = slot(sources, result);
+          if (count) box.append(text(String(count), "games-count"));
+          return box;
+        };
 
-      // A row's turn lasts until each of its gifts has shown, from the
-      // first, and at least TURN_MS
-      const turnMs = () => {
-        const gifts =
-          list.children[turn]?.querySelectorAll(".games-event img").length ?? 0;
-        return Math.max(TURN_MS, gifts * ROTATE_MS);
-      };
-      // A lit row holds its turn until it goes out
-      const next = () => {
-        const held = lit.has(rows[turn]?.id);
-        if (carousel && rows.length > 1 && !held) {
-          turn = (turn + 1) % rows.length;
-          mark();
-          rotate();
-        }
-        turning = setTimeout(next, turnMs());
-      };
-      const turnAgain = () => {
-        clearTimeout(turning);
-        if (carousel) rotate();
-        turning = setTimeout(next, turnMs());
-      };
-      turnAgain();
+        // The event's pictures, or its text without any (a chat's message
+        // with them too), by the arrow, then the action's picture and name
+        const rowElement = (row) => {
+          const event = document.createElement("span");
+          event.className = "games-side games-event";
+          if (row.event) event.append(text(row.event, "games-text"));
+          if (row.pictures.length > 0) {
+            event.append(counted(row.pictures, false, row.eventCount));
+          }
+          event.classList.toggle(
+            "has-picture",
+            row.pictures.length > 0 && !row.withText,
+          );
+          const result = document.createElement("span");
+          result.className = "games-side games-result";
+          if (row.image) result.append(counted([row.image], true, row.count));
+          if (row.name) result.append(text(row.name, "games-text games-name"));
+          result.classList.toggle("has-picture", !!row.image);
+          const li = document.createElement("li");
+          li.className = "games-row";
+          // The sticker format puts the event's picture on its corner
+          li.classList.toggle("has-result-picture", !!row.image);
+          li.classList.toggle("games-timed", row.timed);
+          li.append(
+            event,
+            arrow.content.firstElementChild.cloneNode(true),
+            result,
+          );
+          return li;
+        };
 
-      // Runs in a burst keep the row lit, 1.5 s after the last. One at a
-      // time turns to it, unless the row it shows is still lit: two actions
-      // on one gift would flip between their rows every run.
-      const light = (id) => {
-        const held = lit.has(rows[turn]?.id);
-        clearTimeout(lit.get(id));
-        lit.set(
-          id,
-          setTimeout(() => {
-            lit.delete(id);
+        // Lit rows, and the one one at a time shows
+        const mark = () => {
+          [...list.children].forEach((li, index) => {
+            li.classList.toggle("games-lit", lit.has(rows[index].id));
+            li.classList.toggle("games-current", index === turn);
+          });
+        };
+
+        // A row's turn lasts until each of its gifts has shown, from the
+        // first, and at least TURN_MS
+        const turnMs = () => {
+          const gifts =
+            list.children[turn]?.querySelectorAll(".games-event img").length ??
+            0;
+          return Math.max(TURN_MS, gifts * ROTATE_MS);
+        };
+        // A lit row holds its turn until it goes out
+        const next = () => {
+          const held = lit.has(rows[turn]?.id);
+          if (carousel && rows.length > 1 && !held) {
+            turn = (turn + 1) % rows.length;
             mark();
-          }, LIT_MS),
-        );
-        const index = rows.findIndex((row) => row.id === id);
-        if (carousel && index !== -1 && index !== turn && !held) {
-          turn = index;
-          turnAgain();
-        }
-        mark();
+            rotate();
+          }
+          turning = setTimeout(next, turnMs());
+        };
+        const turnAgain = () => {
+          clearTimeout(turning);
+          if (carousel) rotate();
+          turning = setTimeout(next, turnMs());
+        };
+        turnAgain();
+
+        // Runs in a burst keep the row lit, 1.5 s after the last. One at a
+        // time turns to it, unless the row it shows is still lit: two actions
+        // on one gift would flip between their rows every run.
+        const light = (id) => {
+          const held = lit.has(rows[turn]?.id);
+          clearTimeout(lit.get(id));
+          lit.set(
+            id,
+            setTimeout(() => {
+              lit.delete(id);
+              mark();
+            }, LIT_MS),
+          );
+          const index = rows.findIndex((row) => row.id === id);
+          if (carousel && index !== -1 && index !== turn && !held) {
+            turn = index;
+            turnAgain();
+          }
+          mark();
+        };
+
+        const update = (changed, oneAtATime) => {
+          // One at a time just turned on or off
+          const switched = carousel !== oneAtATime;
+          carousel = oneAtATime;
+          // Only when they changed, so the page redraws only then
+          if (JSON.stringify(changed) !== JSON.stringify(rows)) {
+            // One at a time stays on the row it shows, if it's still there
+            const shown = rows[turn]?.id;
+            rows = changed;
+            turn = Math.max(
+              0,
+              rows.findIndex((row) => row.id === shown),
+            );
+            list.replaceChildren(...rows.map(rowElement));
+            mark();
+            turnAgain();
+          } else if (switched) {
+            turnAgain();
+          }
+        };
+
+        const remove = () => {
+          clearInterval(rotating);
+          clearTimeout(turning);
+          lit.forEach((timeout) => clearTimeout(timeout));
+          list.remove();
+        };
+
+        return { update, light, remove };
       };
 
       // One CSS property, so a font's name can't inject anything
@@ -260,21 +297,23 @@
           : "";
       };
 
+      // The columns shown, in order
+      const columns = [];
+
       // look is Minecraft's, looks each Roblox or mod game's
-      const update = ({ look: minecraft, looks, rows: all }) => {
+      const update = ({ look: minecraft, looks, rows }) => {
         const look = game === "minecraft" ? minecraft : looks[game];
         if (!look) return;
-        const mine = all.filter((row) => row.game === game);
-        const changed = column
-          ? mine.filter((row) => row.column === column)
-          : mine;
+        const mine = rows.filter((row) => row.game === game);
+        // Its own, or each that has rows
+        const shown = column
+          ? [column]
+          : [...new Set(mine.map((row) => row.column))].sort((a, b) => a - b);
         games.style.setProperty("--games-text", look.text_color);
         games.style.setProperty("--games-accent", look.accent_color);
         games.style.setProperty("--games-arrow", look.arrow_color);
         setFont(look.font);
-        // One at a time just turned on or off
-        const switched = carousel !== (look.layout === "carousel");
-        carousel = look.layout === "carousel";
+        const carousel = look.layout === "carousel";
         games.classList.toggle("games-carousel", carousel);
         games.classList.toggle(
           "games-horizontal",
@@ -299,21 +338,15 @@
           "games-count-large",
           look.count_size === "large",
         );
-        // Only when they changed, so the page redraws only then
-        if (JSON.stringify(changed) !== JSON.stringify(rows)) {
-          // One at a time stays on the row it shows, if it's still there
-          const shown = rows[turn]?.id;
-          rows = changed;
-          turn = Math.max(
-            0,
-            rows.findIndex((row) => row.id === shown),
-          );
-          list.replaceChildren(...rows.map(rowElement));
-          mark();
-          turnAgain();
-        } else if (switched) {
-          turnAgain();
-        }
+        games.classList.toggle("games-columns", shown.length > 1);
+        while (columns.length > shown.length) columns.pop().remove();
+        while (columns.length < shown.length) columns.push(createColumn());
+        columns.forEach((one, index) =>
+          one.update(
+            mine.filter((row) => row.column === shown[index]),
+            carousel,
+          ),
+        );
         fit();
       };
 
@@ -331,8 +364,8 @@
           );
           root.setProperty("--fit", String(scale));
         }
-        list.querySelectorAll(".games-slot-result img").forEach(sharpen);
-        list.querySelectorAll(".games-count").forEach(narrow);
+        games.querySelectorAll(".games-slot-result img").forEach(sharpen);
+        games.querySelectorAll(".games-count").forEach(narrow);
       };
       addEventListener("resize", fit);
       // The fonts' widths are known once they've loaded
@@ -341,7 +374,9 @@
       // The id is GAMES_PATH
       TokioPage.connect("games", (type, data) => {
         if (type === "tokio:games") update(data);
-        else if (type === "tokio:games:run") light(data.id);
+        else if (type === "tokio:games:run") {
+          columns.forEach((one) => one.light(data.id));
+        }
       });
     </script>
   </body>

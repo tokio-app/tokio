@@ -16,7 +16,7 @@ paths:
 
 Builds on `.claude/rules/games.md`. On a game's overlay, each shown action is a row with the event's pictures or text, a pixel arrow, then the picture and name the streamer picked. The game's page previews it over its URLs, and **Edit overlay** opens its editor.
 
-- `/games/<game>/` shows every column, `/games/<game>/<column>/` one. Every page connects with the id `GAMES_PATH` and keeps its own game's rows and look from what main sends for all.
+- `/games/<game>/` shows every column that has rows, side by side (Horizontal's each under the last), as Overlay Studio's canvas draws **All columns** (`games-columns`): change both together, since the canvas is what the streamer trusts. `/games/<game>/<column>/` shows one. Every page connects with the id `GAMES_PATH` and keeps its own game's rows and look from what main sends for all.
 - Minecraft's look is `Profile.games.overlay`, every other game's `games.looks.<game>` (`gameLook`). An action's row is `GameActionSchema.overlay`, where `""` texts are automatic.
 
 ## Rows
@@ -52,7 +52,7 @@ Builds on `.claude/rules/games.md`. On a game's overlay, each shown action is a 
 - Arrow with **Text below pictures** tells a text with no picture beside it from the markup's order (`:last-child` on the event's side, `:first-child` on the result's), and keeps it on the pictures' line. Everything aligns to the top so the arrows stay there.
 - `horizontal` is a `layout`, so it can't be on with one at a time. Its gap between rows is wider than any inside one, so each reads as one recipe.
 - **Event pictures** sizes the gifts, emotes and sprites, not the action's picture (`--games-event-scale`). Every size that follows from it is a `calc` of it. The variables hold `em`s, so every element using them has the overlay's font size.
-- **Counts** (`count_size`) scales both `games-count`s by `--games-count-scale`. `fit` measures `.games`, not the overhang, so Medium and Large pad `.games`; Small has none, so older profiles look the same. A count wider than its picture shrinks to it (`narrow`, in the page and the preview), or a long one is cut at the source's edge.
+- **Counts** (`count_size`) scales both `games-count`s by `--games-count-scale`. `fit` measures `.games`, not the overhang, so Medium and Large pad each column's list; Small has none, so older profiles look the same. A count wider than its picture shrinks to it (`narrow`, in the page and the preview), or a long one is cut at the source's edge.
 - jsdom lays nothing out, so where the counts go is checked in `e2e/app.spec.ts`.
 
 ## Editor
