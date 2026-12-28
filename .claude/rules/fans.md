@@ -43,3 +43,4 @@ paths:
 - **All:** the most recently seen first, each row with its platform's icon. Nothing is ranked across platforms (the user's call).
 - **Super Fans only** (the user's request) combines with the search, and shows on TikTok's tab alone.
 - Fans can't be removed from the page.
+- Only the rows in view are drawn (`FanList`), so a row's styles and `aria-posinset` go by its index, never by its neighbours in the DOM. In tests jsdom gives every row 600 px: mock `offsetHeight` to draw more than a few.
