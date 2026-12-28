@@ -1175,6 +1175,48 @@ describe("ServerService", () => {
       ]);
     });
 
+    it("leaves Tokio's own pages out of what every overlay gets", async () => {
+      const got = async (query: string) => {
+        const messages: unknown[] = [];
+        const client = await connect(query);
+        client.on("message", (data: Buffer) =>
+          messages.push(JSON.parse(data.toString())),
+        );
+        return messages;
+      };
+      const html = await (await fetch(url("/timer/"))).text();
+      const version = html.match(/page: "(\w+)"/)![1];
+      const installed = await got("gift-jar");
+      // A Test's, and an installed overlay a Studio page embeds, connect like
+      // any other: without a page
+      const test = await got("a-test");
+      const own = await got(`timer&page=${version}`);
+      // Open since before an update
+      const old = await got("polls&page=0123456789abcdef");
+      const fans = { type: "tokio:fans" as const, data: { fans: [] } };
+
+      provider.emit(TOKIO_EVENTS.FOLLOW, follow);
+      musicEvents.get(TOKIO_EVENTS.MUSIC_CHANGE)?.([]);
+      server.sendToAll(fans);
+      // After the broadcasts, so theirs would have arrived first
+      for (const id of ["gift-jar", "a-test", "timer", "polls"]) {
+        expect(server.sendToClient(id, "own")).toBe(true);
+      }
+
+      const everything = [
+        { type: TOKIO_EVENTS.FOLLOW, data: follow },
+        { type: TOKIO_EVENTS.MUSIC_CHANGE, data: [] },
+        fans,
+        "own",
+      ];
+      await vi.waitFor(() => expect(installed).toEqual(everything));
+      await vi.waitFor(() => expect(test).toEqual(everything));
+      await vi.waitFor(() => expect(own).toEqual(["own"]));
+      await vi.waitFor(() => expect(old.at(-1)).toBe("own"));
+      expect(old.slice(0, -1)).not.toContainEqual(everything[0]);
+      expect(server.hasClient("timer")).toBe(true);
+    });
+
     it("broadcasts music changes", async () => {
       const client = await connect("a");
       const message = nextMessage(client);

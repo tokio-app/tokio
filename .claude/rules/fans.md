@@ -32,7 +32,7 @@ paths:
 ## Overlays
 
 - `{ type: "tokio:fans", data: { fans } }` holds TikTok's `SENT_FANS` highest levels, then the most recently seen (`list()`). The other platforms' stay out, so a fan-level overlay never fills up with subs (the user's call).
-- Each client gets it as it connects, whatever its id (Tokio's own pages ignore it), then after each load, and on changes through a `FANS_PUSH_MS` `throttle` that reads the list when it fires.
+- Each client gets it as it connects, whatever its id (Tokio's own pages ignore it). After that, all but those pages get it after each load, and on changes through a `FANS_PUSH_MS` `throttle` that reads the list when it fires.
 - The SDK (`@tokioapp/overlay`) types it as `TOKIO_EVENTS.FANS`.
 
 ## The Fans page

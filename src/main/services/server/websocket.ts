@@ -3,8 +3,11 @@ import { WebSocket, WebSocketServer } from "ws";
 export class CustomWebSocketServer extends WebSocketServer {
   // Several instances of an overlay (OBS sources, browser tabs) share its id.
   private _mappedClients = new Map<string, Set<WebSocket>>();
+  // Tokio's own pages, which read only what's sent to their id
+  private _ownPages = new WeakSet<WebSocket>();
 
-  public addClient(id: string, client: WebSocket) {
+  public addClient(id: string, client: WebSocket, ownPage = false) {
+    if (ownPage) this._ownPages.add(client);
     const clients = this._mappedClients.get(id);
     if (clients) clients.add(client);
     else this._mappedClients.set(id, new Set([client]));
@@ -27,7 +30,9 @@ export class CustomWebSocketServer extends WebSocketServer {
     const payload = JSON.stringify(data);
 
     for (const clients of this._mappedClients.values()) {
-      for (const client of clients) this._send(client, payload);
+      for (const client of clients) {
+        if (!this._ownPages.has(client)) this._send(client, payload);
+      }
     }
   }
 
