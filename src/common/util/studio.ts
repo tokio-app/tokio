@@ -18,7 +18,7 @@ import {
   StudioSource,
   StudioWhen,
 } from "../schemas/studio";
-import { extent, unionBox } from "../studio/stage";
+import { embedSize, extent, unionBox } from "../studio/stage";
 import {
   EMOTE_TRIGGER,
   TOKIO_EVENTS,
@@ -141,6 +141,77 @@ export const reactsToEvents = (item: StudioItem) =>
 // its alert, shows always
 export const whenOf = (item: StudioItem): StudioWhen =>
   isAlertEmbed(item) && item.when !== "event" ? "always" : item.when;
+
+type Size = { width: number; height: number };
+
+// The room each official overlay needs with its own settings and a long name
+// in it. null for one that fills any page, on a canvas a zoom would blur.
+// shortcut: by id, so an imported overlay has none; info.yaml could say it
+const OFFICIAL_SIZES = new Map<string, Size | null>([
+  ["last-gift", { width: 440, height: 340 }],
+  ["biggest-gift", { width: 440, height: 340 }],
+  ["top-likes", { width: 480, height: 410 }],
+  ["social-links", { width: 440, height: 90 }],
+  ["now-playing", { width: 440, height: 260 }],
+  ["fan-level", { width: 520, height: 90 }],
+  ["gift-jar", null],
+  ["glow-jar", null],
+  ["magic-jar", null],
+  ["like-fountain", null],
+]);
+
+const officialSize = (source: StudioSource | null) =>
+  source?.type === "installed" ? OFFICIAL_SIZES.get(source.id) : undefined;
+
+// Whether a box zooms what the embed shows. The countdown, the polls, a
+// game's overlay and an alert's image fill their page too.
+export const zoomsEmbed = (source: StudioSource | null) =>
+  source?.type === "url" ||
+  (source?.type === "installed" && officialSize(source) !== null);
+
+// The room an official overlay needs where `size` cuts it off, null for one
+// that has it and for the rest
+const roomier = (source: StudioSource | null, { width, height }: Size) => {
+  const least = officialSize(source);
+  if (!least || (width >= least.width && height >= least.height)) return null;
+  return {
+    width: Math.max(width, least.width),
+    height: Math.max(height, least.height),
+  };
+};
+
+/**
+ * The element in another box. An embed's page keeps the room it had, so
+ * another size zooms it, as it does a picture, and cuts nothing off. An
+ * official overlay its box was cutting off gets the room it needs.
+ */
+export function resized(
+  element: StudioElement,
+  box: Partial<Pick<StudioElement, "x" | "y" | "width" | "height">>,
+): StudioElement {
+  const next = { ...element, ...box };
+  const same = next.width === element.width && next.height === element.height;
+  if (element.kind !== "overlay" || element.viewport || same) return next;
+  // Its own crop, not `next`'s: MCP changes both at once
+  const had = embedSize(element, element.crop);
+  const viewport = roomier(element.source, had) ?? had;
+  return { ...element, ...box, viewport };
+}
+
+/** An embed showing another source, uncropped and whole in the boxes it had. */
+export const withSource = (
+  element: StudioElementOf<"overlay">,
+  source: StudioSource,
+): StudioElementOf<"overlay"> => ({
+  ...element,
+  source,
+  crop: { left: 0, top: 0, right: 0, bottom: 0 },
+  viewport: roomier(source, element),
+  other: element.other && {
+    ...element.other,
+    viewport: roomier(source, element.other),
+  },
+});
 
 // Every group and element of the overlay, a group just before its elements,
 // so the stage gets its reacts in the order the overlay holds them
@@ -557,6 +628,7 @@ function elementView(
         source,
         src: loads ? deps.embedPath(source) : null,
         label: source ? deps.label(source) : "",
+        viewport: zoomsEmbed(source) ? element.viewport : null,
       };
     }
   }
@@ -613,7 +685,7 @@ export const OTHER_SIZE: Record<StudioSize, StudioSize> = {
 
 // What an element keeps per view, every key named: the swap must give back
 // exactly what it took, or main's echo never deep-equals the editor's save
-const boxOf = (e: StudioOtherBox): StudioOtherBox => ({
+const boxOf = (e: StudioElement): StudioOtherBox => ({
   x: e.x,
   y: e.y,
   width: e.width,
@@ -622,6 +694,7 @@ const boxOf = (e: StudioOtherBox): StudioOtherBox => ({
   flip_x: e.flip_x,
   flip_y: e.flip_y,
   hidden: e.hidden,
+  ...(e.kind === "overlay" && { viewport: e.viewport }),
 });
 
 // What a group keeps per view
@@ -670,13 +743,16 @@ const layoutUnit = (
     a.height,
     b.height,
   );
-  return elements.map((e) => ({
-    ...boxOf(e),
-    x: whole(x + (e.x - frame.x) * scale),
-    y: whole(y + (e.y - frame.y) * scale),
-    width: Math.max(1, whole(e.width * scale)),
-    height: Math.max(1, whole(e.height * scale)),
-  }));
+  return elements.map((e) =>
+    boxOf(
+      resized(e, {
+        x: whole(x + (e.x - frame.x) * scale),
+        y: whole(y + (e.y - frame.y) * scale),
+        width: Math.max(1, whole(e.width * scale)),
+        height: Math.max(1, whole(e.height * scale)),
+      }),
+    ),
+  );
 };
 
 /**
@@ -706,8 +782,15 @@ export function layoutOther(item: StudioItem, from: StudioSize): StudioItem {
   };
 }
 
-const swapElement = (e: StudioElement): StudioElement =>
-  e.other ? { ...e, ...e.other, other: boxOf(e) } : e;
+const swapElement = (e: StudioElement): StudioElement => {
+  if (!e.other) return e;
+  const { viewport = null, ...box } = e.other;
+  const other = boxOf(e);
+  // Only an overlay element has a viewport, in both views
+  return e.kind === "overlay"
+    ? { ...e, ...box, viewport, other }
+    : { ...e, ...box, other };
+};
 
 /**
  * The item as `from`'s other canvas shows it: its other boxes and its own
@@ -789,7 +872,8 @@ const NEW_BOXES: Record<StudioElementKind, { width: number; height: number }> =
 /**
  * A new element of the kind, centered on the canvas, with the defaults. A
  * viewer's picture shows on an event, since it needs one, a gift or an
- * emote shows the one a viewer sends, and a sound plays on an event.
+ * emote shows the one a viewer sends, and a sound plays on an event. An
+ * embed's source gives it its size, if it has one.
  */
 export function newStudioElement(
   kind: StudioElementKind,
@@ -797,8 +881,9 @@ export function newStudioElement(
   // The profile's: what it reacts to and whose gifters a list ranks start
   // on one of them
   platforms: readonly Platform[] = ["tiktok"],
+  source: StudioSource | null = null,
 ): StudioElement {
-  const box = NEW_BOXES[kind];
+  const box = officialSize(source) ?? NEW_BOXES[kind];
   const canvas = STUDIO_SIZES[size];
   return StudioElementSchema.parse({
     id: crypto.randomUUID(),
@@ -807,6 +892,7 @@ export function newStudioElement(
     x: Math.round((canvas.width - box.width) / 2),
     y: Math.round((canvas.height - box.height) / 2),
     trigger: { type: newRowTrigger(platforms), gifts: [] },
+    ...(kind === "overlay" && { source }),
     ...(kind === "list" && {
       platform: platforms[0] ?? "tiktok",
     }),

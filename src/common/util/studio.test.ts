@@ -19,6 +19,7 @@ import {
   Platform,
   TOKIO_EVENTS,
 } from "../types/connector";
+import { embedSize, embedZoom } from "../studio/stage";
 import { NO_MONEY } from "./format";
 import {
   fillStudioText,
@@ -33,6 +34,7 @@ import {
   OTHER_SIZE,
   otherView,
   reactsToEvents,
+  resized,
   sampleDeps,
   sampleReact,
   Samples,
@@ -50,6 +52,7 @@ import {
   testPlays,
   usesNumbers,
   whenOf,
+  withSource,
 } from "./studio";
 import { formatStat } from "./format";
 import { generateEventSample } from "./samples";
@@ -513,6 +516,40 @@ describe("studioView", () => {
     expect(elements[1]).toMatchObject({ crop, rounding: 20 });
   });
 
+  it("zooms only the embeds that don't fill their page themselves", () => {
+    const viewport = { width: 600, height: 400 };
+    const {
+      layers: [{ elements }],
+    } = studioView(
+      overlay(
+        [
+          { type: "installed", id: "last-gift" },
+          { type: "url", url: "https://example.com/" },
+          { type: "installed", id: "gift-jar" },
+          { type: "timer" },
+          { type: "polls" },
+          { type: "games" },
+          { type: "alert", id: "a" },
+          null,
+        ].map((source, i) =>
+          element(String(i), { kind: "overlay", source, viewport }),
+        ),
+      ),
+      deps(),
+    );
+
+    expect(elements.map((e) => e.kind === "overlay" && e.viewport)).toEqual([
+      viewport,
+      viewport,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+
   it("leaves hidden elements out, the others keeping their place", () => {
     const {
       layers: [{ elements }],
@@ -644,6 +681,101 @@ describe("studioView", () => {
       exit: "fade",
       idle: "sway",
     });
+  });
+});
+
+describe("resized", () => {
+  const OTHER = {
+    ...{ x: 5, y: 5, width: 10, height: 10, rotation: 0 },
+    ...{ flip_x: false, flip_y: false, hidden: false },
+  };
+  const jar = (patch: Partial<StudioElementOf<"overlay">> = {}) =>
+    element("jar", {
+      kind: "overlay",
+      x: 0,
+      y: 0,
+      width: 720,
+      height: 360,
+      ...patch,
+    });
+
+  it("keeps the room an embed's page had, once: later sizes zoom from it", () => {
+    const smaller = resized(jar(), { width: 360, height: 180 });
+    expect(smaller).toMatchObject({
+      width: 360,
+      viewport: { width: 720, height: 360 },
+    });
+    expect(resized(smaller, { width: 1440, height: 720 })).toMatchObject({
+      width: 1440,
+      viewport: { width: 720, height: 360 },
+    });
+  });
+
+  it("counts what a crop cut off as its page's", () => {
+    const crop = { left: 0.5, top: 0, right: 0, bottom: 0 };
+    expect(resized(jar({ crop }), { width: 100 })).toMatchObject({
+      viewport: { width: 1440, height: 360 },
+    });
+  });
+
+  // A Last Gift needs 440 × 340, a jar draws at any size
+  const official = (id: string) => ({ type: "installed" as const, id });
+
+  it("gives an official overlay its box cuts the room it needs", () => {
+    const cut = jar({ source: official("last-gift"), width: 230, height: 500 });
+    expect(resized(cut, { width: 220 })).toMatchObject({
+      width: 220,
+      viewport: { width: 440, height: 500 },
+    });
+    const small = { width: 230, height: 210 };
+    for (const id of ["gift-jar", "an-imported-one"]) {
+      const other = jar({ source: official(id), ...small });
+      expect(resized(other, { width: 100 })).toMatchObject({ viewport: small });
+    }
+  });
+
+  it("shows another source uncropped, whole in both views' boxes", () => {
+    const wide = { ...OTHER, width: 1000, height: 1000 };
+    const crop = { left: 0.5, top: 0, right: 0, bottom: 0 };
+    const viewport = { width: 9, height: 9 };
+    const small = jar({ crop, viewport, width: 200, height: 200, other: wide });
+    if (small.kind !== "overlay") throw new Error("not an embed");
+
+    const gift = official("last-gift");
+    expect(withSource(small, gift)).toEqual({
+      ...small,
+      source: gift,
+      crop: { ...crop, left: 0 },
+      viewport: { width: 440, height: 340 },
+      other: { ...wide, viewport: null },
+    });
+    expect(withSource(small, { type: "timer" })).toMatchObject({
+      viewport: null,
+      width: 200,
+    });
+  });
+
+  it("zooms nothing when the box shrinks by the part a crop cuts", () => {
+    const crop = { left: 0.5, top: 0, right: 0, bottom: 0 };
+    const cropped = resized(jar(), { ...jar({ crop }), width: 360 });
+    if (cropped.kind !== "overlay") throw new Error("not an embed");
+    expect(cropped).toMatchObject({ width: 360, crop });
+    expect(embedZoom(embedSize(cropped, crop), cropped.viewport)).toBe(1);
+  });
+
+  it("leaves a move, and every other kind, as they were", () => {
+    expect(resized(jar(), { x: 50, width: 720 })).toEqual(jar({ x: 50 }));
+    const shape = element("s", { kind: "shape" });
+    expect(resized(shape, { width: 10 })).toEqual({ ...shape, width: 10 });
+  });
+
+  it("loads an embed saved before zooms as it was", () => {
+    const old: Record<string, unknown> = { ...jar({ other: OTHER }) };
+    delete old.viewport;
+    expect(StudioElementSchema.parse(old)).toEqual({ ...old, viewport: null });
+    // Main would refuse every save of a page with no room
+    const flat = { ...old, viewport: { width: 0, height: 100 } };
+    expect(StudioElementSchema.safeParse(flat).success).toBe(false);
   });
 });
 
@@ -855,6 +987,22 @@ describe("newStudioElement", () => {
     expect(a).toMatchObject({ x: 180, y: 880, width: 720, height: 160 });
     expect(a.id).not.toBe(b.id);
     expect(StudioElementSchema.parse(a)).toEqual(a);
+  });
+
+  it("starts an official overlay as big as it draws, any other at the usual size", () => {
+    const embed = (id: string) =>
+      newStudioElement("overlay", "portrait", ["tiktok"], {
+        type: "installed",
+        id,
+      });
+    expect(embed("last-gift")).toMatchObject({
+      source: { type: "installed", id: "last-gift" },
+      ...{ x: 320, y: 790, width: 440, height: 340 },
+      viewport: null,
+    });
+    for (const id of ["gift-jar", "an-imported-one"]) {
+      expect(embed(id)).toMatchObject({ x: 180, width: 720, height: 720 });
+    }
   });
 
   it("starts on the profile's platforms: their event, and a list their first one's gifters", () => {

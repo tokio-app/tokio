@@ -10,6 +10,7 @@ import type {
   StudioMotion,
   StudioShape,
   StudioSource,
+  StudioViewport,
   StudioWhen,
 } from "../schemas/studio";
 
@@ -167,6 +168,9 @@ export type StudioElementView = StudioElementViewBase &
         src: string | null;
         // A name for it, for the editor
         label: string;
+        // The least room its page gets, which its box scales (embedZoom),
+        // null for a page as big as its box
+        viewport: StudioViewport | null;
       } & StudioPictureView)
   );
 

@@ -983,7 +983,7 @@ const sized = (media: HTMLImageElement | HTMLVideoElement) => {
 };
 
 // An embed has no size of its own: all of it is the box it would have
-// uncropped, laid out at that size and never scaled
+// uncropped
 export const embedSize = (
   box: { width: number; height: number },
   crop: Crop | null,
@@ -995,12 +995,23 @@ export const embedSize = (
   };
 };
 
+// How much an embed's page is scaled to fill all of it, its page at least
+// its viewport both ways: 1 without one, the page as big as all of it
+export const embedZoom = (
+  whole: { width: number; height: number },
+  viewport: { width: number; height: number } | null,
+) =>
+  viewport
+    ? Math.min(whole.width / viewport.width, whole.height / viewport.height)
+    : 1;
+
 /**
  * A cropped or rounded media, gift or emote picture, or embed: the part it
  * keeps fits its box as contain fits a whole one, all of it placed around
  * that part and clipped to it, its corners rounded by a share of what shows.
  * A plain one keeps the stylesheet's contain. An embed passes its own size
- * (embedSize), since there's none to read.
+ * (embedSize), since there's none to read, and its zoom (embedZoom): it's
+ * laid out in its page's px, which a transform scales to that size.
  */
 const layoutPicture = (
   media: HTMLElement,
@@ -1008,8 +1019,9 @@ const layoutPicture = (
   crop: Crop | null,
   rounding: number,
   size?: { width: number; height: number },
+  zoom = 1,
 ) => {
-  const cut = crop !== null || rounding > 0;
+  const cut = crop !== null || rounding > 0 || zoom !== 1;
   media.classList.toggle("studio-cut", cut);
   if (!cut) {
     media.removeAttribute("style");
@@ -1033,12 +1045,15 @@ const layoutPicture = (
   const x = (box.width - kept.width * scale) / 2;
   const y = (box.height - kept.height * scale) / 2;
   const round = (rounding / 100) * Math.min(kept.width, kept.height) * scale;
+  // Its own px, before its transform
+  const inPage = (px: number) => `${px / zoom}px`;
   media.style.visibility = "";
   media.style.left = `${x - left * width}px`;
   media.style.top = `${y - top * height}px`;
-  media.style.width = `${width}px`;
-  media.style.height = `${height}px`;
-  media.style.clipPath = `inset(${top * height}px ${right * width}px ${bottom * height}px ${left * width}px round ${round}px)`;
+  media.style.width = inPage(width);
+  media.style.height = inPage(height);
+  media.style.transform = zoom === 1 ? "" : `scale(${zoom})`;
+  media.style.clipPath = `inset(${inPage(top * height)} ${inPage(right * width)} ${inPage(bottom * height)} ${inPage(left * width)} round ${inPage(round)})`;
 };
 
 /**
@@ -1540,13 +1555,15 @@ export function createStage(
           node = frame;
         }
         if (node) {
-          const { crop, rounding } = element;
+          const { crop, rounding, viewport } = element;
+          const whole = embedSize(element, crop);
           layoutPicture(
             node,
             element,
             crop,
             rounding,
-            embedSize(element, crop),
+            whole,
+            embedZoom(whole, viewport),
           );
         }
         break;

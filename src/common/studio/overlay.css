@@ -53,7 +53,8 @@
  *                      editor, nothing when it can't load
  *           A picture has .studio-loading until it loads, and .studio-failed
  *           if it can't. One that's cropped or rounded gets .studio-cut, its
- *           place and clip inline, and so does an embed's iframe or slot.
+ *           place and clip inline, and so does an embed's iframe or slot,
+ *           its zoom too.
  *       .studio-layer                a group's: the same, but its elements
  *         .studio-group              sit in one wrapper, the group's mover,
  *           .studio-element ...      at the box around their turned boxes
@@ -205,6 +206,8 @@
   position: absolute;
   max-width: none;
   object-fit: fill;
+  /* An embed's zoom scales it from its place */
+  transform-origin: 0 0;
 }
 
 /* The border inside the box, so it keeps its size */

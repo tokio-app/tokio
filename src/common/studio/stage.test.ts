@@ -337,6 +337,7 @@ describe("on stream", () => {
       source: { type: "installed", id: "gift-jar" },
       src: "/gift-jar/",
       label: "Gift Jar",
+      viewport: null,
     };
     draw(view(jar, text("text", { z: 1 })));
     const frame = root.querySelector("iframe")!;
@@ -368,6 +369,7 @@ describe("on stream", () => {
       source: { type: "url", url: "https://example.com/" },
       src: "https://example.com/",
       label: "",
+      viewport: null,
     };
     draw(view(page));
     const frame = root.querySelector("iframe")!;
@@ -417,6 +419,7 @@ describe("on stream", () => {
         source: null,
         src: null,
         label: "",
+        viewport: null,
       }),
     );
     expect(root.querySelector("iframe")).toBeNull();
@@ -1421,6 +1424,7 @@ describe("cropped and rounded pictures", () => {
     source: { type: "installed", id: "gift-jar" },
     src: "/gift-jar/",
     label: "Gift Jar",
+    viewport: null,
     ...fields,
   });
 
@@ -1461,6 +1465,54 @@ describe("cropped and rounded pictures", () => {
     expect(root.querySelector("iframe")).toBe(frame);
     expect(frame.classList).not.toContain("studio-cut");
     expect(frame.hasAttribute("style")).toBe(false);
+  });
+
+  it("zooms an embed's page to its box, laid out in its own px in the same iframe", () => {
+    draw(view(embed({ viewport: { width: 600, height: 400 } })));
+    const frame = root.querySelector("iframe")!;
+    expect(placed(frame)).toMatchObject({
+      left: "0px",
+      top: "0px",
+      width: "600px",
+      height: "400px",
+    });
+    expect(frame.style.transform).toBe("scale(0.5)");
+
+    // A box of another shape fills up: the page gets more room, never less
+    draw(view(embed({ viewport: { width: 600, height: 200 } })));
+    expect(root.querySelector("iframe")).toBe(frame);
+    expect(placed(frame)).toMatchObject({ width: "600px", height: "400px" });
+
+    // Bigger than its page, it zooms in
+    draw(view(embed({ viewport: { width: 150, height: 100 } })));
+    expect(placed(frame)).toMatchObject({ width: "150px", height: "100px" });
+    expect(frame.style.transform).toBe("scale(2)");
+
+    draw(view(embed()));
+    expect(frame.hasAttribute("style")).toBe(false);
+  });
+
+  it("crops and rounds a zoomed embed where it would an unscaled one", () => {
+    draw(
+      view(
+        embed({
+          crop: { left: 0.25, top: 0, right: 0, bottom: 0 },
+          rounding: 10,
+          viewport: { width: 800, height: 400 },
+        }),
+      ),
+    );
+    const frame = root.querySelector("iframe")!;
+    // 400 x 200 of the canvas, the cut 100 px and the 20 px corners of it
+    // twice as many in the page
+    expect(placed(frame)).toMatchObject({
+      left: "-100px",
+      width: "800px",
+      height: "400px",
+      clipPath: "inset(0px 0px 0px 200px round 40px)",
+    });
+    expect(frame.style.transform).toBe("scale(0.5)");
+    expect(stage.picture("jar")).toEqual({ width: 400, height: 200 });
   });
 
   // An embedded alert, and what a Test shows in it
@@ -2534,6 +2586,7 @@ describe("in the editor", () => {
       source: { type: "timer" },
       src,
       label: "Timer",
+      viewport: null,
     });
     draw(view(embed("/timer/")));
     const slot = stage.slot("timer");

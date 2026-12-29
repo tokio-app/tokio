@@ -130,6 +130,39 @@ describe("the overlay picker", () => {
     await waitFor(() => expect(lastSave()?.items).toHaveLength(0));
   });
 
+  it("adds an official overlay as big as it draws, and fits one picked for a smaller box", async () => {
+    const { user } = await open(studioOverlay("Main", { id: ID }));
+    await installed();
+    await addFromMenu(user, "Overlay");
+    await user.click(tile("Top Likes"));
+    await waitFor(() =>
+      expect(lastSave()?.items[0]).toMatchObject({
+        source: { type: "installed", id: "top-likes" },
+        ...{ x: 300, y: 755, width: 480, height: 410 },
+        viewport: null,
+      }),
+    );
+
+    const small = elementOf("overlay", {
+      source: { type: "installed", id: "gift-jar" },
+      width: 240,
+      height: 240,
+    });
+    await studio(holding(small));
+    await user.click(row(/^Gift Jar/));
+    await user.click(field("Overlay").getByRole("button"));
+    await user.click(tile("Top Likes"));
+    await waitFor(() =>
+      expect(lastSave()?.items[0]).toMatchObject({
+        ...{ id: small.id, width: 240, height: 240 },
+        viewport: { width: 480, height: 410 },
+      }),
+    );
+    expect(page().getByRole("spinbutton", { name: "Zoom (%)" })).toHaveValue(
+      50,
+    );
+  });
+
   it("plays an overlay's preview only while its tile is pointed at", async () => {
     const { user } = await open(studioOverlay("Main", { id: ID }));
     await installed();

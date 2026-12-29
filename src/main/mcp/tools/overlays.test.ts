@@ -1050,6 +1050,67 @@ describe("overlays MCP tools", () => {
         });
       });
 
+      it("adds an official overlay as big as it draws, unless it sends a size", async () => {
+        const { h, held } = seeded();
+        const { call } = await mcpClient(h.handler);
+        const source = { type: "installed", id: "last-gift" };
+
+        const res = await call("edit_studio_overlay", {
+          id: ID,
+          ops: [
+            { op: "add", item: { kind: "overlay", id: "own", source } },
+            {
+              op: "add",
+              item: { kind: "overlay", id: "sent", source, width: 900 },
+            },
+          ],
+        });
+
+        expect(res.isError).toBe(false);
+        const box = (id: string) => held[0].items.find((i) => i.id === id);
+        expect(box("own")).toMatchObject({ width: 440, height: 340, source });
+        expect(box("sent")).toMatchObject({ width: 900, height: 340 });
+      });
+
+      it("zooms an embed whose size changes, as the editor does, unless it sends its viewport", async () => {
+        const { h, held } = seeded();
+        const { call } = await mcpClient(h.handler);
+        const embed = () => held[0].items.find((i) => i.id === "e");
+        const change = (set: object) =>
+          call("edit_studio_overlay", {
+            id: ID,
+            ops: [{ op: "change", id: "e", set }],
+          });
+        await call("edit_studio_overlay", {
+          id: ID,
+          ops: [
+            {
+              op: "add",
+              item: { kind: "overlay", id: "e", width: 600, height: 400 },
+            },
+          ],
+        });
+        expect(embed()).toMatchObject({ viewport: null });
+
+        await change({ x: 5 });
+        expect(embed()).toMatchObject({ x: 5, viewport: null });
+        await change({ width: 300, height: 200 });
+        expect(embed()).toMatchObject({
+          width: 300,
+          viewport: { width: 600, height: 400 },
+        });
+        await change({ viewport: null, width: 200 });
+        expect(embed()).toMatchObject({ width: 200, viewport: null });
+        await change({ viewport: { width: 1920, height: 1080 } });
+        expect(embed()).toMatchObject({
+          width: 200,
+          viewport: { width: 1920, height: 1080 },
+        });
+
+        const res = await change({ viewport: { width: 0, height: 10 } });
+        expect(res.isError).toBe(true);
+      });
+
       it("refuses a view a one-view overlay hasn't, saving nothing", async () => {
         const { h, store } = seeded();
         const { call } = await mcpClient(h.handler);

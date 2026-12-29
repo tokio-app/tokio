@@ -20,9 +20,11 @@ import {
   isAlertEmbed,
   mediaKind,
   reactsToEvents,
+  resized,
   studioEventVariables,
   studioNumbersFor,
   whenOf,
+  zoomsEmbed,
 } from "@/common/util";
 import {
   Btn,
@@ -69,6 +71,7 @@ import { SoundFields } from "./SoundFields";
 import styles from "./studioeditor.module.css";
 import { VideoFields } from "./VideoFields";
 import { WebPageFields } from "./WebPageFields";
+import { ZoomFields } from "./ZoomFields";
 
 // A gift or emote element's picture: what its event sent, or one picked
 type Picture = { value: "sent" | "picked"; label: MessageKey }[];
@@ -594,6 +597,9 @@ export function ElementSettings({
         </Field>
         {/* What it frames comes first: the rest is about that */}
         {element.kind === "overlay" && own}
+        {element.kind === "overlay" && zoomsEmbed(element.source) && (
+          <ZoomFields element={element} onChange={onChange} />
+        )}
         {/* Before a text's own fields: it decides what its variables are */}
         <ReactionFields
           // An embedded alert saved moving shows always
@@ -632,7 +638,7 @@ export function ElementSettings({
               linked={linked}
               onLinked={onLinked}
               words={words}
-              onBox={(box) => onChange({ ...element, ...box })}
+              onBox={(box) => onChange(resized(element, box))}
               onFlip={(key) => {
                 const next = { ...element };
                 next[key] = !element[key];
