@@ -236,6 +236,7 @@ describe("studio overlay page", () => {
             source: { type: "timer" },
             src: "/timer/",
             label: "",
+            viewport: null,
           }),
         ),
       );
@@ -352,6 +353,7 @@ describe("studio overlay page", () => {
             source: { type: "installed", id: "gift-jar" },
             src: "/gift-jar/",
             label: "",
+            viewport: null,
           },
           { x },
         );

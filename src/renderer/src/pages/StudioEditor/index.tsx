@@ -46,6 +46,7 @@ import {
   OTHER_SIZE,
   otherView,
   reactsToEvents,
+  resized,
   sampleCounts,
   samplePlatform,
   sampleDeps,
@@ -62,6 +63,7 @@ import {
   testPlays,
   POLLS_PATH,
   TIMER_PATH,
+  withSource,
 } from "@/common/util";
 import {
   BackButton,
@@ -731,9 +733,8 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   // An overlay element comes with what it frames
   const add = (kind: StudioElementKind, source: StudioSource | null = null) => {
     if (elements.length >= STUDIO_MAX_ELEMENTS) return;
-    const made = newStudioElement(kind, overlay.size, platforms);
     const added = onEventOf(
-      made.kind === "overlay" ? { ...made, source } : made,
+      newStudioElement(kind, overlay.size, platforms, source),
       target,
     );
     // In front in its group, which unfolds to show it, else in front of all
@@ -758,7 +759,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   };
 
   // The picker's overlay, on a new element or in the place of another's,
-  // which starts uncropped and keeps its box
+  // which starts uncropped, whole in the box it had
   const pickOverlay = (id: string | null, source: StudioSource) => {
     setOverlayFor(null);
     if (id === null) {
@@ -766,7 +767,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
       return;
     }
     changeElement(id, (e) =>
-      e.kind === "overlay" ? { ...e, source, crop: WHOLE } : e,
+      e.kind === "overlay" ? withSource(e, source) : e,
     );
   };
 
@@ -905,10 +906,11 @@ function Editor({ saved }: { saved: StudioOverlay }) {
       if (reframing.current?.from !== from) {
         reframing.current = { from, elements: g.elements };
       }
+      const { elements: began } = reframing.current;
       return {
         ...g,
         rotation: to.rotation,
-        elements: reframe(reframing.current.elements, from, to),
+        elements: reframe(began, from, to).map((e, i) => resized(began[i], e)),
       };
     });
 
@@ -922,7 +924,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     });
 
   const setBox = (id: string, box: Box) =>
-    changeElement(id, (e) => ({ ...e, ...box }));
+    changeElement(id, (e) => resized(e, box));
 
   // A text grown to its words as drawn, in both views: the other view's box
   // measured at its own width, so its words don't spill out there

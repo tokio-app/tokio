@@ -11,6 +11,7 @@ import {
   type StudioItem,
   type StudioOverlay,
   StudioOverlaySchema,
+  type StudioSource,
   StudioTriggerSchema,
 } from "@/common/schemas";
 import { APP_EVENTS, APP_EVENTS_RESPONSE, type Platform } from "@/common/types";
@@ -25,6 +26,7 @@ import {
   newStudioElement,
   newStudioGroup,
   otherView,
+  resized,
   settleViews,
   STUDIO_NUMBERS,
   studioElements,
@@ -358,7 +360,8 @@ export const kinds: Kinds = {
       "items go back to front (the first is the back): groups (kind group, with elements back to front) and elements on their own. Groups don't hold groups. Every id in the overlay, groups' and elements' both, must be unique: pick short new ones. save_item replaces items whole, so send the full list.",
       "both_views: a portrait and a landscape view in one overlay, a browser source each: urls.portrait and urls.landscape (url?view=...); the plain url shows size's view. An element's x, y, width, height, rotation, flip_x, flip_y and hidden are size's view, and its other holds them on the other canvas; a group's other holds its rotation, flips and hidden there. Everything else is shared. A missing other is laid out by Tokio's rule: the same size (shrunk to fit), and by the third its center is in, the same gap to the near edge, or the same share of the width or height in the middle third; a group's elements move as one. Turning both_views off keeps size's view. With one view, other is null.",
       "Element kinds: text, media (file: a basename from list media), sound (plays in the overlay at volume 0 to 100: sound { file from list sounds, start and end seconds, end null for its end }, again from its start with loop; or tts { voice, message, speed, pitch } spoken on its own event trigger (never a goal), its variables filled, which wins over sound; a voice sent replaces the whole voice; when only always, which plays it while shown, in a group when the group shows, or event, on its trigger), camera, gift (gift id or null for the one sent), emote, shape, viewer (the viewer who set it off), bar (a goal bar: fills as number, a LIVE number but uptime or a counter's name, comes to goal), list (rows of its source: gifters, this LIVE's top gifters on its platform, tiktok by default, twitch, youtube or kick, ranked in that platform's currency (coins, Bits, US dollars or Kicks) and only those who sent some; giftsubs, who gifted the most subs on its platform, twitch, youtube or kick; or its newest followers, gifts or chat), overlay (source: an installed overlay's id, an alert's id, the timer, the polls overlay, games { game, column }: a game's overlay, one of its columns or null for all of them, or url { url }: a web page, http or https, never Tokio's own port 37891, shown sandboxed with no popups, forms or permissions; many sites refuse to be shown inside another page and stay blank).",
-      "Pictures (media, camera, gift, emote, viewer) and overlay embeds take crop (fractions cut from each side, left+right and top+bottom under 1) and rounding (% of the shorter side, 50 is round). Here crop keeps the box, which shows the kept part: a picture scales to fit it, and an embed's page is laid out at box / (1 - left - right) by box / (1 - top - bottom) and clipped. To keep a page as it was, shrink the box by the part cut.",
+      "Pictures (media, camera, gift, emote, viewer) and overlay embeds take crop (fractions cut from each side, left+right and top+bottom under 1) and rounding (% of the shorter side, 50 is round). Here crop keeps the box, which shows the kept part: a picture scales to fit it, and all of an embed's page is box / (1 - left - right) by box / (1 - top - bottom), clipped. To keep a page as it was, shrink the box by the part cut.",
+      "An overlay embed's viewport { width, height } is the least room its page gets, in the page's own px, and the page is scaled to fill its box: twice the box shows it at half its size, with more of it. null is a page as big as the box, unscaled. A change op with another width or height zooms the page, as in the editor: it turns a null viewport into the room the page had, or what an official overlay needs if that's more. Send viewport to set it yourself. Only installed overlays and web pages zoom: the timer, polls, games, alerts, the jars and Like Fountain fit any box. An official overlay added without a size starts as big as it draws.",
       "Every element can have a shadow (shadow_x and shadow_y 0 make a glow) and a blur. Texts take an outline, letter_spacing and line_height (% of size), italic and caps; texts and shapes a gradient from color into gradient_color at gradient_angle (CSS degrees: 90 runs left to right).",
       "when: always (on screen), event (hidden until its trigger, then shows for seconds with its entrance and exit; on stream, an event while it shows or leaves waits its turn, in order, at most queue_length waiting (1 to 100, newer ones dropped; 0 is no limit, but Like reactions stop at 10)), animate (on screen, plays its animation on each trigger) or loop (on screen, plays idle forever). A group reacts as one, its elements keep their own when. On Like it reacts every likes_every likes from all viewers. An embedded alert (an overlay element with an alert's source) has no trigger of its own: event shows it as its alert's image or video shows, for as long, any other when on screen, and its triggers, delay and seconds do nothing.",
       `It also reacts to each of also_triggers (up to 4 more), and waits delay seconds (0 to 10) before it plays. A trigger of type ${GOAL_TRIGGER} reacts once per LIVE when number (a LIVE number but uptime, or a counter's name) reaches goal. counters (up to 10) count a trigger during the LIVE, a gift by its gifts and a Like by its likes, and texts show each as {name}: a name of word characters, not empty, taken or a LIVE number's.`,
@@ -700,11 +703,14 @@ function newElement(
     throw new EditError("An element needs a known kind.");
   }
   const id = takeId(raw, taken);
-  const merged = deepMerge(newStudioElement(kind, size, platforms), {
-    ...raw,
-    id,
-  });
-  return parseItem(StudioElementSchema, withFile(merged, raw, library));
+  const made = (source: StudioSource | null) => {
+    const start = newStudioElement(kind, size, platforms, source);
+    const merged = deepMerge(start, { ...raw, id });
+    return parseItem(StudioElementSchema, withFile(merged, raw, library));
+  };
+  const element = made(null);
+  // Again with its source checked, which an embed takes its size from
+  return element.kind === "overlay" ? made(element.source) : element;
 }
 
 // The libraries an element's file must be in
@@ -918,10 +924,12 @@ function applyEdit(
     if (item.kind === "group") {
       items[found.index] = parseItem(StudioGroupSchema, merged);
     } else {
-      list[found.index] = parseItem(
+      const changed = parseItem(
         StudioElementSchema,
         withFile(merged, set, library),
       );
+      // Another size zooms an embed, as in the editor, unless it says how
+      list[found.index] = "viewport" in set ? changed : resized(item, changed);
     }
     return [];
   }

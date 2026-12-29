@@ -889,6 +889,7 @@
   "studio.fields.cropOnCanvas": "Crop on the canvas (double-click)",
   "studio.fields.cropReset": "Reset the crop",
   "studio.fields.rounding": "Round corners ({rounding}%)",
+  "studio.fields.zoom": "Zoom (%)",
   "studio.fields.cut": "Cut",
   "studio.fields.cutReset": "Reset the cut",
   "studio.fields.loop": "Loop",

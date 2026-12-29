@@ -1218,6 +1218,206 @@ describe("StudioEditor", () => {
     });
   });
 
+  describe("an embed's zoom", () => {
+    // Its page had 400 × 200 px of room, at 100, 100
+    const embed = (patch: Partial<StudioElementOf<"overlay">> = {}) =>
+      elementOf("overlay", {
+        label: "Frame",
+        source: { type: "url", url: "https://example.com/" },
+        x: 100,
+        y: 100,
+        width: 400,
+        height: 200,
+        ...patch,
+      });
+    const HAD = { width: 400, height: 200 };
+    const zoom = () => page().getByRole("spinbutton", { name: "Zoom (%)" });
+    // A drag of a corner by px of the canvas, shown at half its size
+    const drag = (x: number, y: number) => {
+      const at = { button: 0, clientX: 0, clientY: 0 };
+      fireEvent.pointerDown(handle("se"), at);
+      fireEvent.pointerMove(canvas(), {
+        clientX: x / 2,
+        clientY: y / 2,
+        altKey: true,
+      });
+      fireEvent.pointerUp(canvas());
+    };
+
+    it("follows a dragged corner, and Undo takes it back", async () => {
+      const { user } = await open(holding(embed()));
+      await user.click(row(/^Frame/));
+      sized();
+      expect(zoom()).toHaveValue(100);
+
+      drag(-200, -100);
+      await waitFor(() =>
+        expect(lastSave()?.items[0]).toMatchObject({
+          width: 200,
+          height: 100,
+          viewport: HAD,
+        }),
+      );
+      expect(zoom()).toHaveValue(50);
+
+      // From the size its page had, not the last one
+      await studio(lastSave()!);
+      drag(600, 300);
+      await waitFor(() =>
+        expect(lastSave()?.items[0]).toMatchObject({
+          width: 800,
+          height: 400,
+          viewport: HAD,
+        }),
+      );
+      expect(zoom()).toHaveValue(200);
+
+      await studio(lastSave()!);
+      await user.click(undo());
+      await user.click(undo());
+      await waitFor(() =>
+        expect(lastSave()?.items[0]).toMatchObject({
+          width: 400,
+          viewport: null,
+        }),
+      );
+      expect(zoom()).toHaveValue(100);
+    });
+
+    it("stays through a move, and follows the size fields", async () => {
+      const { user } = await open(holding(embed()));
+      await user.click(row(/^Frame/));
+
+      fireEvent.keyDown(canvas(), { key: "ArrowRight" });
+      await waitFor(() =>
+        expect(lastSave()?.items[0]).toMatchObject({ x: 101, viewport: null }),
+      );
+
+      await studio(lastSave()!);
+      fireEvent.change(field("Width").getByRole("spinbutton"), {
+        target: { value: "100" },
+      });
+      await waitFor(() =>
+        expect(lastSave()?.items[0]).toMatchObject({
+          width: 100,
+          height: 200,
+          viewport: HAD,
+        }),
+      );
+      expect(zoom()).toHaveValue(25);
+    });
+
+    it("sets the page's room from the zoom typed, never half of it", async () => {
+      const { user } = await open(holding(embed()));
+      await user.click(row(/^Frame/));
+
+      await user.clear(zoom());
+      await user.type(zoom(), "80");
+      await waitFor(() =>
+        expect(lastSave()?.items[0]).toMatchObject({
+          width: 400,
+          height: 200,
+          viewport: { width: 500, height: 250 },
+        }),
+      );
+      await studio(lastSave()!);
+      expect(zoom()).toHaveValue(80);
+
+      // 1 and 10 on the way to 100 would lay it out up to 100 times bigger
+      const rooms = new Set<number | undefined>();
+      for (const value of ["1", "10", "100"]) {
+        fireEvent.change(zoom(), { target: { value } });
+        const slot = drawn(lastSave()!.items[0].id).querySelector<HTMLElement>(
+          ".studio-slot",
+        )!;
+        rooms.add(parseFloat(slot.style.width));
+      }
+      expect([...rooms]).toEqual([500, NaN]);
+      expect(zoom()).toHaveValue(100);
+    });
+
+    it("shows a box dragged past the field's least zoom as it is", async () => {
+      const small = embed({ viewport: { width: 4000, height: 2000 } });
+      const { user } = await open(holding(small));
+      await user.click(row(/^Frame/));
+
+      expect(zoom()).toHaveValue(10);
+      expect(zoom()).toBeValid();
+    });
+
+    it("follows its group's size, the other elements' as before", async () => {
+      const shape = elementOf("shape", {
+        label: "Box",
+        x: 100,
+        y: 300,
+        width: 400,
+        height: 200,
+      });
+      const { user } = await open(scene(embed(), shape));
+      await user.click(row(/^Group 1/));
+      sized();
+
+      drag(-200, -200);
+      await waitFor(() =>
+        expect(savedElement()).toMatchObject({
+          width: 200,
+          height: 100,
+          viewport: HAD,
+        }),
+      );
+      expect(savedGroup(0)?.elements[1]).toEqual({
+        ...shape,
+        y: 200,
+        width: 200,
+        height: 100,
+      });
+    });
+
+    it("is each view's own", async () => {
+      const wide = { x: 0, y: 0, width: 800, height: 400 };
+      const twoViews = embed({ other: otherBox(wide) });
+      const { user } = await open(both(holding(twoViews)));
+      await user.click(row(/^Frame/));
+      sized();
+
+      drag(-200, -100);
+      await waitFor(() =>
+        expect(lastSave()?.items[0]).toMatchObject({
+          viewport: HAD,
+          other: wide,
+        }),
+      );
+      await studio(lastSave()!);
+      await user.click(viewTab("Landscape"));
+      expect(zoom()).toHaveValue(100);
+    });
+
+    it("isn't offered for what fills its page", async () => {
+      const { user } = await open(
+        holding(
+          embed({ label: "Clock", source: { type: "timer" } }),
+          embed({
+            label: "Jar",
+            source: { type: "installed", id: "gift-jar" },
+          }),
+          embed({
+            label: "Gift",
+            source: { type: "installed", id: "last-gift" },
+          }),
+        ),
+      );
+      const shown = () =>
+        page().queryByRole("spinbutton", { name: "Zoom (%)" }) !== null;
+
+      await user.click(row(/^Clock/));
+      expect(shown()).toBe(false);
+      await user.click(row(/^Jar/));
+      expect(shown()).toBe(false);
+      await user.click(row(/^Gift/));
+      expect(shown()).toBe(true);
+    });
+  });
+
   describe("cropping", () => {
     const WHOLE = { left: 0, top: 0, right: 0, bottom: 0 };
     // A 400 × 200 picture element at 100, 100

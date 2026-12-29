@@ -889,6 +889,7 @@
   "studio.fields.cropOnCanvas": "Recortar en el lienzo (doble clic)",
   "studio.fields.cropReset": "Restablecer el recorte",
   "studio.fields.rounding": "Esquinas redondeadas ({rounding}%)",
+  "studio.fields.zoom": "Zoom (%)",
   "studio.fields.cut": "Fragmento",
   "studio.fields.cutReset": "Restablecer el fragmento",
   "studio.fields.loop": "Repetir",

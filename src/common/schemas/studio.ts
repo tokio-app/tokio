@@ -240,6 +240,14 @@ const TURN = {
   opacity: z.number().min(0).max(1).default(1),
 };
 
+// The least room an embed's page gets, in its own px: a box with less, or
+// more, zooms the page instead of laying it out again. Not whole px, so any
+// zoom typed in reads back the same.
+const StudioViewportSchema = z.object({
+  width: z.number().positive(),
+  height: z.number().positive(),
+});
+
 // An element's box on its overlay's other canvas (both_views): its own
 // place, size, turn, flips and hiding there
 const StudioOtherBoxSchema = z.object({
@@ -248,6 +256,8 @@ const StudioOtherBoxSchema = z.object({
   flip_x: z.boolean(),
   flip_y: z.boolean(),
   hidden: z.boolean(),
+  // An overlay element's own there, which one saved before it lacks
+  viewport: StudioViewportSchema.nullable().optional(),
 });
 
 // Every kind's box and reaction
@@ -492,6 +502,8 @@ export const StudioElementSchema = z.discriminatedUnion("kind", [
     ...ELEMENT,
     ...PICTURE,
     kind: z.literal("overlay"),
+    // null for one never resized: its page is as big as its box, unscaled
+    viewport: StudioViewportSchema.nullable().default(null),
     source: z
       // One member per type, so a chain of ifs on type narrows to the last
       .discriminatedUnion("type", [
@@ -729,6 +741,7 @@ export type StudioOverlay = z.infer<typeof StudioOverlaySchema>;
 export type StudioCounter = z.infer<typeof StudioCounterSchema>;
 export type StudioTrigger = z.infer<typeof StudioTriggerSchema>;
 export type StudioGuides = z.infer<typeof StudioGuidesSchema>;
+export type StudioViewport = z.infer<typeof StudioViewportSchema>;
 export type StudioOtherBox = z.infer<typeof StudioOtherBoxSchema>;
 export type StudioGroupOther = z.infer<typeof StudioGroupOtherSchema>;
 export type StudioCrop = z.infer<typeof StudioCropSchema>;
