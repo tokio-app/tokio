@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AudioQueue,
+  BUILD_AHEAD,
   CUT_FADE,
   DECODED_CACHE_BYTES,
+  EnqueueOptions,
   decodeSound,
   forgetDecoded,
 } from "./audio";
@@ -130,6 +132,15 @@ const held = () => {
   return () => done();
 };
 
+// The audio clock and the timers go on together, with fake timers
+const play = (seconds: number) => {
+  const from = tone.clock.now;
+  for (let step = 1; step <= seconds * 20; step++) {
+    tone.clock.now = from + step / 20;
+    vi.advanceTimersByTime(50);
+  }
+};
+
 // Each decode makes a new buffer
 beforeEach(() => {
   tone.players.length = 0;
@@ -145,6 +156,7 @@ afterEach(() => {
 
 describe("AudioQueue", () => {
   it("plays sounds back to back, with the gap between them", async () => {
+    vi.useFakeTimers();
     const queue = new AudioQueue();
     queue.setQueueOptions({ gapTime: 0.5 });
 
@@ -152,6 +164,7 @@ describe("AudioQueue", () => {
     await queue.enqueue(bytes(), { speed: 2 });
     await queue.enqueue(bytes());
 
+    play(4);
     expect(tone.players.map((p) => p.startedAt)).toEqual([10, 12.5, 14]);
   });
 
@@ -173,6 +186,7 @@ describe("AudioQueue", () => {
   });
 
   it("holds a sound's place at least minDuration, and says when it's heard", async () => {
+    vi.useFakeTimers();
     const queue = new AudioQueue();
     queue.setQueueOptions({ gapTime: 0.5 });
     const onScheduled = vi.fn();
@@ -180,6 +194,7 @@ describe("AudioQueue", () => {
     await queue.enqueue(bytes(), { minDuration: 5, onScheduled });
     await queue.enqueue(bytes(), { minDuration: 1, onScheduled });
 
+    play(5);
     expect(tone.players.map((p) => p.startedAt)).toEqual([10, 15.5]);
     expect(onScheduled.mock.calls).toEqual([
       [0.25, 5],
@@ -188,6 +203,7 @@ describe("AudioQueue", () => {
   });
 
   it("holds silent places, which count toward the limit", async () => {
+    vi.useFakeTimers();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const queue = new AudioQueue();
     queue.setQueueOptions({ maxQueueLength: 2, gapTime: 0.5 });
@@ -198,6 +214,7 @@ describe("AudioQueue", () => {
     expect(await queue.wait(3)).toBe(false);
     expect(warn).not.toHaveBeenCalled();
 
+    play(3);
     // The queue's speed doesn't shorten a wait.
     expect(tone.players.map((p) => p.startedAt)).toEqual([10, 13.5]);
     expect(tone.players[0].playbackRate).toBe(1);
@@ -205,6 +222,7 @@ describe("AudioQueue", () => {
     // Silent places of the same length share one buffer.
     tone.players[0].finish();
     expect(await queue.wait(3)).toBe(true);
+    play(3);
     expect(tone.players[2].url).toBe(tone.players[0].url);
   });
 
@@ -221,6 +239,7 @@ describe("AudioQueue", () => {
   });
 
   it("keeps a silent place behind a sound still decoding", async () => {
+    vi.useFakeTimers();
     const queue = new AudioQueue();
     queue.setQueueOptions({ gapTime: 0.5 });
     const decoded = held();
@@ -232,6 +251,7 @@ describe("AudioQueue", () => {
 
     decoded();
     expect(await Promise.all([sound, silent])).toEqual([true, true]);
+    play(2);
     // The sound, then the silence
     expect(tone.players.map((p) => p.startedAt)).toEqual([10, 12.5]);
     expect(tone.players[1].playbackRate).toBe(1);
@@ -408,6 +428,7 @@ describe("AudioQueue", () => {
   });
 
   it("keeps a sound's own speed and pitch in range", async () => {
+    vi.useFakeTimers();
     const queue = new AudioQueue();
     queue.setQueueOptions({ gapTime: 0 });
 
@@ -416,6 +437,7 @@ describe("AudioQueue", () => {
 
     expect(tone.players[0].playbackRate).toBe(0.5);
     expect(tone.players[0].detune).toBe(1200);
+    play(4);
     // Its place lasts the slowed down sound
     expect(tone.players[1].startedAt).toBe(14);
   });
@@ -449,6 +471,7 @@ describe("AudioQueue", () => {
   });
 
   it("decodes a sound once for all its copies, on every queue", async () => {
+    vi.useFakeTimers();
     const alerts = new AudioQueue();
     const other = new AudioQueue();
     const decoded = held();
@@ -462,6 +485,7 @@ describe("AudioQueue", () => {
     await other.enqueue(bytes(), { cacheKey: "once.mp3" });
 
     expect(tone.decode).toHaveBeenCalledOnce();
+    play(4);
     expect(tone.players).toHaveLength(3);
     expect(new Set(tone.players.map((p) => p.url)).size).toBe(1);
 
@@ -562,6 +586,7 @@ describe("AudioQueue", () => {
   });
 
   it("reuses an evicted sound a player still holds", async () => {
+    vi.useFakeTimers();
     // Two don't fit, so each pushes out the other
     tone.decode.mockImplementation(async () =>
       audio(DECODED_CACHE_BYTES * 0.6),
@@ -573,6 +598,7 @@ describe("AudioQueue", () => {
     await queue.enqueue(bytes(), { cacheKey: "held-a" });
 
     expect(tone.decode).toHaveBeenCalledTimes(2);
+    play(4);
     expect(tone.players[2].url).toBe(tone.players[0].url);
     forgetDecoded("held-a");
     forgetDecoded("held-b");
@@ -598,6 +624,7 @@ describe("AudioQueue", () => {
   });
 
   it("fetches a sound sent by key once for its copies, and not again once decoded", async () => {
+    vi.useFakeTimers();
     const queue = new AudioQueue();
     const fetch = vi.fn(async () => bytes());
 
@@ -610,6 +637,7 @@ describe("AudioQueue", () => {
 
     expect(fetch).toHaveBeenCalledOnce();
     expect(tone.decode).toHaveBeenCalledOnce();
+    play(4);
     expect(tone.players).toHaveLength(3);
     forgetDecoded("fetch-once");
   });
@@ -684,6 +712,7 @@ describe("AudioQueue", () => {
   });
 
   it("plays a cut's part, faded out at its end, for as long as it lasts", async () => {
+    vi.useFakeTimers();
     const queue = new AudioQueue();
     queue.setQueueOptions({ gapTime: 0.5 });
     const onScheduled = vi.fn();
@@ -692,6 +721,7 @@ describe("AudioQueue", () => {
     await queue.enqueue(bytes(), { start: 0.5, speed: 2 });
     await queue.enqueue(bytes());
 
+    play(2);
     const [cut, toEnd] = tone.players;
     expect([cut.offset, cut.length]).toEqual([0.5, 1]);
     // To the sound's end at twice the speed, from the offset in played seconds
@@ -706,7 +736,6 @@ describe("AudioQueue", () => {
       [1, 11 - CUT_FADE],
       [0, 11],
     ]);
-    vi.useFakeTimers();
     cut.finish();
     vi.advanceTimersByTime((0.1 + CUT_FADE) * 1000);
     expect(fades[0].disposed).toBe(true);
@@ -758,12 +787,14 @@ describe("AudioQueue", () => {
   });
 
   it("plays a cut that doesn't fit the sound whole", async () => {
+    vi.useFakeTimers();
     const queue = new AudioQueue();
 
     await queue.enqueue(bytes(), { start: 3, end: 5 });
     await queue.enqueue(bytes(), { start: 1.5, end: 1 });
     await queue.enqueue(bytes(), { end: 9 });
 
+    play(4);
     expect(tone.players.map((p) => [p.offset, p.length])).toEqual([
       [0, undefined],
       [0, undefined],
@@ -779,5 +810,187 @@ describe("AudioQueue", () => {
     expect(await queue.enqueue(bytes())).toBe(false);
     expect(error).toHaveBeenCalled();
     expect(tone.players).toHaveLength(0);
+  });
+
+  describe("with sounds waiting", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    // Sounds of 2 s each
+    const enqueue = async (
+      queue: AudioQueue,
+      count: number,
+      options: EnqueueOptions = {},
+    ) => {
+      for (let i = 0; i < count; i++) await queue.enqueue(bytes(), options);
+    };
+
+    it("builds each player shortly before its time, and starts it on time", async () => {
+      const queue = new AudioQueue();
+      const onScheduled = vi.fn<(delay: number) => void>();
+
+      await enqueue(queue, 1000, { onScheduled });
+      expect(tone.players).toHaveLength(2);
+      // One timer for all of them
+      expect(vi.getTimerCount()).toBe(1);
+
+      const early: number[] = [];
+      for (let i = 0; i < 2000 * 4; i++) {
+        const built = tone.players.length;
+        play(0.25);
+        for (const { startedAt } of tone.players.slice(built)) {
+          early.push(startedAt! - tone.clock.now);
+        }
+      }
+      expect(early).toHaveLength(998);
+      expect(Math.min(...early)).toBeGreaterThan(BUILD_AHEAD / 2);
+      expect(tone.players.map((p) => p.startedAt)).toEqual(
+        // What's heard is 0.25 s behind the fake's now()
+        onScheduled.mock.calls.map(([delay]) => 10 + delay - 0.25),
+      );
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("plays a waiting sound at the volume set meanwhile", async () => {
+      const queue = new AudioQueue();
+      await enqueue(queue, 2);
+      await queue.enqueue(bytes(), { key: "one", gain: 0.5 });
+      await queue.enqueue(bytes(), { key: "two", gain: 0.5 });
+
+      expect(tone.players).toHaveLength(2);
+
+      queue.setItemGain("one", 0.2);
+      play(4);
+
+      expect(tone.gains.slice(-2).map((g) => g.gain.value)).toEqual([0.2, 0.5]);
+    });
+
+    it("plays a waiting sound at the speed and pitch set meanwhile, unless it has its own", async () => {
+      const queue = new AudioQueue();
+      await enqueue(queue, 2);
+      await queue.enqueue(bytes(), { start: 1 });
+      await queue.enqueue(bytes(), { speed: 1.5 });
+      await queue.enqueue(bytes(), { pitch: 0.5 });
+      expect(tone.players).toHaveLength(2);
+
+      queue.setFilters({ speed: 2, pitch: 2 });
+      play(6);
+
+      const [shared, speed, pitch] = tone.players.slice(2);
+      expect([shared.playbackRate, shared.detune]).toEqual([2, 1200]);
+      // Still from its cut, in seconds played at the new speed
+      expect([shared.startedAt, shared.offset]).toEqual([14, 0.5]);
+      expect([speed.playbackRate, speed.detune]).toEqual([1.5, 0]);
+      expect([pitch.playbackRate, pitch.detune]).toEqual([1, -1200]);
+    });
+
+    it("drops waiting sounds on stop, and plays the ones after it", async () => {
+      const queue = new AudioQueue();
+      const onEnded = vi.fn();
+      await enqueue(queue, 5, { onEnded });
+
+      queue.stop();
+      expect(vi.getTimerCount()).toBe(0);
+      play(20);
+      expect(tone.players).toHaveLength(2);
+      expect(onEnded).not.toHaveBeenCalled();
+
+      await enqueue(queue, 3);
+      play(4);
+      expect(tone.players.slice(2).map((p) => p.startedAt)).toEqual([
+        30, 32, 34,
+      ]);
+    });
+
+    it("waits for an audio clock that stands still, without spinning", async () => {
+      const queue = new AudioQueue();
+      await enqueue(queue, 3);
+      const timers = vi.spyOn(globalThis, "setTimeout");
+
+      // Stops just short of the third one's build
+      play(1.95);
+      timers.mockClear();
+      vi.advanceTimersByTime(60_000);
+      expect(tone.players).toHaveLength(2);
+      expect(timers.mock.calls.length).toBeGreaterThan(0);
+      expect(timers.mock.calls.length).toBeLessThanOrEqual(120);
+
+      play(2);
+      expect(tone.players.map((p) => p.startedAt)).toEqual([10, 12, 14]);
+    });
+
+    it("starts a sound built late from its beginning, and the next on time", async () => {
+      const queue = new AudioQueue();
+      await enqueue(queue, 4);
+
+      // The window was busy past the third one's start
+      tone.clock.now = 14.5;
+      vi.advanceTimersByTime(4500);
+
+      expect(tone.players.map((p) => [p.startedAt, p.offset])).toEqual([
+        [10, 0],
+        [12, 0],
+        [14.5, 0],
+        [16, 0],
+      ]);
+    });
+
+    it("counts sounds as played that a long freeze ran past, not all at once", async () => {
+      const queue = new AudioQueue();
+      const onEnded = vi.fn();
+      await enqueue(queue, 2);
+      await enqueue(queue, 4, { onEnded });
+
+      // Past the third's and the fourth's places, and into the fifth's
+      tone.clock.now = 18.5;
+      vi.advanceTimersByTime(8500);
+
+      expect(tone.players.map((p) => p.startedAt)).toEqual([10, 12, 18.5, 20]);
+      expect(onEnded).toHaveBeenCalledTimes(2);
+      expect(queue.behind()).toBe(3.5);
+    });
+
+    it("goes on after a player that can't be built", async () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      const queue = new AudioQueue();
+      queue.setQueueOptions({ maxQueueLength: 4 });
+      const onFailed = vi.fn();
+      const onEnded = vi.fn();
+      await enqueue(queue, 2);
+      await queue.enqueue(bytes(), { onFailed, onEnded });
+      await enqueue(queue, 1);
+
+      vi.spyOn(tone.FakePlayer.prototype, "start").mockImplementationOnce(
+        () => {
+          throw new Error("Unable to start");
+        },
+      );
+      play(4);
+
+      expect(onFailed).toHaveBeenCalledOnce();
+      // As when it plays, or main would wait for a message's end for good
+      expect(onEnded).toHaveBeenCalledOnce();
+      expect(error).toHaveBeenCalledOnce();
+      expect(tone.players.at(-1)?.startedAt).toBe(16);
+      // It gave its place in the queue back
+      expect(await queue.enqueue(bytes())).toBe(true);
+      expect(await queue.enqueue(bytes())).toBe(false);
+    });
+
+    it("counts waiting sounds toward the limit, and in what fills the queue", async () => {
+      const queue = new AudioQueue();
+      queue.setQueueOptions({ maxQueueLength: 5 });
+      await enqueue(queue, 2, { key: "gift" });
+      await enqueue(queue, 3, { key: "follow" });
+      expect(tone.players).toHaveLength(2);
+
+      expect(await queue.enqueue(bytes())).toBe(false);
+      expect(queue.behind()).toBe(10);
+      expect(queue.busiest()).toBe("follow");
+
+      tone.players[0].finish();
+      expect(await queue.enqueue(bytes())).toBe(true);
+    });
   });
 });

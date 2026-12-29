@@ -33,15 +33,29 @@ export interface EnqueueOptions {
 }
 
 interface ActiveItem {
-  player: Tone.GrainPlayer;
-  gainNode: Tone.Gain;
-  // Fades out a sound cut before its end
-  fade?: Tone.Gain;
-  key?: string;
+  buffer: AudioBuffer;
+  // The part that plays, in seconds of the sound
+  start: number;
+  end: number;
+  // When it starts, on Tone.now()'s clock
+  startAt: number;
+  // Seconds it's heard
+  heard: number;
   // Seconds of its place
   length: number;
-  // Has its own speed and pitch, which setFilters leaves alone
-  ownFilters: boolean;
+  gain: number;
+  key?: string;
+  // Its own speed and pitch, which setFilters leaves alone
+  ownFilters?: { speed: number; pitch: number };
+  onEnded?: () => void;
+  onFailed?: (error: unknown) => void;
+  // Missing until it's about to start
+  nodes?: {
+    player: Tone.GrainPlayer;
+    gainNode: Tone.Gain;
+    // Fades out a sound cut before its end
+    fade?: Tone.Gain;
+  };
 }
 
 // Bytes of decoded sounds kept for their next copies, by every queue
@@ -49,6 +63,15 @@ export const DECODED_CACHE_BYTES = 200 * 1024 * 1024;
 
 // Seconds a sound cut before its end fades out, so it doesn't click
 export const CUT_FADE = 0.05;
+
+// Seconds before its start an item's player is built. Not when it's queued,
+// since the audio thread processes silent players too, and not just in time,
+// since a timer can run late while the window is busy.
+export const BUILD_AHEAD = 2;
+
+// Seconds between two looks at the audio clock at least, which can stand
+// still just short of the next build
+const BUILD_CHECK = 0.5;
 
 // By cache key, least recently used first. A player keeps its own reference
 // to the buffer, so one dropped here still plays to its end.
@@ -173,6 +196,10 @@ export class AudioQueue {
   private gainNode: Tone.Gain;
   // Scheduled or playing
   private active: ActiveItem[] = [];
+  // The ones in `active` without a player yet, first to start first
+  private unbuilt: ActiveItem[] = [];
+  // Set while `unbuilt` holds any, for the first one
+  private buildTimer?: ReturnType<typeof setTimeout>;
   // Items waiting for their place, while decoding or behind one that is
   private decoding: number = 0;
   // The last item to get its place: each one waits for the one before, so
@@ -212,13 +239,13 @@ export class AudioQueue {
       this.currentFilters.pitch = clampRate(filters.pitch);
     }
 
-    this.active.forEach(({ player, ownFilters }) => {
-      if (ownFilters) return;
+    this.active.forEach(({ nodes, ownFilters }) => {
+      if (ownFilters || !nodes) return;
       if (filters.speed !== undefined) {
-        player.playbackRate = this.currentFilters.speed;
+        nodes.player.playbackRate = this.currentFilters.speed;
       }
       if (filters.pitch !== undefined) {
-        player.detune = Math.log2(this.currentFilters.pitch) * 1200;
+        nodes.player.detune = Math.log2(this.currentFilters.pitch) * 1200;
       }
     });
   }
@@ -331,7 +358,9 @@ export class AudioQueue {
    */
   setItemGain(key: string, gain: number) {
     this.active.forEach((item) => {
-      if (item.key === key) item.gainNode.gain.rampTo(gain, 0.05);
+      if (item.key !== key) return;
+      item.gain = gain;
+      item.nodes?.gainNode.gain.rampTo(gain, 0.05);
     });
   }
 
@@ -341,10 +370,15 @@ export class AudioQueue {
     // Later items don't wait for the dropped ones
     this.tail = Promise.resolve();
     this.nextPlayTime = 0;
+    clearTimeout(this.buildTimer);
+    this.buildTimer = undefined;
+    this.unbuilt = [];
 
     const active = this.active;
     this.active = [];
-    for (const { player, gainNode, fade } of active) {
+    for (const { nodes } of active) {
+      if (!nodes) continue;
+      const { player, gainNode, fade } = nodes;
       player.onstop = () => {};
       try {
         player.stop();
@@ -373,13 +407,96 @@ export class AudioQueue {
 
   // Plays the sound after the ones already scheduled.
   private schedule(buffer: AudioBuffer, next: EnqueueOptions) {
-    const { gain = 1, key, onEnded, minDuration = 0, onScheduled } = next;
+    const { gain = 1, key, onEnded, onFailed, minDuration = 0 } = next;
     const speed = clampRate(next.speed ?? this.currentFilters.speed);
     const pitch = clampRate(next.pitch ?? this.currentFilters.pitch);
 
     if (this.nextPlayTime < Tone.now()) {
       this.nextPlayTime = Tone.now();
     }
+
+    // A part that isn't in the sound plays it whole.
+    const { start, stop: end } = cutPart(
+      { start: next.start ?? 0, end: next.end ?? null },
+      buffer.duration,
+    );
+    const heard = (end - start) / speed;
+    // shortcut: a place longer than its sound leaves `active` (and calls
+    // onEnded) when the sound ends, so the queue length counts it short; the
+    // next item still waits for the place. Upgrade if that undercount matters.
+    const place = Math.max(heard, minDuration);
+    const item: ActiveItem = {
+      buffer,
+      start,
+      end,
+      startAt: this.nextPlayTime,
+      heard,
+      length: place,
+      gain,
+      key,
+      ownFilters:
+        next.speed !== undefined || next.pitch !== undefined
+          ? { speed, pitch }
+          : undefined,
+      onEnded,
+      onFailed,
+    };
+    if (item.startAt - Tone.now() <= BUILD_AHEAD) {
+      this.build(item);
+    } else {
+      this.unbuilt.push(item);
+    }
+    this.active.push(item);
+    if (this.buildTimer === undefined) this.buildDue();
+
+    // Tone.now() is ahead of what's heard by the look ahead.
+    next.onScheduled?.(this.nextPlayTime - Tone.immediate(), place);
+    this.nextPlayTime += place + this.gapTime;
+  }
+
+  // Builds the waiting items about to start, and comes back for the next.
+  private buildDue() {
+    this.buildTimer = undefined;
+    while (this.unbuilt.length > 0) {
+      const [item] = this.unbuilt;
+      const now = Tone.now();
+      const early = item.startAt - now - BUILD_AHEAD;
+      if (early > 0) {
+        this.buildTimer = setTimeout(
+          () => this.buildDue(),
+          Math.max(early, BUILD_CHECK) * 1000,
+        );
+        return;
+      }
+
+      this.unbuilt.shift();
+      // The window froze past its whole place: after a long freeze, every
+      // sound it missed would play at once
+      if (item.startAt + item.length <= now) {
+        this.finish(item);
+        continue;
+      }
+      // Started in the past, a late one would lose its beginning
+      item.startAt = Math.max(item.startAt, now);
+      try {
+        this.build(item);
+      } catch (error) {
+        console.error("Failed to build a Tone player:", error);
+        item.onFailed?.(error);
+        // Its caller was told it had a place, so it waits for the end
+        this.finish(item);
+      }
+    }
+  }
+
+  private finish(item: ActiveItem) {
+    this.active = this.active.filter((other) => other !== item);
+    item.onEnded?.();
+  }
+
+  private build(item: ActiveItem) {
+    const { buffer, start, end, startAt, heard } = item;
+    const { speed, pitch } = item.ownFilters ?? this.currentFilters;
 
     // Players only read the buffer, which the sound's copies share.
     const player = new Tone.GrainPlayer({
@@ -389,45 +506,27 @@ export class AudioQueue {
       grainSize: 0.1,
       overlap: 0.05,
     });
-
-    // A part that isn't in the sound plays it whole.
-    const { duration } = buffer;
-    const { start, stop: end } = cutPart(
-      { start: next.start ?? 0, end: next.end ?? null },
-      duration,
-    );
-    // Seconds it's heard
-    const length = (end - start) / speed;
     // GrainPlayer reads the offset in played seconds too: it starts at the
     // offset times the speed
     const offset = start / speed;
 
-    const gainNode = new Tone.Gain(gain).connect(this.gainNode);
+    const gainNode = new Tone.Gain(item.gain).connect(this.gainNode);
     // Its own node, so setItemGain's ramps can't cancel the fade
     const fade =
-      end < duration ? new Tone.Gain(1).connect(gainNode) : undefined;
+      end < buffer.duration ? new Tone.Gain(1).connect(gainNode) : undefined;
     player.connect(fade ?? gainNode);
-    const startAt = this.nextPlayTime;
     if (fade) {
-      const stopAt = startAt + length;
+      const stopAt = startAt + heard;
       fade.gain.setValueAtTime(1, Math.max(startAt, stopAt - CUT_FADE));
       fade.gain.linearRampToValueAtTime(0, stopAt);
-      player.start(startAt, offset, length);
+      player.start(startAt, offset, heard);
     } else {
       player.start(startAt, offset);
     }
-    this.active.push({
-      player,
-      gainNode,
-      fade,
-      key,
-      length: Math.max(length, minDuration),
-      ownFilters: next.speed !== undefined || next.pitch !== undefined,
-    });
+    item.nodes = { player, gainNode, fade };
 
     player.onstop = () => {
-      this.active = this.active.filter((item) => item.player !== player);
-      onEnded?.();
+      this.finish(item);
       // Tone emits stop up to its look ahead before the sound is heard ending
       setTimeout(
         () => {
@@ -438,13 +537,5 @@ export class AudioQueue {
         (Tone.getContext().lookAhead + CUT_FADE) * 1000,
       );
     };
-
-    // shortcut: a place longer than its sound leaves `active` (and calls
-    // onEnded) when the sound ends, so the queue length counts it short; the
-    // next item still waits for the place. Upgrade if that undercount matters.
-    const place = Math.max(length, minDuration);
-    // Tone.now() is ahead of what's heard by the look ahead.
-    onScheduled?.(this.nextPlayTime - Tone.immediate(), place);
-    this.nextPlayTime += place + this.gapTime;
   }
 }

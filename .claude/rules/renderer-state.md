@@ -39,9 +39,12 @@ Audio plays through named `AudioQueue`s (`helper/audio.ts`) from `useAudio().get
 - The context resumes on its own `statechange` (`context/audio`): Chromium stops the audio clock when its audio process dies, and what's queued, alerts' pictures too, would wait for good.
 - `enqueue` adds a sound, `wait` a silent place that speed changes don't stretch. Both resolve to whether the item got its place.
 - Items get their places in the order they came, however long each takes to decode; decoding starts at once.
+- An item gets its time and its place when it's queued, but its player only `BUILD_AHEAD` before it starts: Chromium's audio thread processes every connected player, silent or not, and from about 2,000 waiting all of Tokio's sound broke up. So an item in `active` may have no `nodes` yet, and what changes a waiting item (volume, speed, pitch) must be kept on the item or the queue for `build` to read.
+- The one build timer per queue reads `Tone.now()` again each time: timers go on while the audio clock stands still.
+- A speed change never moves an item's time or its place, waiting or playing.
 - `onScheduled(delay, duration)` measures the delay until it's heard from `Tone.immediate()`: `Tone.now()` runs ahead by the look-ahead.
 - `onEnded` runs at Tone's stop, and doesn't run when a queue is stopped. Tone emits stop up to its look-ahead before the end is heard, so a finished item's nodes are disposed `lookAhead + CUT_FADE` later.
-- `maxQueueLength` counts playing items and decodes in flight, so a full queue never decodes, or fetches.
+- `maxQueueLength` counts playing and waiting items, and decodes in flight, so a full queue never decodes, or fetches.
 - Sounds with a `cacheKey` are decoded once for every queue, kept in an LRU of decoded audio (`DECODED_CACHE_BYTES`).
 - A loader (`() => Promise<bytes>`, a library alert sound's `soundData`) runs only on a cache miss, and its entry is set first, so copies and concurrent items share one fetch and one decode.
 - Eviction never drops the sound just decoded or ones still decoding, and keeps evicted buffers weakly (`WeakRef`) for reuse while a player holds them.
