@@ -1,7 +1,7 @@
 import { createRef } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { PREVIEW_READY } from "@/common/util";
+import { PREVIEW_HOLD, PREVIEW_PLAY, PREVIEW_READY } from "@/common/util";
 import { RestingContext } from "@/context/resting";
 import { Iframe } from ".";
 
@@ -149,6 +149,31 @@ describe("Iframe", () => {
     fireEvent.load(frame());
     expect(frame()).toBeVisible();
     expect(onLoad).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells each page to stand still, and to play again", () => {
+    const ui = (still?: boolean, resting = false) => (
+      <RestingContext value={resting}>
+        <Iframe name="gift-jar" source="C:\overlays\index.html" still={still} />
+      </RestingContext>
+    );
+    const { rerender } = render(ui(true));
+    const spy = () => vi.spyOn(frame().contentWindow!, "postMessage");
+    let posted = spy();
+    fireEvent.load(frame());
+    expect(posted.mock.calls).toEqual([[PREVIEW_HOLD, "*"]]);
+
+    rerender(ui(false));
+    expect(posted).toHaveBeenLastCalledWith(PREVIEW_PLAY, "*");
+    rerender(ui(true));
+    expect(posted).toHaveBeenLastCalledWith(PREVIEW_HOLD, "*");
+
+    // The window's rest ends with a new page, which plays until it's told
+    rerender(ui(true, true));
+    rerender(ui(true));
+    posted = spy();
+    fireEvent.load(frame());
+    expect(posted.mock.calls).toEqual([[PREVIEW_HOLD, "*"]]);
   });
 
   it("asks main to leave out the preview's background when transparent", () => {

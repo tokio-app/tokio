@@ -6,6 +6,7 @@ import {
   TOKIO_EVENTS,
   TokioPayload,
 } from "@/common/types";
+import { PREVIEW_HOLD } from "@/common/util";
 import {
   catalogEntry,
   failure,
@@ -354,7 +355,9 @@ describe("Overlays", () => {
       preview(config("Goal!")),
       "*",
     );
-    expect(cardPreview).not.toHaveBeenCalled();
+    // The card's only stands still while the settings' plays
+    expect(cardPreview.mock.calls).toEqual([[PREVIEW_HOLD, "*"]]);
+    expect(settingsPreview).not.toHaveBeenCalledWith(PREVIEW_HOLD, "*");
     expect(sent(APP_EVENTS.SEND_OVERLAY_DATA)).toEqual([]);
   });
 

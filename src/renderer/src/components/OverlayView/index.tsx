@@ -2,6 +2,7 @@ import { listOf } from "@/common/i18n";
 import { OverlayApp } from "@/common/types";
 import { getOverlayURL, PLATFORM_LABELS } from "@/common/util";
 import { usePlatforms } from "@/context/platforms";
+import { usePointed } from "@/hooks/usePointed";
 import { useLanguage, useT } from "@/ui/i18n";
 import { useState } from "react";
 import { FiMaximize2, FiTrash2 } from "react-icons/fi";
@@ -28,6 +29,7 @@ export function OverlayView({ onTest, onCustomize, onRemove, overlay }: Props) {
   const language = useLanguage();
   const profilePlatforms = usePlatforms();
   const [expanded, setExpanded] = useState(false);
+  const [pointed, pointing] = usePointed();
   // Where it works, said only when it's none of the profile's platforms
   const { platforms } = overlay;
   const elsewhere =
@@ -36,7 +38,7 @@ export function OverlayView({ onTest, onCustomize, onRemove, overlay }: Props) {
     !platforms.some((p) => profilePlatforms.includes(p));
 
   return (
-    <div className={styles.container}>
+    <div className={styles.container} {...pointing}>
       {expanded && (
         <Modal
           title={overlay.name}
@@ -104,7 +106,7 @@ export function OverlayView({ onTest, onCustomize, onRemove, overlay }: Props) {
       </div>
 
       {/* Zoomed out so the whole layout fits, the modal shows it full size */}
-      <OverlayPreview overlay={overlay}>
+      <OverlayPreview overlay={overlay} still={!pointed || expanded}>
         <Btn
           variant="icon"
           title={t("common.fullSize")}

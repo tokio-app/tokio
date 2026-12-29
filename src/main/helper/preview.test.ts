@@ -198,7 +198,7 @@ describe("withPreviewCORS", () => {
 });
 
 describe("withPreviewStyles", () => {
-  it("adds an opaque background after the overlay's page", async () => {
+  it("adds an opaque background after the overlay's own styles", async () => {
     const res = await withPreviewStyles(
       new Response(page, {
         headers: { "content-type": "text/html", "content-length": "48" },
@@ -207,10 +207,36 @@ describe("withPreviewStyles", () => {
     );
 
     const html = await res.text();
-    expect(html.startsWith(page)).toBe(true);
-    expect(html).toContain("html{background-color:#121212!important}");
-    expect(res.headers.get("content-type")).toBe("text/html");
+    expect(html.indexOf("</html>")).toBeGreaterThan(0);
+    expect(
+      html.indexOf("html{background-color:#121212!important}"),
+    ).toBeGreaterThan(html.indexOf("</html>"));
+    expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");
     expect(res.headers.get("content-length")).toBeNull();
+  });
+
+  // Its scripts could keep the timers it wraps. Before the doctype it would
+  // switch the page to quirks mode.
+  it("adds what holds the overlay still before its scripts, after its doctype", async () => {
+    const text = async (html: string) =>
+      (await withPreviewStyles(new Response(html), "/a/index.html")).text();
+    const parts = (html: string) =>
+      ["<!--", "<!DOCTYPE", "requestAnimationFrame", "<head>"].map((part) =>
+        html.indexOf(part),
+      );
+
+    const [comment, doctype, hold, head] = parts(
+      await text(
+        '<!-- Mine -->\n<!DOCTYPE html><html><head><script src="a.js"></script></head></html>',
+      ),
+    );
+    expect(comment).toBe(0);
+    expect(doctype).toBeGreaterThan(comment);
+    expect(hold).toBeGreaterThan(doctype);
+    expect(head).toBeGreaterThan(hold);
+
+    // One without a doctype is in quirks mode anyway
+    expect(await text("<head></head>")).toMatch(/^<script>/);
   });
 
   it("hides the scrollbars, since previews can't be scrolled", async () => {

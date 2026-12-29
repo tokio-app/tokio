@@ -340,11 +340,10 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
     }
     await page.waitForTimeout(800);
   };
-  // The README's are English only. `ready` waits for the moment to shoot.
-  const shoot = async (name, ready) => {
+  // The README's are English only
+  const shoot = async (name) => {
     if (!english) return;
     await settle();
-    await ready?.();
     await page.screenshot({ path: join(out, `${name}.png`), scale: "css" });
   };
   // A docs screenshot of these elements and some room around them, below the
@@ -452,21 +451,11 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
   await crop("overlays-official", card("Like Fountain"));
   await page.getByTitle(tr("Back to Overlays")).click();
   await page.getByRole("heading", { name: tr("Overlays") }).waitFor();
+  // The jar fills only while its card is pointed at
+  await card("Gift Jar").hover();
   await page.waitForTimeout(8000);
-  // Top Likes' preview keeps liking and slides its rows when the ranking
-  // changes, so the gallery's shots wait until no row is sliding
-  const rowsStill = () =>
-    page
-      .frame({ name: "TOKIO_APP-top-likes" })
-      .waitForFunction(() =>
-        document
-          .getAnimations()
-          .every((a) => !a.effect?.target?.classList?.contains("viewer")),
-      );
-  await shoot("overlays", rowsStill);
-  await crop("overlays-gallery", [card("Gift Jar"), card("Top Likes")], {
-    ready: rowsStill,
-  });
+  await shoot("overlays");
+  await crop("overlays-gallery", [card("Gift Jar"), card("Top Likes")]);
   await crop("overlays-card", card("Gift Jar"));
   await card("Gift Jar")
     .getByRole("button", { name: tr("Customize") })

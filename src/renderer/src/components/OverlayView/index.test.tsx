@@ -1,8 +1,8 @@
 import { OverlayApp, Platform } from "@/common/types";
 import { PlatformsContext } from "@/context/platforms";
-import { getOverlayURL } from "@/common/util";
+import { getOverlayURL, PREVIEW_HOLD, PREVIEW_PLAY } from "@/common/util";
 import { overlayApp } from "@test/fixtures";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ReactElement } from "react";
 import { FaRegCopy } from "react-icons/fa";
@@ -152,6 +152,52 @@ describe("OverlayView", () => {
 
     await user.click(dialog.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("plays its preview only while the pointer or the keyboard's focus is on the card", async () => {
+    const { user } = setup();
+    const frame = screen.getByTitle<HTMLIFrameElement>("Viewer for gift-jar");
+    const posted = vi.spyOn(frame.contentWindow!, "postMessage");
+    const last = () => posted.mock.lastCall?.[0];
+    fireEvent.load(frame);
+    expect(last()).toBe(PREVIEW_HOLD);
+
+    const test = screen.getByRole("button", { name: "Test" });
+    await user.hover(test);
+    expect(last()).toBe(PREVIEW_PLAY);
+    // The focus a click leaves on the button doesn't keep it going
+    await user.click(test);
+    await user.unhover(test);
+    await user.hover(document.body);
+    expect(test).toHaveFocus();
+    expect(last()).toBe(PREVIEW_HOLD);
+
+    const customize = screen.getByRole("button", { name: "Customize" });
+    // jsdom can't tell a key's focus from a click's while it moves
+    const matches = customize.matches.bind(customize);
+    vi.spyOn(customize, "matches").mockImplementation(
+      (selector) => selector === ":focus-visible" || matches(selector),
+    );
+    await user.tab();
+    expect(customize).toHaveFocus();
+    expect(last()).toBe(PREVIEW_PLAY);
+    act(() => customize.blur());
+    expect(last()).toBe(PREVIEW_HOLD);
+  });
+
+  it("plays the full size one instead of the card's", async () => {
+    const { user } = setup();
+    const card = screen.getByTitle<HTMLIFrameElement>("Viewer for gift-jar");
+    const posted = vi.spyOn(card.contentWindow!, "postMessage");
+    await user.click(screen.getByRole("button", { name: "Full size" }));
+    expect(posted).toHaveBeenLastCalledWith(PREVIEW_HOLD, "*");
+
+    const full = within(
+      screen.getByRole("dialog"),
+    ).getByTitle<HTMLIFrameElement>("Viewer for gift-jar");
+    const fullPosted = vi.spyOn(full.contentWindow!, "postMessage");
+    fireEvent.load(full);
+    expect(fullPosted).not.toHaveBeenCalled();
   });
 
   it("offers Remove only when it can remove", async () => {

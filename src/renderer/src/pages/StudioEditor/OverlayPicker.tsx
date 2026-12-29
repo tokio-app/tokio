@@ -14,6 +14,7 @@ import {
 } from "@/components";
 import picker from "@/components/MediaPicker/mediapicker.module.css";
 import { cx } from "@/helper/cx";
+import { usePointed } from "@/hooks";
 import { TimerPush } from "@/pages/CountdownTimer/helper";
 import { GameArt } from "@/pages/Games/GameArt";
 import { useT } from "@/ui/i18n";
@@ -23,7 +24,13 @@ import { Embed } from "./Embed";
 import { gameName, sourceValue } from "./helper";
 import styles from "./studioeditor.module.css";
 
-type Choice = { source: StudioSource; name: string; picture: ReactNode };
+type Choice = {
+  source: StudioSource;
+  name: string;
+  // An installed overlay's is its preview
+  picture?: ReactNode;
+  overlay?: OverlayApp;
+};
 // A tab's name is the page's that sets up its overlays
 type Group = {
   title: MessageKey;
@@ -82,7 +89,7 @@ export function OverlayPicker({
       choices: installed.map((overlay) => ({
         source: { type: "installed", id: overlay.id },
         name: overlay.name,
-        picture: <OverlayPreview overlay={overlay} />,
+        overlay,
       })),
     },
     {
@@ -153,28 +160,12 @@ export function OverlayPicker({
         const value = sourceValue(choice.source);
         const current = value === chosen;
         return (
-          <li
+          <Tile
             key={value}
-            className={cx(picker.choice, current && picker.chosen)}
-          >
-            <div className={styles.source_picture} aria-hidden>
-              {choice.picture}
-            </div>
-            {/* It covers the tile: a preview's frame can't be inside a
-                button */}
-            <button
-              type="button"
-              className={cx(picker.file_name, styles.source_name)}
-              aria-current={current || undefined}
-              title={choice.name}
-              onClick={() => (current ? onClose() : onPick(choice.source))}
-            >
-              {choice.name}
-            </button>
-            {current && (
-              <FiCheck size={14} className={picker.check} aria-hidden />
-            )}
-          </li>
+            choice={choice}
+            current={current}
+            onClick={() => (current ? onClose() : onPick(choice.source))}
+          />
         );
       })}
     </ul>
@@ -224,5 +215,33 @@ export function OverlayPicker({
         )}
       </div>
     </Modal>
+  );
+}
+
+type TileProps = { choice: Choice; current: boolean; onClick: () => void };
+
+function Tile({ choice, current, onClick }: TileProps) {
+  const [pointed, pointing] = usePointed();
+  return (
+    <li className={cx(picker.choice, current && picker.chosen)} {...pointing}>
+      <div className={styles.source_picture} aria-hidden>
+        {choice.overlay ? (
+          <OverlayPreview overlay={choice.overlay} still={!pointed} />
+        ) : (
+          choice.picture
+        )}
+      </div>
+      {/* It covers the tile: a preview's frame can't be inside a button */}
+      <button
+        type="button"
+        className={cx(picker.file_name, styles.source_name)}
+        aria-current={current || undefined}
+        title={choice.name}
+        onClick={onClick}
+      >
+        {choice.name}
+      </button>
+      {current && <FiCheck size={14} className={picker.check} aria-hidden />}
+    </li>
   );
 }

@@ -9,6 +9,8 @@ export const PREVIEW = { width: 768, height: 432 };
 interface Props {
   overlay: OverlayApp;
   ref?: Ref<HTMLIFrameElement>;
+  // For one of a list: see Iframe
+  still?: boolean;
   onLoad?: () => void;
   // Drawn over the preview, e.g. buttons in a corner
   children?: ReactNode;
@@ -17,7 +19,13 @@ interface Props {
 /**
  * An overlay laid out at the preview size and zoomed down to fit the width.
  */
-export function OverlayPreview({ overlay, ref, onLoad, children }: Props) {
+export function OverlayPreview({
+  overlay,
+  ref,
+  still,
+  onLoad,
+  children,
+}: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
 
@@ -38,6 +46,7 @@ export function OverlayPreview({ overlay, ref, onLoad, children }: Props) {
           ref={ref}
           name={overlay.id}
           source={overlay.path}
+          still={still}
           onLoad={onLoad}
         />
       </div>

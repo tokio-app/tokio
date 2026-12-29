@@ -11,6 +11,7 @@ export * from "./useNow";
 export * from "./useIpcListener";
 export * from "./useIpcRequest";
 export * from "./useNotifications";
+export * from "./usePointed";
 export * from "./usePopover";
 export * from "./useProfilePlatforms";
 export * from "./useServerEnabled";

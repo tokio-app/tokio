@@ -1,7 +1,7 @@
 // Overlay Studio's editor: the overlays an element shows, picked with their
 // pictures, and web pages added on their own
 import { APP_EVENTS_RESPONSE } from "@/common/types";
-import { createAlert } from "@/common/util";
+import { createAlert, PREVIEW_HOLD, PREVIEW_PLAY } from "@/common/util";
 import { overlayApp, profileReply, studioOverlay } from "@test/fixtures";
 import { send } from "@test/ipc";
 import { inList } from "@test/queries";
@@ -23,8 +23,8 @@ import {
   tile,
   undo,
 } from "@test/studio";
-import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 type User = Awaited<ReturnType<typeof open>>["user"];
 const addFromMenu = async (user: User, name: string) => {
@@ -118,6 +118,21 @@ describe("the overlay picker", () => {
     await studio(lastSave()!);
     await user.click(undo());
     await waitFor(() => expect(lastSave()?.items).toHaveLength(0));
+  });
+
+  it("plays an overlay's preview only while its tile is pointed at", async () => {
+    const { user } = await open(studioOverlay("Main", { id: ID }));
+    await installed();
+    await addFromMenu(user, "Overlay");
+    const frame = picker().getByTitle<HTMLIFrameElement>("Viewer for gift-jar");
+    const posted = vi.spyOn(frame.contentWindow!, "postMessage");
+    fireEvent.load(frame);
+    expect(posted).toHaveBeenLastCalledWith(PREVIEW_HOLD, "*");
+
+    await user.hover(tile("Gift Jar"));
+    expect(posted).toHaveBeenLastCalledWith(PREVIEW_PLAY, "*");
+    await user.hover(tile("Top Likes"));
+    expect(posted).toHaveBeenLastCalledWith(PREVIEW_HOLD, "*");
   });
 
   it("says why a tab has nothing to pick", async () => {

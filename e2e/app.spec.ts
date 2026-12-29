@@ -267,6 +267,22 @@ test("imports an overlay and runs its preview from disk", async () => {
   ).toHaveText(`Ready ${id}`);
 });
 
+test("plays the preview for a moment, then only while it's pointed at", async () => {
+  const body = page.frameLocator('iframe[name^="TOKIO_APP-"]').locator("body");
+  const moves = async () => {
+    const before = await body.getAttribute("data-frames");
+    await page.waitForTimeout(250);
+    return (await body.getAttribute("data-frames")) !== before;
+  };
+
+  await page.mouse.move(0, 0);
+  await expect.poll(moves).toBe(false);
+  await page.getByRole("heading", { name: "E2E Overlay", level: 3 }).hover();
+  await expect.poll(moves).toBe(true);
+  await page.mouse.move(0, 0);
+  await expect.poll(moves).toBe(false);
+});
+
 test("serves the overlay once the server is on", async () => {
   const id = (await page
     .locator('iframe[name^="TOKIO_APP-"]')
