@@ -9,7 +9,7 @@ paths:
 
 # Overlay Studio
 
-**Tools → Overlay Studio** (`pages/Studio`) lists the streamer's own overlays; each opens in the editor (`pages/StudioEditor`, `.claude/rules/studio-editor.md`). They live in `settings.studio`, shared by every profile like the overlay library, and each is served at `/studio/<id>/` (`STUDIO_PATH`, `getStudioOverlayURL`). What main does with live events is in `.claude/rules/studio-reactions.md`, the stage that draws the overlays in `.claude/rules/studio-stage.md`, the cameras in `.claude/rules/studio-camera.md`.
+**Overlay Studio** (`pages/Studio`), a page of the sidebar and not a tool (the user's call), lists the streamer's own overlays; each opens in the editor (`pages/StudioEditor`, `.claude/rules/studio-editor.md`). They live in `settings.studio`, shared by every profile like the overlay library, and each is served at `/studio/<id>/` (`STUDIO_PATH`, `getStudioOverlayURL`). What main does with live events is in `.claude/rules/studio-reactions.md`, the stage that draws the overlays in `.claude/rules/studio-stage.md`, the cameras in `.claude/rules/studio-camera.md`.
 
 - `studioView(overlay, deps)` (`src/common/util/studio.ts`) resolves the elements into one stage layer per group or standalone element, hidden ones left out; a `z` counts them too, so hiding one doesn't renumber the rest. Main (`src/main/helper/studio.ts`) and the editor pass their own `deps`, so the page never fills text or matches triggers.
 

@@ -61,7 +61,7 @@ describe("StudioEditor", () => {
   });
 
   it("waits for main's list, then shows the overlay", async () => {
-    await renderApp(`/tools/studio/${ID}`);
+    await renderApp(`/studio/${ID}`);
 
     expect(sent(APP_EVENTS.GET_STUDIO)).toHaveLength(1);
     expect(page().getByRole("status", { name: "Loading" })).toBeVisible();
@@ -76,15 +76,13 @@ describe("StudioEditor", () => {
   });
 
   it("says when the overlay was deleted, with a way back", async () => {
-    const { user, router } = await renderApp(`/tools/studio/${ID}`);
+    const { user, router } = await renderApp(`/studio/${ID}`);
 
     await studio(studioOverlay("Other"));
 
     expect(page().getByText("This overlay was deleted.")).toBeVisible();
     await user.click(page().getByTitle("Back to Overlay Studio"));
-    await waitFor(() =>
-      expect(router.state.location.pathname).toBe("/tools/studio"),
-    );
+    await waitFor(() => expect(router.state.location.pathname).toBe("/studio"));
   });
 
   it("names an empty overlay as untitled, and saves a new name", async () => {

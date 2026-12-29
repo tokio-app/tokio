@@ -16,6 +16,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     title: "nav.overlays",
     text: "components.tour.overlays",
   },
+  { target: "/studio", title: "nav.studio", text: "components.tour.studio" },
   { target: "/tts", title: "nav.tts", text: "components.tour.tts" },
   { target: "/alerts", title: "nav.alerts", text: "components.tour.alerts" },
   { target: "/music", title: "nav.music", text: "components.tour.music" },

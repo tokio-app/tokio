@@ -1506,7 +1506,7 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
 
   // Overlay Studio: a likes banner and a follow alert, each a group, and the
   // logo the alerts' Media tab browsed
-  await tool(tr("Overlay Studio"));
+  await open(tr("Overlay Studio"), tr("Overlay Studio"));
   await page
     .getByRole("button", { name: tr("New overlay"), exact: true })
     .click();

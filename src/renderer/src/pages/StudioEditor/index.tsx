@@ -216,7 +216,7 @@ const TYPED_FIELDS =
  */
 export function StudioEditor() {
   const t = useT();
-  const { id } = useParams({ from: "/tools/studio/$id" });
+  const { id } = useParams({ from: "/studio/$id" });
   const [overlays, setOverlays] = useState<StudioOverlay[]>();
 
   useIpcRequest(APP_EVENTS.GET_STUDIO);
@@ -236,8 +236,8 @@ export function StudioEditor() {
         ) : (
           // The header until it comes, so the page can go back
           <Section
-            icon={<BackButton to="/tools/studio" title={t("studio.back")} />}
-            title={t("studio.title")}
+            icon={<BackButton to="/studio" title={t("studio.back")} />}
+            title={t("nav.studio")}
           >
             {overlays ? (
               <EmptyState>{t("studio.editor.gone")}</EmptyState>
@@ -1104,7 +1104,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   return (
     <PlatformsContext value={platforms}>
       <Section
-        icon={<BackButton to="/tools/studio" title={t("studio.back")} />}
+        icon={<BackButton to="/studio" title={t("studio.back")} />}
         title={overlay.name.trim() || t("studio.untitled")}
         actions={
           <>

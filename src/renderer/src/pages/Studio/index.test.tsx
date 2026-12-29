@@ -33,7 +33,7 @@ const addButton = () => page().getByRole("button", { name: "New overlay" });
 
 describe("Studio", () => {
   it("asks main for the overlays", async () => {
-    await renderApp("/tools/studio");
+    await renderApp("/studio");
 
     expect(sent(APP_EVENTS.GET_STUDIO)).toHaveLength(1);
     expect(page().getByRole("status", { name: "Loading" })).toBeVisible();
@@ -41,7 +41,7 @@ describe("Studio", () => {
   });
 
   it("says when there are none", async () => {
-    await renderApp("/tools/studio");
+    await renderApp("/studio");
 
     await studio();
 
@@ -49,7 +49,7 @@ describe("Studio", () => {
   });
 
   it("lists each overlay's name, size and number of elements, an empty name as untitled", async () => {
-    await renderApp("/tools/studio");
+    await renderApp("/studio");
 
     await studio(MAIN, CHAT);
 
@@ -60,18 +60,18 @@ describe("Studio", () => {
   });
 
   it("opens an overlay's editor from its name", async () => {
-    const { user, router } = await renderApp("/tools/studio");
+    const { user, router } = await renderApp("/studio");
     await studio(MAIN);
 
     await user.click(list().getByRole("link", { name: "Main scene" }));
 
     await waitFor(() =>
-      expect(router.state.location.pathname).toBe(`/tools/studio/${MAIN.id}`),
+      expect(router.state.location.pathname).toBe(`/studio/${MAIN.id}`),
     );
   });
 
   it("copies an overlay's URL", async () => {
-    const { user } = await renderApp("/tools/studio");
+    const { user } = await renderApp("/studio");
     await studio(MAIN);
 
     await user.click(row("Main scene").getByTitle("Copy overlay URL"));
@@ -82,7 +82,7 @@ describe("Studio", () => {
   });
 
   it("copies each view's URL of an overlay with both", async () => {
-    const { user } = await renderApp("/tools/studio");
+    const { user } = await renderApp("/studio");
     await studio({ ...MAIN, both_views: true });
 
     expect(row("Main scene").getByText("Portrait and landscape")).toBeVisible();
@@ -98,7 +98,7 @@ describe("Studio", () => {
   });
 
   it("names a new overlay with the first free number, and opens it once main holds it", async () => {
-    const { user, router } = await renderApp("/tools/studio");
+    const { user, router } = await renderApp("/studio");
     await studio(studioOverlay("Overlay 1"), MAIN);
 
     await user.click(addButton());
@@ -106,17 +106,17 @@ describe("Studio", () => {
     const [{ id, name }] = sent(APP_EVENTS.ADD_STUDIO_OVERLAY);
     expect(name).toBe("Overlay 2");
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(router.state.location.pathname).toBe("/tools/studio");
+    expect(router.state.location.pathname).toBe("/studio");
 
     await studio(MAIN, studioOverlay(name, { id }));
 
     await waitFor(() =>
-      expect(router.state.location.pathname).toBe(`/tools/studio/${id}`),
+      expect(router.state.location.pathname).toBe(`/studio/${id}`),
     );
   });
 
   it("duplicates an overlay with the next free name and stays on the list", async () => {
-    const { user, router } = await renderApp("/tools/studio");
+    const { user, router } = await renderApp("/studio");
     await studio(MAIN, studioOverlay("Main scene copy"), CHAT);
 
     await user.click(
@@ -140,14 +140,14 @@ describe("Studio", () => {
     });
 
     await studio(MAIN, CHAT, { ...MAIN, id: main.id, name: main.name });
-    expect(router.state.location.pathname).toBe("/tools/studio");
+    expect(router.state.location.pathname).toBe("/studio");
     expect(
       list().getByRole("link", { name: "Main scene copy 2" }),
     ).toBeVisible();
   });
 
   it("names a second copy apart from one main hasn't listed yet", async () => {
-    const { user } = await renderApp("/tools/studio");
+    const { user } = await renderApp("/studio");
     await studio(MAIN);
     const duplicate = () =>
       user.click(
@@ -166,18 +166,18 @@ describe("Studio", () => {
   });
 
   it("opens nothing when the add fails", async () => {
-    const { user, router } = await renderApp("/tools/studio");
+    const { user, router } = await renderApp("/studio");
     await studio(MAIN);
 
     await user.click(addButton());
     await send(APP_EVENTS_RESPONSE.STUDIO, { ...failure(), data: [MAIN] });
 
-    expect(router.state.location.pathname).toBe("/tools/studio");
+    expect(router.state.location.pathname).toBe("/studio");
     expect(row("Main scene").getByText("3 elements")).toBeVisible();
   });
 
   it("asks before deleting an overlay", async () => {
-    const { user } = await renderApp("/tools/studio");
+    const { user } = await renderApp("/studio");
     await studio(MAIN);
 
     await user.click(
@@ -193,7 +193,7 @@ describe("Studio", () => {
   });
 
   it("says when the overlay server is off", async () => {
-    await renderApp("/tools/studio");
+    await renderApp("/studio");
 
     await send(
       APP_EVENTS_RESPONSE.GET_SETTINGS,
@@ -207,13 +207,5 @@ describe("Studio", () => {
     expect(
       within(notice).getByRole("link", { name: "Settings" }),
     ).toHaveAttribute("href", "/settings");
-  });
-
-  it("goes back to Tools", async () => {
-    const { user, router } = await renderApp("/tools/studio");
-
-    await user.click(page().getByTitle("Back to Tools"));
-
-    await waitFor(() => expect(router.state.location.pathname).toBe("/tools"));
   });
 });

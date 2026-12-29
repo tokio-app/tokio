@@ -6,12 +6,7 @@ import styles from "./backbutton.module.css";
 interface Props {
   // The page that opens this one
   to:
-    | "/alerts"
-    | "/games"
-    | "/games/$game"
-    | "/overlays"
-    | "/tools"
-    | "/tools/studio";
+    "/alerts" | "/games" | "/games/$game" | "/overlays" | "/studio" | "/tools";
   // Which game's, for a game's page
   params?: { game: string };
   title: string;
