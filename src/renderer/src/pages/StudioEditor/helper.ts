@@ -1051,6 +1051,15 @@ export function pickElement(
   return null;
 }
 
+/**
+ * The embed whose preview plays, the front-most under the pointer, null for
+ * none. Unlike a click, it also finds a locked one, and one under a picture.
+ */
+export const embedAt = (view: StudioView, point: Point): string | null =>
+  view.layers
+    .flatMap((layer) => layer.elements)
+    .findLast((e) => e.kind === "overlay" && holdsTurned(e, point))?.id ?? null;
+
 /** The box a drag spans from one point to another. */
 export const spanOf = (a: Point, b: Point): Box => ({
   x: Math.min(a.x, b.x),

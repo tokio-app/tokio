@@ -8,6 +8,8 @@ import { inList } from "@test/queries";
 import {
   addItems,
   addMenu,
+  canvas,
+  drawn,
   elementOf,
   field,
   holding,
@@ -18,12 +20,19 @@ import {
   picker,
   pickerTab,
   row,
+  sized,
   studio,
   text,
   tile,
   undo,
 } from "@test/studio";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 type User = Awaited<ReturnType<typeof open>>["user"];
@@ -39,6 +48,15 @@ const onTab = async (user: User, name: string) => {
   const panel = within(picker().getByRole("tabpanel", { name }));
   return texts(panel.getAllByRole("button"));
 };
+
+const installed = () =>
+  send(APP_EVENTS_RESPONSE.GET_OVERLAYS, {
+    success: true,
+    data: [
+      overlayApp("gift-jar", { name: "Gift Jar" }),
+      overlayApp("top-likes", { name: "Top Likes" }),
+    ],
+  });
 
 describe("the overlay picker", () => {
   const profile = (recipe?: Parameters<typeof profileReply>[0]) =>
@@ -64,14 +82,6 @@ describe("the overlay picker", () => {
         recipe?.(p);
       }),
     );
-  const installed = () =>
-    send(APP_EVENTS_RESPONSE.GET_OVERLAYS, {
-      success: true,
-      data: [
-        overlayApp("gift-jar", { name: "Gift Jar" }),
-        overlayApp("top-likes", { name: "Top Likes" }),
-      ],
-    });
 
   it("has a tab for each page that sets overlays up, and adds nothing until one is picked", async () => {
     const { user } = await open(studioOverlay("Main", { id: ID }));
@@ -303,5 +313,73 @@ describe("a web page", () => {
     expect(row(/^Web page/)).toHaveAttribute("aria-pressed", "true");
     expect(field("Page URL").getByRole("textbox")).toBeVisible();
     expect(row(/^Web page/)).toHaveFocus();
+  });
+});
+
+describe("an overlay on the canvas", () => {
+  // Locked, with a text over its corner and another overlay over its side
+  const jar = elementOf("overlay", {
+    source: { type: "installed", id: "gift-jar" },
+    x: 0,
+    y: 0,
+    width: 400,
+    height: 400,
+    locked: true,
+  });
+  const likes = elementOf("overlay", {
+    source: { type: "installed", id: "top-likes" },
+    x: 300,
+    y: 0,
+    width: 400,
+    height: 400,
+  });
+  const title = text({ x: 0, y: 0, width: 200, height: 200 });
+  // The last thing its frame was told, once it has loaded
+  const told = (id: string) => {
+    const frame = within(drawn(id)).getByTitle<HTMLIFrameElement>(/^Viewer/);
+    const posted = vi.spyOn(frame.contentWindow!, "postMessage");
+    fireEvent.load(frame);
+    return () => posted.mock.lastCall?.[0] as unknown;
+  };
+
+  it("plays only while the pointer is on it, the front-most of two", async () => {
+    await open(holding(jar, likes, title));
+    await installed();
+    sized();
+    const jarTold = told(jar.id);
+    const likesTold = told(likes.id);
+    // Each page plays its first seconds, then stops by itself
+    expect([jarTold(), likesTold()]).toEqual([PREVIEW_HOLD, PREVIEW_HOLD]);
+
+    // Half size on screen
+    fireEvent.pointerMove(canvas(), { clientX: 50, clientY: 50 });
+    expect([jarTold(), likesTold()]).toEqual([PREVIEW_PLAY, PREVIEW_HOLD]);
+    fireEvent.pointerMove(canvas(), { clientX: 175, clientY: 50 });
+    expect([jarTold(), likesTold()]).toEqual([PREVIEW_HOLD, PREVIEW_PLAY]);
+    fireEvent.pointerMove(canvas(), { clientX: 400, clientY: 50 });
+    expect([jarTold(), likesTold()]).toEqual([PREVIEW_HOLD, PREVIEW_HOLD]);
+
+    fireEvent.pointerMove(canvas(), { clientX: 50, clientY: 50 });
+    fireEvent.pointerLeave(canvas());
+    expect(jarTold()).toBe(PREVIEW_HOLD);
+  });
+
+  it("plays while it's selected with the keyboard on the canvas", async () => {
+    const { user } = await open(holding(jar, likes));
+    await installed();
+    const likesTold = told(likes.id);
+    await user.click(row(/^Top Likes/));
+    expect(likesTold()).toBe(PREVIEW_HOLD);
+
+    // jsdom can't tell a key's focus from a click's while it moves
+    const stage = canvas();
+    const matches = stage.matches.bind(stage);
+    vi.spyOn(stage, "matches").mockImplementation(
+      (selector) => selector === ":focus-visible" || matches(selector),
+    );
+    act(() => stage.focus());
+    expect(likesTold()).toBe(PREVIEW_PLAY);
+    act(() => stage.blur());
+    expect(likesTold()).toBe(PREVIEW_HOLD);
   });
 });
