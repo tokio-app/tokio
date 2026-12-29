@@ -632,6 +632,9 @@ export const StudioOverlaySchema = z.object({
   // and group keeps its box there in other. Not a third size: an older
   // Tokio would drop the overlay.
   both_views: z.boolean().default(false),
+  // Which view's page plays the sound, with both: a stream that shows the
+  // two would play it twice
+  sound_view: z.enum(["both", "portrait", "landscape"]).default("both"),
   // The editor shows its rulers, and the guides with them
   rulers: z.boolean().default(false),
   guides: StudioGuidesSchema.prefault({}),
@@ -738,6 +741,7 @@ export const StoredStudioOverlaysSchema = z.preprocess(
 );
 
 export type StudioOverlay = z.infer<typeof StudioOverlaySchema>;
+export type StudioSoundView = StudioOverlay["sound_view"];
 export type StudioCounter = z.infer<typeof StudioCounterSchema>;
 export type StudioTrigger = z.infer<typeof StudioTriggerSchema>;
 export type StudioGuides = z.infer<typeof StudioGuidesSchema>;

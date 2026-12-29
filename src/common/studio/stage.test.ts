@@ -98,6 +98,7 @@ const text = (id: string, fields: Partial<TextView> = {}): TextView => ({
 const layered = (...layers: StudioLayerView[]): StudioView => ({
   width: 1080,
   height: 1920,
+  sound: true,
   layers,
 });
 

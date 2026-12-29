@@ -1108,6 +1108,8 @@
   "studio.copyUrlLandscape": "Copiar la URL horizontal",
   "studio.settings.portraitUrl": "URL vertical",
   "studio.settings.landscapeUrl": "URL horizontal",
+  "studio.settings.sound": "El sonido se oye en",
+  "studio.settings.soundWebPages": "Las páginas web se oyen en las dos vistas.",
   "studio.editor.view": "Vista del lienzo",
   "studio.editor.hideInPortrait": "Ocultar en vertical",
   "studio.editor.hideInLandscape": "Ocultar en horizontal",

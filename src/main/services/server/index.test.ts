@@ -526,8 +526,8 @@ describe("ServerService", () => {
     });
 
     // Alert abc's page
-    async function open(setup?: (window: DOMWindow) => void) {
-      const page = url("/alerts/abc/");
+    async function open(setup?: (window: DOMWindow) => void, query = "") {
+      const page = url(`/alerts/abc/${query}`);
       return new JSDOM(await (await fetch(page)).text(), {
         url: page,
         runScripts: "dangerously",
@@ -743,6 +743,23 @@ describe("ServerService", () => {
         expect(document.querySelector("video")!.muted).toBe(true);
       } finally {
         dom.window.close();
+      }
+    });
+
+    it("plays a video muted in a Studio view that plays no sound", async () => {
+      for (const [query, muted] of [
+        ["", false],
+        ["?muted", true],
+      ] as const) {
+        const dom = await open(undefined, query);
+        const video = () => dom.window.document.querySelector("video");
+        try {
+          await connected();
+          show("a.webm", "video");
+          await vi.waitFor(() => expect(video()?.muted).toBe(muted));
+        } finally {
+          dom.window.close();
+        }
       }
     });
 

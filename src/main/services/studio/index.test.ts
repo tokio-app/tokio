@@ -62,6 +62,7 @@ const overlayOf = (
   name: "Main",
   size: "portrait",
   both_views: false,
+  sound_view: "both",
   rulers: false,
   other_guides: { x: [], y: [], locked: false },
   guides: { x: [], y: [], locked: false },
@@ -1677,7 +1678,7 @@ describe("StudioService's sounds", () => {
     expect(s.studio.kept("o1", hidden)?.values).toEqual({ user: user("Bea") });
   });
 
-  it("makes a message the other view shows", () => {
+  it("makes a message the other view shows, if that one plays sound", () => {
     const s = speaking();
     const box = {
       x: 0,
@@ -1699,8 +1700,12 @@ describe("StudioService's sounds", () => {
       hidden: true,
       other: { ...box, hidden: true },
     };
-    follow(s, "Ana", { ...overlayOf(shown, hidden), both_views: true });
+    const views = { ...overlayOf(shown, hidden), both_views: true };
+    // Hidden in the only view that plays sound
+    follow(s, "Ana", { ...views, sound_view: "portrait" });
+    expect(s.speak).not.toHaveBeenCalled();
 
+    follow(s, "Ana", { ...views, sound_view: "landscape" });
     expect(s.speak).toHaveBeenCalledOnce();
   });
 

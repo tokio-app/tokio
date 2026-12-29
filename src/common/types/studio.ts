@@ -192,6 +192,8 @@ export type StudioLayerView = {
 export type StudioView = {
   width: number;
   height: number;
+  // Whether its page plays the overlay's sound (sound_view)
+  sound: boolean;
   layers: StudioLayerView[];
 };
 

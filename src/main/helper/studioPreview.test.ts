@@ -18,6 +18,7 @@ const overlay = (size: StudioOverlay["size"] = "portrait"): StudioOverlay => ({
   name: "",
   size,
   both_views: false,
+  sound_view: "both",
   rulers: false,
   other_guides: { x: [], y: [], locked: false },
   guides: { x: [], y: [], locked: false },

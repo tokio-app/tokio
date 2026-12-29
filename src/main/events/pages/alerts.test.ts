@@ -1155,7 +1155,10 @@ describe("alerts events", () => {
       ).toHaveBeenCalledExactlyOnceWith(c.field, c.file);
       expect(sendToClient).toHaveBeenCalledWith(`studio:${studio.id}`, {
         type: "tokio:studio",
-        data: { view: { width: 1080, height: 1920, layers: [] }, other: null },
+        data: {
+          view: { width: 1080, height: 1920, sound: true, layers: [] },
+          other: null,
+        },
       });
       expect(deleteMedia).toHaveBeenCalledExactlyOnceWith(c.file);
     });

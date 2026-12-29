@@ -6,9 +6,10 @@ import {
   StudioGuides,
   StudioOverlay,
   StudioSize,
+  StudioSoundView,
 } from "@/common/schemas";
 import { CustomGift } from "@/common/types";
-import { getStudioOverlayURL, OTHER_SIZE } from "@/common/util";
+import { getStudioOverlayURL, OTHER_SIZE, studioElements } from "@/common/util";
 import {
   Btn,
   CopyField,
@@ -25,7 +26,7 @@ import { IconType } from "react-icons";
 import { FiLock, FiTrash2, FiUnlock, FiX } from "react-icons/fi";
 import { LuSeparatorHorizontal, LuSeparatorVertical } from "react-icons/lu";
 import { CountersFields } from "./CountersFields";
-import { Axis, AXES, renameCounter, withGuide } from "./helper";
+import { Axis, AXES, isWebPage, renameCounter, withGuide } from "./helper";
 import styles from "./studioeditor.module.css";
 
 // The Canvas field's choices: one canvas, or both views
@@ -56,8 +57,9 @@ type Props = {
 };
 
 /**
- * With nothing selected: the overlay's name, canvas and URL (one per view
- * with both), its counters, and its guides while the rulers show them.
+ * With nothing selected: the overlay's name, canvas (and with both, the view
+ * that plays the sound), URL (one per view), its counters, and its guides
+ * while the rulers show them.
  */
 export function OverlaySettings({
   overlay,
@@ -110,6 +112,27 @@ export function OverlaySettings({
               })}
         </p>
       </Field>
+      {overlay.both_views && (
+        <Field label={t("studio.settings.sound")}>
+          <RadioGroup<StudioSoundView>
+            name="studio-sound"
+            value={overlay.sound_view}
+            options={[
+              { value: "portrait", label: t("studio.settings.portrait") },
+              { value: "landscape", label: t("studio.settings.landscape") },
+              { value: "both", label: t("studio.settings.both") },
+            ]}
+            onChange={(sound_view) => onChange({ ...overlay, sound_view })}
+          />
+          {/* Nothing of ours can mute someone else's page */}
+          {overlay.sound_view !== "both" &&
+            studioElements(overlay).some(isWebPage) && (
+              <p className={styles.view_rule}>
+                {t("studio.settings.soundWebPages")}
+              </p>
+            )}
+        </Field>
+      )}
       {overlay.both_views ? (
         VIEWS.map((view) => (
           <Field key={view} label={t(URL_TEXT[view].label)}>

@@ -27,6 +27,7 @@ import {
   formatError,
   goalValue,
   otherView,
+  playsSound,
   reactsToEvents,
   Samples,
   sentPicture,
@@ -114,10 +115,11 @@ function hiddenIn(overlay: StudioOverlay, id: string) {
   return !found || found.item.hidden || !!found.group?.hidden;
 }
 
-// Whether no page of the overlay draws the element, in either view
-const unseen = (overlay: StudioOverlay, id: string) =>
-  hiddenIn(overlay, id) &&
-  (!overlay.both_views || hiddenIn(otherView(overlay), id));
+// Whether no page of the overlay plays the sound element, in either view
+const unheard = (overlay: StudioOverlay, id: string) =>
+  (overlay.both_views ? [overlay, otherView(overlay)] : [overlay]).every(
+    (view) => !playsSound(view) || hiddenIn(view, id),
+  );
 
 /**
  * A text element's text: the live numbers, its overlay's counters, and the
@@ -849,7 +851,7 @@ export class StudioService extends Service {
     if (element.kind === "sound" && element.tts) {
       // A message needs an event's values: a goal's react has none. One no
       // page plays would still bill a paid voice.
-      if (kept && !unseen(overlay, element.id)) {
+      if (kept && !unheard(overlay, element.id)) {
         const job = { tts: element.tts, values: kept.values, turn };
         if (turn) this._ask(overlay.id, element.id, job, turn, like);
         else this._say(overlay.id, element.id, job);

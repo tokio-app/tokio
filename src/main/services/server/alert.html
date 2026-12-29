@@ -38,6 +38,8 @@
       // One alert's overlay, at /alerts/<alert id>/. It shows the image or
       // video main sends when the alert's turn comes (AlertsService.showMedia).
       const id = decodeURIComponent(location.pathname.split("/")[2] ?? "");
+      // ?muted: in a view of an Overlay Studio overlay that plays no sound
+      const muted = new URLSearchParams(location.search).has("muted");
       let current = null;
       let shows = 0;
       // How long a video can stand still
@@ -98,6 +100,7 @@
         if (!video) return;
 
         el.volume = volume / 100;
+        el.muted = muted;
         el.onended = () => hide(el);
         el.addEventListener("loadeddata", () => keepDrawn(el));
         el.addEventListener("timeupdate", () => keepDrawn(el));
