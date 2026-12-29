@@ -761,13 +761,34 @@
 
 /* READY-MADE ACTIONS: rows like the overlay's, three across */
 
+/* A tab's, or what a search finds: the dialog keeps its size */
+.ready_groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: 400px;
+  overflow-y: auto;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+/* Over its pictures */
+.ready_title {
+  padding: var(--space-2) var(--space-3) 0;
+  font-size: var(--font-md);
+  font-weight: 600;
+}
+
 .ready {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-1);
-  /* The rows' own padding lines their pictures up with the title */
-  margin: 0 calc(-1 * var(--space-3));
   list-style: none;
+}
+
+.ready_tools {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .ready_action {
@@ -804,6 +825,14 @@
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* Under its name: when the game takes it */
+.ready_note {
+  display: block;
+  color: var(--font-secondary);
+  font-size: var(--font-sm);
+  font-weight: 400;
 }
 
 /* On its corner, as the overlay has it */

@@ -1,15 +1,11 @@
 import { bestEnchantments } from "@/common/games/enchantments";
-import { READY_ACTIONS } from "@/common/games/ready";
 import { listOf, MessageKey, translate } from "@/common/i18n";
 import {
   GAME_HAZARDS,
   GAME_HELPS,
   GameAction,
   GameEdition,
-  GameId,
-  GamePicture,
   GameStep,
-  MINECRAFT_EDITIONS,
   MinecraftEdition,
   ModGame,
   ROBLOX_EFFECTS,
@@ -40,13 +36,11 @@ import {
   JAVA_ONLY_STEPS,
   isModGame,
   isRobloxGame,
-  MOD_ACTIONS,
   MINECRAFT_NAMES,
   MINECRAFT_PORT,
   NETHERITE_ARMOR,
   NETHERITE_KIT,
   NOT_MOBS,
-  stepPicture,
   StepKind,
   TIME_NAMES,
   WEATHER_NAMES,
@@ -83,37 +77,6 @@ export function actionName(
   return steps
     ? translate(language, "games.actions.name", { event, steps })
     : event;
-}
-
-// Tokio's own pictures for a game: its ready-made actions', then those of what
-// else it shares with others, each named as the first action that has it
-export function gamePictures(
-  game: GameId,
-  language: string,
-): { picture: GamePicture; name: string }[] {
-  if (isRobloxGame(game)) return [];
-  const names = new Map<GamePicture, string>();
-  const add = (edition: GameEdition, step: GameStep) => {
-    const picture = stepPicture(edition, step);
-    if (!picture || names.has(picture)) return;
-    // Its count is the action's, not the picture's
-    const one = "amount" in step ? { ...step, amount: 1 } : step;
-    names.set(
-      picture,
-      gameStepsText({ edition, steps: [one] }, language, true),
-    );
-  };
-  for (const edition of game === "minecraft" ? MINECRAFT_EDITIONS : [game]) {
-    for (const { steps } of READY_ACTIONS[edition]) {
-      for (const step of steps) add(edition, step);
-    }
-  }
-  if (isModGame(game)) {
-    for (const { id } of MOD_ACTIONS[game]) {
-      add(game, { type: "mod", action: id, amount: 1 });
-    }
-  }
-  return Array.from(names, ([picture, name]) => ({ picture, name }));
 }
 
 // What each edition's chat takes to join Tokio, from this PC or another device

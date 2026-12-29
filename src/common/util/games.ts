@@ -1,7 +1,6 @@
 import { listOf, MessageKey, translate } from "@/common/i18n";
 import {
   GamesOverlaySchema,
-  MINECRAFT_EDITIONS,
   MOD_GAMES,
   ROBLOX_GAMES,
   type GameAction,
@@ -28,12 +27,11 @@ import {
 } from "@/common/types";
 import bedrock from "../games/minecraft-bedrock.json";
 import java from "../games/minecraft-java.json";
-import { gamePictureURL } from "../games/pictures";
 import {
-  READY_ACTIONS,
-  type ReadyAction,
-  SHARED_PICTURES,
-} from "../games/ready";
+  gamePictureURL,
+  minecraftPicture,
+  modPicture,
+} from "../games/pictures";
 import { EVENT_SPRITES } from "../games/sprites";
 
 type Names = Record<string, string>;
@@ -3034,38 +3032,26 @@ export function gameEventPictures(
   return [...new Set(pictures.filter((src): src is string => !!src))];
 }
 
-// What a step does in its game, whatever its amount
-const stepKey = (game: GameId, step: GameStep) => {
-  const what =
-    step.type === "mod"
-      ? step.action
-      : step.type === "hazard"
-        ? step.hazard
-        : step.type === "help"
-          ? step.help
-          : step.type === "spawn" || step.type === "morph"
-            ? step.mob
-            : step.type === "give"
-              ? step.item
-              : "";
-  return `${game} ${step.type} ${what}`;
-};
-
-const STEP_PICTURES = new Map(
-  ([...MINECRAFT_EDITIONS, ...MOD_GAMES] as const).flatMap((edition) =>
-    READY_ACTIONS[edition].flatMap(({ picture, steps }) =>
-      steps.map((step) => [stepKey(gameIdOf(edition), step), picture] as const),
-    ),
-  ),
-);
-
 /** Tokio's picture of what a step does, for those that have one */
-export const stepPicture = (
+export function stepPicture(
   edition: GameEdition,
   step: GameStep,
-): GamePicture | undefined =>
-  STEP_PICTURES.get(stepKey(gameIdOf(edition), step)) ??
-  (step.type === "mod" ? SHARED_PICTURES[step.action] : undefined);
+): GamePicture | undefined {
+  // A Roblox game's models and tools are its place's own
+  if (isRobloxGame(edition)) return undefined;
+  if (step.type === "mod") {
+    return isModGame(edition) ? modPicture(edition, step.action) : undefined;
+  }
+  if (step.type === "spawn" || step.type === "morph") {
+    return minecraftPicture(step.mob);
+  }
+  if (step.type === "give") return minecraftPicture(step.item);
+  if (step.type === "weather") return minecraftPicture(step.weather);
+  if (step.type === "time") return minecraftPicture(step.time);
+  if (step.type === "hazard") return minecraftPicture(step.hazard);
+  if (step.type === "help") return minecraftPicture(step.help);
+  return undefined;
+}
 
 /**
  * Tokio's picture an action shows without one from the library: the one
@@ -3204,12 +3190,12 @@ export const createModStep = (game: ModGame): GameStep => ({
 
 // A new game action: a follow spawns a zombie in Minecraft, shows a message
 // in a Roblox game, whose models are the place's own, and does a mod game's
-// first action, unless it's a ready-made one
+// first action, unless it's a ready-made one with its step
 // type: the event it starts on, newRowTrigger's for the profile
 export function createAction(
   edition: GameEdition,
   type: AlertTrigger = TOKIO_EVENTS.FOLLOW,
-  ready?: ReadyAction,
+  step?: GameStep,
 ): GameAction {
   return {
     id: crypto.randomUUID(),
@@ -3226,10 +3212,12 @@ export function createAction(
       roles: [],
     },
     likes_every: 100,
-    steps: ready?.steps.map((step) => ({ ...step })) ?? [
-      isModGame(edition)
-        ? createModStep(edition)
-        : createStep(isRobloxGame(edition) ? "message" : "spawn"),
+    steps: [
+      step
+        ? { ...step }
+        : isModGame(edition)
+          ? createModStep(edition)
+          : createStep(isRobloxGame(edition) ? "message" : "spawn"),
     ],
     overlay: {
       show: true,

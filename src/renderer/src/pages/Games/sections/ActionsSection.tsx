@@ -279,9 +279,9 @@ export function ActionsSection({
       {picking && !isRobloxGame(edition) && (
         <ActionPicker
           edition={edition}
-          onPick={(ready) => {
+          onPick={(step) => {
             setPicking(false);
-            add(createAction(edition, trigger, ready));
+            add(createAction(edition, trigger, step));
           }}
           onClose={() => setPicking(false)}
         />

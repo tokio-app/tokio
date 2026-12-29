@@ -28,15 +28,16 @@ import {
   ServerOffNotice,
 } from "@/components";
 import { Recipe, useIpcListener } from "@/hooks";
-import { gamePictures, SHOWN_GAMES } from "@/pages/Games/helper";
+import { SHOWN_GAMES } from "@/pages/Games/helper";
 import { PicturePicker } from "@/pages/Games/PicturePicker";
+import { gamePictures } from "@/pages/Games/ready";
 import { OverlayStage } from "@/pages/Games/sections/OverlayStage";
 import { useGameSettings } from "@/pages/Games/useGameSettings";
 import { useOverlayTest } from "@/pages/Games/useOverlayTest";
 import studio from "@/pages/StudioEditor/studioeditor.module.css";
 import { useLanguage, useT } from "@/ui/i18n";
 import { Navigate, useParams } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { PiShootingStarThin } from "react-icons/pi";
 import { ActionSettings } from "./ActionSettings";
 import { ActionsPanel, ActionText } from "./ActionsPanel";
@@ -98,7 +99,10 @@ function Editor({ game, name }: { game: GameId; name: string }) {
   const action = actions.find((a) => a.id === picked);
   const pictureAction = actions.find((a) => a.id === pictureFor);
   const picture = action && actionPictureURL(action, getPicturePreviewURL);
-  const pictures = gamePictures(game, language);
+  const pictures = useMemo(
+    () => gamePictures(game, language),
+    [game, language],
+  );
 
   const setItem = (id: string, patch: Partial<GameOverlayItem>) =>
     update((s) => {

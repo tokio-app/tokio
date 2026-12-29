@@ -378,14 +378,18 @@ describe("Games", () => {
 
     let picker = await open();
     expect(picker.getAllByRole("listitem")).toHaveLength(12);
+    expect(picker.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Highlights",
+      "Hazards",
+      "Help",
+      "Time and weather",
+    ]);
     await user.click(picker.getByRole("button", { name: "Cancel" }));
     expect(panels()).toHaveLength(0);
 
     picker = await open();
     await user.click(picker.getByRole("button", { name: "Zombie ×5" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    // A Java one, which Bedrock's list doesn't have
-    expect(picker.queryByRole("button", { name: "Meteor" })).toBeNull();
     await user.click(screen.getByRole("tab", { name: "Java" }));
     picker = await open();
     await user.click(picker.getByRole("button", { name: "Meteor" }));
@@ -403,6 +407,42 @@ describe("Games", () => {
         overlay: expect.objectContaining({ picture: "auto", image: null }),
       }),
     ]);
+  });
+
+  it("has every hazard and help in tabs, and finds in them all", async () => {
+    const { user } = await load([]);
+    await user.click(screen.getByRole("button", { name: "Add action" }));
+    const picker = within(
+      screen.getByRole("dialog", { name: "Add an action" }),
+    );
+    const names = () =>
+      picker
+        .getAllByRole("listitem")
+        .map((item) => within(item).getByRole("button").ariaLabel);
+
+    await user.click(picker.getByRole("tab", { name: "Hazards" }));
+    expect(picker.getByRole("tabpanel", { name: "Hazards" })).toBeVisible();
+    expect(names()).toContain("Hole below");
+    // Java's own, which Bedrock can't run
+    expect(names()).not.toContain("Meteor");
+
+    await user.click(picker.getByRole("button", { name: "Search" }));
+    const search = picker.getByPlaceholderText("Search actions...");
+    // Each once, though Falling TNT is also one of the best
+    await user.type(search, " TNT");
+    expect(names()).toEqual(["Falling TNT", "TNT ring"]);
+    expect(picker.getByRole("heading", { name: "Hazards" })).toBeVisible();
+    expect(picker.queryByRole("tab", { selected: true })).toBeNull();
+    // In no other group
+    await user.clear(search);
+    await user.type(search, "zomb");
+    expect(names()).toEqual(["Zombie ×5"]);
+    await user.type(search, "z");
+    expect(picker.getByText("No actions match.")).toBeVisible();
+
+    await user.click(picker.getByRole("tab", { name: "Help" }));
+    expect(search).toHaveValue("");
+    expect(names()).toContain("Night vision");
   });
 
   it("keeps an action when its delete is canceled, and focuses the next one", async () => {
