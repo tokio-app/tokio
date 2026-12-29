@@ -2,6 +2,7 @@ import Logo from "@/assets/logo.png";
 import { EntityMetadata } from "@/common/schemas";
 import { APP_EVENTS, APP_EVENTS_RESPONSE } from "@/common/types";
 import { NotificationBell, ProfileDropdown, UpdateButton } from "@/components";
+import { RestingContext } from "@/context/resting";
 import {
   flushSettings,
   useAudio,
@@ -10,6 +11,7 @@ import {
   useIpcRequest,
   useNotifications,
   useUpdateStatus,
+  useWindowRest,
 } from "@/hooks";
 import { forgetFile } from "@/pages/StudioEditor/clipboard";
 import { useT } from "@/ui/i18n";
@@ -51,6 +53,7 @@ export function Layout() {
   const updateStatus = useUpdateStatus();
   // Overlay Studio's cameras, captured here while pages show them
   useCameraCapture();
+  const resting = useWindowRest();
 
   // Connecting or connected, which locks the profile
   const [isConnected, setIsConnected] = useState(false);
@@ -166,7 +169,9 @@ export function Layout() {
           className={styles.content}
           tabIndex={-1}
         >
-          <Outlet />
+          <RestingContext value={resting}>
+            <Outlet />
+          </RestingContext>
         </main>
       </div>
     </div>

@@ -79,6 +79,7 @@ const setup = (
     kickGifters,
     youtubeGifters,
     subGifters = {},
+    closed = [],
   }: {
     startedAt?: number | null;
     studio?: StudioService;
@@ -88,6 +89,8 @@ const setup = (
     youtubeGifters?: Gifter[];
     // Each platform's top sub gifters
     subGifters?: Partial<Record<Platform, Gifter[]>>;
+    // Sockets of overlays no page shows
+    closed?: string[];
   } = {},
 ) => {
   const sendToClient = vi.fn((_id: string, _data: unknown) => true);
@@ -108,7 +111,11 @@ const setup = (
       ],
       getOverlays: () => [{ id: "gift jar" }],
     },
-    serverService: { sendToClient, cameraKey: "k3y" },
+    serverService: {
+      sendToClient,
+      hasClient: (id: string) => !closed.includes(id),
+      cameraKey: "k3y",
+    },
     studioService: studio,
     historyService: {
       topByPlatform: () => ({
@@ -636,6 +643,34 @@ describe("sendStudioOverlays", () => {
       ],
       ["studio:gone", null],
     ]);
+  });
+
+  it("makes the views of the overlays with a page alone", async () => {
+    const list = () => [element("g", { kind: "list", source: "gifters" })];
+    const studio = new StudioService();
+    const counts = vi.spyOn(studio, "counts");
+    const text = () => [element("t", { kind: "text", text: "{likes}" })];
+    const { handler, views } = setup(
+      [overlay(ID, text()), overlay(OTHER, text())],
+      { studio, closed: [`studio:${ID}`] },
+    );
+
+    await sendStudioOverlays(handler);
+
+    expect(views().map(([id]) => id)).toEqual([`studio:${OTHER}`]);
+    expect(counts.mock.calls.map(([o]) => o.id)).toEqual([OTHER]);
+
+    // With none shown, nothing is read for them
+    const none = setup([overlay(ID, list())], {
+      closed: [`studio:${ID}`],
+    }).handler;
+    const gifts = vi.spyOn(none.overlayService, "getGifts");
+    const tops = vi.spyOn(none.historyService, "topByPlatform");
+
+    await sendStudioOverlays(none);
+
+    expect(gifts).not.toHaveBeenCalled();
+    expect(tops).not.toHaveBeenCalled();
   });
 
   it("logs a failure instead of throwing", async () => {

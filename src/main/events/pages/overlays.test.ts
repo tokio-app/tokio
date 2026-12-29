@@ -105,7 +105,10 @@ const studioServices = () => ({
     }),
   },
   studioService: { kept: () => null },
-  serverService: { sendToClient: vi.fn((_id: string, _data: unknown) => true) },
+  serverService: {
+    sendToClient: vi.fn((_id: string, _data: unknown) => true),
+    hasClient: () => true,
+  },
 });
 
 // Where the studio overlay's embed loads from, in each view sent

@@ -55,6 +55,7 @@ export enum APP_EVENTS_RESPONSE {
 
   // WINDOW
   RESIZE_WINDOW = "app:window:res:resize",
+  WINDOW_SHOWN = "app:window:res:shown",
   RESIZE_MUSIC_WINDOW = "app:music:window:res:resize",
 
   // PROFILE
@@ -227,6 +228,8 @@ export interface AppEventsResponseMap {
 
   // WINDOW
   [APP_EVENTS_RESPONSE.RESIZE_WINDOW]: WindowState;
+  // False in the tray or minimized
+  [APP_EVENTS_RESPONSE.WINDOW_SHOWN]: { shown: boolean };
 
   [APP_EVENTS_RESPONSE.RESIZE_MUSIC_WINDOW]: WindowState;
 

@@ -8,6 +8,14 @@
   color: var(--font-primary);
 }
 
+/* Nobody sees the window (useWindowRest). Paused, so each animation goes on
+   from where it was. */
+:global(:root[data-window="hidden"]) *,
+:global(:root[data-window="hidden"]) *::before,
+:global(:root[data-window="hidden"]) *::after {
+  animation-play-state: paused !important;
+}
+
 .main_area {
   flex: 1;
   display: flex;

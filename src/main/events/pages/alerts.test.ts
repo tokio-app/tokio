@@ -1140,7 +1140,7 @@ describe("alerts events", () => {
           }),
         },
         studioService: { kept: () => null },
-        serverService: { sendToClient },
+        serverService: { sendToClient, hasClient: () => true },
       });
       return { h, deleteMedia, sendToClient, storeManagerService };
     };

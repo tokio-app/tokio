@@ -10,6 +10,7 @@ import {
   reloadWhenGone,
   stayOnPage,
 } from "@/helper/network";
+import { windowShown } from "@/helper/window";
 import { AlertsService } from "@/services/alerts";
 import { ConnectorService } from "@/services/connector";
 import { ControlsService } from "@/services/controls";
@@ -173,6 +174,17 @@ export class AppHandler implements AppHandlerDeps {
     this.win.on("resize", sendState);
     // The title bar asks when it mounts, after a reload too
     this.ipcMain.on(APP_EVENTS.GET_WINDOW_STATE, sendState);
+
+    // Never throttled in the background, the page can't tell on its own
+    const shown = windowShown(this.win);
+    const sendShown = () => {
+      this.win.webContents.send(APP_EVENTS_RESPONSE.WINDOW_SHOWN, {
+        shown: shown.isShown(),
+      });
+    };
+    shown.onChange(sendShown);
+    // Layout asks when it mounts, after a reload in the tray too
+    this.ipcMain.on(APP_EVENTS.GET_WINDOW_SHOWN, sendShown);
 
     // Every quit (the tray, Cmd+Q, an update) goes through app.quit, which
     // lets the window close

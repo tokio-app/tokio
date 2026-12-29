@@ -8,7 +8,7 @@ import {
 } from "@/common/types";
 import { MINECRAFT_MOD_DOCS_URL } from "@/common/util";
 import { BackButton, CopyField, Section, Toggle } from "@/components";
-import { useIpcListener, useIpcRequest } from "@/hooks";
+import { useIpcListener, useIpcRequest, useSlowMotion } from "@/hooks";
 import { rich, useLanguage, useT } from "@/ui/i18n";
 import { ReactNode, useState } from "react";
 import styles from "../games.module.css";
@@ -73,6 +73,8 @@ function MinecraftPanel({ games, onToggle }: Props & { games: GamesData }) {
   const hosts = addresses?.length ? addresses : ["localhost"];
   // Java Edition's Tokio mod, which Tokio installs in the mods folder
   const install = useModInstall("minecraft");
+  // Twice a second, as often as the caret changes
+  const blinking = useSlowMotion(500);
 
   useIpcRequest(APP_EVENTS.GET_NETWORK_ADDRESSES);
   useIpcListener(APP_EVENTS_RESPONSE.GET_NETWORK_ADDRESSES, (res) => {
@@ -123,7 +125,11 @@ function MinecraftPanel({ games, onToggle }: Props & { games: GamesData }) {
                         <>
                           {connectCommand(host, edition)}
                           {i === 0 && state === "waiting" && (
-                            <span className={styles.caret} aria-hidden />
+                            <span
+                              ref={blinking}
+                              className={styles.caret}
+                              aria-hidden
+                            />
                           )}
                         </>
                       }

@@ -266,13 +266,14 @@ export class ServerService extends Service {
           );
           const clientId = url?.searchParams.get("id") || randomUUID();
 
-          this._wss?.addClient(clientId, client);
+          // Only Tokio's own pages send their version (page.js)
+          const version = url?.searchParams.get("page");
+          this._wss?.addClient(clientId, client, !!version);
           Logger.debug(
             `<WebSocket> New client connected: ${clientId.slice(0, 64)}`,
             this._logFile,
           );
           // One of Tokio's own pages, open since before an update
-          const version = url?.searchParams.get("page");
           if (version && !VERSIONS.has(version)) {
             client.send(JSON.stringify({ type: "tokio:reload" }));
           }
@@ -483,7 +484,8 @@ export class ServerService extends Service {
     return this._wss?.sendToClient(id, payload) ?? false;
   }
 
-  // Every overlay connected gets it, as they get the live events.
+  // Every overlay connected gets it, as they get the live events. Tokio's own
+  // pages get neither.
   public sendToAll(payload: TokioPayload) {
     this._wss?.broadcast(payload);
   }

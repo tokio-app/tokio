@@ -20,10 +20,69 @@ import {
 import { cx, formatDate, PLATFORM_ICONS } from "@/helper";
 import { useIpcListener, useProfilePlatforms } from "@/hooks";
 import { useLanguage, useT } from "@/ui/i18n";
-import { useId, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { ReactNode, useCallback, useId, useRef, useState } from "react";
 import styles from "./fans.module.css";
 
 type FansTab = Platform | "all";
+
+// A row's height, until it's measured: the scrollbar goes by it
+const ROW_HEIGHT = 57.5;
+
+// Its half pixel too, which the virtualizer's own measure rounds away. jsdom
+// gives an offsetHeight alone.
+const rowHeight = (row: Element) =>
+  row.getBoundingClientRect().height ||
+  (row instanceof HTMLElement ? row.offsetHeight : 0);
+
+// Draws the rows in view alone: a profile keeps thousands of fans. Apart from
+// the page, so a scroll doesn't filter and sort them all again.
+function FanList({
+  fans,
+  className,
+  row,
+}: {
+  fans: Fan[];
+  className: string;
+  row: (fan: Fan) => ReactNode;
+}) {
+  const t = useT();
+  const listRef = useRef<HTMLUListElement>(null);
+  // Measured heights follow their fan through a new list
+  const getItemKey = useCallback(
+    (index: number) => `${platformOf(fans[index])}:${fans[index].userId}`,
+    [fans],
+  );
+  const virtualizer = useVirtualizer({
+    count: fans.length,
+    getScrollElement: () => listRef.current,
+    estimateSize: () => ROW_HEIGHT,
+    measureElement: rowHeight,
+    getItemKey,
+    overscan: 5,
+  });
+
+  return (
+    <ul ref={listRef} className={className} aria-label={t("fans.title")}>
+      {/* As tall as every row, which the drawn ones don't make it */}
+      <li aria-hidden style={{ height: virtualizer.getTotalSize() }} />
+      {virtualizer.getVirtualItems().map((item) => (
+        <li
+          key={item.key}
+          ref={virtualizer.measureElement}
+          data-index={item.index}
+          className={styles.fan}
+          // Not a transform, which blurs the text at half a pixel
+          style={{ top: item.start }}
+          aria-setsize={fans.length}
+          aria-posinset={item.index + 1}
+        >
+          {row(fans[item.index])}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function Fans() {
   const t = useT();
@@ -123,6 +182,44 @@ export function Fans() {
     );
   };
 
+  const row = (fan: Fan) => {
+    const platform = platformOf(fan);
+    const Icon = PLATFORM_ICONS[platform];
+    return (
+      <>
+        {/* TikTok's and All's lead with a slot for the badge or the
+            platform's icon, so the numbers line up */}
+        <span
+          className={cx(
+            styles.lead,
+            (tiktok || tab === "all") && styles.slotted,
+          )}
+        >
+          {tab === "all" && (
+            <Icon className={styles.icon} title={PLATFORM_LABELS[platform]} />
+          )}
+          {platform === "tiktok" ? level(fan) : months(fan)}
+        </span>
+        {/* The handle when TikTok sent no nickname, as Home's feed does */}
+        <span className={styles.who}>
+          <span className={styles.headline}>
+            <span className={styles.name}>{fan.username || fan.handle}</span>
+            {/* Every other platform's fan is a subscriber */}
+            {platform === "tiktok" && fan.superfan && (
+              <span className={styles.superfan}>{t("fans.superfan")}</span>
+            )}
+          </span>
+          <span className={styles.handle}>{`@${fan.handle}`}</span>
+        </span>
+        <span className={styles.seen}>
+          {t("fans.seen", {
+            date: formatDate(fan.seenAt, language, "short"),
+          })}
+        </span>
+      </>
+    );
+  };
+
   let content;
   if (!shown) {
     content = (
@@ -134,58 +231,14 @@ export function Fans() {
     content = <EmptyState>{empty()}</EmptyState>;
   } else {
     content = (
-      <ul
+      <FanList
+        fans={shown}
         className={cx(
           styles.list,
           tab === "all" ? styles.all : !tiktok && styles.wide,
         )}
-        aria-label={t("fans.title")}
-      >
-        {shown.map((fan) => {
-          const platform = platformOf(fan);
-          const Icon = PLATFORM_ICONS[platform];
-          return (
-            <li key={`${platform}:${fan.userId}`} className={styles.fan}>
-              {/* TikTok's and All's lead with a slot for the badge or the
-                  platform's icon, so the numbers line up */}
-              <span
-                className={cx(
-                  styles.lead,
-                  (tiktok || tab === "all") && styles.slotted,
-                )}
-              >
-                {tab === "all" && (
-                  <Icon
-                    className={styles.icon}
-                    title={PLATFORM_LABELS[platform]}
-                  />
-                )}
-                {platform === "tiktok" ? level(fan) : months(fan)}
-              </span>
-              {/* The handle when TikTok sent no nickname, as Home's feed does */}
-              <span className={styles.who}>
-                <span className={styles.headline}>
-                  <span className={styles.name}>
-                    {fan.username || fan.handle}
-                  </span>
-                  {/* Every other platform's fan is a subscriber */}
-                  {platform === "tiktok" && fan.superfan && (
-                    <span className={styles.superfan}>
-                      {t("fans.superfan")}
-                    </span>
-                  )}
-                </span>
-                <span className={styles.handle}>{`@${fan.handle}`}</span>
-              </span>
-              <span className={styles.seen}>
-                {t("fans.seen", {
-                  date: formatDate(fan.seenAt, language, "short"),
-                })}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+        row={row}
+      />
     );
   }
 

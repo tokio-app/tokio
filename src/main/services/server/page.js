@@ -73,8 +73,8 @@ window.TokioPage = (() => {
 
   /**
    * Opens the page's socket as the overlay `id`, and again 2 s after it
-   * closes, as when Tokio restarts. Every overlay gets the LIVE's events too,
-   * which onMessage ignores.
+   * closes, as when Tokio restarts. The `page` in its URL keeps the LIVE's
+   * events away, so onMessage gets only what's sent to `id`.
    */
   let socket;
   const connect = (id, onMessage) => {

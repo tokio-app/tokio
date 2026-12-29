@@ -274,15 +274,21 @@ const giftsAndServed = async (
 
 /**
  * Sends the studio overlays' pages what to draw: every overlay, or those
- * `only` keeps. Best effort: a failure is logged, never thrown, so it can't
- * fail the change that called it.
+ * `only` keeps. One with no page connected is left out, before its view is
+ * made: a page gets it as it connects (init.ts). Best effort: a failure is
+ * logged, never thrown, so it can't fail the change that called it.
  */
 export async function sendStudioOverlays(
   services: Services,
   only: (overlay: StudioOverlay) => boolean = () => true,
 ) {
   try {
-    const overlays = services.storeManagerService.getStudio().filter(only);
+    const overlays = services.storeManagerService
+      .getStudio()
+      .filter(
+        (o) =>
+          only(o) && services.serverService.hasClient(studioSocketId(o.id)),
+      );
     if (overlays.length === 0) return;
 
     const { gifts, served } = await giftsAndServed(services.overlayService);

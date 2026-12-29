@@ -3,7 +3,7 @@ import { fan, profileReply } from "@test/fixtures";
 import { send, sent } from "@test/ipc";
 import { renderApp, renderWithProviders } from "@test/render";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Fans } from ".";
 
 // Local time, so the date reads the same in any time zone
@@ -349,6 +349,93 @@ describe("Fans", () => {
 
       await user.click(pick("All"));
       expect(names()).toEqual(["Jules Pixel"]);
+    });
+  });
+
+  describe("with thousands of fans", () => {
+    // In main's order: Fan 1 the highest
+    const many = Array.from({ length: 5000 }, (_, i) =>
+      fan(`Fan ${i + 1}`, 5000 - i, { superfan: i >= 4000 }),
+    );
+    // jsdom has no layout: a row is as tall as in the app, the list 600px
+    const ROW = 57.5;
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(
+        function (this: HTMLElement) {
+          return this.tagName === "LI" ? ROW : 600;
+        },
+      );
+    });
+    const scrollTo = (top: number) => {
+      list().scrollTop = top;
+      fireEvent.scroll(list());
+    };
+    const place = (r: HTMLElement) => [
+      r.getAttribute("aria-posinset"),
+      r.getAttribute("aria-setsize"),
+    ];
+
+    it("draws the rows in view, and tells screen readers the full size", async () => {
+      renderWithProviders(<Fans />);
+      await fans(many);
+
+      expect(rows().length).toBeGreaterThan(11);
+      expect(rows().length).toBeLessThan(40);
+      expect(names().slice(0, 3)).toEqual(["Fan 1", "Fan 2", "Fan 3"]);
+      expect(place(rows()[0])).toEqual(["1", "5000"]);
+      expect(place(rows()[1])).toEqual(["2", "5000"]);
+      // As tall as all of them
+      expect(list().firstElementChild).toHaveStyle({
+        height: `${5000 * ROW}px`,
+      });
+    });
+
+    it("reaches the last one by scrolling", async () => {
+      renderWithProviders(<Fans />);
+      await fans(many);
+
+      scrollTo(5000 * ROW - 600);
+
+      expect(names().at(-1)).toBe("Fan 5000");
+      expect(place(rows().at(-1)!)).toEqual(["5000", "5000"]);
+      // Not the last one: jsdom keeps six digits, which drops its half pixel
+      expect(rows().at(-2)).toHaveStyle({ top: `${4998 * ROW}px` });
+      expect(rows().length).toBeLessThan(40);
+    });
+
+    it("keeps the scroll through a pushed list", async () => {
+      renderWithProviders(<Fans />);
+      await fans(many);
+      scrollTo(1000 * ROW);
+      const before = list();
+      const moved = vi.spyOn(Element.prototype, "scrollTo");
+
+      await fans([fan("New", 6000), ...many]);
+
+      expect(list()).toBe(before);
+      expect(list().scrollTop).toBe(1000 * ROW);
+      expect(moved).not.toHaveBeenCalled();
+      expect(names()).toContain("Fan 1000");
+      expect(rows()[0]).toHaveAttribute("aria-setsize", "5001");
+    });
+
+    it("searches and filters all of them", async () => {
+      const { user } = renderWithProviders(<Fans />);
+      await fans(many);
+
+      await user.click(
+        screen.getByRole("checkbox", { name: "Super Fans only" }),
+      );
+      expect(names()[0]).toBe("Fan 4001");
+      expect(place(rows()[0])).toEqual(["1", "1000"]);
+
+      await user.click(screen.getByRole("button", { name: "Search" }));
+      await user.type(
+        screen.getByPlaceholderText("Name or @handle"),
+        "Fan 4999",
+      );
+      expect(names()).toEqual(["Fan 4999"]);
+      expect(place(rows()[0])).toEqual(["1", "1"]);
     });
   });
 

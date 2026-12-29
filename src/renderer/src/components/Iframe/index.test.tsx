@@ -2,6 +2,7 @@ import { createRef } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { PREVIEW_READY } from "@/common/util";
+import { RestingContext } from "@/context/resting";
 import { Iframe } from ".";
 
 const frame = () => screen.getByTitle<HTMLIFrameElement>("Viewer for gift-jar");
@@ -117,6 +118,37 @@ describe("Iframe", () => {
     );
 
     expect(ref.current).toBe(frame());
+  });
+
+  it("unloads its page while the window rests, then loads a new one", () => {
+    const ref = createRef<HTMLIFrameElement>();
+    const onLoad = vi.fn();
+    const ui = (resting: boolean) => (
+      <RestingContext value={resting}>
+        <Iframe
+          ref={ref}
+          name="gift-jar"
+          source="C:\overlays\index.html"
+          onLoad={onLoad}
+        />
+      </RestingContext>
+    );
+    const { rerender } = render(ui(false));
+    const before = frame();
+    fireEvent.load(before);
+
+    rerender(ui(true));
+    expect(screen.queryByTitle("Viewer for gift-jar")).not.toBeInTheDocument();
+    expect(ref.current).toBeNull();
+
+    rerender(ui(false));
+    expect(frame()).not.toBe(before);
+    expect(ref.current).toBe(frame());
+    expect(frame()).not.toBeVisible();
+    expect(screen.getByRole("status", { name: "Loading" })).toBeVisible();
+    fireEvent.load(frame());
+    expect(frame()).toBeVisible();
+    expect(onLoad).toHaveBeenCalledTimes(2);
   });
 
   it("asks main to leave out the preview's background when transparent", () => {

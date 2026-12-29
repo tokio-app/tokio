@@ -59,7 +59,7 @@ paths:
 - `allTime` merges a cached top of the finished LIVEs (`_best`) with this LIVE's gifters, so a push never sorts all of all time.
 - Each client gets it as it connects, then after each load, a LIVE's start and end, a delete or a clear, and gifts that count, through a `GIFTERS_PUSH_MS` `throttle` that reads the lists when it fires.
 - `tokio:gifters` stays as overlays read it: `top()` takes only TikTok's gifters with coins (`overlaid`), so Kicks never rank with coins.
-- Home's top gifters (`LIVE_GIFTERS`) go out in the same throttled push as `byPlatform`: each platform's own top (`topByPlatform`) in `byAmount` order, as `Gifter` records with this LIVE's numbers, gifted subs included. Overlays don't get it; Studio's gifters lists and MCP's `get_activity` use it too. `end()` empties them, so the push after a LIVE ends carries none.
+- Home's top gifters (`LIVE_GIFTERS`) go out at most every `GIFTERS_PUSH_MS` too, on Home's own beat (`.claude/rules/live-session.md`), as `byPlatform`: each platform's own top (`topByPlatform`) in `byAmount` order, as `Gifter` records with this LIVE's numbers, gifted subs included. Overlays don't get it; Studio's gifters lists and MCP's `get_activity` use it too. `end()` empties them, so the push after a LIVE ends carries none.
 - The SDK (`@tokioapp/overlay`) types it as `TOKIO_EVENTS.GIFTERS`.
 
 ## The page's data

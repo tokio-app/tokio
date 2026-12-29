@@ -1,5 +1,6 @@
 import { OverlayConfig } from "@/common/schemas";
 import { OverlayConfigRedux, TokioPreviewMessage } from "@/common/types";
+import { RestingContext } from "@/context/resting";
 import { gift, overlayApp, overlayConfig, socialsTable } from "@test/fixtures";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -12,17 +13,18 @@ const GIFTS = [gift(5655, "Rose"), gift(6064, "GG")];
 
 type Props = ComponentProps<typeof OverlayModal>;
 
+const defaults = (): Props => ({
+  overlay: overlayApp("gift-jar", { name: "Gift Jar" }),
+  config: overlayConfig(),
+  gifts: GIFTS,
+  saving: false,
+  onRequestClose: vi.fn(),
+  onSave: vi.fn(),
+  onTest: vi.fn(),
+});
+
 function setup(props: Partial<Props> = {}) {
-  const all: Props = {
-    overlay: overlayApp("gift-jar", { name: "Gift Jar" }),
-    config: overlayConfig(),
-    gifts: GIFTS,
-    saving: false,
-    onRequestClose: vi.fn(),
-    onSave: vi.fn(),
-    onTest: vi.fn(),
-    ...props,
-  };
+  const all: Props = { ...defaults(), ...props };
   const view = render(<OverlayModal {...all} />);
   const rerender = (patch: Partial<Props>) =>
     view.rerender(<OverlayModal {...all} {...patch} />);
@@ -293,6 +295,32 @@ describe("OverlayModal", () => {
     await user.type(title(), "!");
 
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it("posts the unsaved settings again to a preview the window's rest unloaded", async () => {
+    const all = defaults();
+    const ui = (resting: boolean) => (
+      <RestingContext value={resting}>
+        <OverlayModal {...all} />
+      </RestingContext>
+    );
+    const { rerender } = render(ui(false));
+    fireEvent.load(preview().iframe);
+    await userEvent.type(title(), "!");
+
+    rerender(ui(true));
+    // The dialog itself stays as it was
+    expect(title()).toHaveValue("Goal!");
+    expect(title()).toHaveFocus();
+    rerender(ui(false));
+    const { iframe, post } = preview();
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.load(iframe);
+
+    expect(post).toHaveBeenCalledExactlyOnceWith(
+      configMessage({ title: "Goal!", size: 50, show: true }),
+      "*",
+    );
   });
 
   it("sends the config to its preview when it arrives after the load", () => {

@@ -32,7 +32,7 @@ paths:
 ## Overlays
 
 - `{ type: "tokio:fans", data: { fans } }` holds TikTok's `SENT_FANS` highest levels, then the most recently seen (`list()`). The other platforms' stay out, so a fan-level overlay never fills up with subs (the user's call).
-- Each client gets it as it connects, whatever its id (Tokio's own pages ignore it), then after each load, and on changes through a `FANS_PUSH_MS` `throttle` that reads the list when it fires.
+- Each client gets it as it connects, whatever its id (Tokio's own pages ignore it). After that, all but those pages get it after each load, and on changes through a `FANS_PUSH_MS` `throttle` that reads the list when it fires.
 - The SDK (`@tokioapp/overlay`) types it as `TOKIO_EVENTS.FANS`.
 
 ## The Fans page
@@ -43,3 +43,4 @@ paths:
 - **All:** the most recently seen first, each row with its platform's icon. Nothing is ranked across platforms (the user's call).
 - **Super Fans only** (the user's request) combines with the search, and shows on TikTok's tab alone.
 - Fans can't be removed from the page.
+- Only the rows in view are drawn (`FanList`), so a row's styles and `aria-posinset` go by its index, never by its neighbours in the DOM. In tests jsdom gives every row 600 px: mock `offsetHeight` to draw more than a few.

@@ -15,6 +15,8 @@ export * from "./usePopover";
 export * from "./useProfilePlatforms";
 export * from "./useServerEnabled";
 export * from "./useServerSwitch";
+export * from "./useSlowMotion";
 export * from "./useTranslationLanguage";
 export * from "./useUpdateStatus";
 export * from "./useVariables";
+export * from "./useWindowRest";

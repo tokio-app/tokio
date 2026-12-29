@@ -52,6 +52,7 @@ The look follows the `frontend-design` skill. The palette's values and the logos
 - Rose behind text or an icon, like an accent button's, is the darker `--accent-strong`, which Paper reads on at 4.5:1, and `--accent-strong-hover` on hover, darker again (the user's call). `--accent-primary` stays for the LIVE dot, links, focus rings, toggles and lines.
 - Radii: `--radius-md` for controls, `--radius-lg` for panels, `--radius-xl` for dialogs.
 - No shadows on cards, pills, or uppercase labels.
+- An endless animation keeps the whole window drawing at the screen's rate: Home's three small bars took half a core at 120 Hz. Its element takes `useSlowMotion`'s ref, which moves it a few times a second. A loader's spinner, gone in a moment, doesn't need it.
 - Type is Archivo, at 400 for text, 500 for labels and controls, 600 for titles. Live numbers use the readout: `font-stretch: var(--stretch-readout)`, 700, `tabular-nums`.
 - A page of settings uses `<Page width="wide" layout="aside">`, with each section's header beside its content. An editor whose canvas is the page uses `width="full"`.
 - Section descriptions are a few words, not explanations, and a section's actions go on the title's row as icon buttons with a `title` (the user's call).

@@ -29,6 +29,7 @@
 }
 
 .list {
+  position: relative;
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -38,19 +39,21 @@
   list-style: none;
 }
 
-/* Rows out of view skip layout, so thousands of fans stay cheap */
+/* Only the rows in view are there, each placed where it goes */
 .fan {
+  position: absolute;
+  right: 0;
+  left: 0;
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-3);
   min-height: 52px;
   padding: var(--space-2) var(--space-4);
-  content-visibility: auto;
-  contain-intrinsic-size: auto 52px;
 }
 
-.fan + .fan {
+/* By its index: the first one drawn may not be the list's */
+.fan:not([data-index="0"]) {
   border-top: 1px solid var(--border);
 }
 

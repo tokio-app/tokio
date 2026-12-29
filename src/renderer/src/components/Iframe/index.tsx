@@ -1,4 +1,5 @@
 import { PREVIEW_READY } from "@/common/util";
+import { useResting } from "@/context/resting";
 import { useT } from "@/ui/i18n";
 import {
   Ref,
@@ -30,9 +31,13 @@ export const Iframe = ({
   onLoad,
 }: IframeProps) => {
   const t = useT();
+  // Not in the page meanwhile: a frame hidden with CSS keeps its timers going
+  const resting = useResting();
   const [loading, setLoading] = useState(true);
+  if (resting && !loading) setLoading(true);
   const frame = useRef<HTMLIFrameElement>(null);
-  useImperativeHandle(ref, () => frame.current!, []);
+  // Each rest ends with a new frame
+  useImperativeHandle(ref, () => frame.current!, [resting]);
 
   const loaded = () => {
     setLoading(false);
@@ -73,22 +78,24 @@ export const Iframe = ({
           <Spinner size={24} />
         </div>
       )}
-      <iframe
-        ref={frame}
-        src={iframeSrc}
-        title={t("components.iframe.title", { name })}
-        name={`TOKIO_APP-${name}`}
-        // Off-screen previews don't load or run until scrolled to.
-        loading="lazy"
-        // Previews ignore the pointer, Tab skips them too
-        tabIndex={-1}
-        onLoad={loaded}
-        className={styles.iframe_component}
-        style={{
-          visibility: loading ? "hidden" : "visible",
-        }}
-        sandbox="allow-scripts allow-same-origin"
-      />
+      {!resting && (
+        <iframe
+          ref={frame}
+          src={iframeSrc}
+          title={t("components.iframe.title", { name })}
+          name={`TOKIO_APP-${name}`}
+          // Off-screen previews don't load or run until scrolled to.
+          loading="lazy"
+          // Previews ignore the pointer, Tab skips them too
+          tabIndex={-1}
+          onLoad={loaded}
+          className={styles.iframe_component}
+          style={{
+            visibility: loading ? "hidden" : "visible",
+          }}
+          sandbox="allow-scripts allow-same-origin"
+        />
+      )}
     </>
   );
 };

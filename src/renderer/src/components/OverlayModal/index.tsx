@@ -5,6 +5,7 @@ import {
   shownFields,
 } from "@/common/schemas";
 import { CustomGift, OverlayApp, TokioPreviewMessage } from "@/common/types";
+import { useResting } from "@/context/resting";
 import { cx } from "@/helper/cx";
 import { useT } from "@/ui/i18n";
 import isEqual from "fast-deep-equal";
@@ -42,6 +43,10 @@ export function OverlayModal({
   const [prevConfig, setPrevConfig] = useState(config);
   const preview = useRef<HTMLIFrameElement>(null);
   const [previewReady, setPreviewReady] = useState(false);
+  // The preview unloads while the window rests, and needs the unsaved
+  // settings again once it's back
+  const resting = useResting();
+  if (resting && previewReady) setPreviewReady(false);
   // Asking whether to throw the unsaved changes away
   const [discarding, setDiscarding] = useState(false);
 

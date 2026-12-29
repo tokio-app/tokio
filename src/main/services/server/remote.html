@@ -962,6 +962,19 @@
           passive: true,
         });
 
+        // The bars move a few times a second, not on every frame: an endless
+        // animation keeps the phone drawing. Older ones lack getAnimations.
+        var MOVE_MS = 80;
+        if (document.getAnimations) {
+          setInterval(function () {
+            document.getAnimations().forEach(function (animation) {
+              if (animation.animationName !== "bar") return;
+              animation.pause();
+              animation.currentTime += MOVE_MS;
+            });
+          }, MOVE_MS);
+        }
+
         if (!key) {
           block(text.noKey);
           return;

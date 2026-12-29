@@ -31,6 +31,7 @@ export enum APP_EVENTS {
   CLOSE_WINDOW = "app:window:req:close",
   SHOW_WINDOW = "app:window:req:show",
   GET_WINDOW_STATE = "app:window:req:state",
+  GET_WINDOW_SHOWN = "app:window:req:shown",
 
   MINIMIZE_MUSIC_WINDOW = "app:music:window:req:minimize",
   MAXIMIZE_MUSIC_WINDOW = "app:music:window:req:maximize",
@@ -236,6 +237,7 @@ export interface AppEventsMap {
   [APP_EVENTS.CLOSE_WINDOW]: void;
   [APP_EVENTS.SHOW_WINDOW]: void;
   [APP_EVENTS.GET_WINDOW_STATE]: void;
+  [APP_EVENTS.GET_WINDOW_SHOWN]: void;
 
   [APP_EVENTS.MINIMIZE_MUSIC_WINDOW]: void;
   [APP_EVENTS.MAXIMIZE_MUSIC_WINDOW]: void;
