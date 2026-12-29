@@ -1033,6 +1033,13 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
         .last();
     const nameOf = (action) =>
       tr(action, `mods.games.${id}.actions.${ACTION_IDS[action]}`);
+    // What every game's Add action offers
+    if (id === "peak") {
+      await list.getByRole("button", { name: tr("Add action") }).click();
+      await crop("games-ready", dialog);
+      await dialog.getByRole("button", { name: tr("Cancel") }).click();
+      await dialog.waitFor({ state: "detached" });
+    }
     for (const [index, { action, amount }] of [follow, onGift].entries()) {
       await addAction(list);
       const added = list.locator("ul > li").nth(index);
