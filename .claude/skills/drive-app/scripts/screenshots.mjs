@@ -451,9 +451,10 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
   await crop("overlays-official", card("Like Fountain"));
   await page.getByTitle(tr("Back to Overlays")).click();
   await page.getByRole("heading", { name: tr("Overlays") }).waitFor();
-  // The jar fills only while its card is pointed at
+  // The jar fills only while its card is pointed at, and needs this long to
+  // look like one
   await card("Gift Jar").hover();
-  await page.waitForTimeout(8000);
+  await page.waitForTimeout(30_000);
   await shoot("overlays");
   await crop("overlays-gallery", [card("Gift Jar"), card("Top Likes")]);
   await crop("overlays-card", card("Gift Jar"));
@@ -1094,7 +1095,7 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
       name: tr("Show the triggers, one at a time"),
     }),
   );
-  await crop("timer-look", body(tr("Look")));
+  await crop("timer-look", body(tr("Look", "tools.look.title")));
 
   // Polls and giveaways, on a profile with TikTok and Twitch for the
   // platform tabs: TikTok's gifts per option and Twitch's Bits, then the
