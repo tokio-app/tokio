@@ -1,5 +1,6 @@
 import {
   ALERT_TRIGGERS,
+  GAME_PICTURES,
   type GameAction,
   GameActionSchema,
   type GameId,
@@ -86,6 +87,16 @@ async function saveActions(
 // unpair_roblox
 const ActionSchema = GameActionSchema.extend({
   edition: z.enum([...MINECRAFT_EDITIONS, ...MOD_GAMES]).default("bedrock"),
+  // A profile drops a picture it doesn't know; here it's a mistake to refuse
+  overlay: GameActionSchema.shape.overlay
+    .unwrap()
+    .extend({
+      picture: z
+        .enum(["auto", ...GAME_PICTURES])
+        .nullable()
+        .default("auto"),
+    })
+    .prefault({}),
   steps: z.array(
     z.discriminatedUnion(
       "type",
@@ -532,7 +543,7 @@ export const kinds: Kinds = {
       `A drinktheocean action works the same way, through section drinktheocean, with amount seconds, dollars or a percentage. action is one of: ${DRINK_THE_OCEAN_ACTIONS}. They wait while a menu, the main one too, or the shop is open, and what needs water is refused once the ocean is empty. Ask before adding kraken, a high sea_up or a high drink_or_lose: what they take from the run is gone.`,
       `A howtofish action works the same way, through section howtofish, with amount a count, seconds, dollars, euros or a percentage. action is one of: ${HOW_TO_FISH_ACTIONS}. They wait while the game is paused, a menu is open or the player is dead. The streamer has to play alone or host: as a guest, only what happens to their own moves, view and hands works. Ask before adding kill, drop_items or next_island, which moves the whole crew.`,
       `Text in a command, a spawned mob's name and the overlay's texts can hold the trigger's variables: ${VARIABLES}.`,
-      "overlay sets its row on the games overlay (overlayURL): show, image (a {name, file} from list minecraft_pictures, or null), event and name (empty for automatic texts) and column. steps replace whole when changed. Ask before adding hazards that can kill the player or wreck their world (tnt, lava_lake, hole, random_boss, clear_inventory).",
+      "overlay sets its row on the games overlay (overlayURL): show, picture (auto for Tokio's own picture of what the steps do, when it has one, another of Tokio's, or null for the text alone), image (a {name, file} from list minecraft_pictures, which shows instead of picture, or null), event and name (empty for automatic texts) and column. steps replace whole when changed. Ask before adding hazards that can kill the player or wreck their world (tnt, lava_lake, hole, random_boss, clear_inventory).",
     ].join("\n"),
     list: async (handler, { query, limit }) => {
       const wanted = query?.toLowerCase();

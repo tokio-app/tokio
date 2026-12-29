@@ -92,6 +92,7 @@ const gamesOf = ({
         overlay: {
           show: true,
           image: null,
+          picture: null,
           event: "",
           name: `${name}'s action`,
           column: 1,

@@ -1022,7 +1022,14 @@ describe("init events", () => {
       trigger: alert().trigger,
       likes_every: 100,
       steps: [{ type: "command", command: "say hi" }],
-      overlay: { show: true, image: null, event: "", name: "", column: 1 },
+      overlay: {
+        show: true,
+        image: null,
+        picture: null,
+        event: "",
+        name: "",
+        column: 1,
+      },
     };
 
     it.each(triggers)("passes %s to the games", async (trigger) => {
@@ -1376,6 +1383,7 @@ describe("init events", () => {
         overlay: {
           show: true,
           image: { name: "TNT", file: "my tnt.png" },
+          picture: null,
           event: "",
           name: "Boom",
           column: 1,

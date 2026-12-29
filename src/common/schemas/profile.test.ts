@@ -445,10 +445,19 @@ describe("ProfileSchema", () => {
     expect(GameActionSchema.parse(oldAction).overlay).toEqual({
       show: true,
       image: null,
+      picture: null,
       event: "",
       name: "",
       column: 1,
     });
+  });
+
+  it("leaves out a picture of Tokio's that only a newer one has", () => {
+    const overlay = { picture: "hologram", name: "Boom" };
+
+    expect(
+      GameActionSchema.parse({ ...oldAction, overlay }).overlay,
+    ).toMatchObject({ picture: null, name: "Boom" });
   });
 
   it("refuses more columns than the games overlay splits into", () => {

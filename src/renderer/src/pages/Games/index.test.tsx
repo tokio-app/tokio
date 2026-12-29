@@ -310,6 +310,11 @@ describe("Games", () => {
     const { user } = await load([]);
 
     await user.click(screen.getByRole("button", { name: "Add action" }));
+    expect(panels()).toHaveLength(0);
+    await user.click(
+      screen.getByRole("button", { name: "Start from scratch" }),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(panels()).toHaveLength(1);
     expect(panels()[0].getByText("Follow")).toBeInTheDocument();
     expect(panels()[0].getByText("Spawn mob")).toBeInTheDocument();
@@ -329,6 +334,7 @@ describe("Games", () => {
             overlay: {
               show: true,
               image: null,
+              picture: "auto",
               event: "",
               name: "",
               column: 1,
@@ -361,6 +367,82 @@ describe("Games", () => {
       overlay: defaultProfile.games.overlay,
       looks: {},
     });
+  });
+
+  it("adds a ready-made action with its picture, or nothing on Cancel", async () => {
+    const { user } = await load([]);
+    const open = async () => {
+      await user.click(screen.getByRole("button", { name: "Add action" }));
+      return within(screen.getByRole("dialog", { name: "Add an action" }));
+    };
+
+    let picker = await open();
+    expect(picker.getAllByRole("listitem")).toHaveLength(12);
+    expect(picker.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Highlights",
+      "Hazards",
+      "Help",
+      "Time and weather",
+    ]);
+    await user.click(picker.getByRole("button", { name: "Cancel" }));
+    expect(panels()).toHaveLength(0);
+
+    picker = await open();
+    await user.click(picker.getByRole("button", { name: "Zombie ×5" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "Java" }));
+    picker = await open();
+    await user.click(picker.getByRole("button", { name: "Meteor" }));
+    await wait(300);
+
+    expect(saves().at(-1)!.actions).toEqual([
+      expect.objectContaining({
+        edition: "bedrock",
+        steps: [{ type: "spawn", mob: "zombie", amount: 5, name: "" }],
+        overlay: expect.objectContaining({ picture: "auto", image: null }),
+      }),
+      expect.objectContaining({
+        edition: "java",
+        steps: [expect.objectContaining({ hazard: "meteor" })],
+        overlay: expect.objectContaining({ picture: "auto", image: null }),
+      }),
+    ]);
+  });
+
+  it("has every hazard and help in tabs, and finds in them all", async () => {
+    const { user } = await load([]);
+    await user.click(screen.getByRole("button", { name: "Add action" }));
+    const picker = within(
+      screen.getByRole("dialog", { name: "Add an action" }),
+    );
+    const names = () =>
+      picker
+        .getAllByRole("listitem")
+        .map((item) => within(item).getByRole("button").ariaLabel);
+
+    await user.click(picker.getByRole("tab", { name: "Hazards" }));
+    expect(picker.getByRole("tabpanel", { name: "Hazards" })).toBeVisible();
+    expect(names()).toContain("Hole below");
+    // Java's own, which Bedrock can't run
+    expect(names()).not.toContain("Meteor");
+
+    await user.click(picker.getByRole("button", { name: "Search" }));
+    const search = picker.getByPlaceholderText("Search actions...");
+    // Each once, though Falling TNT is also one of the best
+    await user.type(search, " TNT");
+    expect(names()).toEqual(["Falling TNT", "TNT ring"]);
+    expect(picker.getByRole("heading", { name: "Hazards" })).toBeVisible();
+    expect(picker.queryByRole("tab", { selected: true })).toBeNull();
+    // In no other group
+    await user.clear(search);
+    await user.type(search, "zomb");
+    expect(names()).toEqual(["Zombie ×5"]);
+    await user.type(search, "z");
+    expect(picker.getByText("No actions match.")).toBeVisible();
+
+    await user.click(picker.getByRole("tab", { name: "Help" }));
+    expect(search).toHaveValue("");
+    expect(names()).toContain("Night vision");
   });
 
   it("keeps an action when its delete is canceled, and focuses the next one", async () => {
@@ -1063,8 +1145,12 @@ describe("Games", () => {
 
   it("turns to the tab of a game that connects, and adds to the tab shown", async () => {
     const { user } = await load([]);
-    const add = () =>
-      user.click(screen.getByRole("button", { name: "Add action" }));
+    const add = async () => {
+      await user.click(screen.getByRole("button", { name: "Add action" }));
+      await user.click(
+        screen.getByRole("button", { name: "Start from scratch" }),
+      );
+    };
     const shown = () => screen.getByRole("tab", { selected: true }).textContent;
 
     expect(shown()).toBe("Bedrock");
@@ -1100,13 +1186,18 @@ describe("Games", () => {
     await user.click(title());
     expect(panels()).toHaveLength(1);
     await user.click(add()!);
+    await user.click(
+      screen.getByRole("button", { name: "Start from scratch" }),
+    );
     expect(panels()).toHaveLength(2);
   });
 });
 
 describe("Games overlay", () => {
   const TNT = mediaFile("TNT");
-  const { trigger, overlay } = createAction("bedrock");
+  const { trigger, overlay: fresh } = createAction("bedrock");
+  // Without Tokio's own picture, as on the actions saved before them
+  const overlay = { ...fresh, picture: null };
   // On a follow, with a name of its own on the overlay
   const named = (id: string, name: string, column = 1) =>
     action(id, { overlay: { ...overlay, name, column } });

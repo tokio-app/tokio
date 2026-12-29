@@ -850,11 +850,19 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
 
   await push("app:games:res:games", games("connected"));
   const actions = section(tr("Actions"));
-  await actions.getByRole("button", { name: tr("Add action") }).click();
+  // From scratch, not one of the ready-made
+  const addAction = async (list) => {
+    await list.getByRole("button", { name: tr("Add action") }).click();
+    await dialog
+      .getByRole("button", { name: tr("Start from scratch") })
+      .click();
+    await dialog.waitFor({ state: "detached" });
+  };
+  await addAction(actions);
   await page
     .getByRole("textbox", { name: tr("Name"), exact: true })
     .fill("{username}");
-  await actions.getByRole("button", { name: tr("Add action") }).click();
+  await addAction(actions);
   await page
     .getByRole("combobox", { name: tr("Trigger") })
     .last()
@@ -1025,8 +1033,15 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
         .last();
     const nameOf = (action) =>
       tr(action, `mods.games.${id}.actions.${ACTION_IDS[action]}`);
-    for (const [index, { action, amount }] of [follow, onGift].entries()) {
+    // What every game's Add action offers
+    if (id === "peak") {
       await list.getByRole("button", { name: tr("Add action") }).click();
+      await crop("games-ready", dialog);
+      await dialog.getByRole("button", { name: tr("Cancel") }).click();
+      await dialog.waitFor({ state: "detached" });
+    }
+    for (const [index, { action, amount }] of [follow, onGift].entries()) {
+      await addAction(list);
       const added = list.locator("ul > li").nth(index);
       if (index === 1) {
         await pickOption(

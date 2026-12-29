@@ -36,6 +36,14 @@ type Props = {
     | "browse",
     MessageKey
   >;
+  // Tokio's own, before the library's. No files, so none can be deleted.
+  own?: {
+    id: string;
+    name: string;
+    chosen: boolean;
+    picture: ReactNode;
+    onPick: () => void;
+  }[];
   // Stays open after a pick, with Done instead of Cancel
   stays?: boolean;
   // The thumbnail and the label inside a file's button
@@ -56,6 +64,7 @@ export function LibraryPicker({
   chosen,
   events,
   texts,
+  own = [],
   stays,
   tile,
   Delete,
@@ -92,6 +101,7 @@ export function LibraryPicker({
 
   const needle = search.trim().toLowerCase();
   const items = library.filter((f) => f.name.toLowerCase().includes(needle));
+  const owned = own.filter((o) => o.name.toLowerCase().includes(needle));
 
   const browse = (
     <Btn
@@ -121,7 +131,10 @@ export function LibraryPicker({
         }
         footer={
           <>
-            <Btn disabled={!chosen} onClick={() => onSelect(null)}>
+            <Btn
+              disabled={!chosen && !own.some((o) => o.chosen)}
+              onClick={() => onSelect(null)}
+            >
               {t("common.clear")}
             </Btn>
             {stays ? (
@@ -141,6 +154,22 @@ export function LibraryPicker({
         }
       >
         <div className={styles.grid}>
+          {owned.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={cx(styles.choice, item.chosen && styles.chosen)}
+              aria-current={item.chosen || undefined}
+              title={item.name}
+              onClick={item.onPick}
+            >
+              {item.picture}
+              <span className={styles.file_name}>{item.name}</span>
+              {item.chosen && (
+                <FiCheck size={14} className={styles.check} aria-hidden />
+              )}
+            </button>
+          ))}
           {items.map((item) => {
             const current = item.file === chosen?.file;
             return (
@@ -169,9 +198,11 @@ export function LibraryPicker({
             );
           })}
 
-          {items.length === 0 && (
+          {items.length === 0 && owned.length === 0 && (
             <p className={cx(list.status, styles.empty)}>
-              {library.length === 0 ? t(texts.empty) : t(texts.noMatch)}
+              {library.length === 0 && own.length === 0
+                ? t(texts.empty)
+                : t(texts.noMatch)}
             </p>
           )}
         </div>

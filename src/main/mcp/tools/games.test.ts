@@ -225,6 +225,7 @@ describe("games MCP tools", () => {
         changes: {
           edition: "java",
           steps: [{ type: "morph", mob: "creeper" }],
+          overlay: { picture: "frog" },
         },
       });
 
@@ -238,6 +239,7 @@ describe("games MCP tools", () => {
       expect(created).toMatchObject({
         edition: "java",
         steps: [{ type: "morph", mob: "creeper", seconds: null }],
+        overlay: { show: true, picture: "frog" },
       });
       expect(h.pushed(APP_EVENTS_RESPONSE.GET_PROFILE)).toHaveLength(1);
     });
@@ -273,6 +275,7 @@ describe("games MCP tools", () => {
         "isn't a living mob",
       ],
       [{ overlay: { image: { name: "X", file: "x.png" } } }, "pictures"],
+      [{ overlay: { picture: "hologram" } }, "Invalid"],
       [{ steps: [{ type: "spawn", mob: "zombie", amount: 0 }] }, "Invalid"],
       [{ id: "other" }, "Unknown"],
       // The Games page can't show them

@@ -126,7 +126,7 @@ describe("Playrooms' page", () => {
     expect(header().getByText("Port 37893 is in use.")).toBeVisible();
   });
 
-  it("shows only its actions, with no editions, and adds one with its first action", async () => {
+  it("shows only its actions, with no editions, and adds ready-made ones or its first action", async () => {
     const { user } = await load([action("m1", "bedrock"), action("p1")]);
 
     expect(panelElements()).toHaveLength(1);
@@ -135,6 +135,11 @@ describe("Playrooms' page", () => {
     expect(screen.queryByRole("combobox", { name: "Step" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Add action" }));
+    await user.click(
+      screen.getByRole("button", { name: "Start from scratch" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Add action" }));
+    await user.click(screen.getByRole("button", { name: "Rain balls ×100" }));
     await wait(300);
 
     const saved = saves().at(-1)!.actions;
@@ -142,9 +147,48 @@ describe("Playrooms' page", () => {
       "bedrock",
       "playrooms",
       "playrooms",
+      "playrooms",
     ]);
     expect(saved[2].steps).toEqual([rain(1)]);
-    expect(panelElements()).toHaveLength(2);
+    expect(saved[3].steps).toEqual([rain(100)]);
+    expect(saved[3].overlay.picture).toBe("auto");
+    expect(panelElements()).toHaveLength(3);
+  });
+
+  it("has everything the mod does in tabs, saying what needs the holiday event", async () => {
+    const { user } = await load();
+    await user.click(screen.getByRole("button", { name: "Add action" }));
+    const picker = within(
+      screen.getByRole("dialog", { name: "Add an action" }),
+    );
+    expect(picker.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Highlights",
+      "Balls",
+      "Money",
+      "Time and lights",
+      "Creature",
+      "Holiday event",
+      "Food",
+      "Tools",
+    ]);
+
+    await user.click(picker.getByRole("tab", { name: "Balls" }));
+    const golden = picker.getByRole("button", {
+      name: "Rain golden balls ×100 (holiday event)",
+    });
+    expect(golden).toHaveTextContent("100Rain golden ballsholiday event");
+    // Its own tab says so
+    await user.click(picker.getByRole("tab", { name: "Holiday event" }));
+    expect(picker.getByRole("button", { name: "Gift drop" })).toBeVisible();
+
+    await user.click(picker.getByRole("tab", { name: "Tools" }));
+    await user.click(
+      picker.getByRole("button", { name: "Lend the push broom 60 s" }),
+    );
+    await wait(300);
+    expect(saves().at(-1)!.actions[0].steps).toEqual([
+      { type: "mod", action: "broom_lend", amount: 60 },
+    ]);
   });
 
   it("picks each step's action, keeping its amount for those that take one", async () => {

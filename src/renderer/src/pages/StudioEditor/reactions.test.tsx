@@ -1313,6 +1313,7 @@ describe("StudioEditor", () => {
             overlay: {
               show: true,
               image: null,
+              picture: null,
               event: "",
               name: "TNT rain",
               column: 1,
@@ -1324,6 +1325,7 @@ describe("StudioEditor", () => {
             overlay: {
               show: true,
               image: null,
+              picture: null,
               event: "",
               name: "Bees",
               column: 1,
@@ -1394,7 +1396,14 @@ describe("StudioEditor", () => {
     const { user } = await open(scene(column));
     const action = (name: string, n: number) => ({
       ...createAction("bedrock"),
-      overlay: { show: true, image: null, event: "", name, column: n },
+      overlay: {
+        show: true,
+        image: null,
+        picture: null,
+        event: "",
+        name,
+        column: n,
+      },
     });
     await send(
       APP_EVENTS_RESPONSE.GET_PROFILE,
@@ -1439,7 +1448,14 @@ describe("StudioEditor", () => {
     await open(scene(all));
     const action = (name: string, column: number) => ({
       ...createAction("bedrock"),
-      overlay: { show: true, image: null, event: "", name, column },
+      overlay: {
+        show: true,
+        image: null,
+        picture: null,
+        event: "",
+        name,
+        column,
+      },
     });
     await send(
       APP_EVENTS_RESPONSE.GET_PROFILE,

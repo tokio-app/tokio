@@ -6,6 +6,7 @@ import {
   type GameAction,
   type GameEdition,
   type GameId,
+  type GamePicture,
   type GamesOverlay,
   type GameStep,
   type MinecraftEdition,
@@ -26,6 +27,11 @@ import {
 } from "@/common/types";
 import bedrock from "../games/minecraft-bedrock.json";
 import java from "../games/minecraft-java.json";
+import {
+  gamePictureURL,
+  minecraftPicture,
+  modPicture,
+} from "../games/pictures";
 import { EVENT_SPRITES } from "../games/sprites";
 
 type Names = Record<string, string>;
@@ -2598,6 +2604,10 @@ export const modAmountText = (
   amount: number,
 ) => translate(language, MOD_UNIT_TEXTS[unit], { seconds: amount, amount });
 
+// Its name beside its amount, whose percent sign says what "(%)" does
+const besideAmount = (language: string, { name }: ModAction) =>
+  translate(language, name).replace(/ \(%\)$/, "");
+
 const modUnitOf = (edition: GameEdition, id: string) =>
   isModGame(edition) ? modAction(edition, id)?.unit : undefined;
 
@@ -2866,9 +2876,12 @@ export function gameEventCount({ trigger, likes_every }: GameAction) {
     : 0;
 }
 
+// What an action does, with nothing of its trigger or its overlay
+type ActionSteps = Pick<GameAction, "edition" | "steps">;
+
 // The first mob or item the action makes, its timed morph, or its first mod
 // step whose action takes an amount
-const firstCounted = ({ edition, steps }: GameAction) =>
+const firstCounted = ({ edition, steps }: ActionSteps) =>
   steps.find(
     (step) =>
       step.type === "spawn" ||
@@ -2884,7 +2897,7 @@ const firstCounted = ({ edition, steps }: GameAction) =>
  * lasts, or its first counted mod step's amount, shown in its picture's
  * corner like an inventory's stack: "5", "30 s". "" for one, or none.
  */
-export function gameCount(action: GameAction, language: string) {
+export function gameCount(action: ActionSteps, language: string) {
   const first = firstCounted(action);
   if (first?.type === "morph") {
     return translate(language, "minecraft.seconds", {
@@ -2919,7 +2932,7 @@ const isTimed = (action: GameAction) => {
  * name leaves it out: "Zombie, Thunder".
  */
 export function gameStepsText(
-  action: GameAction,
+  action: ActionSteps,
   language: string,
   counted = false,
 ) {
@@ -2987,9 +3000,10 @@ export function gameStepsText(
           : undefined;
         if (!known) return [];
         if (known.unit) {
+          const name = besideAmount(language, known);
           return step === first
-            ? t(known.name)
-            : `${t(known.name)} ${modAmountText(language, known.unit, step.amount)}`;
+            ? name
+            : `${name} ${modAmountText(language, known.unit, step.amount)}`;
         }
         return named(step, t(known.name), known.amount ? step.amount : 1);
       }
@@ -3018,6 +3032,51 @@ export function gameEventPictures(
   return [...new Set(pictures.filter((src): src is string => !!src))];
 }
 
+/** Tokio's picture of what a step does, for those that have one */
+export function stepPicture(
+  edition: GameEdition,
+  step: GameStep,
+): GamePicture | undefined {
+  // A Roblox game's models and tools are its place's own
+  if (isRobloxGame(edition)) return undefined;
+  if (step.type === "mod") {
+    return isModGame(edition) ? modPicture(edition, step.action) : undefined;
+  }
+  if (step.type === "spawn" || step.type === "morph") {
+    return minecraftPicture(step.mob);
+  }
+  if (step.type === "give") return minecraftPicture(step.item);
+  if (step.type === "weather") return minecraftPicture(step.weather);
+  if (step.type === "time") return minecraftPicture(step.time);
+  if (step.type === "hazard") return minecraftPicture(step.hazard);
+  if (step.type === "help") return minecraftPicture(step.help);
+  return undefined;
+}
+
+/**
+ * Tokio's picture an action shows without one from the library: the one
+ * picked, or on auto that of its first step that has one.
+ */
+export function actionPicture({ edition, steps, overlay }: GameAction) {
+  if (overlay.picture !== "auto") return overlay.picture;
+  for (const step of steps) {
+    const picture = stepPicture(edition, step);
+    if (picture) return picture;
+  }
+  return null;
+}
+
+/** Where an action's picture loads from: the library's, else Tokio's own */
+export function actionPictureURL(
+  action: GameAction,
+  mediaURL: (file: string) => string,
+) {
+  const { image } = action.overlay;
+  if (image) return mediaURL(image.file);
+  const picture = actionPicture(action);
+  return picture && gamePictureURL(picture);
+}
+
 /**
  * The rows of the games overlay, for main to send and the Games page to
  * preview: each enabled action shown on it, with a picture or a name, in
@@ -3040,11 +3099,12 @@ export function gameOverlayRows(
 ): GameOverlayRow[] {
   return games.actions.flatMap((action) => {
     const { overlay } = action;
+    const image = actionPictureURL(action, mediaURL);
     // On its picture's corner
-    const count = overlay.image ? gameCount(action, language) : "";
+    const count = image ? gameCount(action, language) : "";
     const name =
       overlay.name.trim() || gameStepsText(action, language, count !== "");
-    if (!action.enabled || !overlay.show || (!overlay.image && !name)) {
+    if (!action.enabled || !overlay.show || (!image && !name)) {
       return [];
     }
     const game = gameIdOf(action.edition);
@@ -3057,7 +3117,7 @@ export function gameOverlayRows(
         // A chat's message shows beside its bubble
         withText: action.trigger.type === TOKIO_EVENTS.CHAT,
         eventCount: gameEventCount(action),
-        image: overlay.image ? mediaURL(overlay.image.file) : null,
+        image,
         name,
         count,
         timed: count !== "" && isTimed(action),
@@ -3130,11 +3190,12 @@ export const createModStep = (game: ModGame): GameStep => ({
 
 // A new game action: a follow spawns a zombie in Minecraft, shows a message
 // in a Roblox game, whose models are the place's own, and does a mod game's
-// first action
+// first action, unless it's a ready-made one with its step
 // type: the event it starts on, newRowTrigger's for the profile
 export function createAction(
   edition: GameEdition,
   type: AlertTrigger = TOKIO_EVENTS.FOLLOW,
+  step?: GameStep,
 ): GameAction {
   return {
     id: crypto.randomUUID(),
@@ -3152,11 +3213,20 @@ export function createAction(
     },
     likes_every: 100,
     steps: [
-      isModGame(edition)
-        ? createModStep(edition)
-        : createStep(isRobloxGame(edition) ? "message" : "spawn"),
+      step
+        ? { ...step }
+        : isModGame(edition)
+          ? createModStep(edition)
+          : createStep(isRobloxGame(edition) ? "message" : "spawn"),
     ],
-    overlay: { show: true, image: null, event: "", name: "", column: 1 },
+    overlay: {
+      show: true,
+      image: null,
+      picture: "auto",
+      event: "",
+      name: "",
+      column: 1,
+    },
   };
 }
 
@@ -3173,9 +3243,9 @@ export function modStepName(
 ) {
   const known = modAction(game, action);
   if (!known) return action;
-  const name = translate(language, known.name);
   if (known.unit) {
-    return `${name} ${modAmountText(language, known.unit, amount)}`;
+    return `${besideAmount(language, known)} ${modAmountText(language, known.unit, amount)}`;
   }
+  const name = translate(language, known.name);
   return known.amount && amount > 1 ? `${name} ×${amount}` : name;
 }

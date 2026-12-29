@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { gamePictureURL } from "../games/pictures";
 import { EVENT_SPRITES } from "../games/sprites";
 import {
   GameAction,
@@ -88,6 +89,7 @@ describe("gameOverlayRows", () => {
       a.overlay = {
         show: true,
         image: null,
+        picture: null,
         event: "",
         name: "Zombie",
         column: 1,
@@ -133,6 +135,19 @@ describe("gameOverlayRows", () => {
     });
 
     expect(rows(off, hidden, empty)).toEqual([]);
+  });
+
+  it("shows Tokio's own picture, with the amount on it, until the streamer's covers it", () => {
+    const bees = createAction("peak");
+    bees.steps = [{ type: "mod", action: "bees", amount: 3 }];
+    bees.overlay.picture = "bee";
+    const own = structuredClone(bees);
+    own.overlay.image = picture;
+
+    expect(rows(bees, own)).toMatchObject([
+      { image: gamePictureURL("bee"), name: "Swarms of bees", count: "3" },
+      { image: "/games/minecraft/pictures/abc.png", count: "3" },
+    ]);
   });
 
   it("puts each action in its column, the last one when there are fewer", () => {
@@ -863,7 +878,7 @@ describe("Mod games", () => {
     });
 
     expect(gameStepsText(field, "en")).toBe(
-      "Carrots to the sell point ×5000, Steal coins (%) 30 %, Blackout 10 s, Disable the beacon",
+      "Carrots to the sell point ×5000, Steal coins 30 %, Blackout 10 s, Disable the beacon",
     );
     expect(gameStepsText(field, "es-419")).toContain("Desactivar la baliza");
     // No cap: how many carrots a gift is worth is up to the streamer
