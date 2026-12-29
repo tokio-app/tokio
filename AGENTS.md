@@ -203,7 +203,7 @@ Tokio's source is MIT; treat license compliance as part of every change.
 
 ## Website
 
-The website (`https://tokio.ialfaro.com`, repo `tokio-app/website`, locally `../tokio-web`) has its own `AGENTS.md`. Update it, in English and Spanish (the `sync-docs` skill says where), when any of these change:
+The website (`https://tokio.ialfaro.com`, repo `tokio-app/website`, locally `../tokio-web`) has its own `AGENTS.md`. Its pull requests go to its `dev`, and only its `main` is published, so pages about something unreleased wait there for the release (the user's call). Update it, in English and Spanish (the `sync-docs` skill says where), when any of these change:
 
 - features, settings, the platforms Tokio connects to and their setup, chat commands or install steps (its docs describe them in full; the README only sums them up)
 - the overlay format (`info.yaml`, `OverlayConfigSchema`, the `tokio-setup` script block), the server port or hostname, `TOKIO_EVENTS` names and payloads (including `platform` on users and gifters), or the other messages overlays get (`TokioPayload`)
