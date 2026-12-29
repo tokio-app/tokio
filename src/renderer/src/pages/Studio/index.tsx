@@ -2,7 +2,6 @@ import { StudioOverlay } from "@/common/schemas";
 import { APP_EVENTS, APP_EVENTS_RESPONSE } from "@/common/types";
 import { getStudioOverlayURL, studioElements } from "@/common/util";
 import {
-  BackButton,
   Btn,
   CopyButton,
   DeleteStudioOverlayModal,
@@ -51,7 +50,7 @@ export function Studio() {
     setOverlays(res.data);
     if (adding && res.data.some((overlay) => overlay.id === adding)) {
       setAdding(null);
-      void navigate({ to: "/tools/studio/$id", params: { id: adding } });
+      void navigate({ to: "/studio/$id", params: { id: adding } });
     }
   });
 
@@ -104,7 +103,7 @@ export function Studio() {
           return (
             <li key={overlay.id} className={styles.row}>
               <Link
-                to="/tools/studio/$id"
+                to="/studio/$id"
                 params={{ id: overlay.id }}
                 className={styles.overlay_name}
               >
@@ -172,8 +171,7 @@ export function Studio() {
       <ServerOffNotice message="studio.serverOff" />
 
       <Section
-        icon={<BackButton to="/tools" title={t("tools.back")} />}
-        title={t("studio.title")}
+        title={t("nav.studio")}
         description={t("studio.description")}
         actions={
           <Btn

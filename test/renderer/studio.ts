@@ -67,7 +67,7 @@ export async function open(
   overlay: StudioOverlay,
   options?: Parameters<typeof renderApp>[1],
 ) {
-  const view = await renderApp(`/tools/studio/${overlay.id}`, options);
+  const view = await renderApp(`/studio/${overlay.id}`, options);
   await studio(overlay);
   return view;
 }

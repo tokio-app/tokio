@@ -37,6 +37,7 @@ describe("Layout", () => {
     expect(links).toEqual([
       ["Home", "/"],
       ["Overlays", "/overlays"],
+      ["Overlay Studio", "/studio"],
       ["TTS", "/tts"],
       ["Alerts", "/alerts"],
       ["Music", "/music"],

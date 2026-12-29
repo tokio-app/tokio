@@ -89,6 +89,19 @@ const officialOverlaysRoute = createRoute({
   component: OfficialOverlays,
 });
 
+const studioRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/studio",
+  component: Studio,
+});
+
+// Flat, so the list doesn't stay mounted under the editor
+const studioEditorRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/studio/$id",
+  component: StudioEditor,
+});
+
 const ttsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/tts",
@@ -156,19 +169,6 @@ const pollsRoute = createRoute({
   component: Polls,
 });
 
-const studioRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/tools/studio",
-  component: Studio,
-});
-
-// Flat like the others, so the list doesn't stay mounted under the editor
-const studioEditorRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/tools/studio/$id",
-  component: StudioEditor,
-});
-
 const coinStatsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/tools/coin-stats",
@@ -203,6 +203,8 @@ const routeTree = rootRoute.addChildren([
   homeRoute,
   overlaysRoute,
   officialOverlaysRoute,
+  studioRoute,
+  studioEditorRoute,
   ttsRoute,
   alertsRoute,
   libraryRoute,
@@ -213,8 +215,6 @@ const routeTree = rootRoute.addChildren([
   toolsRoute,
   countdownTimerRoute,
   pollsRoute,
-  studioRoute,
-  studioEditorRoute,
   coinStatsRoute,
   fansRoute,
   testOverlaysRoute,

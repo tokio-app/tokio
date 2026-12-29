@@ -559,7 +559,7 @@ describe("StudioEditor", () => {
       await studio(main, other);
       await act(() =>
         router.navigate({
-          to: "/tools/studio/$id",
+          to: "/studio/$id",
           params: { id: other.id },
         }),
       );
@@ -598,7 +598,7 @@ describe("StudioEditor", () => {
       await studio(lastSave()!, other);
       await act(() =>
         router.navigate({
-          to: "/tools/studio/$id",
+          to: "/studio/$id",
           params: { id: other.id },
         }),
       );
@@ -628,7 +628,7 @@ describe("StudioEditor", () => {
       await studio(main, other);
       await act(() =>
         router.navigate({
-          to: "/tools/studio/$id",
+          to: "/studio/$id",
           params: { id: other.id },
         }),
       );
@@ -677,11 +677,11 @@ describe("StudioEditor", () => {
         await user.click(row(/^Party/));
         key("c");
 
-        await act(() => router.navigate({ to: "/tools/studio" }));
+        await act(() => router.navigate({ to: "/studio" }));
         await removed();
         await act(() =>
           router.navigate({
-            to: "/tools/studio/$id",
+            to: "/studio/$id",
             params: { id: other.id },
           }),
         );

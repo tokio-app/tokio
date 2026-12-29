@@ -6,6 +6,7 @@ import { Tour } from ".";
 const TITLES = [
   "Welcome to Tokio",
   "Overlays",
+  "Overlay Studio",
   "TTS",
   "Alerts",
   "Music",
@@ -26,7 +27,7 @@ describe("Tour", () => {
 
     for (const [i, title] of TITLES.entries()) {
       expect(screen.getByRole("dialog", { name: title })).toBeVisible();
-      expect(card().getByText(`${i + 1} of 10`)).toBeVisible();
+      expect(card().getByText(`${i + 1} of ${TITLES.length}`)).toBeVisible();
       if (i < TITLES.length - 1) {
         await user.click(card().getByRole("button", { name: "Next" }));
       }

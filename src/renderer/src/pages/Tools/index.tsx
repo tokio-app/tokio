@@ -22,8 +22,7 @@ import styles from "./tools.module.css";
 
 /**
  * The tools, one row each, with what each holds now: the time left, the
- * poll's votes, and how many studio overlays, LIVEs, fans and test
- * overlays there are.
+ * poll's votes, and how many LIVEs, fans and test overlays there are.
  */
 export function Tools() {
   const t = useT();
@@ -31,18 +30,12 @@ export function Tools() {
   const [lives, setLives] = useState<number>();
   const [fans, setFans] = useState<number>();
   const [testOverlays, setTestOverlays] = useState<number>();
-  const [studio, setStudio] = useState<number>();
 
   const timer = useTimerPush();
   const polls = usePollsPush();
-  useIpcRequest(APP_EVENTS.GET_STUDIO);
   useIpcRequest(APP_EVENTS.GET_LIVES);
   useIpcRequest(APP_EVENTS.GET_FANS);
   useIpcRequest(APP_EVENTS.GET_TEST_OVERLAYS);
-
-  useIpcListener(APP_EVENTS_RESPONSE.STUDIO, (res) => {
-    if (res?.data) setStudio(res.data.length);
-  });
 
   useIpcListener(APP_EVENTS_RESPONSE.LIVES, (res) => {
     if (res) setLives(res.data.lives.length);
@@ -69,13 +62,6 @@ export function Tools() {
         <ul className={styles.tools}>
           <CountdownRow timer={timer} />
           <PollsRow polls={polls} />
-          <ToolRow
-            to="/tools/studio"
-            name={t("studio.title")}
-            description={t("studio.description")}
-            value={studio !== undefined && formatStat(studio, language).full}
-            label={studio !== undefined && t("studio.count", { count: studio })}
-          />
           <ToolRow
             to="/tools/coin-stats"
             name={t("coinStats.title")}
@@ -207,7 +193,6 @@ interface RowProps {
   to:
     | "/tools/timer"
     | "/tools/polls"
-    | "/tools/studio"
     | "/tools/coin-stats"
     | "/tools/fans"
     | "/tools/test-overlays";

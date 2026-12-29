@@ -24,6 +24,7 @@ import {
   LuInfo,
   LuListMusic,
   LuPartyPopper,
+  LuPencilRuler,
   LuPictureInPicture2,
   LuRadio,
   LuSettings,
@@ -35,6 +36,7 @@ import styles from "./layout.module.css";
 const NAV_ITEMS = [
   { to: "/", label: "nav.home", icon: LuRadio },
   { to: "/overlays", label: "nav.overlays", icon: LuPictureInPicture2 },
+  { to: "/studio", label: "nav.studio", icon: LuPencilRuler },
   { to: "/tts", label: "nav.tts", icon: LuSpeech },
   { to: "/alerts", label: "nav.alerts", icon: LuPartyPopper },
   { to: "/music", label: "nav.music", icon: LuListMusic },

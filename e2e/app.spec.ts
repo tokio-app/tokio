@@ -160,6 +160,7 @@ test("sets the production CSP on the page loaded from disk", async () => {
 test("opens every page from the sidebar", async () => {
   const pages = [
     ["Overlays", "Overlays"],
+    ["Overlay Studio", "Overlay Studio"],
     ["TTS", "Voice"],
     ["Alerts", "Alerts"],
     ["Music", "Controls"],

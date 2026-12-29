@@ -9,14 +9,7 @@ import {
   TimerData,
   WheelRun,
 } from "@/common/types";
-import {
-  failure,
-  fan,
-  liveSummary,
-  profileReply,
-  studioOverlay,
-  timerReply,
-} from "@test/fixtures";
+import { fan, liveSummary, profileReply, timerReply } from "@test/fixtures";
 import { send, sent } from "@test/ipc";
 import { renderApp } from "@test/render";
 import { act, screen, waitFor, within } from "@testing-library/react";
@@ -61,7 +54,6 @@ describe("Tools", () => {
     const names = [
       "Countdown",
       "Polls and giveaways",
-      "Overlay Studio",
       "LIVE history",
       "Fans",
       "Test overlays",
@@ -72,7 +64,6 @@ describe("Tools", () => {
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/tools/timer",
       "/tools/polls",
-      "/tools/studio",
       "/tools/coin-stats",
       "/tools/fans",
       "/tools/test-overlays",
@@ -87,7 +78,6 @@ describe("Tools", () => {
 
     expect(sent(APP_EVENTS.GET_TIMER)).toHaveLength(1);
     expect(sent(APP_EVENTS.GET_POLLS)).toHaveLength(1);
-    expect(sent(APP_EVENTS.GET_STUDIO)).toHaveLength(1);
     expect(sent(APP_EVENTS.GET_LIVES)).toHaveLength(1);
     expect(sent(APP_EVENTS.GET_FANS)).toHaveLength(1);
     expect(sent(APP_EVENTS.GET_TEST_OVERLAYS)).toHaveLength(1);
@@ -142,27 +132,6 @@ describe("Tools", () => {
     expect(
       within(row("Test overlays")).getByText("test overlays"),
     ).toBeVisible();
-  });
-
-  it("counts the studio overlays, keeping the count when a reply fails", async () => {
-    await renderApp("/tools");
-
-    await send(APP_EVENTS_RESPONSE.STUDIO, {
-      success: true,
-      data: [studioOverlay("Main scene"), studioOverlay("Just chatting")],
-    });
-    expect(row("Overlay Studio")).toHaveAccessibleDescription(
-      "Build your own overlays that react to your LIVE. 2 overlays",
-    );
-
-    await send(APP_EVENTS_RESPONSE.STUDIO, failure());
-    expect(within(row("Overlay Studio")).getByText("2")).toBeVisible();
-
-    await send(APP_EVENTS_RESPONSE.STUDIO, {
-      success: true,
-      data: [studioOverlay("Main scene")],
-    });
-    expect(within(row("Overlay Studio")).getByText("overlay")).toBeVisible();
   });
 
   it("counts no LIVEs before the first ends", async () => {
@@ -320,7 +289,6 @@ describe("Tools", () => {
 
   it.each([
     ["Countdown", "/tools/timer"],
-    ["Overlay Studio", "/tools/studio"],
     ["LIVE history", "/tools/coin-stats"],
     ["Fans", "/tools/fans"],
     ["Test overlays", "/tools/test-overlays"],
