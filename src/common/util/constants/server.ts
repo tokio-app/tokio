@@ -124,3 +124,8 @@ export const getOverlaySocketURL = (id: string) =>
 // What an overlay's preview posts to the window showing it once its own
 // scripts have run (see withPreviewStyles), so the Iframe shows it.
 export const PREVIEW_READY = "tokio:preview-ready";
+
+// What that window posts back: whether the overlay stands still or plays
+// (src/main/helper/previewHold.ts, which imports nothing and repeats them).
+export const PREVIEW_HOLD = "tokio:preview-hold";
+export const PREVIEW_PLAY = "tokio:preview-play";

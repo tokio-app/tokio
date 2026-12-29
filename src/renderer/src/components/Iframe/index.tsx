@@ -1,4 +1,4 @@
-import { PREVIEW_READY } from "@/common/util";
+import { PREVIEW_HOLD, PREVIEW_PLAY, PREVIEW_READY } from "@/common/util";
 import { useResting } from "@/context/resting";
 import { useT } from "@/ui/i18n";
 import {
@@ -20,6 +20,9 @@ interface IframeProps {
   // Without the app's background behind it, for an overlay drawn over
   // others in Overlay Studio: main skips it for ?transparent
   transparent?: boolean;
+  // Stops the overlay where it is, once it has played a few seconds
+  // (src/main/helper/previewHold.ts)
+  still?: boolean;
   onLoad?: () => void;
 }
 
@@ -28,6 +31,7 @@ export const Iframe = ({
   name,
   ref,
   transparent,
+  still = false,
   onLoad,
 }: IframeProps) => {
   const t = useT();
@@ -39,8 +43,18 @@ export const Iframe = ({
   // Each rest ends with a new frame
   useImperativeHandle(ref, () => frame.current!, [resting]);
 
+  const sendStill = () =>
+    frame.current?.contentWindow?.postMessage(
+      still ? PREVIEW_HOLD : PREVIEW_PLAY,
+      "*",
+    );
+  const onStill = useEffectEvent(sendStill);
+  useEffect(() => onStill(), [still]);
+
   const loaded = () => {
     setLoading(false);
+    // Each new page plays until it's told
+    if (still) sendStill();
     onLoad?.();
   };
 

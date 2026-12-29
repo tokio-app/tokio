@@ -8,6 +8,7 @@ import {
 import { openAsBlob } from "node:fs";
 import { basename, extname, join, resolve } from "node:path";
 import { isInside } from "./path";
+import PREVIEW_HOLD_SCRIPT from "./previewHold.ts?script";
 
 // --background-primary in src/ui/styles/tokens.css, what previews sit on
 const PREVIEW_BACKGROUND = "#121212";
@@ -168,6 +169,8 @@ export function withPreviewCORS(res: Response): Response {
  * sample photos from a host that never answered kept its preview behind the
  * spinner. An overlay whose CSP blocks the script shows on load.
  *
+ * And it can hold the overlay still when the Iframe asks (previewHold.ts).
+ *
  * The files and what the overlay server sends stay as they are. Other files
  * pass through.
  */
@@ -181,11 +184,19 @@ export async function withPreviewStyles(
   const background = transparent
     ? ""
     : `html{background-color:${PREVIEW_BACKGROUND}!important}`;
-  // After everything else, so it wins over the overlay's own styles. Adding
-  // it before the doctype would switch the page to quirks mode.
+  const page = await res.text();
+  // Before the overlay's scripts, which could keep the timers it wraps, but
+  // after the doctype, or the page would switch to quirks mode
+  const doctype = /<!doctype[^>]*>/i.exec(page);
+  const start = doctype ? doctype.index + doctype[0].length : 0;
+  const hold = `<script>${PREVIEW_HOLD_SCRIPT}</script>`;
+  // The rest after everything else, so it wins over the overlay's own styles
   const ready = `<script>addEventListener("DOMContentLoaded",()=>parent.postMessage("${PREVIEW_READY}","*"))</script>`;
-  const html = `${await res.text()}<style>${background}html,body{overflow:hidden!important}</style>${ready}`;
+  const html = `${page.slice(0, start)}${hold}${page.slice(start)}<style>${background}html,body{overflow:hidden!important}</style>${ready}`;
   const headers = new Headers(res.headers);
   headers.delete("content-length");
+  // As it's written here. Chromium looks for a page's own charset only near
+  // its top, and the script above moves that down.
+  headers.set("content-type", "text/html; charset=utf-8");
   return new Response(html, { status: res.status, headers });
 }
