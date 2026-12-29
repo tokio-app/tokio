@@ -508,12 +508,99 @@ const ColumnSchema = z
   .max(GAMES_OVERLAY_MAX_COLUMNS)
   .default(1);
 
+// Tokio's own pictures for the games overlay, drawn in
+// src/common/games/pictures.ts
+export const GAME_PICTURES = [
+  "anvil",
+  "armor",
+  "bag",
+  "bag_burst",
+  "balloons",
+  "balls",
+  "banana",
+  "bee",
+  "bill",
+  "boat",
+  "bolt",
+  "boss",
+  "broom",
+  "bulb",
+  "camera",
+  "carrot",
+  "carrot_bomb",
+  "carrot_rain",
+  "chest",
+  "chicken",
+  "clock",
+  "coffee",
+  "coin",
+  "coin_stacks",
+  "crab",
+  "cup",
+  "double",
+  "drop",
+  "dynamite",
+  "eyes",
+  "fish",
+  "flag",
+  "flame",
+  "float",
+  "frog",
+  "gem",
+  "gold_hand",
+  "golf_ball",
+  "gull",
+  "hat",
+  "heart",
+  "ice",
+  "kraken",
+  "laser",
+  "luggage",
+  "magnet",
+  "mandrake",
+  "meteor",
+  "money_rain",
+  "monster",
+  "piranha",
+  "plane",
+  "poison",
+  "portal",
+  "quake",
+  "rake",
+  "robber",
+  "robot",
+  "rocket",
+  "shark",
+  "snail",
+  "sneaker",
+  "spin",
+  "stars",
+  "straw",
+  "sun",
+  "tornado",
+  "ufo",
+  "wave",
+  "web",
+  "whale",
+  "wings",
+  "wrench",
+  "zombie",
+] as const;
+
 // How an action shows on the games overlay (/games/minecraft/): the event, an
 // arrow, then its picture and name
 const GameOverlayItemSchema = z.object({
   show: z.boolean().default(true),
   // file is a basename inside the Minecraft pictures folder
   image: AlertSoundSchema.nullable().default(null),
+  // Tokio's own, which shows without an image: auto for the one of what its
+  // steps do (stepPicture), or one picked. None on actions saved before them,
+  // so their overlay doesn't change, and for one only a newer Tokio has.
+  picture: z
+    .enum(["auto", ...GAME_PICTURES])
+    .nullable()
+    .default(null)
+    .catch(null),
   // The event's text, empty for its own: the gifts' names, "100 likes"
   event: overlayText(),
   // What it does, empty for what its steps make: "Primed TNT", "Zombie ×5"
@@ -723,6 +810,7 @@ export type GameEdition = GameAction["edition"];
 export type GameId = "minecraft" | RobloxGame | ModGame;
 export type RobloxEffect = (typeof ROBLOX_EFFECTS)[number];
 export type GameOverlayItem = GameAction["overlay"];
+export type GamePicture = (typeof GAME_PICTURES)[number];
 export type GamesOverlay = Profile["games"]["overlay"];
 export type GamesOverlayLayout = GamesOverlay["layout"];
 export type GamesOverlayFormat = GamesOverlay["format"];

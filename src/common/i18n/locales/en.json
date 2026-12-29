@@ -1486,6 +1486,8 @@
   "games.modInstall.replaceDescription": "Another mod uses this version.dll. The Tokio mod takes its place, and that mod stops loading.",
   "games.modInstall.remove": "Remove the mod",
   "games.modInstall.forMinecraft": "{version} is for Minecraft {minecraft}.",
+  "games.ready.title": "Add an action",
+  "games.ready.scratch": "Start from scratch",
   "main.tray.open": "Open Tokio",
   "main.tray.quit": "Quit Tokio",
   "main.failure.getAbout": "Unable to load the open-source licenses.",

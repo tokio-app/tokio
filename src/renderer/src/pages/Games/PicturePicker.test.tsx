@@ -1,4 +1,5 @@
-import { MediaFile } from "@/common/schemas";
+import { gamePictureURL } from "@/common/games/pictures";
+import { GamePicture, MediaFile } from "@/common/schemas";
 import { APP_EVENTS, APP_EVENTS_RESPONSE } from "@/common/types";
 import { failure, mediaFile } from "@test/fixtures";
 import { send, sent } from "@test/ipc";
@@ -9,15 +10,26 @@ import { PicturePicker } from "./PicturePicker";
 
 const LIBRARY = [mediaFile("TNT"), mediaFile("Creeper"), mediaFile("Zombie")];
 
-function setup(picture: MediaFile | null = null) {
+function setup(
+  picture: MediaFile | null = null,
+  own: { picture: GamePicture; name: string }[] = [],
+  ownPicture: GamePicture | null = null,
+) {
   let requests = 0;
   const handlers = {
     onRequest: vi.fn(() => ++requests),
+    onOwn: vi.fn(),
     onSelect: vi.fn(),
     onClose: vi.fn(),
   };
   const view = renderWithProviders(
-    <PicturePicker id="a1" picture={picture} {...handlers} />,
+    <PicturePicker
+      id="a1"
+      picture={picture}
+      own={own}
+      ownPicture={ownPicture}
+      {...handlers}
+    />,
   );
   return { ...view, ...handlers };
 }
@@ -33,6 +45,41 @@ const tile = (name: string) =>
   within(screen.getByRole("button", { name }).parentElement!);
 
 describe("PicturePicker", () => {
+  it("offers Tokio's own pictures before the library's, with nothing to delete", async () => {
+    const { user, onOwn, onSelect } = setup(
+      null,
+      [
+        { picture: "zombie", name: "Zombie horde" },
+        { picture: "dynamite", name: "Falling TNT" },
+      ],
+      "zombie",
+    );
+    await library();
+    const dialog = within(screen.getByRole("dialog"));
+    const zombie = dialog.getByRole("button", { name: "Zombie horde" });
+    expect(zombie).toHaveAttribute("aria-current", "true");
+    expect(zombie.querySelector("img")).toHaveAttribute(
+      "src",
+      gamePictureURL("zombie"),
+    );
+    // The library's three alone
+    expect(dialog.getAllByRole("button", { name: "Delete" })).toHaveLength(3);
+
+    await user.click(dialog.getByRole("button", { name: "Falling TNT" }));
+    expect(onOwn).toHaveBeenCalledExactlyOnceWith("dynamite");
+    await user.click(dialog.getByRole("button", { name: "Clear" }));
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(null);
+
+    await user.click(dialog.getByRole("button", { name: "Search" }));
+    await user.type(
+      dialog.getByPlaceholderText("Search your pictures..."),
+      "zomb",
+    );
+    expect(dialog.getByRole("button", { name: "Zombie horde" })).toBeVisible();
+    expect(dialog.getByRole("button", { name: "Zombie" })).toBeVisible();
+    expect(dialog.queryByRole("button", { name: "Falling TNT" })).toBeNull();
+  });
+
   it("shows the Minecraft library, searched from the title's row", async () => {
     const { user } = setup();
     expect(sent(APP_EVENTS.GET_MINECRAFT_PICTURES)).toHaveLength(1);

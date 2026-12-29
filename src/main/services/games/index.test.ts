@@ -113,7 +113,14 @@ const action = (overrides: Partial<GameAction> = {}): GameAction => ({
   trigger: trigger(TOKIO_EVENTS.FOLLOW),
   likes_every: 100,
   steps: [say("say Thanks {username}")],
-  overlay: { show: true, image: null, event: "", name: "", column: 1 },
+  overlay: {
+    show: true,
+    image: null,
+    picture: null,
+    event: "",
+    name: "",
+    column: 1,
+  },
   ...overrides,
 });
 

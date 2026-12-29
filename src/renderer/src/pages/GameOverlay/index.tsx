@@ -3,10 +3,11 @@ import {
   GameOverlayItem,
   GamesOverlay,
   GamesOverlaySchema,
-  MediaFile,
 } from "@/common/schemas";
 import { APP_EVENTS_RESPONSE } from "@/common/types";
 import {
+  actionPicture,
+  actionPictureURL,
   gameCount,
   gameEventPictures,
   gameEventText,
@@ -27,7 +28,7 @@ import {
   ServerOffNotice,
 } from "@/components";
 import { Recipe, useIpcListener } from "@/hooks";
-import { SHOWN_GAMES } from "@/pages/Games/helper";
+import { gamePictures, SHOWN_GAMES } from "@/pages/Games/helper";
 import { PicturePicker } from "@/pages/Games/PicturePicker";
 import { OverlayStage } from "@/pages/Games/sections/OverlayStage";
 import { useGameSettings } from "@/pages/Games/useGameSettings";
@@ -96,6 +97,8 @@ function Editor({ game, name }: { game: GameId; name: string }) {
   const { run, test, testNext } = useOverlayTest(rows);
   const action = actions.find((a) => a.id === picked);
   const pictureAction = actions.find((a) => a.id === pictureFor);
+  const picture = action && actionPictureURL(action, getPicturePreviewURL);
+  const pictures = gamePictures(game, language);
 
   const setItem = (id: string, patch: Partial<GameOverlayItem>) =>
     update((s) => {
@@ -126,7 +129,8 @@ function Editor({ game, name }: { game: GameId; name: string }) {
   // there or not
   const texts = Object.fromEntries(
     actions.map((a): [string, ActionText] => {
-      const { image, name: typed, event } = a.overlay;
+      const { name: typed, event } = a.overlay;
+      const picture = actionPictureURL(a, getPicturePreviewURL);
       return [
         a.id,
         {
@@ -135,12 +139,10 @@ function Editor({ game, name }: { game: GameId; name: string }) {
             gameStepsText(
               a,
               language,
-              !!image && gameCount(a, language) !== "",
+              !!picture && gameCount(a, language) !== "",
             ),
           event: event.trim() || gameEventText(a, gifts, language),
-          picture: image
-            ? getPicturePreviewURL(image.file)
-            : (gameEventPictures(a, gifts, emotes)[0] ?? ""),
+          picture: picture ?? gameEventPictures(a, gifts, emotes)[0] ?? "",
         },
       ];
     }),
@@ -163,9 +165,9 @@ function Editor({ game, name }: { game: GameId; name: string }) {
         ?.focus();
     setPicked(null);
   };
-  const setPicture = (id: string, picture: MediaFile | null) => {
+  const setPicture = (id: string, picture: Partial<GameOverlayItem>) => {
     asked.current.delete(id);
-    setItem(id, { image: picture });
+    setItem(id, picture);
   };
 
   return (
@@ -241,9 +243,15 @@ function Editor({ game, name }: { game: GameId; name: string }) {
                     steps={gameStepsText(
                       action,
                       language,
-                      !!action.overlay.image &&
-                        gameCount(action, language) !== "",
+                      !!picture && gameCount(action, language) !== "",
                     )}
+                    picture={picture}
+                    pictureName={
+                      action.overlay.image?.name ??
+                      pictures.find(
+                        (own) => own.picture === actionPicture(action),
+                      )?.name
+                    }
                     pictured={
                       gameEventPictures(action, gifts, emotes).length > 0
                     }
@@ -270,11 +278,21 @@ function Editor({ game, name }: { game: GameId; name: string }) {
         <PicturePicker
           id={pictureAction.id}
           picture={pictureAction.overlay.image}
+          own={pictures}
+          ownPicture={actionPicture(pictureAction)}
+          onOwn={(own) =>
+            setPicture(pictureAction.id, { image: null, picture: own })
+          }
           onRequest={() => {
             asked.current.add(pictureAction.id);
             return ++requests;
           }}
-          onSelect={(picture) => setPicture(pictureAction.id, picture)}
+          onSelect={(image) =>
+            setPicture(
+              pictureAction.id,
+              image ? { image } : { image, picture: null },
+            )
+          }
           onClose={() => setPictureFor(null)}
         />
       )}

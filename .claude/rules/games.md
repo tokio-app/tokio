@@ -9,6 +9,7 @@ paths:
   - "src/renderer/src/pages/Games/sections/ModSection*"
   - "src/common/types/games.ts"
   - "src/common/util/games.ts"
+  - "src/common/games/ready*"
 ---
 
 # Games
@@ -50,6 +51,7 @@ The **Games** page connects games to Tokio: Minecraft Bedrock Edition by itself,
 - `min_coins` and `roles` aren't offered, and `handle` matches without them, so ones an older MCP saved can't skip events.
 - **Actions** opens on the connected game's edition, else Bedrock unless only Java has actions, remounting per profile (`key={loads}`). It turns to a game's edition when one connects; one that leaves keeps the tab. An action whose edition changes takes the tab with it, so it stays in view.
 - Its title folds it, so the overlay gets the room; the body is `hidden` so actions keep their state. Its one **Add action** sits in the body under the tab's actions, none in the header (the user's call).
+- **Add action** opens the game's ready-made actions (`READY_ACTIONS`), its 10 to 12 best and never all of them (the user's call), each with a picture for the overlay. None ends a run or a save, or works only in a holiday event. **Start from scratch** adds the plain one, as the button does at once for Tokio's Roblox games, which have none ready-made.
 - `MINECRAFT_NAMES` (the mob and item lists) is in common so main can name overlay rows. The `minecraft-lists` skill regenerates them.
 - `withEdition(action, edition)` moves ids with `idIn`; `PAIRS` holds the ones whose id and name both differ. To Bedrock it drops morph and unmorph steps and swaps each mod hazard for its stand-in in `JAVA_ONLY_HAZARDS`, keeping the step's other fields (the user's call).
 - `MORPH_MOBS` leaves out `NOT_MOBS` (`src/common/util/games.ts`), and MCP refuses them for morph too.

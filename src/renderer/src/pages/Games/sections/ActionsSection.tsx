@@ -81,6 +81,7 @@ import {
   FiTrash2,
   FiX,
 } from "react-icons/fi";
+import { ActionPicker } from "../ActionPicker";
 import styles from "../games.module.css";
 import {
   actionName,
@@ -148,6 +149,8 @@ export function ActionsSection({
   );
   // Asked once here, not by each action
   const translation = useTranslationLanguage();
+  // The ready-made actions are open
+  const [picking, setPicking] = useState(false);
   // Collapsed, the overlay below gets the room. Only while on the page.
   const [open, setOpen] = useState(true);
   const body = useId();
@@ -169,9 +172,15 @@ export function ActionsSection({
   }
   // Minecraft's editions take tabs; a Roblox game is one edition
   const minecraft = game === "minecraft";
+  const edition = minecraft ? tab : game;
   const shown = minecraft
     ? actions.filter((action) => action.edition === tab)
     : actions;
+  const add = (action: GameAction) =>
+    update((s) => {
+      s.actions.push(action);
+    });
+  const trigger = newRowTrigger(platforms);
 
   return (
     <Section
@@ -255,15 +264,11 @@ export function ActionsSection({
           <Btn
             ref={addRef}
             className={styles.add}
+            // Tokio's Roblox games have none ready-made
             onClick={() =>
-              update((s) => {
-                s.actions.push(
-                  createAction(
-                    game === "minecraft" ? tab : game,
-                    newRowTrigger(platforms),
-                  ),
-                );
-              })
+              isRobloxGame(edition)
+                ? add(createAction(edition, trigger))
+                : setPicking(true)
             }
           >
             <FiPlus size={20} />
@@ -271,6 +276,16 @@ export function ActionsSection({
           </Btn>
         </div>
       </div>
+      {picking && !isRobloxGame(edition) && (
+        <ActionPicker
+          edition={edition}
+          onPick={(ready) => {
+            setPicking(false);
+            add(createAction(edition, trigger, ready));
+          }}
+          onClose={() => setPicking(false)}
+        />
+      )}
       {deleting && (
         <DeleteActionModal
           item={deleting}

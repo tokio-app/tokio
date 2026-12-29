@@ -3,6 +3,7 @@ paths:
   - "src/main/services/server/games*"
   - "src/common/games/overlay.css"
   - "src/common/games/sprites.ts"
+  - "src/common/games/pictures.ts"
   - "src/common/util/games*"
   - "src/main/helper/games.ts"
   - "src/renderer/src/pages/GameOverlay/**"
@@ -70,6 +71,8 @@ Builds on `.claude/rules/games.md`. On a game's overlay, each shown action is a 
 
 ## Pictures library
 
+- Tokio's own (`GAME_PICTURES`) are drawn by us in the events' pixel style, never copied from a game: its artwork can't ship in the app. They go in the rows as `data:` URLs, like `EVENT_SPRITES`.
+- `overlay.picture` is `auto` on new actions: the picture of what the steps do now (`actionPicture`), so a changed step never keeps the last one's. A pick fixes it, and **Clear** leaves the text. Actions saved before them load with none, so nobody's stream changed. The library's `image` covers it.
 - One library for every game (the user's call), shared by all profiles. Its names keep Minecraft's, since MCP's `minecraft_pictures` kind is a tool contract: `settings.minecraftPictures` (`{ name, file }[]`), files in `Folders.minecraftFolder` (`~/.tokio/games/minecraft`), named by a hash of their content.
 - A rebuilt store recovers the folder with `_findFiles`, named from the actions' `image`s, else "Recovered picture N".
 - Imports go through `importFile` (`src/main/helper/library.ts`, shared with `AlertsService`).

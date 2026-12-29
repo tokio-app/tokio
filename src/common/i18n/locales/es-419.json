@@ -1486,6 +1486,8 @@
   "games.modInstall.replaceDescription": "Otro mod usa este version.dll. El mod de Tokio toma su lugar y ese mod deja de cargarse.",
   "games.modInstall.remove": "Quitar el mod",
   "games.modInstall.forMinecraft": "{version} es para Minecraft {minecraft}.",
+  "games.ready.title": "Agregar una acción",
+  "games.ready.scratch": "Empezar de cero",
   "main.tray.open": "Abrir Tokio",
   "main.tray.quit": "Salir de Tokio",
   "main.failure.getAbout": "No se pudieron cargar las licencias de código abierto.",

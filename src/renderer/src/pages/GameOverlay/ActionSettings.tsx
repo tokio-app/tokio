@@ -1,6 +1,5 @@
 import { GameAction, GameOverlayItem, GamesOverlay } from "@/common/schemas";
 import { TOKIO_EVENTS } from "@/common/types";
-import { getPicturePreviewURL } from "@/common/util";
 import { Btn, Check, Field, Input, Select } from "@/components";
 import { PanelHeader } from "@/pages/StudioEditor/ElementSettings";
 import studio from "@/pages/StudioEditor/studioeditor.module.css";
@@ -16,6 +15,9 @@ type Props = {
   // typed
   event: string;
   steps: string;
+  // Its picture and the picture's name, nothing for none
+  picture?: string | null;
+  pictureName?: string;
   // Its event shows as pictures, which say what it is
   pictured: boolean;
   onChange: (patch: Partial<GameOverlayItem>) => void;
@@ -34,6 +36,8 @@ export function ActionSettings({
   look,
   event,
   steps,
+  picture,
+  pictureName,
   pictured,
   onChange,
   onPickPicture,
@@ -55,14 +59,15 @@ export function ActionSettings({
         <Field label={t("games.overlay.picture")}>
           <Btn className={styles.picture} onClick={onPickPicture}>
             <span className={styles.picture_slot} aria-hidden>
-              {overlay.image ? (
-                <img src={getPicturePreviewURL(overlay.image.file)} alt="" />
-              ) : (
-                <FiPlus size={20} />
-              )}
+              {picture ? <img src={picture} alt="" /> : <FiPlus size={20} />}
             </span>
             <span className={studio.file_name}>
-              {overlay.image?.name ?? t("games.overlay.pickPicture")}
+              {pictureName ??
+                t(
+                  picture
+                    ? "games.overlay.picture"
+                    : "games.overlay.pickPicture",
+                )}
             </span>
           </Btn>
         </Field>
@@ -74,7 +79,7 @@ export function ActionSettings({
             value={overlay.name}
             onChange={(e) => onChange({ name: e.target.value })}
           />
-          {!overlay.image && !overlay.name.trim() && !steps && (
+          {!picture && !overlay.name.trim() && !steps && (
             <p className={studio.note}>{t("games.overlay.needs")}</p>
           )}
         </Field>

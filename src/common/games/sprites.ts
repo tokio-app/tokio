@@ -1,7 +1,8 @@
 import { AlertTrigger, TOKIO_EVENTS } from "../types/connector";
 
-// Tokio's own pixel art for the events without a picture of their own, drawn
-// like the game's sprites: a black outline, a fill and a shade.
+// Tokio's own pixel art for the events without a picture of their own, and the
+// colors and the drawing it shares with the actions' (pictures.ts): a black
+// outline, a fill and a shade, like the game's sprites.
 const COLORS: Record<string, string> = {
   k: "#000000",
   w: "#f1f5f9",
@@ -12,6 +13,19 @@ const COLORS: Record<string, string> = {
   y: "#facc15",
   o: "#b45309",
   h: "#fef9c3",
+  e: "#475569",
+  n: "#fb923c",
+  a: "#ea580c",
+  g: "#4ade80",
+  G: "#15803d",
+  b: "#38bdf8",
+  B: "#0369a1",
+  c: "#bae6fd",
+  p: "#c084fc",
+  P: "#7e22ce",
+  t: "#e0b07a",
+  m: "#92400e",
+  u: "#5b3a1e",
 };
 
 const HEART = [
@@ -98,7 +112,7 @@ const SUPER_FAN = [
 
 // An SVG picture, one path per color with a rectangle per run of pixels.
 // crispEdges keeps them square at any size.
-function sprite(rows: string[]) {
+export function sprite(rows: string[]) {
   const paths: Record<string, string> = {};
   rows.forEach((row, y) => {
     for (let x = 0, end = 0; x < row.length; x = end) {

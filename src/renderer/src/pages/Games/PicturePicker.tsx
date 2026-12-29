@@ -1,4 +1,5 @@
-import { MediaFile } from "@/common/schemas";
+import { gamePictureURL } from "@/common/games/pictures";
+import { GamePicture, MediaFile } from "@/common/schemas";
 import { APP_EVENTS, APP_EVENTS_RESPONSE } from "@/common/types";
 import { getPicturePreviewURL } from "@/common/util";
 import { DeletePictureModal, LibraryPicker } from "@/components";
@@ -9,6 +10,10 @@ type Props = {
   // The game action the picture is for
   id: string;
   picture: MediaFile | null;
+  // Tokio's own for the game, and the one the action shows
+  own: { picture: GamePicture; name: string }[];
+  ownPicture: GamePicture | null;
+  onOwn: (picture: GamePicture) => void;
   // Asks main to browse for pictures, the first going on the action, which
   // replies SET_MINECRAFT_PICTURE with the request number this returns
   onRequest: () => number;
@@ -18,12 +23,15 @@ type Props = {
 };
 
 /**
- * Picks the picture a game action shows on the games overlay, from the
- * Minecraft library, which all profiles share.
+ * Picks the picture a game action shows on the games overlay, one of Tokio's
+ * own or from the Minecraft library, which all profiles share.
  */
 export function PicturePicker({
   id,
   picture,
+  own,
+  ownPicture,
+  onOwn,
   onRequest,
   onSelect,
   onClose,
@@ -47,6 +55,15 @@ export function PicturePicker({
         failed: "games.pictures.failed",
         browse: "games.pictures.browse",
       }}
+      own={own.map(({ picture: ownId, name }) => ({
+        id: ownId,
+        name,
+        chosen: !picture && ownId === ownPicture,
+        picture: (
+          <img className={styles.thumb} src={gamePictureURL(ownId)} alt="" />
+        ),
+        onPick: () => onOwn(ownId),
+      }))}
       stays
       Delete={DeletePictureModal}
       tile={(item) => (

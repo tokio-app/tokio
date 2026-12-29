@@ -1,0 +1,195 @@
+import { z } from "zod";
+import {
+  GamePicture,
+  GameStep,
+  GameStepSchema,
+  MinecraftEdition,
+  ModGame,
+} from "../schemas";
+
+export type ReadyAction = { picture: GamePicture; steps: GameStep[] };
+
+// The schema fills in what a step leaves out
+const ready = (
+  picture: GamePicture,
+  step: z.input<typeof GameStepSchema>,
+): ReadyAction => ({ picture, steps: [GameStepSchema.parse(step)] });
+
+const mod = (picture: GamePicture, action: string, amount?: number) =>
+  ready(picture, { type: "mod", action, amount });
+
+/**
+ * Each game's ready-made actions, which Add action offers with their pictures:
+ * its 12 best and no more (the user's call), what helps first. None that ends
+ * a run or a save, or that works only now and then, like a holiday event's.
+ */
+export const READY_ACTIONS: Record<
+  MinecraftEdition | ModGame,
+  readonly ReadyAction[]
+> = {
+  bedrock: [
+    ready("heart", { type: "help", help: "heal" }),
+    ready("gem", { type: "give", item: "diamond", amount: 3 }),
+    ready("armor", { type: "help", help: "netherite_armor" }),
+    ready("chicken", { type: "spawn", mob: "chicken_jockey", amount: 1 }),
+    ready("zombie", { type: "spawn", mob: "zombie", amount: 5 }),
+    ready("boss", { type: "hazard", hazard: "random_boss" }),
+    ready("dynamite", { type: "hazard", hazard: "tnt" }),
+    ready("bolt", { type: "hazard", hazard: "lightning", amount: 3 }),
+    ready("anvil", { type: "hazard", hazard: "anvil" }),
+    ready("web", { type: "hazard", hazard: "cobweb_trap" }),
+    ready("rocket", { type: "hazard", hazard: "launch" }),
+    ready("portal", { type: "hazard", hazard: "random_teleport" }),
+  ],
+  // With what only the Tokio mod does
+  java: [
+    ready("heart", { type: "help", help: "heal" }),
+    ready("gem", { type: "give", item: "diamond", amount: 3 }),
+    ready("armor", { type: "help", help: "netherite_kit" }),
+    ready("frog", { type: "morph", mob: "frog", seconds: 30 }),
+    ready("chicken", { type: "spawn", mob: "chicken_jockey", amount: 1 }),
+    ready("zombie", { type: "spawn", mob: "zombie", amount: 5 }),
+    ready("boss", { type: "hazard", hazard: "random_boss" }),
+    ready("dynamite", { type: "hazard", hazard: "tnt" }),
+    ready("meteor", { type: "hazard", hazard: "meteor" }),
+    ready("laser", { type: "hazard", hazard: "super_laser" }),
+    ready("web", { type: "hazard", hazard: "cobweb_trap" }),
+    ready("rocket", { type: "hazard", hazard: "launch" }),
+  ],
+  playrooms: [
+    mod("broom", "clean_balls", 100),
+    mod("robot", "robots"),
+    mod("bill", "money_give", 100),
+    mod("clock", "add_time", 60),
+    mod("sun", "sunrise"),
+    mod("coffee", "coffee"),
+    mod("balls", "rain_balls", 100),
+    mod("robber", "money_take", 100),
+    mod("wrench", "tool_jam", 10),
+    mod("bulb", "blackout"),
+    mod("eyes", "creature_dangerous"),
+    mod("monster", "jumpscare"),
+  ],
+  ballpicker: [
+    mod("magnet", "super_collect", 20),
+    mod("bill", "money_give", 100),
+    mod("sneaker", "fast_walk", 20),
+    mod("wings", "fly", 10),
+    mod("golf_ball", "rain_balls", 100),
+    mod("snail", "slow_walk", 20),
+    mod("spin", "spin"),
+    mod("camera", "camera_shake", 10),
+    mod("wrench", "tool_jam", 10),
+    mod("bag_burst", "empty_bag"),
+    mod("robber", "money_take", 100),
+    mod("flag", "teleport"),
+  ],
+  peak: [
+    mod("heart", "heal"),
+    mod("bolt", "infinite_stamina", 20),
+    mod("luggage", "luggage"),
+    mod("balloons", "balloons", 3),
+    mod("stars", "trip"),
+    mod("rocket", "launch"),
+    mod("banana", "banana_peels", 5),
+    mod("poison", "poison", 25),
+    mod("bee", "bees", 3),
+    mod("dynamite", "dynamite"),
+    mod("tornado", "tornado"),
+    mod("hat", "scoutmaster", 20),
+  ],
+  onemillioncoins: [
+    mod("coin", "coins", 100),
+    mod("magnet", "super_collect", 20),
+    mod("bag", "big_bag", 30),
+    mod("sneaker", "fast_walk", 20),
+    mod("coin_stacks", "coins_back", 100),
+    mod("robber", "robbery", 100),
+    mod("bag_burst", "spill_bag"),
+    mod("wrench", "tool_jam", 10),
+    mod("ice", "freeze", 5),
+    mod("rocket", "launch"),
+    mod("bulb", "blackout", 10),
+    mod("quake", "earthquake", 10),
+  ],
+  shredabillion: [
+    mod("bill", "bills", 1000),
+    mod("money_rain", "money_rain", 1000),
+    mod("double", "double_money", 30),
+    mod("gold_hand", "golden_touch", 20),
+    mod("chest", "jackpot_crate"),
+    mod("wrench", "jam", 10),
+    mod("robber", "robbery", 10),
+    mod("bag_burst", "spill_bag"),
+    mod("ice", "freeze", 5),
+    mod("stars", "knock_down", 5),
+    mod("rocket", "launch"),
+    mod("quake", "earthquake", 10),
+  ],
+  quadrillioncarrots: [
+    mod("carrot", "carrots", 100),
+    mod("carrot_rain", "carrot_rain", 100),
+    mod("robot", "robots"),
+    mod("coin", "cash", 10),
+    mod("robber", "robbery", 10),
+    mod("bag_burst", "burst_bag"),
+    mod("rake", "bonk"),
+    mod("ice", "freeze", 5),
+    mod("rocket", "launch"),
+    mod("mandrake", "mandrake"),
+    mod("carrot_bomb", "exploding_carrot"),
+    mod("plane", "air_strike"),
+  ],
+  drinktheocean: [
+    mod("chest", "treasure"),
+    mod("drop", "sea_down", 5),
+    mod("cup", "giant_sips", 20),
+    mod("crab", "crab_lend", 60),
+    mod("whale", "whale_lend", 60),
+    mod("ufo", "ufo_lend", 60),
+    mod("straw", "thin_straw", 20),
+    mod("wave", "sea_up", 5),
+    mod("robber", "robbery", 10),
+    mod("ice", "freeze", 5),
+    mod("rocket", "launch"),
+    mod("kraken", "kraken"),
+  ],
+  howtofish: [
+    mod("fish", "fish_rain", 10),
+    mod("float", "quick_bites", 30),
+    mod("bill", "give_money", 100),
+    mod("double", "double_pay", 30),
+    mod("heart", "heal", 50),
+    mod("gull", "gulls", 3),
+    mod("robber", "robbery", 10),
+    mod("boat", "boat_launch"),
+    mod("flame", "fire"),
+    mod("piranha", "piranhas", 3),
+    mod("dynamite", "dynamite"),
+    mod("shark", "blue_shark"),
+  ],
+};
+
+// Tokio's pictures of what several games share, by the mods' action ids, for
+// the games that don't have it ready-made
+export const SHARED_PICTURES: Partial<Record<string, GamePicture>> = {
+  big_bag: "bag",
+  blackout: "bulb",
+  camera_shake: "camera",
+  cash: "coin",
+  earthquake: "quake",
+  fast_walk: "sneaker",
+  fly: "wings",
+  freeze: "ice",
+  give_money: "bill",
+  launch: "rocket",
+  poison: "poison",
+  robbery: "robber",
+  slow_walk: "snail",
+  spin: "spin",
+  steal_money: "robber",
+  super_collect: "magnet",
+  teleport: "portal",
+  to_start: "flag",
+  tool_jam: "wrench",
+};

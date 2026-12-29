@@ -1,3 +1,4 @@
+import { gamePictureURL } from "@/common/games/pictures";
 import { GameAction, GamesOverlay, GamesOverlaySchema } from "@/common/schemas";
 import { APP_EVENTS, APP_EVENTS_RESPONSE, TOKIO_EVENTS } from "@/common/types";
 import { createAction, defaultProfile } from "@/common/util";
@@ -17,10 +18,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TNT = mediaFile("TNT");
 const CREEPER = mediaFile("Creeper");
-const { trigger, overlay } = createAction("bedrock");
+const { trigger, overlay: fresh } = createAction("bedrock");
+// Without Tokio's own picture, as on the actions saved before them
+const overlay = { ...fresh, picture: null };
 
 const action = (id: string, patch: Partial<GameAction> = {}): GameAction => ({
   ...createAction("bedrock"),
+  overlay,
   id,
   ...patch,
 });
@@ -172,6 +176,9 @@ describe("GameOverlay", () => {
     );
     from = sentEvents().length;
     await user.click(page().getByRole("button", { name: "Add action" }));
+    await user.click(
+      screen.getByRole("button", { name: "Start from scratch" }),
+    );
     await user.click(page().getByRole("button", { name: "Edit overlay" }));
     await page().findByRole("button", { name: "Back to Minecraft" });
     expect(asked(from)).toEqual(inOrder);
@@ -310,8 +317,22 @@ describe("GameOverlay", () => {
         .at(-1)!
         .actions.map((a) => a.overlay),
     ).toEqual([
-      { show: true, image: null, event: "Tap tap", name: "Boom", column: 1 },
-      { show: true, image: null, event: "", name: "", column: 1 },
+      {
+        show: true,
+        image: null,
+        picture: null,
+        event: "Tap tap",
+        name: "Boom",
+        column: 1,
+      },
+      {
+        show: true,
+        image: null,
+        picture: null,
+        event: "",
+        name: "",
+        column: 1,
+      },
     ]);
   });
 
@@ -726,6 +747,39 @@ describe("GameOverlay", () => {
       await user.keyboard("{Escape}");
       expect(screen.queryByRole("dialog")).toBeNull();
       expect(picture()).toHaveFocus();
+    });
+
+    it("picks one of Tokio's, which a library picture covers and Clear takes off", async () => {
+      const { user } = await open([action("a1")]);
+      await user.click(pick("a1"));
+      await user.click(picture());
+      const picker = within(
+        screen.getByRole("dialog", { name: "Select a picture" }),
+      );
+      await send(APP_EVENTS_RESPONSE.MINECRAFT_PICTURES, {
+        success: true,
+        data: [TNT],
+      });
+
+      // Named as the action it's for, without its count
+      await user.click(picker.getByRole("button", { name: "Lightning bolt" }));
+      await wait(300);
+      expect(savedItem("a1")).toMatchObject({ picture: "bolt", image: null });
+      expect(picture()).toHaveTextContent("Lightning bolt");
+      expect(
+        stage().querySelector<HTMLImageElement>(".games-slot-result img")?.src,
+      ).toBe(gamePictureURL("bolt"));
+
+      await user.click(picker.getByRole("button", { name: "TNT" }));
+      await wait(300);
+      expect(savedItem("a1")).toMatchObject({ image: TNT });
+      expect(
+        picker.getByRole("button", { current: true }),
+      ).toHaveAccessibleName("TNT");
+
+      await user.click(picker.getByRole("button", { name: "Clear" }));
+      await wait(300);
+      expect(savedItem("a1")).toMatchObject({ picture: null, image: null });
     });
 
     it("puts a browsed one only on the action that asked, even after its picker closed", async () => {

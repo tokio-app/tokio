@@ -126,7 +126,7 @@ describe("Playrooms' page", () => {
     expect(header().getByText("Port 37893 is in use.")).toBeVisible();
   });
 
-  it("shows only its actions, with no editions, and adds one with its first action", async () => {
+  it("shows only its actions, with no editions, and adds ready-made ones or its first action", async () => {
     const { user } = await load([action("m1", "bedrock"), action("p1")]);
 
     expect(panelElements()).toHaveLength(1);
@@ -135,6 +135,11 @@ describe("Playrooms' page", () => {
     expect(screen.queryByRole("combobox", { name: "Step" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Add action" }));
+    await user.click(
+      screen.getByRole("button", { name: "Start from scratch" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Add action" }));
+    await user.click(screen.getByRole("button", { name: "Rain balls ×100" }));
     await wait(300);
 
     const saved = saves().at(-1)!.actions;
@@ -142,9 +147,12 @@ describe("Playrooms' page", () => {
       "bedrock",
       "playrooms",
       "playrooms",
+      "playrooms",
     ]);
     expect(saved[2].steps).toEqual([rain(1)]);
-    expect(panelElements()).toHaveLength(2);
+    expect(saved[3].steps).toEqual([rain(100)]);
+    expect(saved[3].overlay.picture).toBe("auto");
+    expect(panelElements()).toHaveLength(3);
   });
 
   it("picks each step's action, keeping its amount for those that take one", async () => {
