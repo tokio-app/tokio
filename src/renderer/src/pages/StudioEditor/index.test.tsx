@@ -1681,7 +1681,9 @@ describe("StudioEditor", () => {
       const { user } = await open(both(scene(shape())));
       await user.click(viewTab("Landscape"));
 
-      await user.click(page().getByRole("radio", { name: /^Landscape/ }));
+      await user.click(
+        field("Canvas").getByRole("radio", { name: /^Landscape/ }),
+      );
       await waitFor(() => expect(lastSave()?.both_views).toBe(false));
       expect(lastSave()?.size).toBe("landscape");
       expect(savedElement()).toMatchObject({ x: 500, y: 300, other: null });
@@ -1696,6 +1698,35 @@ describe("StudioEditor", () => {
       await waitFor(() => expect(lastSave()?.both_views).toBe(true));
       expect(lastSave()?.size).toBe("portrait");
       expect(savedElement()).toMatchObject({ x: 100, other: { x: 500 } });
+    });
+
+    it("picks the view that plays the sound, once there are two", async () => {
+      const web = elementOf("overlay", {
+        source: { type: "url", url: "https://example.com/" },
+      });
+      const { user } = await open(scene(shape()));
+      expect(
+        page().queryByRole("group", { name: "Sound plays in" }),
+      ).toBeNull();
+
+      await studio(both(scene(shape(), web)));
+      const sound = (name: string) =>
+        field("Sound plays in").getByRole("radio", { name });
+      const webPages = () =>
+        page().queryByText("Web pages play theirs in both.");
+      expect(sound("Both")).toBeChecked();
+      expect(webPages()).toBeNull();
+
+      // Its own setting, not the shown view's
+      await user.click(viewTab("Landscape"));
+      await user.click(sound("Portrait"));
+      await waitFor(() =>
+        expect(lastSave()).toMatchObject({
+          size: "portrait",
+          sound_view: "portrait",
+        }),
+      );
+      expect(webPages()).toBeVisible();
     });
 
     it("copies the shown view's URL from the header", async () => {

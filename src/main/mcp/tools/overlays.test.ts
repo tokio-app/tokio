@@ -875,7 +875,11 @@ describe("overlays MCP tools", () => {
       const res = await call("save_item", {
         kind: "studio_overlay",
         id: ID,
-        changes: { both_views: true, items: [{ ...text, x: 640, y: 1720 }] },
+        changes: {
+          both_views: true,
+          sound_view: "landscape",
+          items: [{ ...text, x: 640, y: 1720 }],
+        },
       });
 
       expect(res.value).toMatchObject({ urls });
@@ -890,7 +894,7 @@ describe("overlays MCP tools", () => {
       });
       expect(
         (await call("get", { kind: "studio_overlay", id: ID })).value,
-      ).toMatchObject({ both_views: true, urls });
+      ).toMatchObject({ both_views: true, sound_view: "landscape", urls });
 
       await call("save_item", {
         kind: "studio_overlay",

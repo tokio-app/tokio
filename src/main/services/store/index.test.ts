@@ -2825,6 +2825,7 @@ describe("StoreManagerService", () => {
         name: "Overlay 1",
         size: "portrait",
         both_views: false,
+        sound_view: "both",
         rulers: false,
         other_guides: { x: [], y: [], locked: false },
         guides: { x: [], y: [], locked: false },

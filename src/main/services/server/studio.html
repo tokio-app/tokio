@@ -55,8 +55,12 @@
 
       const connect = () =>
         TokioPage.connect(`studio:${id}`, (type, data) => {
-          if (type === "tokio:studio") stage.update(pick(data));
-          else if (type === "tokio:studio:react") stage.react(data);
+          if (type === "tokio:studio") {
+            const view = pick(data);
+            // Before it draws: its videos start muted or not
+            if (view) stage.sound(view.sound);
+            stage.update(view);
+          } else if (type === "tokio:studio:react") stage.react(data);
           else if (type === "tokio:studio:clear") stage.clear();
         });
 

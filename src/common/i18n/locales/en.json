@@ -1107,6 +1107,8 @@
   "studio.copyUrlLandscape": "Copy the landscape URL",
   "studio.settings.portraitUrl": "Portrait URL",
   "studio.settings.landscapeUrl": "Landscape URL",
+  "studio.settings.sound": "Sound plays in",
+  "studio.settings.soundWebPages": "Web pages play theirs in both.",
   "studio.editor.view": "Canvas view",
   "studio.editor.hideInPortrait": "Hide in portrait",
   "studio.editor.hideInLandscape": "Hide in landscape",

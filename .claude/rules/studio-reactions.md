@@ -33,7 +33,7 @@ Builds on `.claude/rules/studio.md` (the data). How `StudioService` (`src/main/s
 
 - A sound element's message is made in main when it plays, after the Delay, as a live alert's (`AlertsService.speak`'s `live`), and goes base64 in the react's `speech`; a library sound's react is the plain `{ element }`.
 - A message plays only on the element's own event trigger (the user's call): never on a goal or its group's entrance, which have no values to fill. A sound's When is only always or event, a message's event alone: the editor offers no other, and MCP refuses it. Pause, Stop TTS and the Alerts switch don't touch it (the user's call).
-- None is made while no page of the overlay is connected (`setSpeaker`'s `connected`; the user's call), or while the sound or its group is hidden in every view (`unseen`): a paid engine would bill what nobody hears.
+- None is made while no page of the overlay is connected (`setSpeaker`'s `connected`; the user's call), or while the sound or its group is hidden in every view that plays sound (`unheard`): a paid engine would bill what nobody hears.
 - One is made at a time per overlay and element (`_saying`): a match meanwhile waits, each pop-up's own, else the newest replacing it. `clear()` and `forget()` drop one being made.
 - A pop-up's is made only once a page takes its turn (`_ask`, answered with `tokio:studio:turn`): the page drops the pop-ups past their queue, and a paid engine would bill what nobody hears. A page from before an update never answers, and gets it `ANSWER_MS` later.
 - A viewer on the TTS block list, or banned words, make none (skipped, no react). A failure warns `main.init.studioSpeechFailed` per element once in `REPEAT_NOTICE_MS`.

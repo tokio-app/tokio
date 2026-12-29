@@ -371,6 +371,7 @@ function elementView(
   element: StudioElement,
   z: number,
   deps: StudioViewDeps,
+  sound: boolean,
 ): StudioElementView {
   const base = {
     id: element.id,
@@ -555,12 +556,22 @@ function elementView(
         ...picture(element),
         kind: element.kind,
         source,
-        src: loads ? deps.embedPath(source) : null,
+        // An alert's page plays its video's sound itself
+        src: loads
+          ? deps.embedPath(source) +
+            (sound || !isAlertEmbed(element) ? "" : "?muted")
+          : null,
         label: source ? deps.label(source) : "",
       };
     }
   }
 }
+
+/** Whether the page of the view the overlay is on plays its sound. */
+export const playsSound = (overlay: StudioOverlay) =>
+  !overlay.both_views ||
+  overlay.sound_view === "both" ||
+  overlay.sound_view === overlay.size;
 
 /**
  * The overlay as its page draws it, for main to send and the editor to show:
@@ -573,8 +584,10 @@ export function studioView(
   overlay: StudioOverlay,
   deps: StudioViewDeps,
 ): StudioView {
+  const sound = playsSound(overlay);
   return {
     ...STUDIO_SIZES[overlay.size],
+    sound,
     layers: overlay.items.flatMap((item, z) => {
       if (item.hidden) return [];
       // An element on its own is a stage layer of its own
@@ -597,7 +610,7 @@ export function studioView(
                 }
               : null,
           elements: elements.flatMap((element, at) =>
-            element.hidden ? [] : [elementView(element, at, deps)],
+            element.hidden ? [] : [elementView(element, at, deps, sound)],
           ),
         },
       ];

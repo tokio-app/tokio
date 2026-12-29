@@ -64,6 +64,7 @@ const TEXT = {
 const viewOf = (...layers: StudioLayerView[]): StudioView => ({
   width: 1080,
   height: 1920,
+  sound: true,
   layers,
 });
 
@@ -386,6 +387,24 @@ describe("studio overlay page", () => {
       expect(img.classList.contains("studio-failed")).toBe(true);
     });
 
+    it("mutes its videos while its view plays no sound", async () => {
+      const clip = view(
+        element("v", {
+          kind: "media",
+          ...PICTURE,
+          ...MEDIA,
+          src: "/alerts/media/a.webm",
+          video: true,
+        }),
+      );
+      const muted = () => el("v")?.querySelector("video")?.muted;
+
+      send({ ...clip, sound: false });
+      await vi.waitFor(() => expect(muted()).toBe(true));
+      send(clip);
+      await vi.waitFor(() => expect(muted()).toBe(false));
+    });
+
     it("clears everything on a null view", async () => {
       send(view(element("t", TEXT)));
       await vi.waitFor(() => expect(el("t")).not.toBeNull());
@@ -416,6 +435,7 @@ describe("studio overlay page", () => {
       const landscape = (...elements: StudioElementView[]): StudioView => ({
         width: 1920,
         height: 1080,
+        sound: true,
         layers: [{ id: "L1", z: 0, opacity: 1, group: null, elements }],
       });
 

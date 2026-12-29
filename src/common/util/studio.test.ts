@@ -239,6 +239,7 @@ describe("studioView", () => {
     name: "",
     size: "landscape",
     both_views: false,
+    sound_view: "both",
     rulers: false,
     other_guides: { x: [], y: [], locked: false },
     guides: { x: [], y: [], locked: false },
@@ -262,6 +263,31 @@ describe("studioView", () => {
     expect(view("loop")).toBe("always");
     expect(view("animate")).toBe("always");
     expect(view("event")).toBe("event");
+  });
+
+  it("plays its sound in the view picked, an embedded alert's page muted in the other", () => {
+    const alert = element("a", {
+      kind: "overlay",
+      source: { type: "alert", id: "a" },
+    });
+    // Whether each view's page plays it, and the alert's page in it
+    const views = (fields: Partial<StudioOverlay>) => {
+      const o = { ...overlay([alert]), both_views: true, ...fields };
+      return [o, otherView(o)].map((shown) => {
+        const { sound, layers } = studioView(shown, deps());
+        const [embed] = layers[0].elements;
+        return [sound, embed.kind === "overlay" && embed.src];
+      });
+    };
+    const heard = [true, "/alert/"];
+    const silent = [false, "/alert/?muted"];
+
+    expect(views({})).toEqual([heard, heard]);
+    expect(views({ sound_view: "landscape" })).toEqual([heard, silent]);
+    expect(views({ sound_view: "portrait" })).toEqual([silent, heard]);
+    // On its only canvas, whatever was picked before
+    const one = views({ sound_view: "portrait", both_views: false });
+    expect(one[0]).toEqual(heard);
   });
 
   it("resolves each kind, back to front", () => {
