@@ -1236,7 +1236,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
                     : e,
                 );
               }}
-              embed={(embed, sound) => (
+              embed={(embed, sound, still) => (
                 <Embed
                   element={embed}
                   installed={installed}
@@ -1246,6 +1246,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
                   test={alertTests.get(embed.id) ?? null}
                   sound={sound}
                   onTestEnd={(key) => endAlertTest(embed.id, key)}
+                  still={still}
                 />
               )}
             >

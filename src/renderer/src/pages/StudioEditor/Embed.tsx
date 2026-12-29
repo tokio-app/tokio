@@ -233,6 +233,8 @@ type Props = {
   test?: AlertTest | null;
   sound?: boolean;
   onTestEnd?: (key: number) => void;
+  // An installed overlay plays its first seconds, then stands still
+  still?: boolean;
 };
 
 /**
@@ -251,6 +253,7 @@ export function Embed({
   test = null,
   sound = false,
   onTestEnd,
+  still,
 }: Props) {
   const t = useT();
   const { source } = element;
@@ -261,7 +264,7 @@ export function Embed({
     const app = element.src && installed.find((o) => o.id === source.id);
     // Named, so the overlay shows its own samples instead of trying a socket
     content = app ? (
-      <Iframe source={app.path} name={app.id} transparent />
+      <Iframe source={app.path} name={app.id} transparent still={still} />
     ) : (
       <Placeholder text={t("studio.embed.removed")} />
     );

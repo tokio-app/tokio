@@ -51,6 +51,7 @@ import {
   CropFrames,
   cropOf,
   CropSide,
+  embedAt,
   extent,
   guideAt,
   holdsTurned,
@@ -148,8 +149,9 @@ type Props = {
   onCropStart: (id: string) => void;
   // A crop kept, as its element's new box and crop, or canceled (null)
   onCrop: (id: string, kept: (Box & { crop: StudioCrop }) | null) => void;
-  // An embed's preview, portaled into its slot, and whether Canvas sound is on
-  embed: (element: EmbedView, sound: boolean) => ReactNode;
+  // An embed's preview, portaled into its slot, whether Canvas sound is on,
+  // and whether it stands still
+  embed: (element: EmbedView, sound: boolean, still: boolean) => ReactNode;
   // The bar under the canvas, beside its zoom: its size, or the switch
   // between its views
   children?: ReactNode;
@@ -397,6 +399,11 @@ export function StudioStage({
   // What the pointer is over that a press would drag: an element or the
   // selected group's outline, or a guide while Ctrl or Cmd is down
   const [over, setOver] = useState<Over>(null);
+  // The embed under the pointer, the one that plays. With the keyboard on the
+  // canvas (its focus ring shows), the selected one does.
+  const [pointed, setPointed] = useState<string | null>(null);
+  const [ringed, setRinged] = useState(false);
+  const playing = pointed ?? (ringed ? single : null);
   // The canvas's scale, null while it fits the stage
   const [zoom, setZoom] = useState<number | null>(null);
   // A canvas point to keep where it is on screen across a zoom
@@ -1085,6 +1092,8 @@ export function StudioStage({
         root.current!.getBoundingClientRect(),
         fitted,
       );
+      const embedded = embedAt(view, point);
+      if (embedded !== pointed) setPointed(embedded);
       if (draft) {
         // Inside the crop frame, what a press moves is the picture
         const found = croppedOf(draft.id);
@@ -1462,7 +1471,12 @@ export function StudioStage({
           onPointerUp={onPointerUp}
           onPointerCancel={end}
           onLostPointerCapture={end}
-          onPointerLeave={() => setOver(null)}
+          onPointerLeave={() => {
+            setOver(null);
+            setPointed(null);
+          }}
+          onFocus={(e) => setRinged(e.currentTarget.matches(":focus-visible"))}
+          onBlur={() => setRinged(false)}
           onKeyDown={onKeyDown}
           onDoubleClick={onDoubleClick}
         >
@@ -1591,7 +1605,11 @@ export function StudioStage({
             if (element.kind !== "overlay") return null;
             const slot = slots.get(element.id);
             return slot
-              ? createPortal(embed(element, sound), slot, element.id)
+              ? createPortal(
+                  embed(element, sound, element.id !== playing),
+                  slot,
+                  element.id,
+                )
               : null;
           })}
         </div>
