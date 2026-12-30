@@ -123,7 +123,7 @@ export function OverlayPicker({
         alert.media
           ? [
               {
-                source: { type: "alert", id: alert.id },
+                source: { type: "alert", id: alert.id, profiles: {} },
                 name: alertName(alert.name, index),
                 picture: <MediaThumbnail file={alert.media.file} />,
               },
@@ -137,8 +137,10 @@ export function OverlayPicker({
   const chosen = sourceValue(
     source?.type === "games" ? { ...source, column: null } : source,
   );
-  const holds = ({ choices }: Group) =>
-    choices.some((choice) => sourceValue(choice.source) === chosen);
+  const holds = ({ title, choices }: Group) =>
+    choices.some((choice) => sourceValue(choice.source) === chosen) ||
+    // An alert's box, though this profile has no alert in it
+    (title === "nav.alerts" && source?.type === "alert");
   const open =
     groups.find((group) => group.title === opened) ??
     groups.find(holds) ??

@@ -261,7 +261,10 @@ describe("whenText", () => {
 
   it("says an embedded alert shows with its alert, and one saved moving always", () => {
     const alert = (when: "event" | "animate" | "loop") =>
-      element("overlay", { source: { type: "alert", id: "party" }, when });
+      element("overlay", {
+        source: { type: "alert", id: "party", profiles: {} },
+        when,
+      });
 
     expect(whenText(alert("event"), t, "en")).toBe(
       "shows when the alert plays",
@@ -458,7 +461,7 @@ describe("sourceValue", () => {
   it("tells every source apart, a game's by its column and a page by its URL", () => {
     const sources: StudioSource[] = [
       { type: "installed", id: "gift-jar" },
-      { type: "alert", id: "gift-jar" },
+      { type: "alert", id: "gift-jar", profiles: {} },
       { type: "timer" },
       { type: "polls" },
       { type: "games", game: "minecraft", column: null },

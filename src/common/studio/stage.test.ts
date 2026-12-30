@@ -1521,7 +1521,7 @@ describe("cropped and rounded pictures", () => {
     fields: Partial<Extract<StudioElementView, { kind: "overlay" }>> = {},
   ) =>
     embed({
-      source: { type: "alert", id: "gifts" },
+      source: { type: "alert", id: "gifts", profiles: {} },
       src: "/alerts/gifts/",
       label: "Gifts",
       ...fields,

@@ -303,6 +303,22 @@ describe("StudioElementSchema", () => {
     expect(embed({ type: "page", id: "x" })).toBe(false);
   });
 
+  it("keeps each profile's own alert in an alert's box, none in one saved before them", () => {
+    const embed = (source: object) =>
+      StudioElementSchema.safeParse(
+        element({ kind: "overlay", source: { type: "alert", ...source } }),
+      ).data;
+
+    expect(embed({ id: "gifts" })).toMatchObject({
+      source: { id: "gifts", profiles: {} },
+    });
+    const profiles = { "stream.json": "follows" };
+    expect(embed({ id: "gifts", profiles })).toMatchObject({
+      source: { id: "gifts", profiles },
+    });
+    expect(embed({ id: "gifts", profiles: { "a.json": "" } })).toBeUndefined();
+  });
+
   it("takes a web page's http or https URL, or none yet", () => {
     const embed = (url: unknown) =>
       StudioElementSchema.safeParse(

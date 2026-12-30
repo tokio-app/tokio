@@ -349,6 +349,7 @@ function setup() {
   const storeManagerService = {
     setLogFile: vi.fn(),
     getStudio: () => studio,
+    getActiveProfileFile: () => settings.activeProfile.file,
     getLiveStats: () => stats,
     initialize: vi.fn(
       async (..._args: Parameters<StoreManagerService["initialize"]>) => {},
@@ -1648,14 +1649,17 @@ describe("init events", () => {
       ]);
     });
 
+    // The active profile picked its own alert for the box
+    const picked = {
+      type: "alert",
+      id: "party",
+      profiles: { "stream.json": "gifts" },
+    };
+
     it("shows an embedded alert's media from the active profile's alert on Test", async () => {
       const s = await live();
       withOverlay(s, [
-        element("a", {
-          kind: "overlay",
-          source: { type: "alert", id: "gifts" },
-          when: "always",
-        }),
+        element("a", { kind: "overlay", source: picked, when: "always" }),
       ]);
       const withMedia = structuredClone(profile);
       withMedia.alerts.items = [
@@ -1697,11 +1701,7 @@ describe("init events", () => {
     it("brings an embedded alert in as its alert's media shows, for as long", async () => {
       const s = await live();
       withOverlay(s, [
-        element("a", {
-          kind: "overlay",
-          source: { type: "alert", id: "gifts" },
-          when: "event",
-        }),
+        element("a", { kind: "overlay", source: picked, when: "event" }),
       ]);
       const [[shown]] = s.alertsService.onMediaShow.mock.calls;
 

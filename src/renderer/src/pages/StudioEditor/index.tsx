@@ -8,6 +8,7 @@ import {
   STUDIO_MAX_GROUPS,
   STUDIO_SIZES,
   STUDIO_TEXT_MAX_LENGTH,
+  StudioAlertSource,
   StudioElement,
   StudioElementKind,
   StudioCrop,
@@ -45,6 +46,7 @@ import {
   newStudioGroup,
   OTHER_SIZE,
   otherView,
+  pickedAlert,
   reactsToEvents,
   resized,
   sampleCounts,
@@ -287,8 +289,9 @@ function Editor({ saved }: { saved: StudioOverlay }) {
       return settleViews(swap ? otherView(next) : next);
     });
   const [installed, setInstalled] = useState<OverlayApp[]>([]);
-  const [profile, setProfile] =
-    useState<Pick<Profile, "alerts" | "games" | "polls" | "tts">>();
+  const [profile, setProfile] = useState<
+    Pick<Profile, "alerts" | "games" | "polls" | "tts"> & { file: string }
+  >();
   // The trigger pickers follow the active profile's, though overlays are
   // every profile's
   const [platforms, setPlatforms] = useState<Platform[]>(["tiktok"]);
@@ -357,6 +360,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
       games: res.profile.games,
       polls: res.profile.polls,
       tts: res.profile.tts,
+      file: res.file ?? "",
     });
     const next = res.profile.platforms;
     if (next.join() !== platforms.join()) {
@@ -473,6 +477,11 @@ function Editor({ saved }: { saved: StudioOverlay }) {
 
   const alerts = profile?.alerts.items;
   const games = profile?.games;
+  // Where the active profile's alert for a box is in its list, -1 with none
+  const alertIndex = (source: StudioAlertSource) =>
+    profile?.alerts.items.findIndex(
+      (a) => a.id === pickedAlert(source, profile.file),
+    ) ?? -1;
 
   // An embed's name, for its box and its row
   const label = (source: StudioSource): string => {
@@ -483,7 +492,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
           t("studio.embed.removed")
         );
       case "alert": {
-        const index = alerts?.findIndex((a) => a.id === source.id) ?? -1;
+        const index = alertIndex(source);
         return index === -1
           ? t("studio.embed.alertGone")
           : t("studio.embed.alert", {
@@ -544,7 +553,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
         ...sampleDeps(samples, language, sampleCounts(overlay)),
         label,
       }),
-    // label reads installed, alerts, games and t
+    // label reads installed, alerts (their profile's pick), games and t
     [overlay, giftChoices, installed, alerts, games, samples, language, t],
   );
 
@@ -759,16 +768,23 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   };
 
   // The picker's overlay, on a new element or in the place of another's,
-  // which starts uncropped, whole in the box it had
+  // which starts uncropped, whole in the box it had. An alert in the place of
+  // an alert is the active profile's only: the others keep theirs, and the
+  // box its crop, which they share.
   const pickOverlay = (id: string | null, source: StudioSource) => {
     setOverlayFor(null);
     if (id === null) {
       add("overlay", source);
       return;
     }
-    changeElement(id, (e) =>
-      e.kind === "overlay" ? withSource(e, source) : e,
-    );
+    changeElement(id, (e) => {
+      if (e.kind !== "overlay") return e;
+      if (source.type !== "alert" || e.source?.type !== "alert" || !profile) {
+        return withSource(e, source);
+      }
+      const profiles = { ...e.source.profiles, [profile.file]: source.id };
+      return { ...e, source: { ...e.source, profiles } };
+    });
   };
 
   // Groups with their elements, and elements, in one step
@@ -989,8 +1005,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   const playTest = (item: StudioItem, used: Samples) => {
     const delay = studioDelay(item, holderOf(item.id));
     if (item.kind === "overlay" && item.source?.type === "alert") {
-      const alertId = item.source.id;
-      const media = profile?.alerts.items.find((a) => a.id === alertId)?.media;
+      const media = alerts?.[alertIndex(item.source)]?.media;
       later(item.id, 0, () => {
         if (!media) return;
         stage.current?.react({ element: item.id, seconds: media.duration });
@@ -1102,6 +1117,8 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   const overlayElement = elements.find(
     (e) => e.id === overlayFor?.id && e.kind === "overlay",
   );
+  const overlaySource =
+    overlayElement?.kind === "overlay" ? overlayElement.source : null;
 
   return (
     <PlatformsContext value={platforms}>
@@ -1245,6 +1262,10 @@ function Editor({ saved }: { saved: StudioOverlay }) {
                   timer={timer}
                   games={gamesPreview ?? null}
                   polls={pollsPreview ?? null}
+                  noAlert={
+                    embed.source?.type === "alert" &&
+                    alertIndex(embed.source) === -1
+                  }
                   test={alertTests.get(embed.id) ?? null}
                   sound={sound}
                   onTestEnd={(key) => endAlertTest(embed.id, key)}
@@ -1371,8 +1392,14 @@ function Editor({ saved }: { saved: StudioOverlay }) {
 
       {overlayFor && (overlayFor.id === null || overlayElement) && (
         <OverlayPicker
+          // Of an alert's box, the active profile's alert
           source={
-            overlayElement?.kind === "overlay" ? overlayElement.source : null
+            overlaySource?.type === "alert" && profile
+              ? {
+                  ...overlaySource,
+                  id: pickedAlert(overlaySource, profile.file),
+                }
+              : overlaySource
           }
           installed={installed}
           alerts={alerts ?? []}

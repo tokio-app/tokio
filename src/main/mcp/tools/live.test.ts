@@ -814,6 +814,7 @@ describe("live MCP tools", () => {
       const store = {
         getProfiles: () => profiles,
         getSettings: () => ({ activeProfile: active }),
+        getStudio: () => [],
         createNewProfile: vi.fn(add),
         cloneProfile: vi.fn(async (_ref: string, name: string) => add(name)),
         renameProfile: vi.fn(async (file: string, name: string) => {
@@ -965,6 +966,10 @@ describe("live MCP tools", () => {
         "game-night.json",
         "Chill",
       );
+      // An open Overlay Studio editor gets the clone's alerts
+      expect(h.pushed(APP_EVENTS_RESPONSE.STUDIO)).toEqual([
+        { success: true, data: [] },
+      ]);
       const outside = await call("profile", {
         action: "clone",
         name: "Other",

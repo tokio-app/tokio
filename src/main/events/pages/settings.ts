@@ -7,6 +7,7 @@ import {
   FEEDBACK_CODES,
 } from "@/common/types";
 import { SERVER_PORT, TRANSLATION_LANGUAGES } from "@/common/util";
+import { replyStudio } from "@/events/pages/studio";
 import { showOpenDialog, showSaveDialog } from "@/helper/dialog";
 import { createStack, replyFailure } from "@/helper/events";
 import { AppFailure, logsPlace, saveFailure } from "@/helper/feedback";
@@ -160,7 +161,8 @@ events.push(
 
 events.push(
   APP_EVENTS.CLONE_PROFILE,
-  async ({ storeManagerService: store, notifier }, e, { name: input, ref }) => {
+  async (handler, e, { name: input, ref }) => {
+    const { storeManagerService: store, notifier } = handler;
     const name = await addProfile(
       e,
       store,
@@ -168,6 +170,9 @@ events.push(
       APP_EVENTS_RESPONSE.CLONE_PROFILE,
       (name) => store.cloneProfile(ref, name),
     );
+    // Overlay Studio's overlays hold the clone's alerts now: an editor left
+    // open, as MCP can clone, would save its copy over them
+    replyStudio(e, handler);
     notifier.success(
       "system",
       FEEDBACK_CODES.PROFILE_CLONED,

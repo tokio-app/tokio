@@ -100,6 +100,7 @@ const setup = (
       getStudio: () => overlays,
       getLiveStats: () => ({ likes: 12_840, viewers: 30, views: 0 }),
       getProfileData: async () => ({ platforms: ["tiktok"] }),
+      getActiveProfileFile: () => "stream.json",
     },
     liveService: { getNumbers: () => session(startedAt) },
     overlayService: {
@@ -157,6 +158,14 @@ describe("sendStudioOverlays", () => {
           source: { type: "installed", id: "removed" },
         }),
         element("a", { kind: "overlay", source: { type: "alert", id: "a/1" } }),
+        element("b", {
+          kind: "overlay",
+          source: {
+            type: "alert",
+            id: "a/1",
+            profiles: { "chill.json": "c", "stream.json": "b" },
+          },
+        }),
         element("t", { kind: "overlay", source: { type: "timer" } }),
         element("p", { kind: "overlay", source: { type: "polls" } }),
         element("k", {
@@ -194,6 +203,8 @@ describe("sendStudioOverlays", () => {
       "/gift%20jar/",
       null,
       "/alerts/a%2F1/",
+      // The active profile's own pick
+      "/alerts/b/",
       "/timer/",
       "/polls/",
       "/games/minecraft/",

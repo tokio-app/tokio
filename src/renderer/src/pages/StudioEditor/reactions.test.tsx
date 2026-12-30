@@ -1499,7 +1499,7 @@ describe("StudioEditor", () => {
       },
     };
     const embed = elementOf("overlay", {
-      source: { type: "alert", id: "party" },
+      source: { type: "alert", id: "party", profiles: {} },
     });
     const { user } = await open(scene(embed));
     await send(
@@ -1541,7 +1541,7 @@ describe("StudioEditor", () => {
       patch: Partial<StudioElementOf<"overlay">> = {},
     ) => {
       const embed = elementOf("overlay", {
-        source: { type: "alert", id: "party" },
+        source: { type: "alert", id: "party", profiles: {} },
         ...patch,
       });
       const view = await open(scene(embed));
