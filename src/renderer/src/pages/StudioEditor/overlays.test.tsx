@@ -59,7 +59,10 @@ const installed = () =>
   });
 
 describe("the overlay picker", () => {
-  const profile = (recipe?: Parameters<typeof profileReply>[0]) =>
+  const profile = (
+    recipe?: Parameters<typeof profileReply>[0],
+    file?: string,
+  ) =>
     send(
       APP_EVENTS_RESPONSE.GET_PROFILE,
       profileReply((p) => {
@@ -80,7 +83,7 @@ describe("the overlay picker", () => {
           },
         ];
         recipe?.(p);
-      }),
+      }, file),
     );
 
   it("has a tab for each page that sets overlays up, and adds nothing until one is picked", async () => {
@@ -161,6 +164,51 @@ describe("the overlay picker", () => {
     expect(page().getByRole("spinbutton", { name: "Zoom (%)" })).toHaveValue(
       50,
     );
+  });
+
+  it("shows each profile its own alert in an alert's box, which keeps its crop", async () => {
+    const party = { type: "alert", id: "party", profiles: {} } as const;
+    const crop = { left: 0.25, top: 0, right: 0, bottom: 0 };
+    const embed = elementOf("overlay", { source: party, crop });
+    const { user } = await open(holding(embed));
+    await profile();
+    expect(drawn(embed.id)).toHaveTextContent(
+      /^Alert: PartyShows its image or video when it plays\.$/,
+    );
+
+    // The same alert, renamed: its id says it isn't Party
+    const chill = () =>
+      profile((p) => {
+        p.alerts.items[1] = { ...p.alerts.items[1], id: "calm", name: "Calm" };
+      }, "chill.json");
+    await chill();
+    expect(drawn(embed.id)).toHaveTextContent(
+      /^No alert in this profilePick one in this element's settings\.$/,
+    );
+    await user.click(row(/^No alert in this profile/));
+    const button = () => field("Overlay").getByRole("button");
+    expect(button()).toHaveTextContent("No alert in this profile");
+    await user.click(button());
+    expect(pickerTab("Alerts")).toHaveAttribute("aria-selected", "true");
+    expect(tile("Calm")).not.toHaveAttribute("aria-current");
+    await user.click(tile("Calm"));
+
+    expect(button()).toHaveTextContent("Alert: Calm");
+    await waitFor(() =>
+      expect(lastSave()?.items[0]).toMatchObject({
+        source: { ...party, profiles: { "chill.json": "calm" } },
+        crop,
+      }),
+    );
+    await user.click(button());
+    expect(tile("Calm")).toHaveAttribute("aria-current", "true");
+    await user.click(picker().getByRole("button", { name: "Cancel" }));
+
+    await profile();
+    expect(button()).toHaveTextContent("Alert: Party");
+    await user.click(undo());
+    await chill();
+    expect(button()).toHaveTextContent("No alert in this profile");
   });
 
   it("plays an overlay's preview only while its tile is pointed at", async () => {

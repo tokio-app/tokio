@@ -1,5 +1,6 @@
 import {
   GOAL_TRIGGER,
+  StudioAlertSource,
   StudioElementSchema,
   StudioGroupSchema,
   StudioOverlay,
@@ -1947,16 +1948,17 @@ describe("StudioService's embedded alerts", () => {
     start: 1,
     end: 4,
   };
+  const gifts: StudioAlertSource = { type: "alert", id: "gifts", profiles: {} };
   const embed = (patch: object = {}) =>
     element("e", {
       kind: "overlay",
-      source: { type: "alert", id: "gifts" },
+      source: gifts,
       when: "always",
       ...patch,
     });
   const withMedia = (found: AlertMediaShow | null) => {
     const s = setup();
-    const lookup = vi.fn(async (_id: string) => found);
+    const lookup = vi.fn(async (_source: StudioAlertSource) => found);
     s.studio.setAlertMedia(lookup);
     return { ...s, lookup };
   };
@@ -1966,7 +1968,7 @@ describe("StudioService's embedded alerts", () => {
     s.studio.test(overlayOf(embed({ delay: 2 })), () => NUMBERS, ["tiktok"]);
 
     await vi.advanceTimersByTimeAsync(0);
-    expect(s.lookup).toHaveBeenCalledWith("gifts");
+    expect(s.lookup).toHaveBeenCalledWith(gifts);
     expect(s.onReact.mock.calls).toEqual([
       ["o1", { element: "e", seconds: 5, media }],
     ]);
@@ -1983,7 +1985,7 @@ describe("StudioService's embedded alerts", () => {
     const none = withMedia(null);
     none.studio.test(overlayOf(embed()), () => NUMBERS, ["tiktok"], "e");
     await vi.runAllTimersAsync();
-    expect(none.lookup).toHaveBeenCalledWith("gifts");
+    expect(none.lookup).toHaveBeenCalledWith(gifts);
     expect(none.onReact).not.toHaveBeenCalled();
   });
 
@@ -2003,11 +2005,36 @@ describe("StudioService's embedded alerts", () => {
       { ...overlayOf(embed({ id: "copy", when: "event" })), id: "o2" },
     ];
 
-    studio.alertPlayed("gifts", 4, overlays);
+    studio.alertPlayed("gifts", 4, overlays, "stream.json");
 
     expect(onReact.mock.calls).toEqual([
       ["o1", { element: "e", seconds: 4 }],
       ["o2", { element: "copy", seconds: 4 }],
+    ]);
+  });
+
+  it("brings in the embeds the profile picked the alert for, not where it picked another", () => {
+    const { studio, onReact } = setup();
+    const picks = (id: string, alert: string, pick: string) =>
+      embed({
+        id,
+        when: "event",
+        source: { ...gifts, id: alert, profiles: { "stream.json": pick } },
+      });
+    const overlays = [
+      overlayOf(picks("own", "party", "gifts"), picks("not", "gifts", "party")),
+    ];
+
+    studio.alertPlayed("gifts", 4, overlays, "stream.json");
+    expect(onReact.mock.calls).toEqual([
+      ["o1", { element: "own", seconds: 4 }],
+    ]);
+
+    // Another profile with the alert, and no pick of its own
+    studio.alertPlayed("gifts", 4, overlays, "chill.json");
+    expect(onReact.mock.lastCall).toEqual([
+      "o1",
+      { element: "not", seconds: 4 },
     ]);
   });
 
@@ -2044,6 +2071,6 @@ describe("StudioService's embedded alerts", () => {
     await vi.runAllTimersAsync();
 
     expect(s.onReact).not.toHaveBeenCalled();
-    expect(error.mock.calls[0]?.[0]).toContain("alert gifts's media");
+    expect(error.mock.calls[0]?.[0]).toContain("embedded alert e");
   });
 });

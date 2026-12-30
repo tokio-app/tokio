@@ -229,6 +229,8 @@ type Props = {
   games: { settings: Profile["games"]; rows: GameOverlayRow[] } | null;
   // The polls overlay with its tab's poll and sample votes
   polls?: PollsBoardView | null;
+  // An alert's box in a profile that has no alert for it
+  noAlert?: boolean;
   // An embedded alert's media while a Test shows it, and Canvas sound
   test?: AlertTest | null;
   sound?: boolean;
@@ -250,6 +252,7 @@ export function Embed({
   timer,
   games,
   polls = null,
+  noAlert = false,
   test = null,
   sound = false,
   onTestEnd,
@@ -277,7 +280,10 @@ export function Embed({
         onEnd={() => onTestEnd?.(test.key)}
       />
     ) : (
-      <Placeholder title={element.label} text={t("studio.embed.alertPlays")} />
+      <Placeholder
+        title={element.label}
+        text={t(noAlert ? "studio.embed.pickAlert" : "studio.embed.alertPlays")}
+      />
     );
   } else if (source.type === "url") {
     content = !element.src ? (

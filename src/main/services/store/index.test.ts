@@ -10,7 +10,7 @@ import {
 } from "@/common/schemas";
 import { EMOTE_TRIGGER, TOKIO_EVENTS } from "@/common/types";
 import { safeStorage } from "@test/electron";
-import { defaultProfile } from "@/common/util";
+import { defaultProfile, studioElements } from "@/common/util";
 import { defaultStoreData } from "@/common/util/constants/store";
 import { hasPending, settle } from "@/helper/quit";
 import { ConnectorService } from "@/services/connector";
@@ -2834,6 +2834,45 @@ describe("StoreManagerService", () => {
       };
       expect(store.getStudio()).toEqual([added]);
       expect((await init()).getStudio()).toEqual([added]);
+    });
+
+    it("shows a clone its original's alerts in their boxes, each profile's picks its own", async () => {
+      const store = await init();
+      await store.createNewProfile("Stream");
+      await store.addStudioOverlay(id, "Main");
+      const box = (elementId: string, profiles = {}) =>
+        StudioElementSchema.parse({
+          ...media(elementId, ""),
+          kind: "overlay",
+          source: { type: "alert", id: "first", profiles },
+        });
+      await store.saveStudioOverlay({
+        ...store.getStudio()[0],
+        items: [
+          group("L1", box("picked", { "stream.json": "gifts" })),
+          // Stream picked none here, and a deleted profile's file is free again
+          box("first", { "copy.json": "old" }),
+          media("m", "confetti.gif"),
+        ],
+      });
+      const sources = (from: StoreManagerService) =>
+        studioElements(from.getStudio()[0]).map(
+          (e) => e.kind === "overlay" && e.source,
+        );
+
+      await store.cloneProfile("stream.json", "Copy");
+
+      const cloned = [
+        {
+          type: "alert",
+          id: "first",
+          profiles: { "stream.json": "gifts", "copy.json": "gifts" },
+        },
+        { type: "alert", id: "first", profiles: { "copy.json": "first" } },
+        false,
+      ];
+      expect(sources(store)).toEqual(cloned);
+      expect(sources(await init())).toEqual(cloned);
     });
 
     it("adds a copy of an overlay with everything it holds", async () => {

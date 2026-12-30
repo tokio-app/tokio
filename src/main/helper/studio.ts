@@ -22,6 +22,7 @@ import {
   goalValue,
   listInUsd,
   listRow,
+  pickedAlert,
   sampleCounts,
   sampleDeps,
   Samples,
@@ -119,11 +120,16 @@ export function liveNumbers(
   };
 }
 
-// Where the overlay server serves an embed
-const embedPath = (source: StudioSource) => {
+// Where the overlay server serves an embed, an alert's box at the active
+// profile's pick
+const embedPath = (
+  source: StudioSource,
+  store: Services["storeManagerService"],
+) => {
   if (source.type === "installed") return `/${encodeURIComponent(source.id)}/`;
   if (source.type === "alert") {
-    return `/${ALERTS_PATH}/${encodeURIComponent(source.id)}/`;
+    const id = pickedAlert(source, store.getActiveProfileFile());
+    return `/${ALERTS_PATH}/${encodeURIComponent(id)}/`;
   }
   if (source.type === "timer") return `/${TIMER_PATH}/`;
   if (source.type === "polls") return `/${POLLS_PATH}/`;
@@ -148,7 +154,7 @@ function viewOf(
     served: (id) => served.has(id),
     mediaURL: alertMediaPath,
     soundURL: alertSoundPath,
-    embedPath,
+    embedPath: (source) => embedPath(source, services.storeManagerService),
     camera: (element) =>
       studioCameraPath(
         services.serverService.cameraKey,
@@ -350,7 +356,7 @@ export async function studioSampleView(
     served: (id) => served.has(id),
     mediaURL: alertMediaPath,
     soundURL: alertSoundPath,
-    embedPath,
+    embedPath: (source) => embedPath(source, storeManagerService),
     camera: () => null,
     label: () => "",
     ...sampleDeps(

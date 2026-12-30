@@ -1,6 +1,7 @@
 import {
   GOAL_TRIGGER,
   STUDIO_MAX_LIST_ROWS,
+  StudioAlertSource,
   StudioElement,
   StudioElementOf,
   StudioItem,
@@ -27,6 +28,7 @@ import {
   formatError,
   goalValue,
   otherView,
+  pickedAlert,
   playsSound,
   reactsToEvents,
   Samples,
@@ -206,7 +208,9 @@ export class StudioService extends Service {
   private _asked = new Map<string, Map<string, Asked>>();
   private _speak?: StudioSpeaker;
   private _connected: (overlay: string) => boolean = () => false;
-  private _alertMedia?: (alertId: string) => Promise<AlertMediaShow | null>;
+  private _alertMedia?: (
+    source: StudioAlertSource,
+  ) => Promise<AlertMediaShow | null>;
   private _onSpeechError?: (
     overlay: string,
     element: string,
@@ -236,7 +240,7 @@ export class StudioService extends Service {
    * or video, as its overlay page shows it, null when it has none.
    */
   public setAlertMedia(
-    media: (alertId: string) => Promise<AlertMediaShow | null>,
+    media: (source: StudioAlertSource) => Promise<AlertMediaShow | null>,
   ) {
     this._alertMedia = media;
   }
@@ -364,21 +368,22 @@ export class StudioService extends Service {
   }
 
   /**
-   * An alert's media shows: each embed of that alert that shows with it
-   * comes in, for the seconds the media shows. Its own triggers and delay
-   * play no part (the user's call).
+   * An alert of the profile's (its file) shows its media: each embed that
+   * shows that alert in it, and shows with it, comes in for the seconds the
+   * media shows. Its own triggers and delay play no part (the user's call).
    */
   public alertPlayed(
     alertId: string,
     seconds: number,
     overlays: readonly StudioOverlay[],
+    profile: string,
   ) {
     for (const overlay of overlays) {
       for (const item of studioItems(overlay)) {
         if (
           item.kind === "overlay" &&
           item.source?.type === "alert" &&
-          item.source.id === alertId &&
+          pickedAlert(item.source, profile) === alertId &&
           item.when === "event"
         ) {
           this._onReact?.(overlay.id, { element: item.id, seconds });
@@ -766,8 +771,7 @@ export class StudioService extends Service {
     // as its alert would: only in this overlay, never on the alert's own
     // page (the user's call)
     if (item.kind === "overlay" && item.source?.type === "alert") {
-      const alertId = item.source.id;
-      this._alertMedia?.(alertId)
+      this._alertMedia?.(item.source)
         .then((media) => {
           if (!media) return;
           this._onReact?.(overlay.id, {
@@ -778,7 +782,7 @@ export class StudioService extends Service {
         })
         .catch((error: unknown) =>
           Logger.error(
-            `<Studio> Unable to read alert ${alertId}'s media -- ${formatError(error)}`,
+            `<Studio> Unable to read the media of embedded alert ${item.id} -- ${formatError(error)}`,
             this._logFile,
             error,
           ),

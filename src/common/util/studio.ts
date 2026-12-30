@@ -2,6 +2,7 @@ import {
   GOAL_TRIGGER,
   STUDIO_MAX_LIST_ROWS,
   STUDIO_SIZES,
+  StudioAlertSource,
   StudioElement,
   StudioElementKind,
   StudioElementOf,
@@ -132,6 +133,10 @@ export const usesNumbers = (text: string) =>
 // its When (the user's call)
 export const isAlertEmbed = (item: StudioItem) =>
   item.kind === "overlay" && item.source?.type === "alert";
+// The alert an embedded alert shows in a profile, by the profile's file. One
+// the profile doesn't have shows nothing.
+export const pickedAlert = (source: StudioAlertSource, profile: string) =>
+  source.profiles[profile] ?? source.id;
 // Whether an element or a group reacts to its triggers: one that's always on
 // screen or moves all the time has none, and an embedded alert follows its
 // alert

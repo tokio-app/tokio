@@ -120,6 +120,7 @@ function profileStore({ fail }: { fail?: null | "unsaved" } = {}) {
   return {
     getSettings: () => appSettings,
     getProfiles: () => [...profiles],
+    getStudio: (): StudioOverlay[] => [],
     createNewProfile: vi.fn(async (name: string) => add(name)),
     cloneProfile: vi.fn(async (_ref: string, name: string) => add(name)),
     renameProfile: vi.fn(async (file: string, name: string) => {
@@ -328,7 +329,7 @@ describe("settings events", () => {
   });
 
   describe("CLONE_PROFILE", () => {
-    it("clones the profile, then sends the new settings and a notice", async () => {
+    it("clones the profile, then sends the new settings, Overlay Studio's overlays and a notice", async () => {
       const store = profileStore();
       const h = createHandler({ storeManagerService: store });
 
@@ -357,6 +358,8 @@ describe("settings events", () => {
             },
           },
         ],
+        // The clone's alerts are in them, for an editor left open
+        [APP_EVENTS_RESPONSE.STUDIO, { success: true, data: [] }],
         notice({
           level: "success",
           code: FEEDBACK_CODES.PROFILE_CLONED,

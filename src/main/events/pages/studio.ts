@@ -84,7 +84,7 @@ const isCameraConfig = (config: unknown): config is CameraConfig => {
 };
 
 // Every request is answered with the overlays main holds, failures included
-const replyStudio = (
+export const replyStudio = (
   e: ReplyEvent,
   { storeManagerService }: AppHandlerVariables,
 ) =>

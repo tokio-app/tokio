@@ -32,6 +32,7 @@ import {
   idPlatform,
   IMAGE_EXTENSIONS,
   MEDIA_EXTENSIONS,
+  pickedAlert,
   studioElements,
   triggersOf,
 } from "@/common/util";
@@ -557,15 +558,21 @@ export class StoreManagerService extends Service {
     };
     const has = (element: StudioElement) => clear(element) !== element;
     if (!settings.studio.some((o) => studioElements(o).some(has))) return true;
+    this._changeStudio(clear);
+    return this._queueSave();
+  }
+
+  // Changes every studio element, in a group or on its own, in memory
+  private _changeStudio(change: (element: StudioElement) => StudioElement) {
+    const { settings } = this._storeData!;
     settings.studio = settings.studio.map((o) => ({
       ...o,
       items: o.items.map((item) =>
         item.kind === "group"
-          ? { ...item, elements: item.elements.map(clear) }
-          : clear(item),
+          ? { ...item, elements: item.elements.map(change) }
+          : change(item),
       ),
     }));
-    return this._queueSave();
   }
 
   public getProfiles(): EntityMetadata[] {
@@ -1160,7 +1167,7 @@ export class StoreManagerService extends Service {
     if (!ref || !name) return null;
     const data = await this._readProfile(ref, "Clone");
     if (!data) return null;
-    return this._writeNewProfile(name, { ...structuredClone(data), name });
+    return this._writeNewProfile(name, { ...structuredClone(data), name }, ref);
   }
 
   // A profile's file for a copy, null (logged) when it can't be read
@@ -1246,10 +1253,11 @@ export class StoreManagerService extends Service {
 
   // Writes the profile to a free file named after `name` and lists it. The
   // file stays reserved until then, so two new profiles at once never get
-  // the same one.
+  // the same one. `ref` is the file of the profile it's a clone of.
   private async _writeNewProfile(
     name: string,
     data: Profile,
+    ref?: string,
   ): Promise<EntityMetadata | "unsaved" | null> {
     const file = await this._freeProfileFile(profileSlug(name));
     try {
@@ -1263,10 +1271,26 @@ export class StoreManagerService extends Service {
         );
         return null;
       }
+      // Before the save that lists it, which writes them too
+      if (ref) this._clonePicks(ref, file);
       return await this._listNewProfile({ file, name: data.name });
     } finally {
       this._reservedFiles.delete(file);
     }
+  }
+
+  // A clone has its original's alerts, so Overlay Studio's embedded alerts
+  // show it the same ones. Written where the original has no pick too: a
+  // deleted profile's may be left under the same file.
+  private _clonePicks(ref: string, file: string) {
+    this._changeStudio((e) => {
+      if (e.kind !== "overlay" || e.source?.type !== "alert") return e;
+      const profiles = {
+        ...e.source.profiles,
+        [file]: pickedAlert(e.source, ref),
+      };
+      return { ...e, source: { ...e.source, profiles } };
+    });
   }
 
   // A profile whose file the store can't list is deleted, so it doesn't take

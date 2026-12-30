@@ -508,7 +508,14 @@ export const StudioElementSchema = z.discriminatedUnion("kind", [
       // One member per type, so a chain of ifs on type narrows to the last
       .discriminatedUnion("type", [
         z.object({ type: z.literal("installed"), id: z.string().min(1) }),
-        z.object({ type: z.literal("alert"), id: z.string().min(1) }),
+        z.object({
+          type: z.literal("alert"),
+          // The first one picked, for the profiles without a pick of their own
+          id: z.string().min(1),
+          // Each profile's pick, by its file, which a rename keeps: alerts
+          // are a profile's, overlays every profile's
+          profiles: z.record(z.string(), z.string().min(1)).default({}),
+        }),
         z.object({ type: z.literal("timer") }),
         z.object({ type: z.literal("polls") }),
         z.object({
@@ -780,5 +787,6 @@ export type StudioShape = StudioElementOf<"shape">["shape"];
 export type StudioListSource = (typeof STUDIO_LIST_SOURCES)[number];
 // What an overlay element frames
 export type StudioSource = NonNullable<StudioElementOf<"overlay">["source"]>;
+export type StudioAlertSource = Extract<StudioSource, { type: "alert" }>;
 export type StudioCamera = z.infer<typeof StudioCameraSchema>;
 export type StudioCameraQuality = (typeof STUDIO_CAMERA_QUALITIES)[number];

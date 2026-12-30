@@ -1054,6 +1054,32 @@ describe("overlays MCP tools", () => {
         });
       });
 
+      it("changes one profile's alert in an alert's box, the others' kept", async () => {
+        const { h, held } = seeded();
+        const source = {
+          type: "alert",
+          id: "party",
+          profiles: { "chill.json": "calm" },
+        };
+
+        const res = await edit(h, [
+          { op: "add", item: { kind: "overlay", id: "box", source } },
+          {
+            op: "change",
+            id: "box",
+            set: { source: { profiles: { "stream.json": "gifts" } } },
+          },
+        ]);
+
+        expect(res.isError).toBe(false);
+        expect(held[0].items.find((i) => i.id === "box")).toMatchObject({
+          source: {
+            ...source,
+            profiles: { "chill.json": "calm", "stream.json": "gifts" },
+          },
+        });
+      });
+
       it("adds an official overlay as big as it draws, unless it sends a size", async () => {
         const { h, held } = seeded();
         const { call } = await mcpClient(h.handler);

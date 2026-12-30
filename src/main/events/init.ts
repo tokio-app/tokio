@@ -30,6 +30,7 @@ import {
   EMPTY_LIVE_STATS,
   compareVersions,
   formatError,
+  pickedAlert,
   STUDIO_SOCKET_PREFIX,
   studioSocketId,
   GAMES_PATH,
@@ -1259,14 +1260,20 @@ const registerStudio = (handler: AppHandlerVariables) => {
     (id) => server.hasClient(studioSocketId(id)),
   );
   // An embedded alert's Test shows the active profile's alert's media
-  studio.setAlertMedia(async (alertId) => {
+  studio.setAlertMedia(async (source) => {
     const profile = await store.getProfileData();
-    const media = profile?.alerts.items.find((a) => a.id === alertId)?.media;
+    const id = pickedAlert(source, store.getActiveProfileFile());
+    const media = profile?.alerts.items.find((a) => a.id === id)?.media;
     return media ? mediaShow(media) : null;
   });
   // And its embeds come in as the alert shows it, for as long
   alerts.onMediaShow((alertId, media) =>
-    studio.alertPlayed(alertId, media.duration, store.getStudio()),
+    studio.alertPlayed(
+      alertId,
+      media.duration,
+      store.getStudio(),
+      store.getActiveProfileFile(),
+    ),
   );
   // Test says it at once, a LIVE now and then: some never put it on stream
   alerts.onMediaUnseen((alertId, test) => {
