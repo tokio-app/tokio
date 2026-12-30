@@ -114,6 +114,7 @@ const fileOf = (entry: { name: string; file: string } | null) =>
 const alertRow = (alert: Alert) => ({
   id: alert.id,
   name: alert.name,
+  group: alert.group,
   enabled: alert.enabled,
   trigger: triggerSummary(alert.trigger),
   also_triggers: alert.also_triggers.map(triggerSummary),
@@ -242,7 +243,7 @@ export const sections: Sections = {
       return error ?? ok("Saved.");
     },
     notes:
-      "The active profile's alert settings; each alert is an item of the kind alert. simultaneous: alerts play at once, each on its own queue, instead of one after another. queue_length: the most alerts waiting per queue; more are dropped.",
+      "The active profile's alert settings; each alert is an item of the kind alert. simultaneous: alerts play at once, each on its own queue (the alerts of one group share one), instead of one after another. queue_length: the most alerts waiting per queue; more are dropped.",
   }),
 };
 
@@ -250,7 +251,7 @@ export const kinds: Kinds = {
   alert: defineKind({
     schema: AlertChangesSchema,
     notes: [
-      "An alert of the active profile: when its trigger, or any one of also_triggers (up to 4 more, each shaped like trigger), matches a LIVE event and it's enabled, it plays its sound, or speaks its tts message instead when tts is set, and shows its media on its own overlay (overlayURL, a browser source in OBS). An empty name shows as alert-<place>.",
+      "An alert of the active profile: when its trigger, or any one of also_triggers (up to 4 more, each shaped like trigger), matches a LIVE event and it's enabled, it plays its sound, or speaks its tts message instead when tts is set, and shows its media on its own overlay (overlayURL, a browser source in OBS). An empty name shows as alert-<place>. group: a name of the streamer's choosing; alerts with the same group take turns, one at a time in the order their events came, while the others can overlap them. Empty for none. An alert on every gift holds up its group for each gift of a streak.",
       `trigger.type is one of: ${ALERT_TRIGGERS.join(", ")}. gifts (TikTok's gift ids from list gifts, empty for any) and every_gift are for gift triggers. min_coins is a trigger's minimum in its event's own unit, 0 for none: on ${TOKIO_EVENTS.GIFT}, only for any gift, the streak's worth when it ends (each gift's with every_gift) in TikTok's coins (YouTube's gifts have no price, so a min_coins above 0 never matches them, and Kick sends no gifts); on ${TOKIO_EVENTS.CHEER}, Bits; on ${TOKIO_EVENTS.KICKS}, Kick's Kicks; on ${TOKIO_EVENTS.SUPER_CHAT}, US dollars at the day's exchange rates (a Super Chat whose dollars aren't known, before the rates load or in a currency they lack, always matches); on ${TOKIO_EVENTS.GIFT_SUB}, the subs gifted at once. Other triggers ignore it. emotes (ids from list emotes, empty for any) for the emote trigger; keyword (whole words) for chat; user (a handle or name) for member and super fan joins; roles (follower, moderator, superfan, vip) only for chat, emote and gift: TikTok's say follower, moderator and superfan; Twitch's, YouTube's and Kick's chat and emotes say moderator and superfan (their subscribers or members), Twitch's and Kick's vip too, never follower, and their gifts none.`,
       `${PLATFORM_NOTE} Each of also_triggers has its own.`,
       "sound and media take a file from list sounds and list media ({ file } is enough; the name comes from the library). A sound plays from start to end seconds (end null: to its end); media shows for duration seconds (1–60), at least while the sound plays, and a video plays its cut at its own volume. Ask the streamer which sound or picture they want; add_to_library adds new ones. null clears one.",

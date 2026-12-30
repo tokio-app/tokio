@@ -182,6 +182,7 @@ export function createAlert(
   return {
     id: crypto.randomUUID(),
     name: defaultAlertName(index),
+    group: "",
     enabled: true,
     trigger: {
       type,

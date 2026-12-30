@@ -340,12 +340,13 @@ export function DeleteTestOverlayModal({
  * Its trash went with it, so Chromium dropped the focus on <body>: it goes
  * to the row now in its place, else the last row, else to fallback. Call
  * the function it returns with the row's id and place once its delete is
- * asked for; rows are the list's children.
+ * asked for; rows are the list's children, or what `selector` finds in it.
  */
 export function useFocusAfterDelete(
   ids: string[],
   list: RefObject<HTMLElement | null>,
   fallback: RefObject<HTMLElement | null>,
+  selector = ":scope > *",
 ) {
   const deleted = useRef<{ id: string; index: number } | null>(null);
   // A layout effect, so it runs before the delete modal's cleanup, which
@@ -358,7 +359,7 @@ export function useFocusAfterDelete(
     // button), not after a delete from elsewhere
     const active = document.activeElement;
     if (active && active !== document.body && active.isConnected) return;
-    const rows = [...(list.current?.children ?? [])];
+    const rows = [...(list.current?.querySelectorAll(selector) ?? [])];
     const target =
       rows[Math.min(row.index, rows.length - 1)]?.querySelector<HTMLElement>(
         "input:not(:disabled), button:not(:disabled), a[href]",

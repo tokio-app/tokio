@@ -482,6 +482,7 @@ describe("StoreManagerService", () => {
       const alert: Alert = {
         id: "a",
         name: "a",
+        group: "",
         enabled: true,
         trigger: {
           type: TOKIO_EVENTS.FOLLOW,
@@ -2491,6 +2492,7 @@ describe("StoreManagerService", () => {
       const alert = (id: string, patch: Partial<Alert> = {}): Alert => ({
         id,
         name: id,
+        group: "",
         enabled: true,
         trigger: {
           type: TOKIO_EVENTS.FOLLOW,
@@ -2562,6 +2564,7 @@ describe("StoreManagerService", () => {
       const alert = (id: string): Alert => ({
         id,
         name: id,
+        group: "",
         enabled: true,
         trigger: {
           type: TOKIO_EVENTS.FOLLOW,

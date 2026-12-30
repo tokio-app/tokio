@@ -413,6 +413,19 @@ describe("ProfileSchema", () => {
     });
   });
 
+  it("puts an alert saved before groups in none, and trims a group's name", () => {
+    const item = (patch: object) => ({
+      ...{ id: "a", enabled: true, sound: null, volume: 80 },
+      trigger: { type: TOKIO_EVENTS.FOLLOW, gifts: [] },
+      ...patch,
+    });
+    const { items } = ProfileSchema.shape.alerts.parse({
+      items: [item({}), item({ group: " Gifts " })],
+    });
+
+    expect(items.map((a) => a.group)).toEqual(["", "Gifts"]);
+  });
+
   it("names alerts saved before names by their place, after Room Users", () => {
     const alert = (type: string, name?: string) => ({
       id: type,
