@@ -125,7 +125,7 @@ type Props = {
  * /games/<game>/: each column that has rows side by side (each row under the
  * last, when horizontal), with nothing around them.
  */
-export function OverlayPreview({ look, rows }: Omit<Props, "run">) {
+export function OverlayPreview({ look, rows, run }: Props) {
   const columns = [...new Set(rows.map((row) => row.column))].sort(
     (a, b) => a - b,
   );
@@ -144,6 +144,7 @@ export function OverlayPreview({ look, rows }: Omit<Props, "run">) {
           key={column}
           look={look}
           rows={rows.filter((row) => row.column === column)}
+          run={run}
         />
       ))}
     </div>

@@ -32,6 +32,7 @@ import {
   AlertTrigger,
   CustomGift,
   EMOTE_TRIGGER,
+  GameOverlayRow,
   Platform,
   StudioView,
   TOKIO_EVENTS,
@@ -114,6 +115,15 @@ export function sourceValue(source: StudioSource | null) {
   }
   return source.type;
 }
+
+/** The actions a game's overlay element shows: its game's, or one column's. */
+export const embedRows = (
+  rows: GameOverlayRow[],
+  { game, column }: Extract<StudioSource, { type: "games" }>,
+) =>
+  rows.filter(
+    (row) => row.game === game && (column === null || row.column === column),
+  );
 
 type NameContext = {
   gifts: CustomGift[];

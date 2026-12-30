@@ -1,4 +1,5 @@
 import type { MessageKey } from "@/common/i18n";
+import type { StudioOverlay } from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
@@ -7,8 +8,17 @@ import {
   CameraColors,
   CameraConfig,
   FEEDBACK_CODES,
+  Platform,
 } from "@/common/types";
-import { SERVER_PORT, studioSocketId } from "@/common/util";
+import {
+  installedId,
+  otherView,
+  SERVER_PORT,
+  studioGroups,
+  studioSocketId,
+  testable,
+  testedItems,
+} from "@/common/util";
 import { createStack } from "@/helper/events";
 import { AppFailure, REPEAT_NOTICE_MS, saveFailure } from "@/helper/feedback";
 import { t } from "@/helper/i18n";
@@ -192,6 +202,37 @@ events.push(
   options("main.failure.removeStudioOverlay"),
 );
 
+/**
+ * Plays the installed overlays a Test finds in either view, each with the
+ * next moment of its test LIVE: the reply is for the editor's previews. They
+ * keep what they get for hours, so on stream only an item's own Test plays
+ * them: testing a text would leave fake gifts in a jar (the user's call).
+ */
+const testInstalled = (
+  e: ReplyEvent,
+  { overlayService, serverService }: AppHandlerVariables,
+  overlay: StudioOverlay,
+  platforms: readonly Platform[],
+  item?: string,
+) => {
+  const views = overlay.both_views ? [overlay, otherView(overlay)] : [overlay];
+  const shown = new Set(
+    views.flatMap((view) => {
+      const groups = studioGroups(view);
+      return testedItems(view, item)
+        .filter((tested) => testable(tested, groups.get(tested.id)))
+        .map(installedId);
+    }),
+  );
+  for (const { id } of overlayService.getOverlays()) {
+    if (!shown.has(id)) continue;
+    const payloads = overlayService.getTestPayloads(id, platforms);
+    e.reply(APP_EVENTS_RESPONSE.TEST_OVERLAY, { id, payloads });
+    if (item === undefined) continue;
+    for (const payload of payloads) serverService.sendToClient(id, payload);
+  }
+};
+
 // Plays every element that reacts on stream, or only the item's, with samples
 // it doesn't keep. No page connected isn't a failure: the editor plays it on
 // its own stage, and the notice says that it's the only one.
@@ -203,6 +244,7 @@ events.push(
     const overlay = storeManagerService.getStudio().find((o) => o.id === id);
     if (!overlay) throw missing();
     const profile = await storeManagerService.getProfileData();
+    const platforms = profile?.platforms ?? ["tiktok"];
     // The last change may still be on its way to the file, which its own
     // push waits for: the page must have it before it plays
     await sendStudioOverlay(handler, id);
@@ -210,10 +252,11 @@ events.push(
     studioService.test(
       overlay,
       () => liveNumbers(handler),
-      profile?.platforms ?? ["tiktok"],
+      platforms,
       item,
       spoken,
     );
+    testInstalled(e, handler, overlay, platforms, item);
     replyStudio(e, handler);
     // The page says when the server is off
     if (

@@ -39,6 +39,7 @@ import {
   getPicturePreviewURL,
   getSoundPreviewURL,
   getStudioOverlayURL,
+  installedId,
   inView,
   isAlertEmbed,
   mediaKind,
@@ -91,6 +92,7 @@ import { accepts, ttsDefaultsOf } from "@/pages/Alerts/helper";
 import { useTriggerChoices } from "@/pages/Alerts/useTriggerChoices";
 import { capitalize } from "@/helper/format";
 import { useTimerPush } from "@/pages/CountdownTimer/helper";
+import { postToPreviews } from "@/pages/Overlays/helper";
 import { newOverlayName, sizeText } from "@/pages/Studio/helper";
 import { ViewLinkIcon } from "@/pages/Studio/ViewLinkIcon";
 import toolsStyles from "@/pages/Tools/tools.module.css";
@@ -120,6 +122,7 @@ import {
   alignEach,
   alignTo,
   Box,
+  embedRows,
   extent,
   flipInFrame,
   gameName,
@@ -337,6 +340,10 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     () => new Map<string, AlertTest>(),
   );
   const alertTestKey = useRef(0);
+  // The action each game's overlay lit last, by element id
+  const [gameRuns, setGameRuns] = useState(
+    () => new Map<string, { id: string }>(),
+  );
   // A text whose words its settings just changed: the canvas grows its box
   // to them once it has drawn them
   const fitting = useRef<string | null>(null);
@@ -959,13 +966,61 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     }));
   };
 
+  // The actions a game's overlay shows on the canvas, none for the rest
+  const gameRows = (item: StudioItem) =>
+    item.kind === "overlay" &&
+    item.source?.type === "games" &&
+    !item.hidden &&
+    !holderOf(item.id)?.hidden
+      ? embedRows(gamesPreview?.rows ?? [], item.source)
+      : [];
+  // One that was removed has nothing to play
+  const showsInstalled = (item: StudioItem) =>
+    installed.some((o) => o.id === installedId(item)) &&
+    testable(item, holderOf(item.id));
+  // Whether one item's Test plays something here: a game's overlay's actions
+  // are the editor's to light, so testable leaves them out
+  const canTest = (item: StudioItem) =>
+    (installedId(item) === null
+      ? testable(item, holderOf(item.id))
+      : showsInstalled(item)) ||
+    (item.kind === "group" ? item.elements : [item]).some(
+      (e) => gameRows(e).length > 0,
+    );
   // What the header's Test plays: the elements and the shown groups that
-  // react, and the embedded alerts, which show their media
+  // react, the embedded alerts, which show their media, and the overlays
+  // that play their own events
   const anyReacts =
-    elements.some((e) => reactsToEvents(e) || isAlertEmbed(e)) ||
+    elements.some(
+      (e) =>
+        reactsToEvents(e) ||
+        isAlertEmbed(e) ||
+        showsInstalled(e) ||
+        gameRows(e).length > 0,
+    ) ||
     overlay.items.some(
       (item) => item.kind === "group" && !item.hidden && reactsToEvents(item),
     );
+
+  // A Test's events for an installed overlay, which main sent the stream too
+  // if it was an item's own. One only the other view shows has no preview.
+  useIpcListener(APP_EVENTS_RESPONSE.TEST_OVERLAY, (res) => {
+    if (!res) return;
+    if (!elements.some((e) => installedId(e) === res.id && showsInstalled(e)))
+      return;
+    for (const payload of res.payloads) postToPreviews(res.id, payload);
+  });
+
+  // Lights a game's overlay's next action, as its own page's Test does: on
+  // stream too, but for the whole overlay's Test
+  const lightNext = (item: StudioItem, live: boolean) => {
+    const rows = gameRows(item);
+    if (rows.length === 0) return;
+    const last = rows.findIndex((row) => row.id === gameRuns.get(item.id)?.id);
+    const run = { id: rows[(last + 1) % rows.length].id };
+    setGameRuns((runs) => new Map(runs).set(item.id, run));
+    if (live) window.api.emit(APP_EVENTS.TEST_GAMES_OVERLAY, run);
+  };
 
   // Shows an embedded alert's media in its box; a newer Test's starts over
   const showAlertTest = (elementId: string, media: AlertMedia) =>
@@ -1056,6 +1111,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     if (id === undefined) setSamples(used);
     const spoken: string[] = [];
     for (const item of testedItems(overlay, id)) {
+      lightNext(item, id !== undefined);
       if (!testPlays(item, id)) continue;
       if (item.kind === "sound") {
         if (item.hidden || findStudioItem(overlay, item.id)?.group?.hidden) {
@@ -1266,6 +1322,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
                     embed.source?.type === "alert" &&
                     alertIndex(embed.source) === -1
                   }
+                  run={gameRuns.get(embed.id) ?? null}
                   test={alertTests.get(embed.id) ?? null}
                   sound={sound}
                   onTestEnd={(key) => endAlertTest(embed.id, key)}
@@ -1298,7 +1355,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
                 onChange={(changed) => changeGroup(changed.id, () => changed)}
                 onFrame={(from, to) => reframeGroup(group.id, from, to)}
                 onFlip={(key) => flipGroup(group.id, key)}
-                onTest={testable(group) ? () => test(group.id) : null}
+                onTest={canTest(group) ? () => test(group.id) : null}
                 gifts={giftChoices}
                 emotes={emoteChoices}
                 counters={overlay.counters}
@@ -1349,11 +1406,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
                 onPickMedia={() => setMediaFor(element.id)}
                 onCrop={(crop) => cropElement(element.id, crop)}
                 onCropCanvas={() => setCropping(element.id)}
-                onTest={
-                  testable(element, holderOf(element.id))
-                    ? () => test(element.id)
-                    : null
-                }
+                onTest={canTest(element) ? () => test(element.id) : null}
                 onSeek={(seconds) => stage.current?.hold(element.id, seconds)}
                 onPlay={() => stage.current?.replay(element.id)}
                 onPickSound={() => setSoundFor(element.id)}

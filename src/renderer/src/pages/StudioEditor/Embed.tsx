@@ -23,6 +23,7 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
+import { embedRows } from "./helper";
 import styles from "./studioeditor.module.css";
 import { EmbedView } from "./StudioStage";
 
@@ -231,6 +232,8 @@ type Props = {
   polls?: PollsBoardView | null;
   // An alert's box in a profile that has no alert for it
   noAlert?: boolean;
+  // The action of a game's overlay a Test lit last; a new object each time
+  run?: { id: string } | null;
   // An embedded alert's media while a Test shows it, and Canvas sound
   test?: AlertTest | null;
   sound?: boolean;
@@ -253,6 +256,7 @@ export function Embed({
   games,
   polls = null,
   noAlert = false,
+  run = null,
   test = null,
   sound = false,
   onTestEnd,
@@ -302,15 +306,12 @@ export function Embed({
       </FitBox>
     );
   } else if (games) {
-    const { game, column } = source;
-    let look = gameLook(games.settings, game);
-    let rows = games.rows.filter((row) => row.game === game);
-    if (column !== null) {
+    let look = gameLook(games.settings, source.game);
+    let rows = embedRows(games.rows, source);
+    if (source.column !== null) {
       // Its page shows only that column's rows, as its only column
       look = { ...look, columns: 1 };
-      rows = rows
-        .filter((row) => row.column === column)
-        .map((row) => ({ ...row, column: 1 }));
+      rows = rows.map((row) => ({ ...row, column: 1 }));
     }
     content =
       rows.length === 0 ? (
@@ -320,7 +321,7 @@ export function Embed({
         />
       ) : (
         <FitBox of=".games" size={gamesSize}>
-          <OverlayPreview look={look} rows={rows} />
+          <OverlayPreview look={look} rows={rows} run={run} />
         </FitBox>
       );
   }

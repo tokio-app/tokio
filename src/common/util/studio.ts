@@ -137,6 +137,12 @@ export const isAlertEmbed = (item: StudioItem) =>
 // the profile doesn't have shows nothing.
 export const pickedAlert = (source: StudioAlertSource, profile: string) =>
   source.profiles[profile] ?? source.id;
+// The installed overlay an element frames, null for the rest: a page of its
+// own, which plays the events a Test sends it
+export const installedId = (item: StudioItem) =>
+  item.kind === "overlay" && item.source?.type === "installed"
+    ? item.source.id
+    : null;
 // Whether an element or a group reacts to its triggers: one that's always on
 // screen or moves all the time has none, and an embedded alert follows its
 // alert
@@ -271,15 +277,17 @@ export function testedItems(overlay: StudioOverlay, id?: string): StudioItem[] {
   return group?.when === "event" ? [group, item] : [item];
 }
 
-// What a Test shows of an element on any When: an embedded alert's media
-const showsOnTest = (e: StudioElement) => reactsToEvents(e) || isAlertEmbed(e);
+// What a Test shows of an element on any When: an embedded alert's media, or
+// an installed overlay playing its events
+const showsOnTest = (e: StudioElement) =>
+  reactsToEvents(e) || isAlertEmbed(e) || installedId(e) !== null;
 
 /**
  * Whether the Test of one group or element would show something: it isn't
- * hidden, nor is its group, and it reacts to events or is an embedded alert,
- * or a group has a shown element that does or is. A sound plays its own Test
- * whatever its When, once it has a sound or a message (which only an event
- * fills).
+ * hidden, nor is its group, and it reacts to events or is an embedded alert
+ * or an installed overlay, or a group has a shown element that does or is. A
+ * sound plays its own Test whatever its When, once it has a sound or a
+ * message (which only an event fills).
  */
 export const testable = (item: StudioItem, group?: StudioGroup | null) =>
   !item.hidden &&
