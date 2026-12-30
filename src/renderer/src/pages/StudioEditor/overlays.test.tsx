@@ -1,9 +1,15 @@
 // Overlay Studio's editor: the overlays an element shows, picked with their
 // pictures, and web pages added on their own
-import { APP_EVENTS_RESPONSE } from "@/common/types";
-import { createAlert, PREVIEW_HOLD, PREVIEW_PLAY } from "@/common/util";
+import { GamesOverlaySchema } from "@/common/schemas";
+import { APP_EVENTS, APP_EVENTS_RESPONSE, TokioPayload } from "@/common/types";
+import {
+  createAction,
+  createAlert,
+  PREVIEW_HOLD,
+  PREVIEW_PLAY,
+} from "@/common/util";
 import { overlayApp, profileReply, studioOverlay } from "@test/fixtures";
-import { send } from "@test/ipc";
+import { send, sent } from "@test/ipc";
 import { inList } from "@test/queries";
 import {
   addItems,
@@ -12,6 +18,7 @@ import {
   drawn,
   elementOf,
   field,
+  group,
   holding,
   ID,
   lastSave,
@@ -57,6 +64,103 @@ const installed = () =>
       overlayApp("top-likes", { name: "Top Likes" }),
     ],
   });
+
+describe("an embedded overlay's Test", () => {
+  const testAll = () =>
+    page().getByRole("button", {
+      name: "Test the elements and groups that react to events",
+    });
+  const testOne = () => page().getByRole("button", { name: "Test" });
+
+  it("plays an installed overlay's events on its preview, whatever its When", async () => {
+    const jar = elementOf("overlay", {
+      source: { type: "installed", id: "gift-jar" },
+    });
+    const hidden = elementOf("overlay", {
+      source: { type: "installed", id: "top-likes" },
+      hidden: true,
+    });
+    const removed = elementOf("overlay", {
+      source: { type: "installed", id: "gone" },
+    });
+    const { user } = await open(holding(jar, hidden, removed));
+    await installed();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const frame = within(drawn(jar.id)).getByTitle<HTMLIFrameElement>(
+      "Viewer for gift-jar",
+    );
+    const posted = vi.spyOn(frame.contentWindow!, "postMessage");
+    const payload: TokioPayload = { type: "tokio:config", data: { a: 1 } };
+
+    await user.click(testAll());
+    await user.click(row(/^Gift Jar/));
+    await user.click(testOne());
+    // Main sends the stream the second alone, and answers both
+    expect(sent(APP_EVENTS.TEST_STUDIO_OVERLAY)).toEqual([
+      { id: ID, spoken: [] },
+      { id: ID, item: jar.id, spoken: [] },
+    ]);
+    for (const id of ["gift-jar", "top-likes"]) {
+      await send(APP_EVENTS_RESPONSE.TEST_OVERLAY, { id, payloads: [payload] });
+    }
+    expect(posted).toHaveBeenCalledExactlyOnceWith(
+      { action: "TOKIO_PREVIEW", payload },
+      "*",
+    );
+    // One hidden here has no preview to look for
+    expect(warn).not.toHaveBeenCalled();
+    for (const name of [/^Top Likes/, /^This overlay was removed/]) {
+      await user.click(row(name));
+      expect(testOne()).toBeDisabled();
+    }
+  });
+
+  it("lights a game's overlay's next action, on stream only for its own Test", async () => {
+    const all = elementOf("overlay", {
+      source: { type: "games", game: "peak", column: null },
+    });
+    const second = elementOf("overlay", {
+      source: { type: "games", game: "peak", column: 2 },
+    });
+    const { user } = await open(holding(group("Peak", [all]), second));
+    // With no action on it, there's nothing to light
+    expect(testAll()).toBeDisabled();
+    const action = (id: string, column: number) => ({
+      ...createAction("peak"),
+      id,
+      overlay: {
+        ...{ show: true, image: null, picture: null, event: "" },
+        ...{ name: id, column },
+      },
+    });
+    await send(
+      APP_EVENTS_RESPONSE.GET_PROFILE,
+      profileReply((p) => {
+        p.games.looks.peak = GamesOverlaySchema.parse({ columns: 2 });
+        p.games.actions = [action("Bees", 1), action("Storm", 2)];
+      }),
+    );
+    const lit = (id: string) =>
+      texts([...drawn(id).querySelectorAll<HTMLElement>(".games-lit")]);
+
+    await user.click(testAll());
+    expect(lit(all.id)).toEqual([expect.stringContaining("Bees")]);
+    // Only its own column's
+    expect(lit(second.id)).toEqual([expect.stringContaining("Storm")]);
+    expect(sent(APP_EVENTS.TEST_GAMES_OVERLAY)).toEqual([]);
+
+    await user.click(row(/^PEAK overlay/));
+    await user.click(testOne());
+    expect(lit(all.id)).toContainEqual(expect.stringContaining("Storm"));
+    await user.click(row(/^Peak/));
+    await user.click(testOne());
+    // Its group's too, and after the last one the first again
+    expect(sent(APP_EVENTS.TEST_GAMES_OVERLAY)).toEqual([
+      { id: "Storm" },
+      { id: "Bees" },
+    ]);
+  });
+});
 
 describe("the overlay picker", () => {
   const profile = (

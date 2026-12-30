@@ -14,6 +14,7 @@ import {
   Platform,
   STUDIO_MESSAGE,
   StudioNumbers,
+  TokioPayload,
 } from "@/common/types";
 import Logger from "@/logger";
 import { createHandler } from "@test/handler";
@@ -628,6 +629,115 @@ describe("studio events", () => {
       });
 
       expect(services.studioService.test.mock.calls[0][4]).toEqual(["m"]);
+    });
+
+    describe("with installed overlays in it", () => {
+      const embed = (id: string, source: string, patch: object = {}) =>
+        StudioElementSchema.parse({
+          ...{ id, kind: "overlay", x: 0, y: 0, width: 100, height: 100 },
+          source: { type: "installed", id: source },
+          ...patch,
+        });
+      const other = (hidden: boolean) => ({
+        ...{ x: 0, y: 0, width: 100, height: 100, rotation: 0 },
+        ...{ flip_x: false, flip_y: false, hidden },
+      });
+      const payload: TokioPayload = {
+        type: "tokio:config",
+        data: { title: "Test" },
+      };
+      // What the editor's previews and the stream get, by overlay
+      const test = async (patch: Partial<StudioOverlay>, item?: string) => {
+        const services = viewServices();
+        const getTestPayloads = vi.fn(
+          (_id: string, _platforms: readonly Platform[]) => [payload],
+        );
+        const h = createHandler({
+          ...services,
+          overlayService: {
+            ...services.overlayService,
+            getOverlays: () => [{ id: "gift-jar" }, { id: "top-likes" }],
+            getTestPayloads,
+          },
+          storeManagerService: {
+            ...store([overlay(patch)]),
+            getProfileData: async () => ({ platforms: ["kick"] }),
+          },
+        });
+        await h.invoke(studio, APP_EVENTS.TEST_STUDIO_OVERLAY, {
+          id: ID,
+          item,
+        });
+        return {
+          getTestPayloads,
+          previews: h.replies(APP_EVENTS_RESPONSE.TEST_OVERLAY),
+          stream: services.serverService.sendToClient.mock.calls.filter(
+            ([id]) => id !== SOCKET,
+          ),
+        };
+      };
+      const jar = embed("jar", "gift-jar");
+      const played = [{ id: "gift-jar", payloads: [payload] }];
+
+      it("plays them in the editor alone, on stream too for an item's own Test", async () => {
+        const items = [
+          StudioGroupSchema.parse({ kind: "group", id: "g", elements: [jar] }),
+          embed("likes", "top-likes"),
+        ];
+
+        const all = await test({ items });
+        expect(all.previews.map((sent) => sent?.id)).toEqual([
+          "gift-jar",
+          "top-likes",
+        ]);
+        expect(all.stream).toEqual([]);
+
+        for (const item of ["jar", "g"]) {
+          const own = await test({ items }, item);
+          expect(own.previews).toEqual(played);
+          // The same events, made once, from the profile's platforms
+          expect(own.stream).toEqual([["gift-jar", payload]]);
+          expect(own.getTestPayloads).toHaveBeenCalledExactlyOnceWith(
+            "gift-jar",
+            ["kick"],
+          );
+        }
+      });
+
+      it("makes one's events once however many elements show it", async () => {
+        const { previews } = await test({
+          items: [jar, embed("2", "gift-jar")],
+        });
+
+        expect(previews).toEqual(played);
+      });
+
+      it("leaves out a removed one, and one hidden in every view", async () => {
+        const hidden = { ...jar, hidden: true };
+        const inGroup = (group: object) =>
+          StudioGroupSchema.parse({
+            ...{ kind: "group", id: "g", elements: [jar] },
+            ...group,
+          });
+
+        for (const patch of [
+          { items: [embed("gone", "removed")] },
+          { items: [hidden] },
+          { items: [inGroup({ hidden: true })] },
+          { both_views: true, items: [{ ...hidden, other: other(true) }] },
+        ]) {
+          const { previews, getTestPayloads } = await test(patch);
+          expect(previews).toEqual([]);
+          expect(getTestPayloads).not.toHaveBeenCalled();
+        }
+        // A hidden one stays out of its group's Test
+        const group = inGroup({ elements: [hidden] });
+        expect((await test({ items: [group] }, "g")).stream).toEqual([]);
+        // Shown in the other view
+        const shown = { ...hidden, other: other(false) };
+        const views = { both_views: true, items: [shown] };
+        expect((await test(views, "jar")).stream).toHaveLength(1);
+      });
     });
 
     it("replies the failure of an overlay that was deleted, with no notice", async () => {

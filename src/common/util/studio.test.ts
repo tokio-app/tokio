@@ -1450,6 +1450,22 @@ describe("testedItems and testable", () => {
     expect(testPlays(timer)).toBe(false);
   });
 
+  it("tests an installed overlay whatever its When, with its own events, not a react", () => {
+    const jar = element("j", {
+      kind: "overlay",
+      source: { type: "installed", id: "gift-jar" },
+      when: "always",
+    });
+    const g = { ...groupOf(overlay("event")), when: "always" as const };
+
+    expect(testable(jar)).toBe(true);
+    expect(testable({ ...jar, hidden: true })).toBe(false);
+    expect(testable(jar, { ...g, hidden: true })).toBe(false);
+    expect(testable({ ...g, elements: [jar] })).toBe(true);
+    expect(testPlays(jar)).toBe(false);
+    expect(testPlays(jar, "j")).toBe(false);
+  });
+
   it("lets an embedded alert follow its alert, never its own triggers, and shows one saved moving always", () => {
     const alert = element("a", {
       kind: "overlay",

@@ -811,6 +811,32 @@ describe("overlays MCP tools", () => {
         expect((await testOne("mute")).res.isError).toBe(true);
       });
 
+      it("plays an installed overlay on its own test, and leaves a game's to games_overlay_row", async () => {
+        const s = setup();
+        const embed = (id: string, source: object) => ({
+          ...text,
+          kind: "overlay",
+          id,
+          source,
+        });
+        s.held[0] = StudioOverlaySchema.parse({
+          id: ID,
+          name: "Overlay 1",
+          items: [
+            embed("jar", { type: "installed", id: "gift-jar" }),
+            embed("peak", { type: "games", game: "peak" }),
+          ],
+        });
+        const { call } = await mcpClient(s.h.handler);
+        const test = (item: string) =>
+          call("test", { kind: "studio_overlay", id: ID, args: { item } });
+
+        expect((await test("jar")).isError).toBe(false);
+        expect(s.studioTest.mock.calls[0][3]).toBe("jar");
+        expect((await test("peak")).isError).toBe(true);
+        expect(s.studioTest).toHaveBeenCalledOnce();
+      });
+
       it("plays an item a two-view overlay shows in one view only", async () => {
         const s = setup();
         const other = (hidden: boolean) => ({
