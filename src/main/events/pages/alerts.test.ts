@@ -1343,8 +1343,10 @@ describe("alerts events", () => {
     const row = (type: AlertTrigger, every_gift = false) => ({
       trigger: { type, every_gift },
       also_triggers: [],
+      group: "",
+      enabled: true,
     });
-    const problems = (simultaneous = false) =>
+    const problems = (simultaneous = false, patch: object = {}) =>
       createHandler({
         storeManagerService: {
           getProfileData: async () => ({
@@ -1354,7 +1356,7 @@ describe("alerts events", () => {
                 { id: "a", name: "", ...row(TOKIO_EVENTS.FOLLOW) },
                 { id: "b", name: "Lion", ...row(TOKIO_EVENTS.GIFT) },
                 { id: "c", name: "Busker", ...row(TOKIO_EVENTS.GIFT, true) },
-              ],
+              ].map((item) => ({ ...item, ...patch })),
             },
           }),
         },
@@ -1404,6 +1406,23 @@ describe("alerts events", () => {
       await h.invoke(alerts, APP_EVENTS.ALERT_PROBLEM, problem);
 
       expect(h.notices).toEqual([]);
+    });
+
+    it("says which group an alert holds up, on every gift too, not alone in it", async () => {
+      const problem = { problem: "late", id: "c", seconds: 92 } as const;
+      const grouped = problems(true, { group: "Gifts" });
+      await grouped.invoke(alerts, APP_EVENTS.ALERT_PROBLEM, problem);
+      expect(grouped.notices).toEqual([
+        expect.objectContaining({
+          message:
+            "The alerts in “Gifts” are 92 seconds behind, mostly for “Busker”. In Alerts, make it shorter or take it out of the group.",
+        }),
+      ]);
+
+      // The others are off, so nothing waits for it
+      const alone = problems(true, { group: "Gifts", enabled: false });
+      await alone.invoke(alerts, APP_EVENTS.ALERT_PROBLEM, problem);
+      expect(alone.notices).toEqual([]);
     });
 
     it("names the alert whose sound can't play, or a sound tried in the picker", async () => {

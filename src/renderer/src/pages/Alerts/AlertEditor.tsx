@@ -34,6 +34,8 @@ import {
   NumberInput,
   PlayButton,
   useVideoURL,
+  Select,
+  SettledInput,
   Slider,
   tabPanel,
   Tabs,
@@ -69,7 +71,9 @@ import {
   FiPlay,
   FiVolume2,
 } from "react-icons/fi";
+import { flushSync } from "react-dom";
 import styles from "./editor.module.css";
+import { groupNamed } from "./helper";
 import { Cut, CutTrack, ResetCut, SoundCut } from "./SoundCut";
 
 type Tab = "trigger" | "sound" | "media";
@@ -94,6 +98,8 @@ type Props = {
   alert: Alert;
   // Its place in the list, which its default name counts
   index: number;
+  // Every alert's, to pick from
+  groups: string[];
   // TikTok's gifts and the ones seen in LIVEs, see giftOptions
   gifts: CustomGift[];
   emotes: EmoteOption[];
@@ -114,6 +120,7 @@ type Props = {
 export function AlertEditor({
   alert,
   index,
+  groups,
   gifts,
   emotes,
   testing,
@@ -145,15 +152,22 @@ export function AlertEditor({
       }
     >
       {/* The whole alert's, so above the tabs */}
-      <label className={styles.name}>
-        {t("common.name")}
-        <Input
-          className={styles.name_input}
-          placeholder={defaultAlertName(index)}
-          value={alert.name}
-          onChange={(e) => onChange({ ...alert, name: e.target.value })}
+      <div className={styles.whole}>
+        <label className={styles.name}>
+          {t("common.name")}
+          <Input
+            className={styles.name_input}
+            placeholder={defaultAlertName(index)}
+            value={alert.name}
+            onChange={(e) => onChange({ ...alert, name: e.target.value })}
+          />
+        </label>
+        <GroupField
+          value={alert.group}
+          groups={groups}
+          onChange={(group) => onChange({ ...alert, group })}
         />
-      </label>
+      </div>
 
       <Tabs tabs={tabs} value={tab} onChange={setTab} panelId={panelId} />
 
@@ -189,6 +203,63 @@ export function AlertEditor({
         )}
       </div>
     </Modal>
+  );
+}
+
+// No group's name: theirs are trimmed
+const NEW_GROUP = " ";
+
+/** The alerts it takes turns with: none, a group there is, or a new one. */
+function GroupField({
+  value,
+  groups,
+  onChange,
+}: {
+  value: string;
+  groups: string[];
+  onChange: (group: string) => void;
+}) {
+  const t = useT();
+  const [naming, setNaming] = useState(false);
+  const field = useRef<HTMLDivElement>(null);
+
+  return (
+    <div ref={field}>
+      <Field label={t("alerts.groups.label")} className={styles.group}>
+        {naming ? (
+          <SettledInput
+            autoFocus
+            placeholder={t("alerts.groups.name")}
+            value=""
+            onChange={(typed) => {
+              const group = groupNamed(typed, groups);
+              if (group) onChange(group);
+            }}
+            onBlur={() => setNaming(false)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              // The field leaves with the focus, which the list takes back
+              flushSync(() => setNaming(false));
+              field.current
+                ?.querySelector<HTMLElement>("[role=combobox]")
+                ?.focus();
+            }}
+          />
+        ) : (
+          <Select
+            value={value}
+            options={[
+              { value: "", label: t("alerts.groups.none") },
+              ...groups.map((group) => ({ value: group, label: group })),
+              { value: NEW_GROUP, label: t("alerts.groups.new") },
+            ]}
+            onChange={(group) =>
+              group === NEW_GROUP ? setNaming(true) : onChange(group)
+            }
+          />
+        )}
+      </Field>
+    </div>
   );
 }
 

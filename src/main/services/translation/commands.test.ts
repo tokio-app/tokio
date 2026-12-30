@@ -22,6 +22,7 @@ const alert = (
 ): Alert => ({
   id: keyword,
   name: keyword,
+  group: "",
   enabled,
   trigger: trigger(keyword, type),
   also_triggers: [],

@@ -75,6 +75,7 @@ const trigger = (
 const alert = (overrides: Partial<Alert> = {}): Alert => ({
   id: "alert-1",
   name: "alert-1",
+  group: "",
   enabled: true,
   trigger: trigger(TOKIO_EVENTS.FOLLOW),
   also_triggers: [],
@@ -724,6 +725,32 @@ describe("AlertsService", () => {
         "alerts:chat",
         "alerts:emote",
       ]);
+    });
+
+    it("gives the alerts of one group a queue, apart from the others'", async () => {
+      const items = [
+        alert({ id: "a", group: "Gifts" }),
+        alert({ id: "b", group: "Gifts" }),
+        alert({ id: "c", group: "Small" }),
+        alert({ id: "d" }),
+      ];
+      const queues = async (simultaneous: boolean) =>
+        (
+          await run(
+            TOKIO_EVENTS.FOLLOW,
+            { user },
+            settings(items, simultaneous),
+          )
+        ).map((a) => a.channel);
+
+      expect(await queues(true)).toEqual([
+        "alerts:group:Gifts",
+        "alerts:group:Gifts",
+        "alerts:group:Small",
+        "alerts:d",
+      ]);
+      // All of them take turns
+      expect(new Set(await queues(false))).toEqual(new Set(["alerts"]));
     });
 
     it("fires gift alerts only for streaks or gifts worth the coins", async () => {

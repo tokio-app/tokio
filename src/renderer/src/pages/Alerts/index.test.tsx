@@ -34,6 +34,7 @@ const whole = (sound: AlertSound) => ({ ...sound, start: 0, end: null });
 const alert = (id: string, patch: Partial<Alert> = {}): Alert => ({
   id,
   name: id,
+  group: "",
   enabled: true,
   trigger: {
     type: TOKIO_EVENTS.FOLLOW,
@@ -209,6 +210,7 @@ describe("Alerts", () => {
           {
             id: expect.any(String),
             name: "alert-1",
+            group: "",
             enabled: true,
             trigger: trigger(TOKIO_EVENTS.FOLLOW),
             also_triggers: [],
@@ -419,6 +421,130 @@ describe("Alerts", () => {
 
     expect(rows()).toHaveLength(0);
     expect(addAlert()).toHaveFocus();
+  });
+
+  describe("groups", () => {
+    const names = () =>
+      rows().map((_, i) => summary(i).textContent?.match(/^[a-z]+/)?.[0]);
+    // The blocks' headings, a group's a field that renames it
+    const block = (name: string) => screen.getByRole("group", { name });
+    const nameField = (name: string) =>
+      within(block(name)).getByRole("textbox", { name: "Group name" });
+    const grouped = [
+      alert("a"),
+      alert("b", { group: "Gifts" }),
+      alert("c", { group: "Small" }),
+      alert("d", { group: "Gifts" }),
+    ];
+    const savedGroups = () =>
+      saves()
+        .at(-1)!
+        .items.map((a) => a.group);
+
+    it("lists each group's alerts under its name, then the ones in none", async () => {
+      const { user } = await load(grouped);
+
+      expect(names()).toEqual(["b", "d", "c", "a"]);
+      expect(nameField("Gifts")).toHaveValue("Gifts");
+      expect(block("Gifts")).toHaveTextContent("One at a time");
+      expect(block("No group")).toHaveTextContent("Can overlap");
+
+      // A new one goes last, by the add button under them
+      await user.click(addAlert());
+      expect(names()).toEqual(["b", "d", "c", "a", "alert"]);
+      // Without the setting, they all take turns
+      await user.click(
+        screen.getByRole("checkbox", { name: "Play alerts at the same time" }),
+      );
+      expect(block("No group")).not.toHaveTextContent("Can overlap");
+      // The search hides a group with nothing found
+      await user.click(screen.getByRole("button", { name: "Search" }));
+      await user.type(screen.getByPlaceholderText("Search alerts..."), "c");
+      expect(names()).toEqual(["c"]);
+      expect(screen.queryByRole("group", { name: "Gifts" })).toBeNull();
+    });
+
+    it("has no headings while no alert is in a group", async () => {
+      await load([alert("a"), alert("b")]);
+
+      expect(screen.queryByRole("group", { name: "No group" })).toBeNull();
+      expect(screen.queryByText("No group")).toBeNull();
+      expect(screen.queryByRole("textbox", { name: "Group name" })).toBeNull();
+    });
+
+    it("renames a group for all its alerts, or joins the one it names", async () => {
+      const { user } = await load(grouped);
+
+      await user.clear(nameField("Gifts"));
+      // Nothing changes while it's empty, nor if it's left so
+      await user.tab();
+      expect(nameField("Gifts")).toHaveValue("Gifts");
+
+      await user.clear(nameField("Gifts"));
+      await user.type(nameField("Gifts"), " Big gifts {Enter}");
+      expect(nameField("Big gifts")).toHaveFocus();
+      await wait(300);
+      expect(savedGroups()).toEqual(["", "Big gifts", "Small", "Big gifts"]);
+
+      await user.clear(nameField("Small"));
+      await user.type(nameField("Small"), "big GIFTS{Enter}");
+      await wait(300);
+      expect(savedGroups()).toEqual([
+        "",
+        "Big gifts",
+        "Big gifts",
+        "Big gifts",
+      ]);
+    });
+
+    it("puts an alert in a group from its editor, a new one typed there", async () => {
+      const { user, container } = await load([
+        alert("a"),
+        alert("b", { group: "Gifts" }),
+      ]);
+      const group = () => editor().getByRole("group", { name: "Group" });
+      const select = () => within(group()).getByRole("combobox");
+      const pick = async (name: string) => {
+        await user.click(select());
+        await user.click(inList(container, name)!);
+      };
+      // Under the group's
+      await edit(user, 1);
+      expect(select()).toHaveTextContent("No group");
+
+      await pick("Gifts");
+      expect(select()).toHaveTextContent("Gifts");
+      await wait(300);
+      expect(savedGroups()).toEqual(["Gifts", "Gifts"]);
+
+      await pick("New group...");
+      const field = within(group()).getByPlaceholderText("Group name");
+      expect(field).toHaveFocus();
+      await user.type(field, "Quiet{Enter}");
+      expect(select()).toHaveTextContent("Quiet");
+      expect(select()).toHaveFocus();
+      await wait(300);
+      expect(savedGroups()).toEqual(["Quiet", "Gifts"]);
+
+      // Left empty, it stays in the one it had
+      await pick("New group...");
+      await user.tab();
+      expect(select()).toHaveTextContent("Quiet");
+      await pick("No group");
+      await wait(300);
+      expect(savedGroups()).toEqual(["", "Gifts"]);
+    });
+
+    it("focuses the next row of the page's order once one is deleted", async () => {
+      const { user } = await load(grouped);
+
+      // d, the last of Gifts: c is next, in another group
+      await user.click(rows()[1].getByRole("button", { name: /^Remove / }));
+      await user.click(screen.getByRole("button", { name: "Delete" }));
+
+      expect(names()).toEqual(["b", "c", "a"]);
+      expect(rows()[1].getByRole("checkbox")).toHaveFocus();
+    });
   });
 
   it("says that alerts are off on Home, and turns them on", async () => {

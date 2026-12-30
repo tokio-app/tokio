@@ -190,6 +190,7 @@ const like = (totalLikes: number): LikeEvent => ({
 const alert = (overrides: Partial<Alert> = {}): Alert => ({
   id: "alert-1",
   name: "alert-1",
+  group: "",
   enabled: true,
   trigger: {
     type: TOKIO_EVENTS.FOLLOW,

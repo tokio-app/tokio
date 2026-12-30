@@ -614,8 +614,10 @@ export class AlertsService extends Service {
         row.type === TOKIO_EVENTS.GIFT && row.every_gift
           ? Math.min(added, settings.queue_length)
           : 1;
-      // Each on its own, so a gift's streak holds up only its own alert
-      const channel = settings.simultaneous ? `alerts:${alert.id}` : "alerts";
+      // Each on its own, so a gift's streak holds up only its own alert, or
+      // its group's, which take turns
+      const queue = alert.group ? `group:${alert.group}` : alert.id;
+      const channel = settings.simultaneous ? `alerts:${queue}` : "alerts";
       const { tts, sound, media } = alert;
       // A viewer on the TTS block list loses only the message
       const speak =

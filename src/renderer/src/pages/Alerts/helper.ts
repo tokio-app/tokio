@@ -92,3 +92,17 @@ export function waveform(
   const loudest = Math.max(...peaks);
   return loudest > 0 ? peaks.map((peak) => peak / loudest) : peaks;
 }
+
+/** The groups the alerts are in, each once, in the list's order. */
+export const alertGroups = (items: Alert[]) => [
+  ...new Set(items.map((alert) => alert.group).filter(Boolean)),
+];
+
+/**
+ * A group's name as typed, or as one of `groups` has it when it only differs
+ * by case, so "gifts" joins "Gifts".
+ */
+export const groupNamed = (typed: string, groups: string[]) => {
+  const name = typed.trim();
+  return groups.find((g) => g.toLowerCase() === name.toLowerCase()) ?? name;
+};

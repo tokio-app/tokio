@@ -26,6 +26,7 @@ The trigger rows, their matching, minimums and roles are in `.claude/rules/trigg
 - While Home's Alerts switch is off, `dispatchAlert` still counts each event in the `GiftStreaks` (`skip`), and switching off keeps them (`clear({ streaks: false })`), as Pause does (`.claude/rules/controls.md`): alerts turned back on mid-combo play only the gifts sent after.
 - `handle` takes the first row that matches (`triggersOf(alert).find`): it decides `every_gift`'s repeat, and `onError` gets it, so a notice names the row that fired.
 - With `simultaneous`, on by default, each alert has its own queue, and they can overlap (the user's call; not one queue per trigger: a viewer's streak on **Every gift** held up every other gift for minutes). Off, they take turns in one. Only `queue_length` skips alerts, the streamer's to set and 10,000 by default, with no limit of its own for likes or chats (the user's call). A profile saved with the old defaults, off and 100, takes these once (`withOwnQueues`; the user's call). The window says when one plays `LATE_SECONDS` after its event (`ALERT_PROBLEM`), and which alert fills the queue.
+- An alert's `group` gives it that group's queue instead, so the group's alerts take turns while the others overlap them (the user's call). A group is only the name its alerts share, so it lasts while one has it. One on **Every gift** holds up its group for each gift, which the late notice says (`main.alerts.lateGroup`).
 
 ## Gifts
 
@@ -40,6 +41,8 @@ The trigger rows, their matching, minimums and roles are in `.claude/rules/trigg
 
 - The row's summary is one sentence per trigger (`triggerSummary`), joined by `ROWS` (" · "), not "or": a trigger's conditions already hold commas and "or". A new condition goes in the editor and the sentence, never a column.
 - No arrows between the row's columns, and sound and media aren't stacked in one column (the user's call). A long sentence wraps rather than hide a condition.
+- The list has each group's alerts under its name, a field that renames it for all of them, then the ones in none: a new alert has to land by the bottom add button. A name that differs from another group's only by case joins that group (`groupNamed`).
+- The editor's **Group** is beside **Name**: a row of its own would push a gift alert's dialog past the default window.
 - A row without media keeps its **Copy overlay URL** slot, hidden and disabled, so the rows' actions line up.
 - An empty `name` shows its place's default (`alertName`), counted when made, so after a delete two alerts can share one. The search keeps each alert's list index for that, and adding an alert clears it, since it would hide the new one.
 - The alert's `volume` is the sound's or message's; a video has its own (`AlertMediaSchema.volume`), and another file keeps it. The duration carries over only from an image to an image, or the image after a video would show for the video's length.
@@ -55,7 +58,7 @@ The trigger rows, their matching, minimums and roles are in `.claude/rules/trigg
 - Sounds are up to `CACHE_MAX_FILE_BYTES`, so every sound added now is served from memory: `importSound` and `fetchSound` refuse bigger ones (`fetchSound` counts the bytes as they come). A bigger one saved before is read from disk only on `GET_SOUND_DATA`, one read shared by concurrent requests.
 - MyInstants has no API; `AlertsService` scrapes its result list (`resultInstants`, which counts div tags so the trending list after it stays out). Only fetch `www.myinstants.com` URLs.
 - `ALERT_AUDIO` carries a `key` (the file, or a `tts:` cache key), `repeat` and the cut. The window asks for a library sound's bytes (`GET_SOUND_DATA`) only for a key it hasn't decoded (Audio in `.claude/rules/renderer-state.md`); messages carry `data`.
-- Queues: `alerts`, or `alerts:<alert id>` with `simultaneous`. `ALERT_CLEAR` stops every `alerts*` queue. Tests and previews (`useAlertTest`) use `alert-test`, so clearing never cuts them.
+- Queues: `alerts`, or with `simultaneous` `alerts:<alert id>` and `alerts:group:<group>`. `ALERT_CLEAR` stops every `alerts*` queue. Tests and previews (`useAlertTest`) use `alert-test`, so clearing never cuts them.
 
 ## Request numbering
 

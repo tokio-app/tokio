@@ -22,6 +22,7 @@ const alert = (patch: Partial<Alert> = {}): Alert => ({
 async function setup(item: Alert) {
   const props = {
     index: 0,
+    groups: [],
     gifts: [],
     emotes: [],
     testing: null,
@@ -282,6 +283,7 @@ describe("AlertEditor's minimum", () => {
         <AlertEditor
           alert={item}
           index={0}
+          groups={[]}
           gifts={[]}
           emotes={[]}
           testing={null}
@@ -356,6 +358,7 @@ describe("AlertEditor's rows on their platforms", () => {
         <AlertEditor
           alert={item}
           index={0}
+          groups={[]}
           gifts={[]}
           emotes={[]}
           testing={null}

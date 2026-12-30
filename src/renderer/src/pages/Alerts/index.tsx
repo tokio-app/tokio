@@ -27,7 +27,7 @@ import { useEffect, useRef, useState } from "react";
 import { MdOutlineAddAlert } from "react-icons/md";
 import { AlertEditor } from "./AlertEditor";
 import styles from "./alerts.module.css";
-import { accepts, soundClip, ttsDefaultsOf } from "./helper";
+import { accepts, alertGroups, soundClip, ttsDefaultsOf } from "./helper";
 import { HeaderSection } from "./sections/HeaderSection";
 import { ItemsSection } from "./sections/ItemsSection";
 import { useTriggerChoices } from "./useTriggerChoices";
@@ -207,6 +207,7 @@ export function Alerts() {
 
         <ItemsSection
           items={settings.items}
+          simultaneous={settings.simultaneous}
           search={search}
           gifts={giftChoices}
           emotes={emoteChoices}
@@ -229,6 +230,7 @@ export function Alerts() {
         <AlertEditor
           alert={editAlert}
           index={editIndex}
+          groups={alertGroups(settings.items)}
           gifts={giftChoices}
           emotes={emoteChoices}
           testing={test.testing}

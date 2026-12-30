@@ -204,6 +204,9 @@ export const AlertItemSchema = z.object({
   id: z.string(),
   // To find it by, see alertName
   name: z.string().default(""),
+  // The alerts of one group share a queue, so they take turns. Only its name,
+  // so a group lasts while an alert has it. "" for a queue of its own.
+  group: z.string().trim().default(""),
   enabled: z.boolean(),
   trigger: z.preprocess(kicksRow, TriggerSchema),
   // The others it plays on too, any one of them (Or), kept apart from trigger
@@ -853,7 +856,7 @@ const withOwnQueues = (alerts: unknown) =>
     : alerts;
 
 export const AlertsSchema = z.object({
-  // Each alert in its own queue, so they can overlap
+  // Each alert in its own queue, or its group's, so they can overlap
   simultaneous: z.boolean().default(true),
   // Max alerts waiting per queue
   queue_length: z.number().min(1).default(10_000),

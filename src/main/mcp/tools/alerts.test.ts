@@ -274,6 +274,7 @@ describe("alerts MCP tools", () => {
         alert({
           id: "a2",
           name: "Roses",
+          group: "Gifts",
           sound: null,
           media: {
             name: "Party",
@@ -301,6 +302,7 @@ describe("alerts MCP tools", () => {
           {
             id: "a2",
             name: "Roses",
+            group: "Gifts",
             enabled: true,
             trigger: {
               type: TOKIO_EVENTS.GIFT,
@@ -337,6 +339,7 @@ describe("alerts MCP tools", () => {
         kind: "alert",
         changes: {
           name: "",
+          group: " Gifts ",
           trigger: { type: TOKIO_EVENTS.SHARE },
           sound: { file: "bell.mp3" },
         },
@@ -350,6 +353,7 @@ describe("alerts MCP tools", () => {
       });
       expect(created).toMatchObject({
         name: "",
+        group: "Gifts",
         enabled: true,
         trigger: { type: TOKIO_EVENTS.SHARE, gifts: [] },
         sound: { name: "Bell", file: "bell.mp3", start: 0, end: null },

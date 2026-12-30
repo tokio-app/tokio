@@ -1,10 +1,19 @@
-/* The alert's name, one line under the title, like the page's "Max queue
-   length" */
-.name {
+/* The alert's name and its group, one line under the title: a second one
+   would push the dialog past the window */
+.whole {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  justify-content: space-between;
+  gap: var(--space-6);
   margin-bottom: var(--space-4);
+}
+
+/* As the page's "Max queue length" */
+.name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
   font-size: var(--font-sm);
   font-weight: 500;
   color: var(--font-primary);
@@ -13,6 +22,17 @@
 .name_input {
   width: 100%;
   max-width: 320px;
+}
+
+/* Its label beside it, as the name's */
+.group {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.group > :last-child {
+  width: 200px;
 }
 
 /* A tab's fields. The height, a gift trigger's, the tallest, keeps the

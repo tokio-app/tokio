@@ -285,11 +285,18 @@ events.push(
       const everyGift = triggersOf(alert).some(
         (row) => row.type === TOKIO_EVENTS.GIFT && row.every_gift,
       );
-      // In its own queue it holds up nothing else, and each gift plays, as picked
       const apart = profile?.alerts.simultaneous;
-      if (apart && everyGift) return;
+      const { group } = alert;
+      // The rest of its group waits for it
+      const shared =
+        apart &&
+        group !== "" &&
+        items.some((a) => a !== alert && a.enabled && a.group === group);
+      // In its own queue it holds up nothing else, and each gift plays, as picked
+      if (apart && !shared && everyGift) return;
       let message = t("main.alerts.late", { ...late, option });
-      if (apart) message = t("main.alerts.lateApart", late);
+      if (shared) message = t("main.alerts.lateGroup", { ...late, group });
+      else if (apart) message = t("main.alerts.lateApart", late);
       else if (everyGift) {
         message = t("main.alerts.lateGifts", { ...late, option });
       }

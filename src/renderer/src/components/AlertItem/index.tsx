@@ -480,7 +480,7 @@ export function AlertItem({
   const name = alertName(alert.name, index);
 
   return (
-    <div className={cx(styles.row, !alert.enabled && styles.off)}>
+    <div data-alert className={cx(styles.row, !alert.enabled && styles.off)}>
       <Toggle
         aria-label={t("components.alertItem.enable", { name })}
         checked={alert.enabled}
