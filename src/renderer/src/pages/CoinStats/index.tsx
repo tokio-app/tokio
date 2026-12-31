@@ -61,7 +61,7 @@ type LiveReply = AppEventsResponseMap[APP_EVENTS_RESPONSE.LIVE];
 type GiftersReply = AppEventsResponseMap[APP_EVENTS_RESPONSE.GIFTERS];
 
 // A search goes this long after the last key, since a wide range of dates
-// reads many LIVEs' files
+// reads many LIVEs' files, and so does a LIVE an arrow key held down passes
 const SEARCH_DELAY_MS = 250;
 
 // The header row, with the dashboard or the spinner under it
@@ -118,6 +118,8 @@ export function CoinStats() {
   // MCP write) or after a rename, which aren't switches. The first one counts,
   // since a switch may have come before it.
   const profile = useRef<string | null>(null);
+  // The selection came from an arrow key held down
+  const held = useRef(false);
 
   const range = dateRange(filter, now);
   const visible = (lives: LiveSummary[]) =>
@@ -212,9 +214,17 @@ export function CoinStats() {
   });
 
   useEffect(() => {
-    if (selected != null) {
+    const passing = held.current;
+    held.current = false;
+    if (selected == null) return undefined;
+    const ask = () =>
       window.api.emit(APP_EVENTS.GET_LIVE, { startedAt: selected });
+    if (!passing) {
+      ask();
+      return undefined;
     }
+    const timer = setTimeout(ask, SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
   }, [selected]);
 
   // A late reply for a LIVE no longer selected is dropped
@@ -414,7 +424,11 @@ export function CoinStats() {
             filter={filter}
             filtered={!!range}
             selected={live ? live.startedAt : null}
-            onSelect={setSelected}
+            onSelect={(next, repeat) => {
+              // The same one runs no effect, which would leave it set
+              held.current = repeat && next !== selected;
+              setSelected(next);
+            }}
             onFilter={(next) => {
               setFilter(next);
               setNow(Date.now());

@@ -29,7 +29,8 @@ interface Props {
   filtered: boolean;
   // A LIVE's startedAt, or null for the first row
   selected: number | null;
-  onSelect: (selected: number | null) => void;
+  // `repeat` when a key held down picked it
+  onSelect: (selected: number | null, repeat: boolean) => void;
   onFilter: (filter: DateFilter) => void;
 }
 
@@ -123,7 +124,7 @@ export function ListSection({
     if (!move) return;
     e.preventDefault();
     const index = move(options.indexOf(selected), options.length - 1);
-    onSelect(options[index]);
+    onSelect(options[index], e.repeat);
     const items =
       e.currentTarget.querySelectorAll<HTMLElement>("[role=option]");
     items[index]?.focus();
@@ -134,7 +135,7 @@ export function ListSection({
     "aria-selected": value === selected,
     tabIndex: value === selected ? 0 : -1,
     className: cx(styles.option, value === selected && styles.selected),
-    onClick: () => onSelect(value),
+    onClick: () => onSelect(value, false),
   });
 
   const total = statText(amount, currency, language);

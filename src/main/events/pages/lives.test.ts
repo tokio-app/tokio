@@ -66,18 +66,16 @@ describe("lives events", () => {
   });
 
   describe("GET_LIVE", () => {
-    it("replies the LIVE with its startedAt", async () => {
+    it("replies the LIVE with its startedAt, without its minutes", async () => {
       const getLive = vi.fn(async (_startedAt: number) => record);
       const h = createHandler({ historyService: { getLive } });
 
       await h.invoke(lives, APP_EVENTS.GET_LIVE, { startedAt: 1000 });
 
       expect(getLive).toHaveBeenCalledExactlyOnceWith(1000);
+      const { minutes: _minutes, ...data } = record;
       expect(h.sent()).toEqual([
-        [
-          APP_EVENTS_RESPONSE.LIVE,
-          { success: true, startedAt: 1000, data: record },
-        ],
+        [APP_EVENTS_RESPONSE.LIVE, { success: true, startedAt: 1000, data }],
       ]);
     });
 

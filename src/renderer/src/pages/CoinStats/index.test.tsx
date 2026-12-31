@@ -9,7 +9,7 @@ import {
 import { gifter, liveSummary, profileReply } from "@test/fixtures";
 import { send, sent } from "@test/ipc";
 import { renderApp, renderWithProviders } from "@test/render";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CoinStats } from ".";
 
@@ -43,7 +43,7 @@ const record = (live: LiveSummary, gifters: Gifter[]) =>
   send(APP_EVENTS_RESPONSE.LIVE, {
     success: true,
     startedAt: live.startedAt,
-    data: { ...live, gifters, minutes: [] },
+    data: { ...live, gifters },
   });
 
 const list = () => screen.getByRole("listbox", { name: "Your LIVEs" });
@@ -392,6 +392,39 @@ describe("LIVE history", () => {
     await user.keyboard("{ArrowUp}");
     expect(selected()).toMatch(/^Saturday/);
     expect(option(/^Saturday/)).toHaveFocus();
+  });
+
+  it("asks for the LIVE an arrow key held down rests on", async () => {
+    const list = Array.from({ length: 10 }, (_, i) =>
+      liveSummary(new Date(2026, 9, 20 - i, 20).getTime()),
+    );
+    renderWithProviders(<CoinStats />);
+    await lives(list);
+    const down = (repeat: boolean) =>
+      fireEvent.keyDown(document.activeElement!, { key: "ArrowDown", repeat });
+    option(/October 20, 2026/).focus();
+
+    // A single press asks at once
+    down(false);
+    const asked = [list[0], list[1]].map(({ startedAt }) => ({ startedAt }));
+    expect(sent(APP_EVENTS.GET_LIVE)).toEqual(asked);
+
+    // Past the end of the list, too
+    for (let i = 0; i < 12; i++) down(true);
+    expect(selected()).toMatch(/October 11, 2026/);
+    expect(sent(APP_EVENTS.GET_LIVE)).toEqual(asked);
+    await waitFor(() =>
+      expect(sent(APP_EVENTS.GET_LIVE)).toEqual([
+        ...asked,
+        { startedAt: list[9].startedAt },
+      ]),
+    );
+
+    // A click after it asks at once again
+    fireEvent.click(option(/October 15, 2026/));
+    expect(sent(APP_EVENTS.GET_LIVE).at(-1)).toEqual({
+      startedAt: list[5].startedAt,
+    });
   });
 
   it("lists the LIVE's gifters, and ignores a late reply for another LIVE", async () => {

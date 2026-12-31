@@ -20,14 +20,16 @@ events.push(
 events.push(
   APP_EVENTS.GET_LIVE,
   async ({ historyService }, e, { startedAt }) => {
-    const data = await historyService.getLive(startedAt);
-    if (!data) {
+    const live = await historyService.getLive(startedAt);
+    if (!live) {
       throw new AppFailure(
         FEEDBACK_CODES.LIVE_LOAD_FAILED,
         t("main.lives.loadFailed"),
         { level: "warning" },
       );
     }
+    // The page has no use for the minutes, half of a big LIVE
+    const { minutes: _minutes, ...data } = live;
     e.reply(APP_EVENTS_RESPONSE.LIVE, { success: true, startedAt, data });
   },
   {
