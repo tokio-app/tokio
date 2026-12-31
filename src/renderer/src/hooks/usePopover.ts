@@ -14,8 +14,8 @@ type Position = { top?: number; bottom?: number; left: number; width: number };
  * State for a popover rendered in a portal under its anchor, or over it when
  * it doesn't fit below and there's more room above. One too wide for the
  * window's right moves left until it fits, the gap from the edge. It closes
- * on a click outside the anchor and the popover, and when something else
- * scrolls.
+ * on a click outside the anchor and the popover, when something else scrolls,
+ * and when the window changes size.
  */
 export function usePopover(gap = 4) {
   const [open, setOpen] = useState(false);
@@ -88,8 +88,12 @@ export function usePopover(gap = 4) {
     };
 
     window.addEventListener("scroll", onScroll, true);
-    return () => window.removeEventListener("scroll", onScroll, true);
-  }, [open]);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open, close]);
 
   return { open, toggle, close, position, anchorRef, popoverRef };
 }

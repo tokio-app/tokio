@@ -75,6 +75,16 @@ describe("usePopover", () => {
     });
   });
 
+  it("closes when the window changes size", async () => {
+    const user = userEvent.setup();
+    render(<Popover />);
+    await user.click(screen.getByRole("button", { name: "Open" }));
+
+    fireEvent(window, new Event("resize"));
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
   it("closes when toggled again", async () => {
     const user = userEvent.setup();
     render(<Popover />);
