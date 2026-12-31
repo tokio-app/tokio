@@ -93,10 +93,11 @@ events.push(
 
 events.push(
   APP_EVENTS.UPDATE_TTS_SETTINGS,
-  async ({ storeManagerService }, e, { settings }) => {
-    const res = await storeManagerService.updateProfileData({
-      tts: settings,
-    });
+  async ({ storeManagerService }, e, { settings, file }) => {
+    const res = await storeManagerService.updateProfileData(
+      { tts: settings },
+      file,
+    );
     // The store logged why
     if (!res) throw new LoggedError("The TTS settings were not saved.");
     e.reply(APP_EVENTS_RESPONSE.UPDATE_TTS_SETTINGS, {

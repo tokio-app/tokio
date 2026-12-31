@@ -17,14 +17,15 @@ let attempt = 0;
 
 events.push(
   APP_EVENTS.UPDATE_MUSIC_SETTINGS,
-  async ({ storeManagerService, musicService }, e, { settings }) => {
-    const res = await storeManagerService.updateProfileData({
-      music: settings,
-    });
+  async ({ storeManagerService: store, musicService }, e, data) => {
+    const { settings, file } = data;
+    const res = await store.updateProfileData({ music: settings }, file);
     if (!res) throw new LoggedError("The music settings were not saved.");
     e.reply(APP_EVENTS_RESPONSE.UPDATE_MUSIC_SETTINGS, {
       success: true,
     });
+    // A switch came first: only that profile's file takes them
+    if (file && file !== store.getActiveProfileFile()) return;
     // Turned on, its lists download now rather than when YouTube connects
     if (settings.provider.block_ads) musicService.prepareAdBlocker();
   },

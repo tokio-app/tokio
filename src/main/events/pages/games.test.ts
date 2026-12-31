@@ -235,15 +235,20 @@ describe("games events", () => {
         storeManagerService: {
           ...services.storeManagerService,
           updateProfileData,
+          getActiveProfileFile: () => "a.json",
         },
         gamesService: { setGames },
       });
 
-      await h.invoke(games, APP_EVENTS.UPDATE_GAMES_SETTINGS, { settings });
-
-      expect(updateProfileData).toHaveBeenCalledExactlyOnceWith({
-        games: settings,
+      await h.invoke(games, APP_EVENTS.UPDATE_GAMES_SETTINGS, {
+        settings,
+        file: "a.json",
       });
+
+      expect(updateProfileData).toHaveBeenCalledExactlyOnceWith(
+        { games: settings },
+        "a.json",
+      );
       // So the backlogs see a disabled or removed action at once
       expect(setGames).toHaveBeenCalledExactlyOnceWith(settings);
       expect(h.replies(APP_EVENTS_RESPONSE.UPDATE_GAMES_SETTINGS)).toEqual([
@@ -255,6 +260,35 @@ describe("games events", () => {
         GAMES_PATH,
         { type: "tokio:games", data: overlayData },
       );
+    });
+
+    it("only writes the file of a profile that isn't the active one any more", async () => {
+      const updateProfileData = vi.fn(async (_data: Partial<Profile>) => true);
+      const setGames = vi.fn();
+      const sendToClient = vi.fn();
+      const h = createHandler({
+        storeManagerService: {
+          updateProfileData,
+          getActiveProfileFile: () => "b.json",
+        },
+        serverService: { sendToClient },
+        gamesService: { setGames },
+      });
+
+      await h.invoke(games, APP_EVENTS.UPDATE_GAMES_SETTINGS, {
+        settings,
+        file: "a.json",
+      });
+
+      expect(updateProfileData).toHaveBeenCalledExactlyOnceWith(
+        { games: settings },
+        "a.json",
+      );
+      expect(h.replies(APP_EVENTS_RESPONSE.UPDATE_GAMES_SETTINGS)).toEqual([
+        { success: true },
+      ]);
+      expect(setGames).not.toHaveBeenCalled();
+      expect(sendToClient).not.toHaveBeenCalled();
     });
 
     it("doesn't fail the save when the overlay can't be sent", async () => {

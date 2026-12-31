@@ -73,11 +73,15 @@ describe("alerts events", () => {
       const updateProfileData = vi.fn(async (_data: Partial<Profile>) => true);
       const h = createHandler({ storeManagerService: { updateProfileData } });
 
-      await h.invoke(alerts, APP_EVENTS.UPDATE_ALERTS_SETTINGS, { settings });
-
-      expect(updateProfileData).toHaveBeenCalledExactlyOnceWith({
-        alerts: settings,
+      await h.invoke(alerts, APP_EVENTS.UPDATE_ALERTS_SETTINGS, {
+        settings,
+        file: "a.json",
       });
+
+      expect(updateProfileData).toHaveBeenCalledExactlyOnceWith(
+        { alerts: settings },
+        "a.json",
+      );
       expect(h.replies(APP_EVENTS_RESPONSE.UPDATE_ALERTS_SETTINGS)).toEqual([
         { success: true },
       ]);

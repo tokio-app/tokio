@@ -850,9 +850,7 @@ describe("live MCP tools", () => {
       const invoke = vi
         .spyOn(h.handler, "invoke")
         .mockImplementation(async (_event, data) => {
-          if (data && typeof data === "object" && "file" in data) {
-            activate(data.file);
-          }
+          if (data && "file" in data && data.file) activate(data.file);
           return { replies: [] };
         });
       const { call } = await mcpClient(h.handler);
@@ -1185,12 +1183,15 @@ describe("live MCP tools", () => {
       });
 
       expect(res.value).toEqual({ hasKey: true });
-      expect(updateProfileData).toHaveBeenCalledWith({
-        music: {
-          ...profile.music,
-          provider: { ...profile.music.provider, key: "client" },
+      expect(updateProfileData).toHaveBeenCalledWith(
+        {
+          music: {
+            ...profile.music,
+            provider: { ...profile.music.provider, key: "client" },
+          },
         },
-      });
+        undefined,
+      );
       expect(h.pushed(APP_EVENTS_RESPONSE.GET_PROFILE)).toHaveLength(1);
     });
   });

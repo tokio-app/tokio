@@ -12,17 +12,19 @@ export const SAVE_DELAY = 300;
 
 type Section = "tts" | "music" | "alerts" | "games";
 
-// Sends a section's settings to main, which saves them in the profile
-const SAVE: { [K in Section]: (settings: Profile[K]) => void } = {
-  tts: (settings) =>
-    window.api.emit(APP_EVENTS.UPDATE_TTS_SETTINGS, { settings }),
-  music: (settings) =>
-    window.api.emit(APP_EVENTS.UPDATE_MUSIC_SETTINGS, { settings }),
-  alerts: (settings) =>
-    window.api.emit(APP_EVENTS.UPDATE_ALERTS_SETTINGS, { settings }),
-  games: (settings) =>
-    window.api.emit(APP_EVENTS.UPDATE_GAMES_SETTINGS, { settings }),
-};
+// Sends a section's settings to main, which saves them in the profile shown:
+// an AI can switch to another one before the page hears of it
+const SAVE: { [K in Section]: (settings: Profile[K], file?: string) => void } =
+  {
+    tts: (settings, file) =>
+      window.api.emit(APP_EVENTS.UPDATE_TTS_SETTINGS, { settings, file }),
+    music: (settings, file) =>
+      window.api.emit(APP_EVENTS.UPDATE_MUSIC_SETTINGS, { settings, file }),
+    alerts: (settings, file) =>
+      window.api.emit(APP_EVENTS.UPDATE_ALERTS_SETTINGS, { settings, file }),
+    games: (settings, file) =>
+      window.api.emit(APP_EVENTS.UPDATE_GAMES_SETTINGS, { settings, file }),
+  };
 
 // Main's reply to each save
 const SAVE_REPLY = {
@@ -37,7 +39,7 @@ const flushes = new Set<() => void>();
 
 /**
  * Sends the changes still waiting right away. Call it before switching
- * profiles: main saves to the active profile, so they'd land in the new one.
+ * profiles, which drops them when the new one loads.
  */
 export function flushSettings() {
   flushes.forEach((flush) => flush());
@@ -87,7 +89,7 @@ export function useEditableSettings<K extends Section>(
     const waiting = pending.current;
     if (!waiting || !loaded.current) return;
     pending.current = null;
-    SAVE[section](waiting);
+    SAVE[section](waiting, shown.current ?? undefined);
     setSaved(waiting);
   }, [section]);
 
@@ -96,8 +98,7 @@ export function useEditableSettings<K extends Section>(
   // Also answers profile switches.
   useIpcListener(APP_EVENTS_RESPONSE.GET_PROFILE, (res) => {
     if (!res?.success) return;
-    // A change still waiting was made to the profile shown before, sending
-    // it on leaving would write it into this one.
+    // A change still waiting was made to what the page showed before
     pending.current = null;
     loaded.current = true;
     setSettings(res.profile![section]);

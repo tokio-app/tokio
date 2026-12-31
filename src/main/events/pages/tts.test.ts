@@ -149,11 +149,15 @@ describe("tts events", () => {
       const updateProfileData = vi.fn(async () => true);
       const h = createHandler({ storeManagerService: { updateProfileData } });
 
-      await h.invoke(tts, APP_EVENTS.UPDATE_TTS_SETTINGS, { settings });
-
-      expect(updateProfileData).toHaveBeenCalledExactlyOnceWith({
-        tts: settings,
+      await h.invoke(tts, APP_EVENTS.UPDATE_TTS_SETTINGS, {
+        settings,
+        file: "a.json",
       });
+
+      expect(updateProfileData).toHaveBeenCalledExactlyOnceWith(
+        { tts: settings },
+        "a.json",
+      );
       expect(h.replies(APP_EVENTS_RESPONSE.UPDATE_TTS_SETTINGS)).toEqual([
         { success: true },
       ]);

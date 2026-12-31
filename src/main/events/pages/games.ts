@@ -89,14 +89,15 @@ events.push(
 
 events.push(
   APP_EVENTS.UPDATE_GAMES_SETTINGS,
-  async (services, e, { settings }) => {
-    const res = await services.storeManagerService.updateProfileData({
-      games: settings,
-    });
+  async (services, e, { settings, file }) => {
+    const { storeManagerService: store } = services;
+    const res = await store.updateProfileData({ games: settings }, file);
     if (!res) throw new LoggedError("The game actions were not saved.");
-    services.gamesService.setGames(settings);
+    // A switch came first: only that profile's file takes them
+    const active = !file || file === store.getActiveProfileFile();
+    if (active) services.gamesService.setGames(settings);
     e.reply(APP_EVENTS_RESPONSE.UPDATE_GAMES_SETTINGS, { success: true });
-    await sendGamesOverlay(services);
+    if (active) await sendGamesOverlay(services);
   },
   {
     source: "system",
