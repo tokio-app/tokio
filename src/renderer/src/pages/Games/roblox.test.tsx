@@ -385,7 +385,7 @@ describe("A Roblox game's page", () => {
     const typed = panel.getByRole("textbox", { name: "Model" });
     expect(typed).toHaveAttribute("placeholder", "Name in the game");
     await user.clear(typed);
-    await user.type(typed, "Crate");
+    await user.type(typed, "Crate{Enter}");
     await wait(300);
     expect(saves().at(-1)!.actions[0].steps[0]).toMatchObject({
       mob: "Crate",

@@ -525,7 +525,7 @@ describe("Games", () => {
     expect(field("Distance in blocks")).toBeNull();
     expect(panel.getByText(/blocks deep/)).toBeInTheDocument();
     await user.clear(field("Depth in blocks")!);
-    await user.type(field("Depth in blocks")!, "20");
+    await user.type(field("Depth in blocks")!, "20{Enter}");
     await wait(300);
 
     expect(saves().at(-1)!.actions[0].steps).toEqual([
@@ -554,7 +554,7 @@ describe("Games", () => {
     await user.click(panel.getByText("Falling TNT"));
     await user.click(inList(panelElements()[0], "Launch into the sky")!);
     await user.clear(height());
-    await user.type(height(), "300");
+    await user.type(height(), "300{Enter}");
     await wait(300);
 
     expect(saves().at(-1)!.actions[0].steps[0]).toMatchObject({ height: 300 });
@@ -668,7 +668,7 @@ describe("Games", () => {
     await user.click(panel.getByText("Netherite armor"));
     await user.click(inList(panelElements()[0], "Regeneration")!);
     await user.clear(duration()!);
-    await user.type(duration()!, "90");
+    await user.type(duration()!, "90{Enter}");
     await wait(300);
 
     expect(saves().at(-1)!.actions[0].steps).toEqual([
@@ -820,6 +820,62 @@ describe("Games", () => {
       "give {username}",
     );
     expect(panel.getByRole("textbox", { name: "Name" })).toHaveValue("");
+  });
+
+  it("counts a command once its field is left, a variable going into what's typed", async () => {
+    const { user } = await load([action("a1", { steps: [command("")] })]);
+    const panel = panels()[0];
+    const field = panel.getByRole("textbox", { name: "Command" });
+    const commands = () =>
+      saves().flatMap(({ actions }) =>
+        actions[0].steps.map((step) => "command" in step && step.command),
+      );
+
+    await user.type(field, "kill @e[[name=]{ArrowLeft}");
+    await wait(300);
+    expect(commands()).toEqual([]);
+
+    await user.click(panel.getByRole("button", { name: "{username}" }));
+    await wait(300);
+    expect(field).toHaveValue("kill @e[name={username}]");
+    expect(field).toHaveFocus();
+    expect(commands()).toEqual(["kill @e[name={username}]"]);
+
+    // Where the variable ended
+    await user.keyboard("!");
+    await wait(300);
+    expect(commands()).toHaveLength(1);
+    await user.tab();
+    await wait(300);
+    expect(commands().at(-1)).toBe("kill @e[name={username}!]");
+  });
+
+  it("drops a half-typed field when another profile loads", async () => {
+    const { trigger } = createAction("bedrock");
+    const likes = (patch: Partial<GameAction>) =>
+      action("a1", {
+        trigger: { ...trigger, type: TOKIO_EVENTS.LIKE },
+        ...patch,
+      });
+    const { user } = await load([likes({ steps: [command("say A")] })]);
+    const every = () =>
+      screen.getByRole("spinbutton", { name: "Likes per run" });
+    await user.clear(every());
+    await user.type(every(), "50");
+
+    // A clone's actions have the same ids
+    await send(APP_EVENTS_RESPONSE.GET_PROFILE, {
+      ...profileReply((p) => {
+        p.games.actions = [
+          likes({ likes_every: 777, steps: [command("say B")] }),
+        ];
+      }),
+      file: "clone.json",
+    });
+    await wait(300);
+
+    expect(every()).toHaveValue(777);
+    expect(saves()).toEqual([]);
   });
 
   it("leaves the count out for a gift action on every gift", async () => {

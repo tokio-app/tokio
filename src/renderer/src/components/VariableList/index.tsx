@@ -58,17 +58,19 @@ export function VariableList({
 
   const insert = (name: string) => {
     const input = inputRef.current;
+    // A SettledInput's typed text isn't in value yet
+    const text = input?.value ?? value;
     const variable = `{${name}}`;
     const focused = input !== null && document.activeElement === input;
     const cursor = focused
-      ? (input.selectionStart ?? value.length)
-      : value.length;
+      ? (input.selectionStart ?? text.length)
+      : text.length;
     const [start, end] = widenToVariables(
-      value,
+      text,
       cursor,
       focused ? (input.selectionEnd ?? cursor) : cursor,
     );
-    const next = value.slice(0, start) + variable + value.slice(end);
+    const next = text.slice(0, start) + variable + text.slice(end);
     if (next.length > maxLength) return;
     onChange(next);
 
