@@ -17,13 +17,21 @@ export const hasRole = (user: UserData, roles: ViewerRole[]) =>
   roles.length === 0 || roles.some((role) => user[role]);
 
 /**
- * A message that's the keyword alone, in any case, full-width characters
- * ("！join") as their usual ones (NFKC).
+ * A message as votes and commands read it: full-width characters ("２",
+ * "！join") as their usual ones (NFKC), and none that never show, which
+ * Twitch chat apps add to the same message sent twice.
  */
-export const isKeyword = (content: string, keyword: string | null) =>
-  !!keyword &&
-  content.normalize("NFKC").trim().toLowerCase() ===
-    keyword.normalize("NFKC").toLowerCase();
+export const plainText = (content: string) =>
+  content
+    .normalize("NFKC")
+    .replace(/\p{Default_Ignorable_Code_Point}/gu, "")
+    .trim();
+
+/** A message that's the keyword alone, in any case. */
+export const isKeyword = (content: string, keyword: string | null) => {
+  const wanted = plainText(keyword ?? "").toLowerCase();
+  return wanted !== "" && plainText(content).toLowerCase() === wanted;
+};
 
 /**
  * `count` different items, in random order, picked fairly with node:crypto

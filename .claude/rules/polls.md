@@ -25,7 +25,7 @@ paths:
 ## Polls
 
 - Each platform has its own way to vote, its `mode` (the user's call): `chat`, a message that's only an option's number, one per viewer and their last counting (keyed by `userId`, else platform and handle); `both`, that plus what its viewers send adding votes for the option they typed; and TikTok's alone, `gifts` (**Sending only**): each option's gifts add their votes to it, and typing counts nothing.
-- Votes, payments' messages, the giveaway's keyword and the wheel's command are read after NFKC, as Japanese and Chinese keyboards type "２" and "！join".
+- Votes, payments' messages, the giveaway's keyword and the wheel's command are read after NFKC, as Japanese and Chinese keyboards type "２" and "！join". The vote, the keyword and the command also drop characters that never show (`plainText`): Twitch refuses the same message twice, so its chat apps add one to the second.
 - What's sent counts at its platform's `rate` (the user's call, "100 Bits will be 1 vote"): a payment adds sent / `every` × `votes`. Counts keep their fractions, each sent rounded to 6 decimals (`_pollRun`) so float noise can't turn a tie into a win, and only the view rounds the total. A Super Chat without `usd` adds nothing.
 - A cheer, Super Chat or Kicks votes for the first whole number in its message that names an option, else the viewer's last typed option. A typed number moves only later payments, and payers are keyed as voters, so a Twitch cheer doesn't follow a number typed on TikTok.
 - TikTok on `both` adds by `tiktok.counts` (the user's call), for the last typed option: `coins`, any gift's coins at its rate; `chosen`, only the gifts in `tiktok.chosen`, each adding its own `votes`. Every gift starts at 1 vote (the user's call).
