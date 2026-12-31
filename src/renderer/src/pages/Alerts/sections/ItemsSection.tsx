@@ -1,6 +1,6 @@
 import { Alert, Profile } from "@/common/schemas";
 import { CustomGift } from "@/common/types";
-import { alertName } from "@/common/util";
+import { alertGroups, alertName, groupNamed } from "@/common/util";
 import {
   AlertItem,
   DeleteAlertModal,
@@ -14,7 +14,6 @@ import { AlertTestRequest, Updater } from "@/hooks";
 import { useT } from "@/ui/i18n";
 import { RefObject, useRef, useState } from "react";
 import styles from "../alerts.module.css";
-import { alertGroups, groupNamed } from "../helper";
 
 type Props = {
   items: Alert[];

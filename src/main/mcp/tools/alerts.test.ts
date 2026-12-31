@@ -439,6 +439,24 @@ describe("alerts MCP tools", () => {
       });
     });
 
+    it("joins the group there is, whatever the name's case", async () => {
+      const s = setup([alert({ group: "Gifts" }), alert({ id: "a2" })]);
+      const { call } = await mcpClient(s.h.handler);
+      const save = (id: string, group: string) =>
+        call("save_item", { kind: "alert", id, changes: { group } });
+
+      await save("a2", " gifts ");
+      expect(s.profile.alerts.items.map((a) => a.group)).toEqual([
+        "Gifts",
+        "Gifts",
+      ]);
+
+      // Alone in it, its own name's case can change
+      await save("a2", "");
+      await save("a1", "GIFTS");
+      expect(s.profile.alerts.items[0].group).toBe("GIFTS");
+    });
+
     it("keeps the cut for the same sound and drops it for another", async () => {
       const s = setup();
       const { call } = await mcpClient(s.h.handler);

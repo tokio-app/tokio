@@ -17,10 +17,12 @@ import {
 } from "@/common/types";
 import {
   ALERT_MESSAGE_VARIABLES,
+  alertGroups,
   createAlert,
   newRowTrigger,
   formatError,
   getAlertOverlayURL,
+  groupNamed,
   samplePlatform,
 } from "@/common/util";
 import { noticeAdded } from "@/events/pages/alerts";
@@ -290,6 +292,13 @@ export const kinds: Kinds = {
         storeManagerService.getMedia(),
       );
       if (refused) return refused;
+      // In another case it's the group there is, as the Alerts page takes it
+      if ("group" in changes) {
+        alert.group = groupNamed(
+          alert.group,
+          alertGroups(items.filter((a) => a.id !== id)),
+        );
+      }
       const next =
         index === items.length
           ? [...items, alert]

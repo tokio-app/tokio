@@ -1,6 +1,7 @@
 import { Alert, AlertSound, MEDIA_DURATION, MediaFile } from "@/common/schemas";
 import { APP_EVENTS_RESPONSE } from "@/common/types";
 import {
+  alertGroups,
   createAlert,
   defaultProfile,
   mediaKind,
@@ -27,7 +28,7 @@ import { useEffect, useRef, useState } from "react";
 import { MdOutlineAddAlert } from "react-icons/md";
 import { AlertEditor } from "./AlertEditor";
 import styles from "./alerts.module.css";
-import { accepts, alertGroups, soundClip, ttsDefaultsOf } from "./helper";
+import { accepts, soundClip, ttsDefaultsOf } from "./helper";
 import { HeaderSection } from "./sections/HeaderSection";
 import { ItemsSection } from "./sections/ItemsSection";
 import { useTriggerChoices } from "./useTriggerChoices";

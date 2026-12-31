@@ -13,6 +13,7 @@ import {
   defaultAlertName,
   formatAdded,
   getAlertOverlayURL,
+  groupNamed,
   mediaKind,
   newRowTrigger,
   roleName,
@@ -73,7 +74,6 @@ import {
 } from "react-icons/fi";
 import { flushSync } from "react-dom";
 import styles from "./editor.module.css";
-import { groupNamed } from "./helper";
 import { Cut, CutTrack, ResetCut, SoundCut } from "./SoundCut";
 
 type Tab = "trigger" | "sound" | "media";

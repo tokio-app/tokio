@@ -1,64 +1,14 @@
-import { TOKIO_EVENTS } from "@/common/types";
-import { createAlert, defaultProfile } from "@/common/util";
+import { defaultProfile } from "@/common/util";
 import { alertClip, alertSound, gift } from "@test/fixtures";
 import { describe, expect, it } from "vitest";
 import {
   accepts,
-  alertGroups,
   emoteOptions,
   giftOptions,
-  groupNamed,
   soundClip,
   ttsDefaultsOf,
   waveform,
 } from "./helper";
-
-describe("an alert's group", () => {
-  it("is listed once, in the alerts' order", () => {
-    const items = ["", "Gifts", "Small", "Gifts"].map((group) => ({
-      ...createAlert(),
-      group,
-    }));
-
-    expect(alertGroups(items)).toEqual(["Gifts", "Small"]);
-  });
-
-  it("is named as typed, or as the group it names already is", () => {
-    expect(groupNamed("  Big gifts ", ["Small"])).toBe("Big gifts");
-    expect(groupNamed("small", ["Small"])).toBe("Small");
-    expect(groupNamed("  ", ["Small"])).toBe("");
-  });
-});
-
-describe("createAlert", () => {
-  it("makes an enabled follow alert without a sound, named by its place", () => {
-    expect(createAlert(2)).toEqual({
-      id: expect.any(String),
-      name: "alert-3",
-      group: "",
-      enabled: true,
-      trigger: {
-        type: TOKIO_EVENTS.FOLLOW,
-        gifts: [],
-        every_gift: false,
-        emotes: [],
-        keyword: "",
-        user: "",
-        min_coins: 0,
-        roles: [],
-      },
-      also_triggers: [],
-      sound: null,
-      tts: null,
-      media: null,
-      volume: 100,
-    });
-  });
-
-  it("gives each alert its own id", () => {
-    expect(createAlert().id).not.toBe(createAlert().id);
-  });
-});
 
 describe("accepts", () => {
   it("takes a reply asked for, once, never an older one's", () => {

@@ -218,3 +218,17 @@ export function cutPart(
   const stop = Math.min(cut.end ?? duration, duration);
   return stop > start ? { start, stop } : { start: 0, stop: duration };
 }
+
+/** The groups the alerts are in, each once, in the list's order. */
+export const alertGroups = (items: Pick<Alert, "group">[]) => [
+  ...new Set(items.map((alert) => alert.group).filter(Boolean)),
+];
+
+/**
+ * A group's name as typed, or as one of `groups` has it when it only differs
+ * by case, so "gifts" joins "Gifts".
+ */
+export const groupNamed = (typed: string, groups: string[]) => {
+  const name = typed.trim();
+  return groups.find((g) => g.toLowerCase() === name.toLowerCase()) ?? name;
+};
