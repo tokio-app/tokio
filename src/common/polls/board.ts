@@ -46,7 +46,7 @@ const setText = (el: HTMLElement, text: string) => {
 };
 
 // 1:05, rounded up so 0:00 shows only at the end
-const clockText = (ms: number) => {
+export const clockText = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };

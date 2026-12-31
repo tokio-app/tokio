@@ -63,12 +63,6 @@ export function giveawayTimeLeft(polls: PollsPush, now: number) {
     : null;
 }
 
-/** The time left as the overlay's clock shows it: "0:42", rounded up. */
-export function pollClock(ms: number) {
-  const seconds = Math.ceil(ms / 1000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
 // The cards a tab's preview shows
 export type PollsCard = "poll" | "giveaway" | "wheel";
 

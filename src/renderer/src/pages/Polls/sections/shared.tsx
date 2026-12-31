@@ -1,7 +1,11 @@
+import { MessageKey } from "@/common/i18n";
+import { clockText } from "@/common/polls/board";
 import {
   POLL_HELP_MAX_LENGTH,
+  POLL_MAX_RATE,
   ViewerRole,
   VIEWER_ROLES,
+  WHEEL_MAX_SPINS,
 } from "@/common/schemas";
 import { CustomGift, TOKIO_EVENTS } from "@/common/types";
 import { roleName, rowRoles } from "@/common/util";
@@ -14,12 +18,11 @@ import {
 } from "@/components";
 import { usePlatforms } from "@/context/platforms";
 import { cx } from "@/helper";
+import { Updater } from "@/hooks";
 import { coinsLabel } from "@/helper/gifts";
 import homeStyles from "@/pages/Home/home.module.css";
 import { rich, useLanguage, useT } from "@/ui/i18n";
-import { ReactNode, useRef, useState } from "react";
-import { flushSync } from "react-dom";
-import { pollClock } from "../helper";
+import { ReactNode, useState } from "react";
 import styles from "../polls.module.css";
 
 /**
@@ -50,7 +53,7 @@ export function StatusLine({
           {rich(t("polls.poll.left"), {
             time: (
               <span role="timer" className={styles.clock}>
-                {pollClock(left)}
+                {clockText(left)}
               </span>
             ),
           })}
@@ -60,40 +63,76 @@ export function StatusLine({
   );
 }
 
+export type RateUnit = "coin" | "bit" | "dollar" | "kick";
+
+// What a rate gives, its field's name and limits, and its word in the
+// sentence, whose form follows the number. An amount must be more than 0, the
+// votes may be 0.
+const RATE_GIVES = {
+  votes: {
+    label: "polls.setup.rateVotes",
+    limits: { min: 0, max: POLL_MAX_RATE },
+    param: "voteUnit",
+    word: "polls.setup.voteUnit",
+  },
+  spins: {
+    label: "polls.wheel.rateSpins",
+    limits: { integer: true, min: 1, max: WHEEL_MAX_SPINS },
+    param: "spinUnit",
+    word: "polls.wheel.spinUnit",
+  },
+} as const;
+
 /**
- * A list of rows kept by place, with an Add button after it: what keeps the
- * focus as rows come and go. Add stays focused unless the list is full,
- * then the new row's field; a removed row's trash leaves the focus on the
- * row now in its place, else the last.
+ * "Every 100 Bits are worth 1 vote" or "spin it 1 time", both numbers
+ * fields. Its plural form follows the amount. Every form of `text` keeps
+ * {every} before what it gives, or a field typed in remounts when the form
+ * changes.
  */
-export function useListFocus() {
-  const list = useRef<HTMLOListElement>(null);
-  const add = useRef<HTMLButtonElement>(null);
-
-  const added = (change: () => void) => {
-    flushSync(change);
-    if (add.current?.disabled) {
-      list.current?.lastElementChild?.querySelector("input")?.focus();
-    }
-  };
-
-  const removed = (at: number, change: () => void) => {
-    flushSync(change);
-    // Rows are kept by place, so the trash pressed is still there unless it
-    // was the last row's, or the list is down to its fewest
-    const active = document.activeElement;
-    if (active !== document.body && active?.isConnected) {
-      if (!active.matches(":disabled")) return;
-    }
-    const rows = list.current?.children ?? [];
-    const row = rows[Math.min(at, rows.length - 1)];
-    (
-      row?.querySelector<HTMLElement>("[data-remove]:not(:disabled)") ??
-      row?.querySelector("input")
-    )?.focus();
-  };
-
-  return { list, add, added, removed };
+export function RateLine<Gives extends keyof typeof RATE_GIVES>({
+  text,
+  unit,
+  gives,
+  rate,
+  set,
+}: {
+  text: MessageKey;
+  unit: RateUnit;
+  gives: Gives;
+  rate: Record<"every" | Gives, number>;
+  set: Updater<Record<"every" | Gives, number>>;
+}) {
+  const t = useT();
+  const { label, limits, param, word } = RATE_GIVES[gives];
+  const field = (
+    part: "every" | Gives,
+    name: MessageKey,
+    range: { integer?: boolean; min: number; max: number },
+  ) => (
+    <NumberInput
+      className={styles.rate}
+      aria-label={t(name)}
+      {...range}
+      value={rate[part]}
+      onChange={(value) =>
+        set((r) => {
+          r[part] = value;
+        })
+      }
+    />
+  );
+  return (
+    <p className={styles.rate_line}>
+      {rich(t(text, { count: rate.every }), {
+        every: field("every", `polls.setup.amount.${unit}`, {
+          min: 0.01,
+          max: POLL_MAX_RATE,
+        }),
+        [gives]: field(gives, label, limits),
+        [param]: t(word, { count: rate[gives] }),
+      })}
+    </p>
+  );
 }
 
 /**

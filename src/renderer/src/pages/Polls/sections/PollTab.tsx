@@ -25,10 +25,11 @@ import {
   PlatformTabs,
   RadioGroup,
   Section,
+  useListFocus,
 } from "@/components";
 import { usePlatforms } from "@/context/platforms";
 import { flushSettings, scopeUpdater, Updater, useNow } from "@/hooks";
-import { rich, useLanguage, useT } from "@/ui/i18n";
+import { useLanguage, useT } from "@/ui/i18n";
 import { useId } from "react";
 import { FiPlay, FiPlus, FiSquare, FiTrash2, FiX } from "react-icons/fi";
 import { BoardPreview } from "../BoardPreview";
@@ -38,8 +39,9 @@ import {
   GiftRows,
   InstructionsField,
   SecondsField,
+  RateLine,
+  RateUnit,
   StatusLine,
-  useListFocus,
 } from "./shared";
 
 /** The poll: what runs and its controls, then the next one's setup. */
@@ -126,11 +128,8 @@ const MODES: { value: PollMode; label: MessageKey; hint: MessageKey }[] = [
   },
 ];
 
-type RateKey = "coin" | "bit" | "dollar" | "kick";
-type Rate = PollSetup["kick"]["rate"];
-
 // What each platform's rate counts
-const RATES: Record<Platform, RateKey> = {
+const RATES: Record<Platform, RateUnit> = {
   tiktok: "coin",
   twitch: "bit",
   youtube: "dollar",
@@ -162,46 +161,6 @@ function ModeChoice({
       )}
       onChange={onChange}
     />
-  );
-}
-
-// "Every 100 Bits are worth 1 vote", both numbers fields. Its plural form
-// follows the amount, and the votes' word their number. Every form keeps
-// {every} before {votes}, or a field typed in remounts when the form
-// changes.
-function RateLine({
-  unit,
-  rate,
-  set,
-}: {
-  unit: RateKey;
-  rate: Rate;
-  set: Updater<Rate>;
-}) {
-  const t = useT();
-  const field = (part: keyof Rate, label: string, min: number) => (
-    <NumberInput
-      className={styles.rate}
-      aria-label={label}
-      // The amount must be more than 0, the votes may be 0
-      min={min}
-      max={POLL_MAX_RATE}
-      value={rate[part]}
-      onChange={(value) =>
-        set((r) => {
-          r[part] = value;
-        })
-      }
-    />
-  );
-  return (
-    <p className={styles.rate_line}>
-      {rich(t(`polls.setup.rate.${unit}`, { count: rate.every }), {
-        every: field("every", t(`polls.setup.amount.${unit}`), 0.01),
-        votes: field("votes", t("polls.setup.rateVotes"), 0),
-        voteUnit: t("polls.setup.voteUnit", { count: rate.votes }),
-      })}
-    </p>
   );
 }
 
@@ -312,7 +271,9 @@ function TikTokVotes({
       )}
       {tiktok.mode === "both" && tiktok.counts === "coins" && (
         <RateLine
+          text="polls.setup.rate.coin"
           unit="coin"
+          gives="votes"
           rate={tiktok.rate}
           set={(recipe) => set((p) => recipe(p.tiktok.rate))}
         />
@@ -407,7 +368,9 @@ function Votes({
               />
               {typed.mode === "both" && (
                 <RateLine
+                  text={`polls.setup.rate.${RATES[tab]}`}
                   unit={RATES[tab]}
+                  gives="votes"
                   rate={typed.rate}
                   set={(recipe) => set((p) => recipe(p[tab].rate))}
                 />
