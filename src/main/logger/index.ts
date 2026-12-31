@@ -15,27 +15,50 @@ const MAX_LOG_SIZE = 5 * 1024 * 1024;
 // holds 65,536 characters with what the person wrote (tokio-api's MAX_LOGS)
 const REPORT_FILE = "report.txt";
 const MAX_REPORT = 40_000;
+// A longer entry is cut there, so one can't take the whole report
+const MAX_REPORT_ENTRY = 4000;
 
-// The newest entries of every log together, oldest first, each with its stack
+const TIME = "0000-00-00 00:00:00.000".length;
+const byTime = (a: string, b: string) => {
+  const [x, y] = [a.slice(0, TIME), b.slice(0, TIME)];
+  return x < y ? -1 : x > y ? 1 : 0;
+};
+
+/**
+ * Every log's entries together, oldest first, each with its stack: the newest
+ * errors, warnings and infos up to half the report, as Detailed logs write a
+ * line per LIVE event, then the newest of any level.
+ */
 function latest(logs: string[]) {
   const start = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} \[/;
-  const entries = new Set(
-    logs
-      .flatMap((log) =>
-        log.split(new RegExp(`\\n(?=${start.source.slice(1)})`)),
-      )
-      .map((entry) => entry.trimEnd())
-      // Before the first entry there can be lines of an older format
-      .filter((entry) => start.test(entry)),
-  );
-  const kept: string[] = [];
+  const entries = [
+    ...new Set(
+      logs
+        .flatMap((log) =>
+          log.split(new RegExp(`\\n(?=${start.source.slice(1)})`)),
+        )
+        .map((entry) => entry.trimEnd().slice(0, MAX_REPORT_ENTRY))
+        // Before the first entry there can be lines of an older format
+        .filter((entry) => start.test(entry)),
+    ),
+  ].sort(byTime);
+
+  const kept = new Set<string>();
   let size = 0;
-  for (const entry of [...entries].sort().reverse()) {
-    size += entry.length + 1;
-    if (size > MAX_REPORT) break;
-    kept.unshift(entry);
-  }
-  return kept.join("\n");
+  const keep = (from: string[], max: number) => {
+    for (const entry of from.toReversed()) {
+      if (kept.has(entry)) continue;
+      if (size + entry.length + 1 > max) break;
+      kept.add(entry);
+      size += entry.length + 1;
+    }
+  };
+  keep(
+    entries.filter((entry) => !entry.startsWith(" [debug]", TIME)),
+    MAX_REPORT / 2,
+  );
+  keep(entries, MAX_REPORT);
+  return entries.filter((entry) => kept.has(entry)).join("\n");
 }
 
 // The wall clock, as desktop apps write their logs: shifted by the zone's
