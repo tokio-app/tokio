@@ -21,7 +21,7 @@ paths:
 - Keep the tool count low, since some clients cap it around 40. A new setting is a section field, a new item a kind; a tool of its own is only for a verb.
 - Every input is a strict, plain `z.object`, so it converts to JSON Schema. The stored data is checked again with its real schema before it's saved: some store setters keep what they get, and one bad value makes every later save fail. `refuseUnknown` refuses the keys the schema would drop (unknown fields, a list's items' too, and a record's keys outside its enum, as in `permissions.platforms`), which would report success and change nothing.
 - Every tool sets all four annotations: MCP's defaults are destructive and open-world.
-- A clear that can't be undone goes under a destructive tool, never an action of a WRITE one, which a client may always allow: `clear_history` also clears the past giveaway winners (`of: "winners"`).
+- A clear that can't be undone goes under a destructive tool, never an action of a WRITE one, which a client may always allow: `clear_history` also clears the past giveaway winners (`of: "winners"`) and resets the countdown (`of: "countdown"`), which the `timer` tool refuses (the user's call).
 
 ## Reads and writes
 

@@ -120,10 +120,30 @@ describe("tools MCP tools", () => {
       timerService.save.mockResolvedValue(false);
       const { call } = await mcpClient(h.handler);
 
-      const res = await call("timer", { action: "reset" });
+      const res = await call("clear_history", { of: "countdown" });
 
       expect(res.isError).toBe(true);
       expect(res.text).toBe(h.notices.at(-1)?.message);
+    });
+
+    it("resets only through clear_history, which clients ask about", async () => {
+      const { h, timerService } = setup("running");
+      const { client, call } = await mcpClient(h.handler);
+
+      const refused = await call("timer", { action: "reset" });
+
+      expect(refused.isError).toBe(true);
+      expect(refused.text).toContain("clear_history with of countdown");
+      expect(timerService.control).not.toHaveBeenCalled();
+
+      const res = await call("clear_history", { of: "countdown" });
+
+      expect(res.value).toEqual({ status: "running", remainingSeconds: 3600 });
+      expect(timerService.control).toHaveBeenCalledExactlyOnceWith("reset");
+      const { tools: listed } = await client.listTools();
+      expect(
+        listed.find((tool) => tool.name === "clear_history")?.annotations,
+      ).toMatchObject({ destructiveHint: true });
     });
   });
 
