@@ -156,7 +156,7 @@ export class TwitchAuth {
     this.lost = false;
     this._token = tokens.access_token;
     await this._save(account);
-    Logger.info(`<Twitch> Signed in as @${account.login}.`, this._logFile());
+    Logger.info("<Twitch> Signed in.", this._logFile());
     return account;
   }
 

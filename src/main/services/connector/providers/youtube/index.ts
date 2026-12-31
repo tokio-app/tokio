@@ -154,10 +154,7 @@ export class YouTubeConnector extends ConnectorProvider {
     }
 
     conn.up = true;
-    Logger.info(
-      `<YouTube> Connected to @${conn.name}'s LIVE ${conn.videoId}.`,
-      this._logFile,
-    );
+    Logger.info("<YouTube> Connected to the LIVE.", this._logFile);
     this.emit(TOKIO_EVENTS.CONNECTED);
     void this._viewers(conn);
     conn.viewers = setInterval(
@@ -257,7 +254,7 @@ export class YouTubeConnector extends ConnectorProvider {
       if (conn.reconnecting) {
         conn.reconnecting = false;
         attempt = 0;
-        Logger.info(`<YouTube> Reconnected to @${conn.name}.`, this._logFile);
+        Logger.info("<YouTube> Reconnected.", this._logFile);
         this._onReconnect?.("reconnected");
       }
       wait = next;

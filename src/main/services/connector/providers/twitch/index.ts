@@ -216,10 +216,7 @@ export class TwitchConnector
         : viewers !== null
           ? ", live"
           : ", not live";
-    Logger.info(
-      `<Twitch> Connected to @${this._auth.account.login}${live}.`,
-      this._logFile,
-    );
+    Logger.info(`<Twitch> Connected${live}.`, this._logFile);
     this.emit(TOKIO_EVENTS.CONNECTED);
     for (const [type, event] of conn.early.splice(0)) {
       this._notify(conn, type, event);
@@ -270,7 +267,7 @@ export class TwitchConnector
    * when it couldn't, or the socket dropped meanwhile.
    */
   private async _start(conn: Connection): Promise<number | null | undefined> {
-    const { userId, login } = await this._auth.validate();
+    const { userId } = await this._auth.validate();
     // Stopped meanwhile: a socket opened now would never be closed
     if (this._conn !== conn) {
       throw connectFailure("canceled", "Disconnected while connecting.");
@@ -281,7 +278,7 @@ export class TwitchConnector
     const viewers = await this._streams(conn).catch((err) => {
       this._logOnce(
         "streams",
-        `Couldn't check whether @${login} is live -- ${formatError(err)}`,
+        `Couldn't check whether the channel is live -- ${formatError(err)}`,
       );
       return undefined;
     });
@@ -524,10 +521,7 @@ export class TwitchConnector
     }
     if (this._conn !== conn) return;
     conn.reconnecting = false;
-    Logger.info(
-      `<Twitch> Reconnected to @${this._auth.account.login}.`,
-      this._logFile,
-    );
+    Logger.info("<Twitch> Reconnected.", this._logFile);
     this._onReconnect?.("reconnected");
     // The stream ended or started while away. A stream.online during _start
     // already started the poll, and Helix lags behind EventSub.

@@ -1734,14 +1734,13 @@ const startApp = async (handler: AppHandlerVariables) => {
   );
   // Each run starts every log with what wrote it, and the zone makes its local
   // times readable on any machine.
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const offset = new Intl.DateTimeFormat("en-US", {
     timeZoneName: "longOffset",
   })
     .formatToParts()
     .find((part) => part.type === "timeZoneName")?.value;
   Logger.run(
-    `<System> Tokio ${app.getVersion()} (${app.isPackaged ? "installed" : FAKE_LIVE ? "dev, fake LIVE" : "dev"}) · ${process.platform} ${release()} ${process.arch} · Electron ${process.versions.electron} · ${language()} · ${zone} (${offset})`,
+    `<System> Tokio ${app.getVersion()} (${app.isPackaged ? "installed" : FAKE_LIVE ? "dev, fake LIVE" : "dev"}) · ${process.platform} ${release()} ${process.arch} · Electron ${process.versions.electron} · ${language()} · ${offset}`,
     Object.values(pathManagerService.files.logs),
   );
   await storeManagerService.initialize(

@@ -947,7 +947,7 @@
   "about.update.checkedAt": "Última búsqueda: {time}",
   "about.app.tour": "Hacer el recorrido",
   "settings.logs.title": "Registros",
-  "settings.logs.description": "Envíalos cuando reportes un error.",
+  "settings.logs.description": "Envíalos cuando reportes un error. Tokio no incluye nombres en ellos.",
   "settings.logs.debug": "Registros detallados",
   "settings.logs.export": "Exportar registros",
   "settings.logs.confirmTitle": "¿Activar los registros detallados?",

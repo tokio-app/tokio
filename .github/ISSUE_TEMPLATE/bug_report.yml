@@ -42,6 +42,6 @@ body:
     id: logs
     attributes:
       label: Upload relevant logs
-      description: Attach the files from the `logs` folder in `.tokio` in your home folder (e.g. `C:\Users\<you>\.tokio\logs`). They include your TikTok username.
+      description: Attach the .zip that **Export logs** saves in **Settings → Logs**. Tokio leaves names out of it, from the version that says so there.
     validations:
       required: false

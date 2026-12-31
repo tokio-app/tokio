@@ -139,7 +139,7 @@ export class KickConnector extends ConnectorProvider {
 
     conn.up = true;
     Logger.info(
-      `<Kick> Connected to @${conn.slug}${viewers !== null ? ", live" : ", not live"}.`,
+      `<Kick> Connected${viewers !== null ? ", live" : ", not live"}.`,
       this._logFile,
     );
     this.emit(TOKIO_EVENTS.CONNECTED);
@@ -375,7 +375,7 @@ export class KickConnector extends ConnectorProvider {
     }
     if (this._conn !== conn) return;
     conn.reconnecting = false;
-    Logger.info(`<Kick> Reconnected to @${conn.slug}.`, this._logFile);
+    Logger.info("<Kick> Reconnected.", this._logFile);
     this._onReconnect?.("reconnected");
     // The stream ended or started while away
     if (viewers !== null) this._goLive(conn, viewers);

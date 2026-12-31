@@ -80,7 +80,7 @@ describe("YouTubeConnector", () => {
       expect(onConnected).toHaveBeenCalledOnce();
       expect(connector.isConnected()).toBe(true);
       expect(info).toHaveBeenCalledWith(
-        `<YouTube> Connected to @madeup's LIVE ${VIDEO}.`,
+        "<YouTube> Connected to the LIVE.",
         expect.anything(),
       );
       await vi.waitFor(() =>

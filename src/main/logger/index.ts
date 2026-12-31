@@ -1,14 +1,42 @@
 import { track } from "@/helper/quit";
-import { zipSync } from "fflate";
+import { strFromU8, strToU8, zipSync } from "fflate";
 import { appendFile, readdir, readFile, rename, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { inspect } from "node:util";
+import { redact, redactOld } from "./redact";
 
 type Level = "error" | "warn" | "info" | "debug";
 
 // A bigger log is moved to `<name>.old.log` before its next line, keeping one
 // backup, so a long LIVE can't grow it past this.
 const MAX_LOG_SIZE = 5 * 1024 * 1024;
+
+// The website's report page posts this file of the export in an issue, which
+// holds 65,536 characters with what the person wrote (tokio-api's MAX_LOGS)
+const REPORT_FILE = "report.txt";
+const MAX_REPORT = 40_000;
+
+// The newest entries of every log together, oldest first, each with its stack
+function latest(logs: string[]) {
+  const start = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} \[/;
+  const entries = new Set(
+    logs
+      .flatMap((log) =>
+        log.split(new RegExp(`\\n(?=${start.source.slice(1)})`)),
+      )
+      .map((entry) => entry.trimEnd())
+      // Before the first entry there can be lines of an older format
+      .filter((entry) => start.test(entry)),
+  );
+  const kept: string[] = [];
+  let size = 0;
+  for (const entry of [...entries].sort().reverse()) {
+    size += entry.length + 1;
+    if (size > MAX_REPORT) break;
+    kept.unshift(entry);
+  }
+  return kept.join("\n");
+}
 
 // The wall clock, as desktop apps write their logs: shifted by the zone's
 // offset, toISOString prints the local time.
@@ -29,7 +57,7 @@ export default class Logger {
   private static format(level: Level, msg: string, error?: unknown) {
     // inspect prints the stack, the cause chain and fields such as `code`.
     const text = error instanceof Error ? `${msg}\n${inspect(error)}` : msg;
-    return `${localTime()} [${level}] ${text.replace(/\n/g, "\n    ")}`;
+    return `${localTime()} [${level}] ${redact(text).replace(/\n/g, "\n    ")}`;
   }
 
   private static log(
@@ -99,15 +127,21 @@ export default class Logger {
 
   /**
    * Zips every log in the folder, the backups too, once the writes still
-   * running are done.
+   * running are done, with the newest lines of them all in one file. Lines
+   * from before logs left names out lose them here.
    */
   public static async zip(folder: string): Promise<Uint8Array> {
     await Promise.all(Logger._writes.values());
     const files: Record<string, Uint8Array> = {};
     for (const name of await readdir(folder)) {
       if (!name.endsWith(".log")) continue;
-      files[name] = await readFile(join(folder, name));
+      files[name] = strToU8(
+        redactOld(await readFile(join(folder, name), "utf-8")),
+      );
     }
+    files[REPORT_FILE] = strToU8(
+      latest(Object.values(files).map((file) => strFromU8(file))),
+    );
     // shortcut: zipSync blocks main while it compresses. Each log stays under
     // 5 MB, so switch to fflate's async zip if exports get slow.
     return zipSync(files);

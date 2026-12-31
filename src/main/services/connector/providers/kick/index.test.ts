@@ -163,7 +163,7 @@ describe("KickConnector", () => {
         views: 0,
       });
       expect(info).toHaveBeenCalledWith(
-        "<Kick> Connected to @streamer, live.",
+        "<Kick> Connected, live.",
         expect.anything(),
       );
 

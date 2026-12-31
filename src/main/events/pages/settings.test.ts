@@ -2427,6 +2427,8 @@ describe("settings events", () => {
         ).toEqual({
           "system.log": "system line\n",
           "music.old.log": "old music line\n",
+          // Nothing with a time in them, so no newest entries
+          "report.txt": "",
         });
         expect(h.notices).toEqual([
           expect.objectContaining({
