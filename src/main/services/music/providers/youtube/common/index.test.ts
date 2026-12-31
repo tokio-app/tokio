@@ -1,9 +1,11 @@
 import { songRenderer } from "@test/fixtures";
 import { runInNewContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import config from "../config";
 import {
   getHighResThumbnailUrl,
   KeepPlayingJSCode,
+  NextJSCode,
   parseDurationToSeconds,
   parseSongRenderer,
   PlayerStateJSCode,
@@ -355,5 +357,42 @@ describe("PlayerStateJSCode", () => {
         "https://i.ytimg.com/vi/abc/hqdefault.jpg",
       );
     });
+  });
+});
+
+describe("NextJSCode", () => {
+  // The page's elements, by selector, as the script asks for them
+  const press = (elements: Record<string, unknown>) =>
+    runInNewContext(NextJSCode, {
+      document: { querySelector: (sel: string) => elements[sel] ?? null },
+    });
+
+  it("presses the player bar's Next, and nothing else", () => {
+    const click = vi.fn();
+    const nextVideo = vi.fn();
+
+    expect(
+      press({
+        [config.NEXT_BUTTON]: { click },
+        "#movie_player": { nextVideo },
+      }),
+    ).toBe(true);
+
+    expect(click).toHaveBeenCalledOnce();
+    expect(nextVideo).not.toHaveBeenCalled();
+  });
+
+  it("asks the player for its next video without the button", () => {
+    const nextVideo = vi.fn();
+
+    expect(press({ "#movie_player": { nextVideo } })).toBe(true);
+
+    expect(nextVideo).toHaveBeenCalledOnce();
+  });
+
+  it("answers false with neither", () => {
+    expect(press({})).toBe(false);
+    // A player that hasn't loaded yet
+    expect(press({ "#movie_player": {} })).toBe(false);
   });
 });
