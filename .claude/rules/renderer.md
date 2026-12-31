@@ -42,7 +42,7 @@ Profile sections save through `useEditableSettings`, single fields through `useA
 ## Styling
 
 - Style with CSS Modules and the tokens in `src/ui/styles/tokens.css`, not raw values.
-- To reuse another module's class, import that module in the TSX and add its class, as `GiftSelect` does with `select_display`. Not `composes: … from` another file: Vite bundles that file again for every `composes`, and the later copy overrides page styles before it, such as a field's fixed width.
+- To reuse another module's class, import that module in the TSX and add its class, as `GiftSelect` does with `select_display`. Not `composes: … from` another file: Vite bundles that file again for every `composes`, and the later copy overrides page styles before it, such as a field's fixed width. Text only for screen readers takes Elements' `sr_only`.
 
 ## The look
 

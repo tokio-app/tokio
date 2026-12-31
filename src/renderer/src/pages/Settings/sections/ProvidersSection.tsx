@@ -10,14 +10,13 @@ import { useAutosave } from "@/hooks";
 import { rich, useT } from "@/ui/i18n";
 import { ReactNode } from "react";
 import { FiBox } from "react-icons/fi";
-import styles from "../settings.module.css";
 
 interface Props {
   settings: AppSettings;
 }
 
 const link = (href: string) => (text: ReactNode) => (
-  <a className={styles.link} href={href} target="_blank" rel="noreferrer">
+  <a href={href} target="_blank" rel="noreferrer">
     {text}
   </a>
 );

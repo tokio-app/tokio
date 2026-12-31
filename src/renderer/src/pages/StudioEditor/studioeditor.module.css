@@ -324,16 +324,6 @@
   white-space: nowrap;
 }
 
-/* For screen readers only */
-.sr_only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* A layer's picture, on the canvas's own color */
 .thumb {
   display: grid;
@@ -724,16 +714,6 @@
 .canvas_bar .view_switch [role="tab"] {
   padding: var(--space-1) var(--space-3);
   font-size: var(--font-sm);
-}
-
-/* A view tab's name: read out and shown as its title, not drawn */
-.hidden_name {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 /* Wide enough for 400 %, so the buttons stay put */

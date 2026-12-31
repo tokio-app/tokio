@@ -8,6 +8,7 @@ import {
   PLATFORM_LABELS,
 } from "@/common/util";
 import { AddMenuButton, Btn, Input, Tabs } from "@/components";
+import elements from "@/components/Elements/elements.module.css";
 import { cx, formatDuration, PLATFORM_ICONS } from "@/helper";
 import { useMenu, useSlowMotion } from "@/hooks";
 import { rich, useT } from "@/ui/i18n";
@@ -337,7 +338,7 @@ export function DashboardSection(props: Props) {
     <section className={styles.slate} ref={slate}>
       {/* The slate says what the page is. App, Layout, e2e and drive-app wait
           for this heading, so it's a 1px box, never display: none. */}
-      <h2 className={styles.sr_only}>{t("home.dashboard.title")}</h2>
+      <h2 className={elements.sr_only}>{t("home.dashboard.title")}</h2>
 
       <div data-tour="connect" className={styles.connect_box}>
         {/* Whether the LIVE is on, and the switch for every platform */}
@@ -361,7 +362,7 @@ export function DashboardSection(props: Props) {
             {connected && !away ? (
               <>
                 {/* Like the title bar's tally, said only to screen readers */}
-                <span className={styles.sr_only}>LIVE</span>{" "}
+                <span className={elements.sr_only}>LIVE</span>{" "}
                 {startedAt !== null && <LiveTimer since={startedAt} />}
               </>
             ) : connected ? (

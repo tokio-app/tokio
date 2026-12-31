@@ -34,17 +34,6 @@
   margin: 0 auto;
 }
 
-/* Only screen readers get it. A 1px box, so tests and Playwright still find
-   it visible. */
-.sr_only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .stat_label {
   color: var(--font-secondary);
   font-size: var(--font-sm);
@@ -223,10 +212,6 @@
   font-size: var(--font-md);
 }
 
-.account_missing a {
-  color: var(--accent-primary);
-}
-
 /* Red when it's what Twitch needs, at the sentence's own size */
 .account_missing.need {
   color: var(--danger);
@@ -252,10 +237,6 @@
 .key_hint {
   color: var(--font-secondary);
   font-size: var(--font-sm);
-}
-
-.key_hint a {
-  color: var(--accent-primary);
 }
 
 /* PAUSED: the board's first thing while reactions are held. A rose wash,

@@ -56,12 +56,7 @@ function RobloxPanel({ game, games, onToggle }: Props & { games: GamesData }) {
   const open = rich(t("games.roblox.open", { game: name }), {
     link: (text) =>
       place ? (
-        <a
-          className={styles.link}
-          href={getRobloxGameURL(place)}
-          target="_blank"
-          rel="noreferrer"
-        >
+        <a href={getRobloxGameURL(place)} target="_blank" rel="noreferrer">
           {text}
         </a>
       ) : (

@@ -18,6 +18,7 @@ import {
   Toggle,
   VirtualList,
 } from "@/components";
+import elements from "@/components/Elements/elements.module.css";
 import { cx, formatDate, PLATFORM_ICONS } from "@/helper";
 import { useIpcListener, useProfilePlatforms } from "@/hooks";
 import { useLanguage, useT } from "@/ui/i18n";
@@ -97,7 +98,7 @@ export function Fans() {
       <span className={styles.number} aria-hidden>
         {fan.fanLevel}
       </span>
-      <span className={styles.hidden}>
+      <span className={elements.sr_only}>
         {t("fans.level", { level: String(fan.fanLevel) })}
       </span>
     </>

@@ -104,10 +104,6 @@
   color: var(--font-primary);
 }
 
-.notice a {
-  color: var(--accent-primary);
-}
-
 .buttons {
   display: flex;
   flex-wrap: wrap;
@@ -244,10 +240,6 @@
 
 .markdown ul {
   padding-left: var(--space-5);
-}
-
-.markdown a {
-  color: var(--accent-primary);
 }
 
 .markdown code {

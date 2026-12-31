@@ -169,12 +169,7 @@ export function Welcome({ onClose }: { onClose: () => void }) {
             <p className={styles.note}>
               {rich(t("components.welcome.keyNote"), {
                 link: (text) => (
-                  <a
-                    className={styles.link}
-                    href={EULER_SIGNUP_URL}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
+                  <a href={EULER_SIGNUP_URL} target="_blank" rel="noreferrer">
                     {text}
                   </a>
                 ),

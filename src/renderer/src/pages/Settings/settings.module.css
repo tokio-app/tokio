@@ -6,10 +6,6 @@
   gap: var(--space-4);
 }
 
-.link {
-  color: var(--accent-primary);
-}
-
 /* CHAT TRANSLATION: the tester, and its result as a feed row */
 
 .tester {
