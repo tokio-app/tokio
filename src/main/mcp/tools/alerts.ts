@@ -7,7 +7,6 @@ import {
   type MediaFile,
   type Profile,
   AlertsSchema,
-  TriggerSchema,
 } from "@/common/schemas";
 import {
   APP_EVENTS,
@@ -40,8 +39,6 @@ import {
   ok,
   profileOf,
   pushProfile,
-  refuseKeys,
-  unknownTriggerKeys,
   PLATFORM_NOTE,
 } from "../common";
 import {
@@ -278,8 +275,6 @@ export const kinds: Kinds = {
       });
     },
     save: async (handler, id, changes) => {
-      const unknown = refuseKeys(unknownTriggerKeys(TriggerSchema, changes));
-      if (unknown) return unknown;
       const changed = guardProfile(handler);
       const { storeManagerService } = handler;
       const profile = await profileOf(handler);

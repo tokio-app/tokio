@@ -19,7 +19,7 @@ paths:
 
 - `defs.ts` holds the contract, `registry.ts` the generic tools, and `tools/<area>.ts` each area's sections, kinds and verbs. An area imports `../defs` and `../common`, never `../registry` (a cycle).
 - Keep the tool count low, since some clients cap it around 40. A new setting is a section field, a new item a kind; a tool of its own is only for a verb.
-- Every input is a strict, plain `z.object`, so it converts to JSON Schema. The stored data is checked again with its real schema before it's saved: some store setters keep what they get, and one bad value makes every later save fail. `refuseUnknown` refuses the keys the schema would drop (unknown fields, and a record's keys outside its enum, as in `permissions.platforms`), which would report success and change nothing.
+- Every input is a strict, plain `z.object`, so it converts to JSON Schema. The stored data is checked again with its real schema before it's saved: some store setters keep what they get, and one bad value makes every later save fail. `refuseUnknown` refuses the keys the schema would drop (unknown fields, a list's items' too, and a record's keys outside its enum, as in `permissions.platforms`), which would report success and change nothing.
 - Every tool sets all four annotations: MCP's defaults are destructive and open-world.
 - A clear that can't be undone goes under a destructive tool, never an action of a WRITE one, which a client may always allow: `clear_history` also clears the past giveaway winners (`of: "winners"`).
 
@@ -56,7 +56,8 @@ Paths to import (`add_to_library`) go through `checkPath`: absolute, a file, and
 - The SDK and the tools load with the first request past the checks (`createMcpRoutes`), not at startup, where they held 8 MB of main's heap. Code that runs at startup imports only `@/mcp` and `@/mcp/common`, which takes only types from the SDK (`lazy.test.ts` checks it).
 - `set_key` refuses a key with whitespace or a control character inside, and trims only the ends. Node's fetch rejects such a header value with the whole value in its error message, which the engines and the connector library log. Settings' key fields are single-line, so MCP is the only way one gets in.
 - `music`'s `connect` returns at once and lets `CONNECT_MUSIC` finish on its own: Spotify waits for the streamer to log in, which would stall every other write.
-- `refuseUnknown` stops at arrays, so the saves check what's in them: Overlay Studio's each item (an element against its own kind's schema, since the union passes a key only another kind has), its `also_triggers` and the `counters`, and an alert's its `also_triggers`. An alert's save also fills `gifts: []` into each, since arrays replace on merge and `gifts` has no default. A game step's unknown keys are still dropped quietly.
+- `unknownKeys` checks a union's value against the option its `kind` or `type` names, and without one, as in a partial change, against the option that knows the most keys.
+- An alert's save fills `gifts: []` into each of its `also_triggers`, since arrays replace on merge and `gifts` has no default.
 - `save_item` refuses a studio counter with an empty, repeated or taken name (a `STUDIO_NUMBERS` name or an event variable), which the schema takes for the editor's sake. `save_item` and `edit_studio_overlay` both refuse a new web page element with no URL (`blankPage`) for the same reason; one already saved empty doesn't block a save.
 - Both refuse the trigger filters the editor has no field for (`hiddenKeys` in `tools/overlays.ts`): the streamer couldn't see or clear them. A default value passes, since a copy of a stored overlay sends them.
 - Both settle the overlay's views (`settleViews`, `.claude/rules/studio.md`) after the strict parse.

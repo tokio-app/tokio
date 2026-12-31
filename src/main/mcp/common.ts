@@ -165,9 +165,9 @@ const unwrap = (schema: z.core.$ZodType): z.core.$ZodType => {
 };
 
 /**
- * The dotted paths in `changes` that `schema` has no field for. Zod drops
- * them without a word, so a typo would report success: refuse them, a
- * record's key outside its enum too. Arrays are checked by the schema itself.
+ * The dotted paths in `changes` that `schema` has no field for, a list's
+ * items by their place. Zod drops them without a word, so a typo would
+ * report success: refuse them, a record's key outside its enum too.
  */
 export function unknownKeys(
   schema: z.core.$ZodType,
@@ -175,9 +175,24 @@ export function unknownKeys(
   prefix = "",
 ): string[] {
   const inner = unwrap(schema);
+  if (inner instanceof z.ZodArray && Array.isArray(changes)) {
+    return changes.flatMap((item: unknown, i) =>
+      unknownKeys(inner.element, item, `${prefix}${i}.`),
+    );
+  }
   if (!isRecord(changes)) return [];
   if (inner instanceof z.ZodUnion) {
-    // The option that knows the most of them
+    // The option its kind or type names, which drops a key only another has
+    if (inner instanceof z.ZodDiscriminatedUnion) {
+      const key = inner.def.discriminator;
+      const named = inner.options.find((option) =>
+        [...(option._zod.propValues?.[key] ?? [])].some(
+          (value) => value === changes[key],
+        ),
+      );
+      if (named) return unknownKeys(named, changes, prefix);
+    }
+    // Else the one that knows the most of them
     const each = inner.options.map((option) =>
       unknownKeys(option, changes, prefix),
     );
@@ -205,21 +220,6 @@ export function unknownKeys(
     return unknownKeys(field, value, `${prefix}${key}.`);
   });
 }
-
-/**
- * unknownKeys stops at arrays, so each of an item's also_triggers is checked
- * here, against the trigger `schema`.
- */
-export const unknownTriggerKeys = (
-  schema: z.core.$ZodType,
-  item: unknown,
-  prefix = "",
-): string[] =>
-  isRecord(item) && Array.isArray(item.also_triggers)
-    ? item.also_triggers.flatMap((trigger: unknown, i) =>
-        unknownKeys(schema, trigger, `${prefix}also_triggers.${i}.`),
-      )
-    : [];
 
 /** An error result naming the unknown keys, undefined when there are none. */
 export const refuseKeys = (keys: string[]): CallToolResult | undefined =>

@@ -12,7 +12,6 @@ import {
   type StudioOverlay,
   StudioOverlaySchema,
   type StudioSource,
-  StudioTriggerSchema,
 } from "@/common/schemas";
 import { APP_EVENTS, APP_EVENTS_RESPONSE, type Platform } from "@/common/types";
 import {
@@ -46,7 +45,6 @@ import {
   ok,
   refuseKeys,
   unknownKeys,
-  unknownTriggerKeys,
 } from "../common";
 import {
   defineKind,
@@ -78,15 +76,15 @@ const findStudio = ({ storeManagerService }: Handler, id: string) =>
 const findTestOverlay = ({ overlayService }: Handler, id: string) =>
   overlayService.getTestOverlays().find((o) => o.id === id);
 
-// The schema of an element's own kind: the union's check passes a key only
-// another kind has, which the save then drops
-const elementSchema = (kind: unknown) =>
-  StudioElementSchema.options.find((o) => o.shape.kind.value === kind);
+const StudioItemSchema = StudioOverlaySchema.shape.items.unwrap().element;
 
 // Filters the editor has no field for, so the streamer couldn't see or
 // clear them (triggers.md): reactions show the minimum only, counters
 // neither. A default passes, since a copy of a stored overlay sends them.
 const NO_FIELD = { min_coins: 0, roles: [] };
+
+const listOf = (value: unknown): unknown[] =>
+  Array.isArray(value) ? value : [];
 
 // A picture that keeps all of itself
 const UNCROPPED = { left: 0, top: 0, right: 0, bottom: 0 };
@@ -97,12 +95,12 @@ function hiddenKeys(
   fields: (keyof typeof NO_FIELD)[],
 ): string[] {
   if (!isRecord(item)) return [];
-  const also: unknown[] = Array.isArray(item.also_triggers)
-    ? item.also_triggers
-    : [];
   const rows: [string, unknown][] = [
     ["trigger", item.trigger],
-    ...also.map((row, i): [string, unknown] => [`also_triggers.${i}`, row]),
+    ...listOf(item.also_triggers).map((row, i): [string, unknown] => [
+      `also_triggers.${i}`,
+      row,
+    ]),
   ];
   return rows.flatMap(([path, row]) =>
     isRecord(row)
@@ -118,54 +116,21 @@ function hiddenKeys(
   );
 }
 
-const unknownElementKeys = (element: unknown, prefix: string) => [
-  ...unknownKeys(
-    elementSchema(isRecord(element) ? element.kind : undefined) ??
-      StudioElementSchema,
-    element,
-    prefix,
-  ),
-  ...unknownTriggerKeys(StudioTriggerSchema, element, prefix),
-  ...hiddenKeys(element, prefix, ["roles"]),
-];
-
-const unknownGroupKeys = (group: unknown, prefix: string) => [
-  ...unknownKeys(StudioGroupSchema, group, prefix),
-  ...unknownTriggerKeys(StudioTriggerSchema, group, prefix),
-  ...hiddenKeys(group, prefix, ["roles"]),
-];
-
-// unknownKeys stops at arrays, and a studio overlay is mostly its items: a
-// typo in an element would be dropped and reported as saved
-function unknownItemKeysOf(item: unknown, prefix: string): string[] {
-  if (!isRecord(item) || item.kind !== "group") {
-    return unknownElementKeys(item, prefix);
-  }
-  const elements: unknown[] = Array.isArray(item.elements) ? item.elements : [];
-  return [
-    ...unknownGroupKeys(item, prefix),
-    ...elements.flatMap((element, j) =>
-      unknownElementKeys(element, `${prefix}elements.${j}.`),
-    ),
-  ];
-}
-
-const unknownItemKeys = (items: unknown): string[] =>
-  Array.isArray(items)
-    ? items.flatMap((item: unknown, i) =>
-        unknownItemKeysOf(item, `items.${i}.`),
+// An item's hidden filters, and its elements' in a group
+const hiddenItemKeys = (item: unknown, prefix: string): string[] => [
+  ...hiddenKeys(item, prefix, ["roles"]),
+  ...(isRecord(item)
+    ? listOf(item.elements).flatMap((element, i) =>
+        hiddenKeys(element, `${prefix}elements.${i}.`, ["roles"]),
       )
-    : [];
+    : []),
+];
 
-const CounterSchema = StudioOverlaySchema.shape.counters.unwrap().element;
-
-const unknownCounterKeys = (counters: unknown): string[] =>
-  Array.isArray(counters)
-    ? counters.flatMap((counter: unknown, i) => [
-        ...unknownKeys(CounterSchema, counter, `counters.${i}.`),
-        ...hiddenKeys(counter, `counters.${i}.`, ["min_coins", "roles"]),
-      ])
-    : [];
+// What an edit's item can't have
+const refusedItemKeys = (item: unknown, prefix: string) => [
+  ...unknownKeys(StudioItemSchema, item, prefix),
+  ...hiddenItemKeys(item, prefix),
+];
 
 // The names a text already fills: a counter named so would never show
 const TAKEN_NAMES = new Set<string>([
@@ -399,11 +364,15 @@ export const kinds: Kinds = {
       });
     },
     save: async (handler, id, changes) => {
-      const unknown = refuseKeys([
-        ...unknownItemKeys(changes.items),
-        ...unknownCounterKeys(changes.counters),
+      const refused = refuseKeys([
+        ...listOf(changes.items).flatMap((item, i) =>
+          hiddenItemKeys(item, `items.${i}.`),
+        ),
+        ...listOf(changes.counters).flatMap((counter, i) =>
+          hiddenKeys(counter, `counters.${i}.`, ["min_coins", "roles"]),
+        ),
       ]);
-      if (unknown) return unknown;
+      if (refused) return refused;
       const stored =
         id === undefined
           ? { id: randomUUID(), name: newStudioName(handler) }
@@ -699,7 +668,10 @@ function newElement(
   taken: Set<string>,
   library: Library,
 ): StudioElement {
-  const kind = isRecord(raw) ? elementSchema(raw.kind)?.shape.kind.value : "";
+  const kind =
+    isRecord(raw) &&
+    StudioElementSchema.options.find((o) => o.shape.kind.value === raw.kind)
+      ?.shape.kind.value;
   if (!isRecord(raw) || !kind) {
     throw new EditError("An element needs a known kind.");
   }
@@ -762,10 +734,7 @@ function withFile(merged: unknown, sent: unknown, library: Library): unknown {
   if (merged.when === "animate" || merged.when === "loop") {
     throw new EditError("A sound's when is always or event.");
   }
-  const rows: unknown[] = [
-    merged.trigger,
-    ...(Array.isArray(merged.also_triggers) ? merged.also_triggers : []),
-  ];
+  const rows: unknown[] = [merged.trigger, ...listOf(merged.also_triggers)];
   if (isRecord(merged.tts) && merged.when !== "event") {
     throw new EditError(
       "A sound with a message plays on its event: when event.",
@@ -870,7 +839,7 @@ function applyEdit(
   if (op.op === "add") {
     const raw = op.item;
     if (!raw) throw new EditError("add needs item.");
-    const unknown = unknownItemKeysOf(raw, `${path}.item.`);
+    const unknown = refusedItemKeys(raw, `${path}.item.`);
     if (unknown.length > 0) {
       throw new EditError(`Unknown settings: ${unknown.join(", ")}.`);
     }
@@ -881,8 +850,7 @@ function applyEdit(
       if (raw.elements !== undefined && !Array.isArray(raw.elements)) {
         throw new EditError("A group's elements must be a list.");
       }
-      const given: unknown[] = Array.isArray(raw.elements) ? raw.elements : [];
-      const elements = given.map((e) =>
+      const elements = listOf(raw.elements).map((e) =>
         newElement(e, size, platforms, taken, library),
       );
       added = parseItem(
@@ -916,10 +884,10 @@ function applyEdit(
       throw new EditError(`set can't change ${refused.join(", ")}.`);
     }
     const { item } = found;
-    const unknown =
-      item.kind === "group"
-        ? unknownGroupKeys(set, `${path}.set.`)
-        : unknownElementKeys({ ...set, kind: item.kind }, `${path}.set.`);
+    const unknown = refusedItemKeys(
+      { ...set, kind: item.kind },
+      `${path}.set.`,
+    );
     if (unknown.length > 0) {
       throw new EditError(`Unknown settings: ${unknown.join(", ")}.`);
     }

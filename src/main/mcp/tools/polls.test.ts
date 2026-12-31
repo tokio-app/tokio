@@ -51,6 +51,44 @@ const setup = () => {
 };
 
 describe("polls MCP tools", () => {
+  it("refuses a field a wheel's segment doesn't have, saving nothing", async () => {
+    const { h, storeManagerService } = setup();
+    const { call } = await mcpClient(h.handler);
+    const save = (segments: object[]) =>
+      call("update_settings", {
+        section: "polls",
+        changes: { wheel: { segments } },
+      });
+
+    const res = await save([
+      { text: "Jackpot", weight: 0.1 },
+      { text: "Nothing", chance: 99 },
+    ]);
+
+    expect(res).toMatchObject({
+      isError: true,
+      text: "Unknown settings: wheel.segments.0.weight. Nothing was saved: see describe for the fields.",
+    });
+    expect(storeManagerService.updateProfileData).not.toHaveBeenCalled();
+    expect((await save([{ chance: 0.1 }, { chance: 99 }])).isError).toBe(false);
+  });
+
+  it("takes the section's own answer sent straight back", async () => {
+    const { h, pollsService } = setup();
+    const before = pollsService.settings();
+    const { call } = await mcpClient(h.handler);
+    const { value } = await call("get_settings", { section: "polls" });
+
+    const res = await call("update_settings", {
+      section: "polls",
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- its answer
+      changes: (value as { values: object }).values,
+    });
+
+    expect(res.isError).toBe(false);
+    expect(pollsService.settings()).toEqual(before);
+  });
+
   it("starts the poll set up and gives what runs", async () => {
     const { h } = setup();
     const { call } = await mcpClient(h.handler);

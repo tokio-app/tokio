@@ -1,9 +1,24 @@
-import { ProfileSchema } from "@/common/schemas";
+import {
+  ALERT_TRIGGERS,
+  GameStepSchema,
+  GOAL_TRIGGER,
+  ProfileSchema,
+  StudioElementSchema,
+  StudioOverlaySchema,
+} from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
   FEEDBACK_CODES,
 } from "@/common/types";
+import {
+  createAction,
+  createAlert,
+  createStep,
+  defaultProfile,
+  newStudioElement,
+  newStudioGroup,
+} from "@/common/util";
 import { createStack } from "@/helper/events";
 import { AppFailure } from "@/helper/feedback";
 import { createHandler } from "@test/handler";
@@ -172,6 +187,12 @@ describe("unknownKeys", () => {
       list: z.array(z.object({ a: z.number() })),
       byId: z.record(z.string(), z.object({ on: z.boolean() })),
       loose: z.object({}).loose(),
+      steps: z.array(
+        z.discriminatedUnion("type", [
+          z.object({ type: z.literal("spawn"), amount: z.number() }),
+          z.object({ type: z.literal("wait"), seconds: z.number() }),
+        ]),
+      ),
       trigger: z.union([
         z.object({ type: z.literal("gift"), gift: z.string() }),
         z.object({ type: z.literal("follow") }),
@@ -187,7 +208,13 @@ describe("unknownKeys", () => {
         sped: 2,
         voice: { pitch: 2, pich: 1 },
         filters: { volume: 1, gain: 1 },
-        list: [{ b: 1 }],
+        list: [{ a: 1 }, { a: 1, b: 1 }],
+        // Each against its own type's fields, or all of them without one
+        steps: [
+          { type: "spawn", amount: 1, seconds: 2 },
+          { type: "wait", seconds: 2 },
+          { seconds: 2 },
+        ],
         byId: { x: { on: true, of: false } },
         loose: { anything: 1 },
         trigger: { type: "gift", gift: "Rose", extra: 1 },
@@ -198,6 +225,8 @@ describe("unknownKeys", () => {
       "sped",
       "voice.pich",
       "filters.gain",
+      "list.1.b",
+      "steps.0.seconds",
       "byId.x.of",
       "trigger.extra",
       "wrapped.y",
@@ -230,7 +259,50 @@ describe("unknownKeys", () => {
   });
 
   it("finds none in known keys or a value of the wrong type", () => {
-    expect(unknownKeys(schema, { speed: "fast", voice: 3 })).toEqual([]);
+    expect(
+      unknownKeys(schema, { speed: "fast", voice: 3, list: { a: 1 } }),
+    ).toEqual([]);
+  });
+
+  it("finds none in a whole profile or studio overlay as saved", () => {
+    const steps = GameStepSchema.options.map((option) =>
+      createStep(option.shape.type.value),
+    );
+    const profile = ProfileSchema.parse({
+      ...defaultProfile,
+      alerts: {
+        ...defaultProfile.alerts,
+        items: ALERT_TRIGGERS.map((trigger, i) => ({
+          ...createAlert(i, trigger),
+          also_triggers: [createAlert(i, trigger).trigger],
+        })),
+      },
+      games: {
+        ...defaultProfile.games,
+        actions: [{ ...createAction("java"), steps }],
+      },
+    });
+    const elements = StudioElementSchema.options.map((option) => ({
+      ...newStudioElement(option.shape.kind.value, "portrait"),
+      also_triggers: [
+        ...ALERT_TRIGGERS.slice(0, 3).map((type) => ({ type, gifts: [] })),
+        { type: GOAL_TRIGGER, number: "likes", goal: 5 },
+      ],
+    }));
+    const overlay = StudioOverlaySchema.parse({
+      id: crypto.randomUUID(),
+      counters: [{ name: "roses" }],
+      items: [
+        ...elements,
+        {
+          ...newStudioGroup("Pop-up"),
+          elements: elements.map((e) => ({ ...e, id: `in-${e.id}` })),
+        },
+      ],
+    });
+
+    expect(unknownKeys(ProfileSchema, profile)).toEqual([]);
+    expect(unknownKeys(StudioOverlaySchema, overlay)).toEqual([]);
   });
 });
 

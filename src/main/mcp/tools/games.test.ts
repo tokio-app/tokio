@@ -299,6 +299,23 @@ describe("games MCP tools", () => {
       expect(updateProfileData).not.toHaveBeenCalled();
     });
 
+    it("refuses a step's field its type doesn't have, saving nothing", async () => {
+      const { h, updateProfileData } = setup();
+      const { call } = await mcpClient(h.handler);
+
+      const res = await call("save_item", {
+        kind: "game_action",
+        id: "a1",
+        changes: { steps: [{ type: "spawn", mob: "zombie", count: 5 }] },
+      });
+
+      expect(res).toMatchObject({
+        isError: true,
+        text: "Unknown settings: steps.0.count. Nothing was saved: see describe for the fields.",
+      });
+      expect(updateProfileData).not.toHaveBeenCalled();
+    });
+
     it("saves nothing when the profile changed meanwhile", async () => {
       const { h, state, updateProfileData, getProfileData } = setup();
       const read = getProfileData.getMockImplementation();

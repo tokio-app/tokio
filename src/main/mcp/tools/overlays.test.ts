@@ -630,7 +630,7 @@ describe("overlays MCP tools", () => {
 
       expect(res.isError).toBe(true);
       expect(res.text).toContain(
-        "items.0.also_triggers.0.delay, items.0.elements.0.also_triggers.1.goals, counters.1.every",
+        "counters.1.every, items.0.also_triggers.0.delay, items.0.elements.0.also_triggers.1.goals",
       );
       expect(store.saveStudioOverlay).not.toHaveBeenCalled();
     });
