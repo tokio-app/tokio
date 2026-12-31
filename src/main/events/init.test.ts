@@ -3147,6 +3147,24 @@ describe("init events", () => {
       expect(s.musicService.prepareAdBlocker).toHaveBeenCalledOnce();
     });
 
+    it("downloads nothing while the active profile plays Spotify", async () => {
+      const s = setup();
+      const { music } = profile;
+      const provider = {
+        ...music.provider,
+        name: "Spotify" as const,
+        block_ads: true,
+      };
+      s.storeManagerService.getProfileData.mockResolvedValue({
+        ...profile,
+        music: { ...music, provider },
+      });
+
+      await load(s);
+
+      expect(s.musicService.prepareAdBlocker).not.toHaveBeenCalled();
+    });
+
     it("waits for a connect when the profile doesn't block ads", async () => {
       const s = setup();
 

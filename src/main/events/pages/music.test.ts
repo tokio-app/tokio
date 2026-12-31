@@ -53,12 +53,13 @@ describe("music events", () => {
     });
 
     it.each([
-      ["on", true, "a.json", 1],
-      ["off", false, "a.json", 0],
-      ["on, in a profile no longer active", true, "b.json", 0],
-    ])(
+      ["on", "YouTube", true, "a.json", 1],
+      ["off", "YouTube", false, "a.json", 0],
+      ["on, with Spotify picked", "Spotify", true, "a.json", 0],
+      ["on, in a profile no longer active", "YouTube", true, "b.json", 0],
+    ] as const)(
       "gets the ad blocker ready once it's on, in the active profile (%s)",
-      async (_, block_ads, file, times) => {
+      async (_, name, block_ads, file, times) => {
         const { music, createHandler } = await load();
         const prepareAdBlocker = vi.fn();
         const updateProfileData = vi.fn(async () => true);
@@ -71,7 +72,7 @@ describe("music events", () => {
         });
         const changed = {
           ...settings,
-          provider: { ...settings.provider, block_ads },
+          provider: { ...settings.provider, name, block_ads },
         };
 
         await h.invoke(music, APP_EVENTS.UPDATE_MUSIC_SETTINGS, {
