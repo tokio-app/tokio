@@ -14,7 +14,7 @@ import {
 } from "@/common/util";
 import { Modal } from "@/components";
 import {
-  useFlush,
+  useClose,
   useImmerState,
   useIpcListener,
   useIpcRequest,
@@ -117,12 +117,18 @@ export function Home() {
   };
   const takeNames = (name: string, held: Profile["channels"]) => {
     const field = typing();
-    if (field !== "tiktok") setUsername(name);
-    setChannels((now) =>
-      field && field !== "tiktok"
-        ? { ...held, [field]: now[field] ?? "" }
-        : held,
-    );
+    const now = typed.current;
+    const next = {
+      username: field === "tiktok" ? now.username : name,
+      channels:
+        field && field !== "tiktok"
+          ? { ...held, [field]: now.channels[field] ?? "" }
+          : held,
+    };
+    // Not after the render: leaving before it would save the last names
+    typed.current = next;
+    setUsername(next.username);
+    setChannels(next.channels);
     if (field !== foreign.current) foreign.current = null;
     if (saved.current) {
       saved.current = { ...saved.current, username: name, channels: held };
@@ -133,28 +139,33 @@ export function Home() {
     typed.current = { username, channels };
   });
 
-  // Leaving Home, or the profile, saves the names typed without a Connect
+  // Leaving Home, or the profile, saves the names typed without a Connect. A
+  // field that was only emptied keeps the saved one, as Connect takes none.
   const saveTyped = useCallback(() => {
     if (!saved.current) return;
     const { file, ...held } = saved.current;
     const { username, channels } = typed.current;
     const changed = (platform: Platform, now = "", before = "") =>
-      platform !== foreign.current && now !== before;
+      platform !== foreign.current && now.trim() !== "" && now !== before;
     const renamed = changed("tiktok", username, held.username);
     const others = PLATFORMS.filter((p) =>
       changed(p, channels[p], held.channels[p]),
     );
     if (!renamed && others.length === 0) return;
-    saved.current = { file, username, channels };
-    window.api.emit(APP_EVENTS.SET_CHANNELS, {
-      file,
+    const names = {
       ...(renamed && { username }),
       ...(others.length > 0 && {
         channels: Object.fromEntries(others.map((p) => [p, channels[p]])),
       }),
-    });
+    };
+    saved.current = {
+      file,
+      username: names.username ?? held.username,
+      channels: { ...held.channels, ...names.channels },
+    };
+    window.api.emit(APP_EVENTS.SET_CHANNELS, { file, ...names });
   }, []);
-  useFlush(saveTyped);
+  useClose(saveTyped);
 
   useIpcListener(APP_EVENTS_RESPONSE.GET_PROFILE, (res) => {
     if (!res?.success) return;

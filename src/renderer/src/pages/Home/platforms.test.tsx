@@ -5,7 +5,7 @@ import {
   PlatformStatus,
 } from "@/common/types";
 import { defaultStoreData } from "@/common/util";
-import { flushSettings } from "@/hooks";
+import { closeSettings, flushSettings } from "@/hooks";
 import {
   gifter,
   liveSession,
@@ -338,7 +338,7 @@ describe("Home's platforms", () => {
       const { user } = await open();
       await type(user, username(), "@sora.live");
 
-      flushSettings();
+      closeSettings();
 
       expect(sent(APP_EVENTS.SET_CHANNELS)).toEqual([
         { file: "default.json", username: "@sora.live" },
@@ -346,6 +346,36 @@ describe("Home's platforms", () => {
       await other();
       await leave(user);
       expect(sent(APP_EVENTS.SET_CHANNELS)).toHaveLength(1);
+    });
+
+    it("leaves them alone while an AI writes", async () => {
+      const { user } = await open();
+      await type(user, username(), "@sor");
+
+      // Its write has the pages save what they still had to first
+      flushSettings();
+
+      expect(sent(APP_EVENTS.SET_CHANNELS)).toEqual([]);
+    });
+
+    it("never takes the last profile's names for typed ones", async () => {
+      await open();
+      // Home goes as the new profile comes, before its names are drawn
+      const off = window.api.on(APP_EVENTS_RESPONSE.GET_PROFILE, closeSettings);
+
+      await other();
+      off();
+
+      expect(sent(APP_EVENTS.SET_CHANNELS)).toEqual([]);
+    });
+
+    it("keeps the saved name of a field that was only emptied", async () => {
+      const { user } = await open();
+      await user.clear(username());
+
+      await leave(user);
+
+      expect(sent(APP_EVENTS.SET_CHANNELS)).toEqual([]);
     });
 
     it("never saves a name in the profile that loaded while it was typed", async () => {
