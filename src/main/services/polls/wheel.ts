@@ -1,5 +1,5 @@
-import { pollHelp } from "@/common/polls/view";
-import { pollOptionColor, type WheelSetup } from "@/common/schemas";
+import { pollHelp, sampleWheelRun } from "@/common/polls/view";
+import type { WheelSetup } from "@/common/schemas";
 import {
   type ChatEvent,
   type PollsViewer,
@@ -11,7 +11,7 @@ import {
   type WheelSpin,
   type WheelVia,
 } from "@/common/types";
-import { t } from "@/helper/i18n";
+import { language } from "@/helper/i18n";
 import Logger from "@/logger";
 import { randomUUID } from "node:crypto";
 import { hasRole, isKeyword, pollsViewer, viewerKey, weighted } from "./common";
@@ -29,7 +29,7 @@ interface Running {
   setup: WheelSetup;
   segments: WheelRun["segments"];
   command: string | null;
-  sends: Sender[];
+  sends: WheelRun["sends"];
   reward: string;
   waiting: Pending[];
   spin: (Omit<WheelSpin, "elapsed"> & { startedAt: number }) | null;
@@ -59,23 +59,20 @@ export class Wheel {
   /** Shows the saved setup, replacing a wheel that's shown. */
   public show(saved: WheelSetup) {
     const setup = structuredClone(saved);
+    // The page's preview is made by it too, so they show the same
+    const { segments, command, sends, reward } = sampleWheelRun(
+      setup,
+      language(),
+    );
     this.hide(false);
     this._results = [];
     this._run = {
       id: randomUUID(),
       setup,
-      segments: setup.segments.map((segment, at) => ({
-        text:
-          segment.text.trim() ||
-          t("polls.overlay.segment", { number: String(at + 1) }),
-        chance: segment.chance,
-        color: pollOptionColor(segment.color, at),
-      })),
-      command: setup.command.on ? setup.command.keyword.trim() || null : null,
-      sends: (["twitch", "youtube", "kick"] as const).filter(
-        (platform) => setup[platform].on,
-      ),
-      reward: setup.reward.trim(),
+      segments,
+      command,
+      sends,
+      reward,
       waiting: [],
       spin: null,
       cooldowns: new Map(),

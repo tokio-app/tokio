@@ -497,7 +497,7 @@ const elimination = (shown: number, winners: number, pool = shown) =>
 
 describe("giveawayCardView", () => {
   it("says what to type while it's open, and how many entered", () => {
-    const card = giveawayCardView(giveaway(), "en", deps);
+    const card = giveawayCardView(giveaway(), "en");
 
     expect(card).toMatchObject({
       kind: "giveaway",
@@ -559,7 +559,7 @@ describe("giveawayCardView", () => {
       ...patch,
     });
     const card = (patch: object, run = giveaway()) =>
-      giveawayCardView(run, "en", deps, look(patch));
+      giveawayCardView(run, "en", look(patch));
 
     expect(card({ show_title: false }).title).toBe("");
     expect(card({ show_time: false }).remaining).toBeNull();
@@ -877,7 +877,7 @@ describe("sampleGiveawayRun and sampleWheelRun", () => {
       },
     });
 
-    expect(sampleGiveawayRun(settings.giveaway, "en")).toMatchObject({
+    expect(sampleGiveawayRun(settings.giveaway)).toMatchObject({
       prize: "Jersey",
       keyword: "!join",
       phase: "open",
@@ -915,6 +915,11 @@ describe("sampleGiveawayRun and sampleWheelRun", () => {
       resultMs: 4000,
       away: false,
     });
+    // Nothing to type, so its instructions name no command
+    const blank = PollsSettingsSchema.parse({
+      wheel: { command: { on: true, keyword: " " } },
+    });
+    expect(sampleWheelRun(blank.wheel, "en").command).toBeNull();
     expect(
       sampleWheelRun(PollsSettingsSchema.parse({}).wheel, "es-419").segments[3]
         .text,
