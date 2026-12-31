@@ -9,6 +9,7 @@ import {
   Client,
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
+import { get } from "node:http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMcpRoutes, isLoopback } from "./index";
 
@@ -128,6 +129,28 @@ describe("MCP route", () => {
 
     expect(res.status).toBe(403);
   });
+
+  // macOS has no 127.0.0.2, which stands in for a device on the Wi-Fi
+  it.skipIf(process.platform === "darwin")(
+    "refuses another address, even with the key",
+    async () => {
+      setup();
+      const ask = (localAddress: string) =>
+        new Promise<number | undefined>((resolve, reject) => {
+          get(
+            url(),
+            { localAddress, headers: { Authorization: `Bearer ${KEY}` } },
+            (res) => {
+              res.resume();
+              resolve(res.statusCode);
+            },
+          ).on("error", reject);
+        });
+
+      expect(await ask("127.0.0.2")).toBe(403);
+      expect(await ask("127.0.0.1")).not.toBe(403);
+    },
+  );
 
   it("refuses everything while remote control is off", async () => {
     setup();
