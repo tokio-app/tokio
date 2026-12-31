@@ -121,7 +121,14 @@ export class StoreManagerService extends Service {
 
   // fresh waits for updates still writing and retries a failed file at once.
   public async getProfileData({ fresh = false }: { fresh?: boolean } = {}) {
-    if (fresh) await this._profileWrite;
+    if (fresh) {
+      // Another update may start while one is waited for
+      let write: Promise<unknown>;
+      do {
+        write = this._profileWrite;
+        await write;
+      } while (write !== this._profileWrite);
+    }
     if (this._memoryProfile !== null) return this._memoryProfile;
     const file = this._activeProfileFile();
     const failed = this._failedLoad;
