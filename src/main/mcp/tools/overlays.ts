@@ -7,31 +7,39 @@ import {
   OverlayConfigSchema,
   type StudioElement,
   StudioElementSchema,
+  type StudioGroup,
   StudioGroupSchema,
   type StudioItem,
   type StudioOverlay,
   StudioOverlaySchema,
   type StudioSource,
-  StudioTriggerSchema,
 } from "@/common/schemas";
 import { APP_EVENTS, APP_EVENTS_RESPONSE, type Platform } from "@/common/types";
 import {
-  ALERT_MESSAGE_VARIABLES,
   catalogState,
   countedVariables,
+  counterWarning,
   findStudioItem,
   getOverlayURL,
   getStudioOverlayURL,
   type InstalledSizes,
   inView,
+  newOverlayName,
   newStudioElement,
   newStudioGroup,
+  onEventOf,
   otherView,
+  pickedAlert,
+  pictureSource,
   resized,
   settleViews,
   STUDIO_NUMBERS,
   studioElements,
+  studioItems,
+  studioSocketId,
   testable,
+  WHOLE,
+  withSource,
 } from "@/common/util";
 import { language, t } from "@/helper/i18n";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -43,10 +51,11 @@ import {
   fail,
   invalid,
   invokeOk,
+  matches,
   ok,
   refuseKeys,
+  soundOrMessage,
   unknownKeys,
-  unknownTriggerKeys,
 } from "../common";
 import {
   defineKind,
@@ -59,11 +68,6 @@ import {
 } from "../defs";
 
 export const sections: Sections = {};
-
-const matches = (query: string | undefined, ...texts: string[]) => {
-  const wanted = query?.toLowerCase();
-  return !wanted || texts.some((text) => text.toLowerCase().includes(wanted));
-};
 
 const needsId = (kind: string) => fail(`Testing a ${kind} needs its id.`);
 
@@ -78,18 +82,15 @@ const findStudio = ({ storeManagerService }: Handler, id: string) =>
 const findTestOverlay = ({ overlayService }: Handler, id: string) =>
   overlayService.getTestOverlays().find((o) => o.id === id);
 
-// The schema of an element's own kind: the union's check passes a key only
-// another kind has, which the save then drops
-const elementSchema = (kind: unknown) =>
-  StudioElementSchema.options.find((o) => o.shape.kind.value === kind);
+const StudioItemSchema = StudioOverlaySchema.shape.items.unwrap().element;
 
 // Filters the editor has no field for, so the streamer couldn't see or
 // clear them (triggers.md): reactions show the minimum only, counters
 // neither. A default passes, since a copy of a stored overlay sends them.
 const NO_FIELD = { min_coins: 0, roles: [] };
 
-// A picture that keeps all of itself
-const UNCROPPED = { left: 0, top: 0, right: 0, bottom: 0 };
+const listOf = (value: unknown): unknown[] =>
+  Array.isArray(value) ? value : [];
 
 function hiddenKeys(
   item: unknown,
@@ -97,12 +98,12 @@ function hiddenKeys(
   fields: (keyof typeof NO_FIELD)[],
 ): string[] {
   if (!isRecord(item)) return [];
-  const also: unknown[] = Array.isArray(item.also_triggers)
-    ? item.also_triggers
-    : [];
   const rows: [string, unknown][] = [
     ["trigger", item.trigger],
-    ...also.map((row, i): [string, unknown] => [`also_triggers.${i}`, row]),
+    ...listOf(item.also_triggers).map((row, i): [string, unknown] => [
+      `also_triggers.${i}`,
+      row,
+    ]),
   ];
   return rows.flatMap(([path, row]) =>
     isRecord(row)
@@ -118,72 +119,36 @@ function hiddenKeys(
   );
 }
 
-const unknownElementKeys = (element: unknown, prefix: string) => [
-  ...unknownKeys(
-    elementSchema(isRecord(element) ? element.kind : undefined) ??
-      StudioElementSchema,
-    element,
-    prefix,
-  ),
-  ...unknownTriggerKeys(StudioTriggerSchema, element, prefix),
-  ...hiddenKeys(element, prefix, ["roles"]),
-];
-
-const unknownGroupKeys = (group: unknown, prefix: string) => [
-  ...unknownKeys(StudioGroupSchema, group, prefix),
-  ...unknownTriggerKeys(StudioTriggerSchema, group, prefix),
-  ...hiddenKeys(group, prefix, ["roles"]),
-];
-
-// unknownKeys stops at arrays, and a studio overlay is mostly its items: a
-// typo in an element would be dropped and reported as saved
-function unknownItemKeysOf(item: unknown, prefix: string): string[] {
-  if (!isRecord(item) || item.kind !== "group") {
-    return unknownElementKeys(item, prefix);
-  }
-  const elements: unknown[] = Array.isArray(item.elements) ? item.elements : [];
-  return [
-    ...unknownGroupKeys(item, prefix),
-    ...elements.flatMap((element, j) =>
-      unknownElementKeys(element, `${prefix}elements.${j}.`),
-    ),
-  ];
-}
-
-const unknownItemKeys = (items: unknown): string[] =>
-  Array.isArray(items)
-    ? items.flatMap((item: unknown, i) =>
-        unknownItemKeysOf(item, `items.${i}.`),
+// An item's hidden filters, and its elements' in a group
+const hiddenItemKeys = (item: unknown, prefix: string): string[] => [
+  ...hiddenKeys(item, prefix, ["roles"]),
+  ...(isRecord(item)
+    ? listOf(item.elements).flatMap((element, i) =>
+        hiddenKeys(element, `${prefix}elements.${i}.`, ["roles"]),
       )
-    : [];
+    : []),
+];
 
-const CounterSchema = StudioOverlaySchema.shape.counters.unwrap().element;
+// What an edit's item can't have
+const refusedItemKeys = (item: unknown, prefix: string) => [
+  ...unknownKeys(StudioItemSchema, item, prefix),
+  ...hiddenItemKeys(item, prefix),
+];
 
-const unknownCounterKeys = (counters: unknown): string[] =>
-  Array.isArray(counters)
-    ? counters.flatMap((counter: unknown, i) => [
-        ...unknownKeys(CounterSchema, counter, `counters.${i}.`),
-        ...hiddenKeys(counter, `counters.${i}.`, ["min_coins", "roles"]),
-      ])
-    : [];
-
-// The names a text already fills: a counter named so would never show
-const TAKEN_NAMES = new Set<string>([
-  ...STUDIO_NUMBERS,
-  ...Object.values(ALERT_MESSAGE_VARIABLES).flat(),
-]);
+const COUNTER_PROBLEMS = {
+  "studio.counters.noName": () => " needs a name.",
+  "studio.counters.reserved": (name: string) =>
+    `: {${name}} is a LIVE number or an event's variable, pick another name.`,
+  "studio.counters.taken": (name: string) => `: another counter is ${name}.`,
+};
 
 // The schema takes any counter name, since the editor saves one while it's
 // typed and warns about it. Here no one sees a warning.
 function counterProblem(counters: StudioOverlay["counters"]) {
-  const seen = new Set<string>();
   for (const [i, { name }] of counters.entries()) {
-    if (name === "") return `counters.${i} needs a name.`;
-    if (TAKEN_NAMES.has(name)) {
-      return `counters.${i}: {${name}} is a LIVE number or an event's variable, pick another name.`;
-    }
-    if (seen.has(name)) return `counters.${i}: another counter is ${name}.`;
-    seen.add(name);
+    // Against the ones before it, so the second of two is the one named
+    const warning = counterWarning(counters.slice(0, i + 1), i);
+    if (warning) return `counters.${i}${COUNTER_PROBLEMS[warning](name)}`;
   }
   return undefined;
 }
@@ -205,16 +170,6 @@ function blankPage(overlay: StudioOverlay, before?: StudioOverlay) {
   return blank(overlay).some((id) => !old.has(id))
     ? "A web page element needs its url."
     : undefined;
-}
-
-// The first "Overlay N" no studio overlay is named, as the Studio page picks
-function newStudioName({ storeManagerService }: Handler) {
-  const taken = new Set(
-    storeManagerService.getStudio().map((o) => o.name.trim()),
-  );
-  let number = 1;
-  while (taken.has(t("studio.newName", { number }))) number++;
-  return t("studio.newName", { number });
 }
 
 const TRIGGER_VARIABLES = ALERT_TRIGGERS.map((trigger) => {
@@ -358,16 +313,16 @@ export const kinds: Kinds = {
     schema: StudioChanges,
     notes: [
       "Overlay Studio's overlays, shared by every profile. Each is one browser source at its url, a canvas of 1080x1920 px (portrait) or 1920x1080 (landscape); x, y, width and height are px of it from the top left.",
-      "items go back to front (the first is the back): groups (kind group, with elements back to front) and elements on their own. Groups don't hold groups. Every id in the overlay, groups' and elements' both, must be unique: pick short new ones. save_item replaces items whole, so send the full list.",
-      "both_views: a portrait and a landscape view in one overlay, a browser source each: urls.portrait and urls.landscape (url?view=...); the plain url shows size's view. An element's x, y, width, height, rotation, flip_x, flip_y and hidden are size's view, and its other holds them on the other canvas; a group's other holds its rotation, flips and hidden there. Everything else is shared. sound_view (portrait, landscape or both, the default) is the view whose page plays the overlay's sounds, videos and messages, for a stream that shows the two; a web page, or an imported overlay with sound of its own, plays it in both. A missing other is laid out by Tokio's rule: the same size (shrunk to fit), and by the third its center is in, the same gap to the near edge, or the same share of the width or height in the middle third; a group's elements move as one. Turning both_views off keeps size's view. With one view, other is null.",
-      "Element kinds: text, media (file: a basename from list media), sound (plays in the overlay at volume 0 to 100: sound { file from list sounds, start and end seconds, end null for its end }, again from its start with loop; or tts { voice, message, speed, pitch } spoken on its own event trigger (never a goal), its variables filled, which wins over sound; a voice sent replaces the whole voice; when only always, which plays it while shown, in a group when the group shows, or event, on its trigger), camera, gift (gift id or null for the one sent), emote, shape, viewer (the viewer who set it off), bar (a goal bar: fills as number, a LIVE number but uptime or a counter's name, comes to goal), list (rows of its source: gifters, this LIVE's top gifters on its platform, tiktok by default, twitch, youtube or kick, ranked in that platform's currency (coins, Bits, US dollars or Kicks) and only those who sent some; giftsubs, who gifted the most subs on its platform, twitch, youtube or kick; or its newest followers, gifts or chat), overlay (source: an installed overlay's id, an alert's id, the timer, the polls overlay, games { game, column }: a game's overlay, one of its columns or null for all of them, or url { url }: a web page, http or https, never Tokio's own port 37891, shown sandboxed with no popups, forms or permissions; many sites refuse to be shown inside another page and stay blank).",
+      "items go back to front (the first is the back): groups (kind group, with elements back to front) and elements on their own. Groups don't hold groups. An element without a trigger takes those of its group when that waits for an event. Every id in the overlay, groups' and elements' both, must be unique: pick short new ones. save_item replaces items whole, so send the full list.",
+      "both_views: a portrait and a landscape view in one overlay, a browser source each: urls.portrait and urls.landscape (url?view=...); the plain url shows size's view. An element's x, y, width, height, rotation, flip_x, flip_y and hidden are size's view, and its other holds them on the other canvas; a group's other holds its rotation, flips and hidden there. Everything else is shared. sound_view (portrait, landscape or both, the default) is the view whose page plays the overlay's sounds, videos and messages, for a stream that shows the two; a web page, or an imported overlay with sound of its own, plays it in both. A missing other is laid out by Tokio's rule: the same size (shrunk to fit), and by the third its center is in, the same gap to the near edge, or the same share of the width or height in the middle third; a group's elements move as one. Turning both_views off keeps size's view. Changing size without items lays the overlay out on that canvas by the same rule, or keeps its view there with both_views. With one view, other is null.",
+      "Element kinds: text, media (file: a basename from list media), sound (plays in the overlay at volume 0 to 100: sound { file from list sounds, start and end seconds, end null for its end }, again from its start with loop; or tts { voice, message, speed, pitch } spoken on its own event trigger (never a goal), its variables filled, which wins over sound: a change op sending one without the other drops the other; a voice sent replaces the whole voice; when only always, which plays it while shown, in a group when the group shows, or event, on its trigger), camera, gift (gift id or null for the one sent), emote, shape, viewer (the viewer who set it off), bar (a goal bar: fills as number, a LIVE number but uptime or a counter's name, comes to goal), list (rows of its source: gifters, this LIVE's top gifters on its platform, tiktok by default, twitch, youtube or kick, ranked in that platform's currency (coins, Bits, US dollars or Kicks) and only those who sent some; giftsubs, who gifted the most subs on its platform, twitch, youtube or kick; or its newest followers, gifts or chat), overlay (source: an installed overlay's id, an alert's id, the timer, the polls overlay, games { game, column }: a game's overlay, one of its columns or null for all of them, or url { url }: a web page, http or https, never Tokio's own port 37891, shown sandboxed with no popups, forms or permissions; many sites refuse to be shown inside another page and stay blank).",
       "Pictures (media, camera, gift, emote, viewer) and overlay embeds take crop (fractions cut from each side, left+right and top+bottom under 1) and rounding (% of the shorter side, 50 is round). Here crop keeps the box, which shows the kept part: a picture scales to fit it, and all of an embed's page is box / (1 - left - right) by box / (1 - top - bottom), clipped. To keep a page as it was, shrink the box by the part cut.",
-      "An overlay embed's viewport { width, height } is the least room its page gets, in the page's own px, and the page is scaled to fill its box: twice the box shows it at half its size, with more of it. null is a page as big as the box, unscaled. A change op with another width or height zooms the page, as in the editor: it turns a null viewport into the room the page had, or what the overlay says it needs if that's more. Send viewport to set it yourself. Only installed overlays and web pages zoom: the timer, polls, games, alerts and the installed ones made to fill their page, like the jars, fit any box. An installed overlay that says its size starts in it when added without one.",
+      "An overlay embed's viewport { width, height } is the least room its page gets, in the page's own px, and the page is scaled to fill its box: twice the box shows it at half its size, with more of it. null is a page as big as the box, unscaled. A change op with another width or height zooms the page, as in the editor: it turns a null viewport into the room the page had, or what the overlay says it needs if that's more. Send viewport to set it yourself. A change op with another source starts it uncropped, whole in the box. Only installed overlays and web pages zoom: the timer, polls, games, alerts and the installed ones made to fill their page, like the jars, fit any box. An installed overlay that says its size starts in it when added without one.",
       "Every element can have a shadow (shadow_x and shadow_y 0 make a glow) and a blur. Texts take an outline, letter_spacing and line_height (% of size), italic and caps; texts and shapes a gradient from color into gradient_color at gradient_angle (CSS degrees: 90 runs left to right).",
       "when: always (on screen), event (hidden until its trigger, then shows for seconds with its entrance and exit; on stream, an event while it shows or leaves waits its turn, in order, at most queue_length waiting (1 to 100, newer ones dropped; 0 is no limit, but Like reactions stop at 10)), animate (on screen, plays its animation on each trigger) or loop (on screen, plays idle forever). A group reacts as one, its elements keep their own when. On Like it reacts every likes_every likes from all viewers. An embedded alert (an overlay element with an alert's source) has no trigger of its own: event shows it as its alert's image or video shows, for as long, any other when on screen, and its triggers, delay and seconds do nothing. Alerts belong to a profile and these overlays to all of them, so an alert's source has profiles, each profile's own alert by the profile's id (list profiles); a profile not in it shows id's, if it has that alert. To change what one profile shows, set its entry in profiles and leave id.",
       `It also reacts to each of also_triggers (up to 4 more), and waits delay seconds (0 to 10) before it plays. A trigger of type ${GOAL_TRIGGER} reacts once per LIVE when number (a LIVE number but uptime, or a counter's name) reaches goal. counters (up to 10) count a trigger during the LIVE, a gift by its gifts and a Like by its likes, and texts show each as {name}: a name of word characters, not empty, taken or a LIVE number's.`,
       `Texts can say ${STUDIO_NUMBERS.map((n) => `{${n}}`).join(" ")} (the LIVE's numbers; each currency is its platform's, never added up: {coins} TikTok's coins, {kicks} Kick's Kicks, {bits} Twitch's Bits, {superchats} YouTube's Super Chats in US dollars, a dash until the exchange rates load; {giftsubs} counts the subs gifted on Twitch, YouTube and Kick) and, while they react, their trigger's variables: ${TRIGGER_VARIABLES}. Trigger values and fields are the alert kind's (describe alert), min_coins's units included, but reactions take no roles, and counters neither roles nor min_coins: the editor has no field for them.`,
-      "test plays every reacting element and group once on stream, with samples, and shows each embedded alert's image or video in it, without the alert's sound; args.item (an element's or group's id, shown in either view) plays only it, a group with its elements that react, a sound, an embedded alert or an installed overlay whatever its when. The whole overlay's test leaves installed overlays out, since they keep the samples on stream for hours. A game's overlay isn't tested here: test games_overlay_row.",
+      "test plays every reacting element and group once on stream, with samples (reachedStream false: no browser source has the overlay open), and shows each embedded alert's image or video in it, without the alert's sound; args.item (an element's or group's id, shown in either view) plays only it, a group with its elements that react, a sound, an embedded alert or an installed overlay whatever its when. The whole overlay's test leaves installed overlays out, since they keep the samples on stream for hours. A game's overlay isn't tested here: test games_overlay_row.",
       "To change single items, use edit_studio_overlay instead of resending items; its view edits the other canvas's boxes. save_item has no view: its items carry both views' boxes.",
       "preview_studio_overlay returns a picture of the overlay, of either view with view.",
       "To duplicate one: get it, then save_item without id, sending its fields minus id, url and urls.",
@@ -399,17 +354,33 @@ export const kinds: Kinds = {
       });
     },
     save: async (handler, id, changes) => {
-      const unknown = refuseKeys([
-        ...unknownItemKeys(changes.items),
-        ...unknownCounterKeys(changes.counters),
+      const refused = refuseKeys([
+        ...listOf(changes.items).flatMap((item, i) =>
+          hiddenItemKeys(item, `items.${i}.`),
+        ),
+        ...listOf(changes.counters).flatMap((counter, i) =>
+          hiddenKeys(counter, `counters.${i}.`, ["min_coins", "roles"]),
+        ),
       ]);
-      if (unknown) return unknown;
+      if (refused) return refused;
       const stored =
         id === undefined
-          ? { id: randomUUID(), name: newStudioName(handler) }
+          ? {
+              id: randomUUID(),
+              name: newOverlayName(
+                handler.storeManagerService.getStudio(),
+                (number) => t("studio.newName", { number }),
+              ),
+            }
           : findStudio(handler, id);
       if (!stored) return fail(`No studio overlay ${id}.`);
-      const merged = deepMerge(stored, changes);
+      // Another canvas starts from the other view, laid out as the editor does
+      const turned =
+        "items" in stored &&
+        changes.items === undefined &&
+        changes.size !== undefined &&
+        changes.size !== stored.size;
+      const merged = deepMerge(turned ? otherView(stored) : stored, changes);
       try {
         if (isRecord(merged) && Array.isArray(merged.items)) {
           const library = libraryOf(handler);
@@ -430,8 +401,18 @@ export const kinds: Kinds = {
       // Checked before the add, so a bad overlay doesn't leave an empty one
       const parsed = StudioOverlaySchema.safeParse(merged);
       if (!parsed.success) return invalid(parsed.error);
+      const sent = listOf(changes.items);
+      const items = parsed.data.items.map((item, i): StudioItem => {
+        const raw = sent[i];
+        if (item.kind !== "group" || !isRecord(raw)) return item;
+        const elements = listOf(raw.elements);
+        return {
+          ...item,
+          elements: item.elements.map((e, j) => joining(e, elements[j], item)),
+        };
+      });
       // A second view gets its missing boxes, one view none
-      const overlay = settleViews(parsed.data);
+      const overlay = settleViews({ ...parsed.data, items });
       // Only the ones sent: the editor's may be mid-typing
       const problem =
         (changes.counters === undefined
@@ -463,6 +444,7 @@ export const kinds: Kinds = {
           name: overlay.name,
           url: getStudioOverlayURL(overlay.id),
           ...viewURLs(overlay),
+          ...(await warningsOf(handler, overlay)),
         })
       );
     },
@@ -512,7 +494,12 @@ export const kinds: Kinds = {
         APP_EVENTS.TEST_STUDIO_OVERLAY,
         { id, item },
       );
-      return error ?? ok("Played on its browser sources.");
+      return (
+        error ??
+        ok({
+          reachedStream: handler.serverService.hasClient(studioSocketId(id)),
+        })
+      );
     },
   }),
 
@@ -668,15 +655,6 @@ const parseItem = <T extends z.ZodType>(schema: T, value: unknown) => {
   return parsed.data;
 };
 
-const idsOf = (items: StudioItem[]) =>
-  new Set(
-    items.flatMap((item) =>
-      item.kind === "group"
-        ? [item.id, ...item.elements.map((e) => e.id)]
-        : [item.id],
-    ),
-  );
-
 // The given id, or a short new one, unique in the overlay
 function takeId(raw: Record<string, unknown>, taken: Set<string>): string {
   if (raw.id !== undefined && typeof raw.id !== "string") {
@@ -691,6 +669,22 @@ function takeId(raw: Record<string, unknown>, taken: Set<string>): string {
   return id;
 }
 
+// An element for a group, sent as `raw`: without a trigger of its own, it
+// takes those of a group that waits for an event, as one added in the editor
+function joining(
+  element: StudioElement,
+  raw: unknown,
+  group: StudioGroup | undefined,
+): StudioElement {
+  if (!isRecord(raw) || "trigger" in raw || "also_triggers" in raw) {
+    return element;
+  }
+  const joined = onEventOf(element, group);
+  return "likes_every" in raw
+    ? { ...joined, likes_every: element.likes_every }
+    : joined;
+}
+
 // A new element from its kind's defaults, as the editor adds one
 function newElement(
   raw: unknown,
@@ -698,8 +692,12 @@ function newElement(
   platforms: readonly Platform[],
   taken: Set<string>,
   library: Library,
+  group: StudioGroup | undefined,
 ): StudioElement {
-  const kind = isRecord(raw) ? elementSchema(raw.kind)?.shape.kind.value : "";
+  const kind =
+    isRecord(raw) &&
+    StudioElementSchema.options.find((o) => o.shape.kind.value === raw.kind)
+      ?.shape.kind.value;
   if (!isRecord(raw) || !kind) {
     throw new EditError("An element needs a known kind.");
   }
@@ -717,7 +715,11 @@ function newElement(
   };
   const element = made(null);
   // Again with its source checked, which an embed takes its size from
-  return element.kind === "overlay" ? made(element.source) : element;
+  return joining(
+    element.kind === "overlay" ? made(element.source) : element,
+    raw,
+    group,
+  );
 }
 
 // The libraries an element's file must be in, and the overlays it can frame
@@ -762,10 +764,7 @@ function withFile(merged: unknown, sent: unknown, library: Library): unknown {
   if (merged.when === "animate" || merged.when === "loop") {
     throw new EditError("A sound's when is always or event.");
   }
-  const rows: unknown[] = [
-    merged.trigger,
-    ...(Array.isArray(merged.also_triggers) ? merged.also_triggers : []),
-  ];
+  const rows: unknown[] = [merged.trigger, ...listOf(merged.also_triggers)];
   if (isRecord(merged.tts) && merged.when !== "event") {
     throw new EditError(
       "A sound with a message plays on its event: when event.",
@@ -796,16 +795,6 @@ function withFile(merged: unknown, sent: unknown, library: Library): unknown {
   return merged;
 }
 
-// "Group N", the first number no group's name uses, as the editor picks
-function newGroupName(items: StudioItem[]) {
-  const taken = new Set(
-    items.filter((i) => i.kind === "group").map((g) => g.name.trim()),
-  );
-  let number = 1;
-  while (taken.has(t("studio.editor.groupName", { number }))) number++;
-  return t("studio.editor.groupName", { number });
-}
-
 function locate(items: StudioItem[], id: string) {
   for (const [index, item] of items.entries()) {
     if (item.id === id) return { item, index, group: null };
@@ -816,14 +805,12 @@ function locate(items: StudioItem[], id: string) {
   throw new EditError(`No item ${id}.`);
 }
 
-// Puts item in front of its list, or right behind `behind` in its list
-function place(
+// Where an op puts its item: in a group or on its own, in front, or at the
+// index right behind `behind`
+function spotOf(
   items: StudioItem[],
-  item: StudioItem,
   { group, behind }: Pick<EditOp, "group" | "behind">,
-) {
-  let holder: StudioItem | null = null;
-  let index: number | undefined;
+): { holder?: StudioGroup; index?: number } {
   if (behind !== undefined) {
     const at = locate(items, behind);
     if (group !== undefined && group !== (at.group?.id ?? null)) {
@@ -831,19 +818,61 @@ function place(
         `${behind} is in ${at.group ? `group ${at.group.id}` : "no group"}, not the group given.`,
       );
     }
-    holder = at.group;
-    index = at.index;
-  } else if (group !== undefined && group !== null) {
-    holder = items.find((i) => i.kind === "group" && i.id === group) ?? null;
-    if (!holder) throw new EditError(`No group ${group}.`);
+    return { holder: at.group ?? undefined, index: at.index };
   }
-  if (holder?.kind !== "group") {
+  if (group === undefined || group === null) return {};
+  const holder = items.find((i) => i.kind === "group" && i.id === group);
+  if (holder?.kind !== "group") throw new EditError(`No group ${group}.`);
+  return { holder };
+}
+
+function place(
+  items: StudioItem[],
+  item: StudioItem,
+  { holder, index }: ReturnType<typeof spotOf>,
+) {
+  if (!holder) {
     items.splice(index ?? items.length, 0, item);
   } else if (item.kind === "group") {
     throw new EditError("A group can't go into a group.");
   } else {
     holder.elements.splice(index ?? holder.elements.length, 0, item);
   }
+}
+
+// The element with what it shows or plays starting over when `set` names
+// another: a sound or video uncut, a picture uncropped, and another overlay
+// whole in its box, as a pick in the editor does. An alert in the place of an
+// alert keeps the crop, which the profiles share.
+function startOver(
+  item: StudioElement,
+  set: Record<string, unknown>,
+  installed: InstalledSizes,
+): StudioElement {
+  if (item.kind === "sound") {
+    const { sound } = set;
+    return isRecord(sound) && "file" in sound && sound.file !== item.sound?.file
+      ? { ...item, sound: null }
+      : item;
+  }
+  // What doesn't parse is refused once merged
+  const next = StudioElementSchema.safeParse(deepMerge(item, set)).data;
+  if (!next || pictureSource(next) === pictureSource(item)) return item;
+  if (item.kind === "media") {
+    return { ...item, crop: WHOLE, start: 0, end: null };
+  }
+  if (item.kind === "gift" || item.kind === "emote") {
+    return { ...item, crop: WHOLE };
+  }
+  if (item.kind !== "overlay" || next.kind !== "overlay" || !next.source) {
+    return item;
+  }
+  const { source } = next;
+  if (source.type !== item.source?.type || source.type === "installed") {
+    return withSource(item, source, installed);
+  }
+  // Another web page, or another game or column of one
+  return source.type === "alert" ? item : { ...item, crop: WHOLE };
 }
 
 // Applies one op to items in place; returns the ids it added
@@ -870,33 +899,38 @@ function applyEdit(
   if (op.op === "add") {
     const raw = op.item;
     if (!raw) throw new EditError("add needs item.");
-    const unknown = unknownItemKeysOf(raw, `${path}.item.`);
+    const unknown = refusedItemKeys(raw, `${path}.item.`);
     if (unknown.length > 0) {
       throw new EditError(`Unknown settings: ${unknown.join(", ")}.`);
     }
-    const taken = idsOf(items);
+    const taken = new Set(studioItems({ items }).map((item) => item.id));
+    const spot = spotOf(items, op);
     let added: StudioItem;
     if (raw.kind === "group") {
       const id = takeId(raw, taken);
       if (raw.elements !== undefined && !Array.isArray(raw.elements)) {
         throw new EditError("A group's elements must be a list.");
       }
-      const given: unknown[] = Array.isArray(raw.elements) ? raw.elements : [];
-      const elements = given.map((e) =>
-        newElement(e, size, platforms, taken, library),
-      );
-      added = parseItem(
+      const group = parseItem(
         StudioGroupSchema,
-        deepMerge(newStudioGroup(newGroupName(items)), {
-          ...raw,
-          id,
-          elements,
-        }),
+        deepMerge(
+          newStudioGroup(
+            newOverlayName(
+              items.filter((i) => i.kind === "group"),
+              (number) => t("studio.editor.groupName", { number }),
+            ),
+          ),
+          { ...raw, id, elements: [] },
+        ),
       );
+      const elements = listOf(raw.elements).map((e) =>
+        newElement(e, size, platforms, taken, library, group),
+      );
+      added = { ...group, elements };
     } else {
-      added = newElement(raw, size, platforms, taken, library);
+      added = newElement(raw, size, platforms, taken, library, spot.holder);
     }
-    place(items, added, op);
+    place(items, added, spot);
     return added.kind === "group"
       ? [added.id, ...added.elements.map((e) => e.id)]
       : [added.id];
@@ -907,45 +941,33 @@ function applyEdit(
   const list = found.group ? found.group.elements : items;
 
   if (op.op === "change") {
-    const { set } = op;
-    if (!set) throw new EditError("change needs set.");
+    if (!op.set) throw new EditError("change needs set.");
+    const { item } = found;
+    const set = item.kind === "sound" ? soundOrMessage(op.set) : op.set;
     const refused = ["kind", "id", "elements"].filter((k) =>
       Object.hasOwn(set, k),
     );
     if (refused.length > 0) {
       throw new EditError(`set can't change ${refused.join(", ")}.`);
     }
-    const { item } = found;
-    const unknown =
-      item.kind === "group"
-        ? unknownGroupKeys(set, `${path}.set.`)
-        : unknownElementKeys({ ...set, kind: item.kind }, `${path}.set.`);
+    const unknown = refusedItemKeys(
+      { ...set, kind: item.kind },
+      `${path}.set.`,
+    );
     if (unknown.length > 0) {
       throw new EditError(`Unknown settings: ${unknown.join(", ")}.`);
     }
-    // Another file starts uncut, a picture uncropped, as a pick in the
-    // editor does
-    const sent = set.sound;
-    const base =
-      item.kind === "sound" &&
-      isRecord(sent) &&
-      "file" in sent &&
-      sent.file !== item.sound?.file
-        ? { ...item, sound: null }
-        : item.kind === "media" && "file" in set && set.file !== item.file
-          ? { ...item, crop: UNCROPPED, start: 0, end: null }
-          : item;
-    const merged = deepMerge(base, set);
     if (item.kind === "group") {
-      items[found.index] = parseItem(StudioGroupSchema, merged);
+      items[found.index] = parseItem(StudioGroupSchema, deepMerge(item, set));
     } else {
+      const base = startOver(item, set, library.installed);
       const changed = parseItem(
         StudioElementSchema,
-        withFile(merged, set, library),
+        withFile(deepMerge(base, set), set, library),
       );
       // Another size zooms an embed, as in the editor, unless it says how
       list[found.index] =
-        "viewport" in set ? changed : resized(item, changed, library.installed);
+        "viewport" in set ? changed : resized(base, changed, library.installed);
     }
     return [];
   }
@@ -968,8 +990,46 @@ function applyEdit(
     throw new EditError("A group can't go into a group.");
   }
   list.splice(found.index, 1);
-  place(items, found.item, op);
+  place(items, found.item, spotOf(items, op));
   return [];
+}
+
+// What an overlay's elements will never show, a line each: the window offers
+// none of these. Not refused, since the overlay or the alert can come after.
+async function warningsOf(handler: Handler, overlay: StudioOverlay) {
+  const { storeManagerService: store, overlayService } = handler;
+  const profile = await activeProfile(handler);
+  const installed = new Set(overlayService.getOverlays().map((o) => o.id));
+  const reasons = (e: StudioElement): string[] => {
+    if (e.kind === "list") {
+      return e.source === "giftsubs" && e.platform === "tiktok"
+        ? ["TikTok has no gifted subs, so the list stays empty."]
+        : [];
+    }
+    if (e.kind !== "overlay") return [];
+    if (e.source?.type === "installed" && !installed.has(e.source.id)) {
+      return [`no overlay ${e.source.id} is installed, so it shows nothing.`];
+    }
+    if (e.source?.type !== "alert") return [];
+    const { source } = e;
+    const files = new Set(store.getProfiles().map((p) => p.file));
+    const id = pickedAlert(source, store.getActiveProfileFile());
+    return [
+      ...Object.keys(source.profiles)
+        .filter((file) => !files.has(file))
+        .map(
+          (file) =>
+            `no profile has the id ${file} (list profiles), so its pick is never shown.`,
+        ),
+      ...(profile && !profile.alerts.items.some((a) => a.id === id)
+        ? [`the active profile has no alert ${id}, so it shows nothing there.`]
+        : []),
+    ];
+  };
+  const warnings = studioElements(overlay).flatMap((e) =>
+    reasons(e).map((why) => `${e.id}: ${why}`),
+  );
+  return warnings.length > 0 ? { warnings } : {};
 }
 
 // Every group and element, back to front: what the model needs to go on
@@ -993,7 +1053,7 @@ export const tools: ToolDef<any>[] = [
     name: "edit_studio_overlay",
     title: "Edit a studio overlay's items",
     description:
-      "Adds, changes, removes or moves single elements and groups of a studio overlay, without resending its items. Ops apply in order; if one fails, nothing is saved. With view, boxes (x, y, width, height, rotation, flips, hidden) are that canvas's and an added item is centered there; the other view lays it out by Tokio's rule. Returns the ids added and every item back to front.",
+      "Adds, changes, removes or moves single elements and groups of a studio overlay, without resending its items. Ops apply in order; if one fails, nothing is saved. With view, boxes (x, y, width, height, rotation, flips, hidden) are that canvas's and an added item is centered there; the other view lays it out by Tokio's rule. Returns the ids added, every item back to front, and warnings for elements that will show nothing.",
     input: EditInput,
     annotations: WRITE,
     run: async (handler, { id, view, ops }) => {
@@ -1047,7 +1107,14 @@ export const tools: ToolDef<any>[] = [
         APP_EVENTS.SAVE_STUDIO_OVERLAY,
         { overlay: parsed.data },
       );
-      return error ?? ok({ added, items: itemList(parsed.data.items) });
+      return (
+        error ??
+        ok({
+          added,
+          items: itemList(parsed.data.items),
+          ...(await warningsOf(handler, parsed.data)),
+        })
+      );
     },
   }),
   defineTool({

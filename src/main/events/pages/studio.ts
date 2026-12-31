@@ -293,7 +293,7 @@ events.push(
   APP_EVENTS.GET_CAMERAS,
   async ({ serverService }, e) =>
     e.reply(APP_EVENTS_RESPONSE.CAMERAS, {
-      captures: serverService.cameraCaptures(),
+      captures: serverService.cameras.captures(),
     }),
   { notify: false },
 );
@@ -310,7 +310,7 @@ events.push(
     if (!(frame instanceof Uint8Array)) return;
     if (frame.byteLength < 1 || frame.byteLength > MAX_CAMERA_FRAME) return;
     if (config !== undefined && !isCameraConfig(config)) return;
-    serverService.cameraFrame({ id, key, timestamp, frame, config });
+    serverService.cameras.frame({ id, key, timestamp, frame, config });
   },
   { notify: false },
 );
@@ -322,7 +322,7 @@ events.push(
   async ({ serverService, notifier, pathManagerService }, _e, data) => {
     const { id, reason }: Partial<typeof data> = data ?? {};
     if (!reason || !CAMERA_FAILURES.includes(reason)) return;
-    const capture = serverService.cameraCaptures().find((c) => c.id === id);
+    const capture = serverService.cameras.captures().find((c) => c.id === id);
     if (!capture) return;
     const name = capture.label || t("main.camera.default");
     const sent = notifier.warn(

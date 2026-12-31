@@ -80,6 +80,9 @@ type PlainSettings =
   | "installingVersion"
   | "activityFeed";
 
+// The files every profile picks from
+type FileLibrary = "sounds" | "media" | "minecraftPictures";
+
 // safeStorage output starts with "v" and two digits: v10 and v11 so far, and a
 // newer key provider adds its own. Anything else was saved while encryption
 // was unavailable, as plain text.
@@ -704,35 +707,9 @@ export class StoreManagerService extends Service {
     return this._storeData!.settings.sounds;
   }
 
-  public addSound(sound: AlertSound): Promise<boolean> {
-    return this._addFiles("sounds", [sound]);
-  }
-
-  /** Adds the sounds not listed yet, with one save. */
-  public addSounds(sounds: AlertSound[]): Promise<boolean> {
-    return this._addFiles("sounds", sounds);
-  }
-
-  public removeSound(file: string): Promise<boolean> {
-    return this._removeFile("sounds", file);
-  }
-
   public getMedia(): MediaFile[] {
     this._ensureInitialized();
     return this._storeData!.settings.media;
-  }
-
-  public addMedia(media: MediaFile): Promise<boolean> {
-    return this._addFiles("media", [media]);
-  }
-
-  /** Adds the media files not listed yet, with one save. */
-  public addMediaFiles(media: MediaFile[]): Promise<boolean> {
-    return this._addFiles("media", media);
-  }
-
-  public removeMedia(file: string): Promise<boolean> {
-    return this._removeFile("media", file);
   }
 
   public getMinecraftPictures(): MediaFile[] {
@@ -740,13 +717,31 @@ export class StoreManagerService extends Service {
     return this._storeData!.settings.minecraftPictures;
   }
 
-  /** Adds the pictures not listed yet, with one save. */
-  public addMinecraftPictures(pictures: MediaFile[]): Promise<boolean> {
-    return this._addFiles("minecraftPictures", pictures);
+  /** Adds the files a library doesn't list yet, with one save. */
+  public async addFiles(
+    library: FileLibrary,
+    entries: MediaFile[],
+  ): Promise<boolean> {
+    this._ensureInitialized();
+    const files = this._storeData!.settings[library];
+    // Files are named by content, so the same file means the same entry, in
+    // the library or twice in the batch.
+    for (const entry of entries) {
+      if (!files.some((f) => f.file === entry.file)) files.push(entry);
+    }
+    // Saved once, even with nothing new: a failed save may have left an entry
+    // out of the store file.
+    return this._queueSave();
   }
 
-  public removeMinecraftPicture(file: string): Promise<boolean> {
-    return this._removeFile("minecraftPictures", file);
+  public async removeFile(
+    library: FileLibrary,
+    file: string,
+  ): Promise<boolean> {
+    this._ensureInitialized();
+    const settings = this._storeData!.settings;
+    settings[library] = settings[library].filter((f) => f.file !== file);
+    return this._queueSave();
   }
 
   /**
@@ -859,32 +854,6 @@ export class StoreManagerService extends Service {
       saved = (await this.updateProfileData(updates, profileFile)) && saved;
     }
     return saved;
-  }
-
-  private async _addFiles(
-    library: "sounds" | "media" | "minecraftPictures",
-    entries: AlertSound[],
-  ): Promise<boolean> {
-    this._ensureInitialized();
-    const files = this._storeData!.settings[library];
-    // Files are named by content, so the same file means the same entry, in
-    // the library or twice in the batch.
-    for (const entry of entries) {
-      if (!files.some((f) => f.file === entry.file)) files.push(entry);
-    }
-    // Saved once, even with nothing new: a failed save may have left an entry
-    // out of the store file.
-    return this._queueSave();
-  }
-
-  private async _removeFile(
-    library: "sounds" | "media" | "minecraftPictures",
-    file: string,
-  ): Promise<boolean> {
-    this._ensureInitialized();
-    const settings = this._storeData!.settings;
-    settings[library] = settings[library].filter((f) => f.file !== file);
-    return this._queueSave();
   }
 
   /**

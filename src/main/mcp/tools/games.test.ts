@@ -76,7 +76,7 @@ const setup = () => {
         updateProfileData,
         updateGamesSettings,
         getMinecraftPictures: () => state.pictures,
-        removeMinecraftPicture: async (file: string) => {
+        removeFile: async (_library: string, file: string) => {
           state.pictures = state.pictures.filter((p) => p.file !== file);
           return true;
         },
@@ -93,7 +93,7 @@ const setup = () => {
         getGifts: async () => [],
         getCustomGifts: async () => [],
       },
-      serverService: { sendToClient },
+      serverService: { sendToClient, hasClient: () => false },
       modInstallService: { status: modStatus },
     },
     { stack: games },
@@ -296,6 +296,23 @@ describe("games MCP tools", () => {
 
       expect(res.isError).toBe(true);
       expect(res.text).toContain(message);
+      expect(updateProfileData).not.toHaveBeenCalled();
+    });
+
+    it("refuses a step's field its type doesn't have, saving nothing", async () => {
+      const { h, updateProfileData } = setup();
+      const { call } = await mcpClient(h.handler);
+
+      const res = await call("save_item", {
+        kind: "game_action",
+        id: "a1",
+        changes: { steps: [{ type: "spawn", mob: "zombie", count: 5 }] },
+      });
+
+      expect(res).toMatchObject({
+        isError: true,
+        text: "Unknown settings: steps.0.count. Nothing was saved: see describe for the fields.",
+      });
       expect(updateProfileData).not.toHaveBeenCalled();
     });
 
@@ -913,8 +930,8 @@ describe("games MCP tools", () => {
     const { call } = await mcpClient(h.handler);
 
     expect(
-      (await call("test", { kind: "games_overlay_row", id: "a1" })).isError,
-    ).toBe(false);
+      (await call("test", { kind: "games_overlay_row", id: "a1" })).value,
+    ).toEqual({ reachedStream: false });
     expect(sendToClient).toHaveBeenCalledWith("games", {
       type: "tokio:games:run",
       data: { id: "a1" },

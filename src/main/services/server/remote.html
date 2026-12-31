@@ -748,6 +748,10 @@
         // Only in the link: every overlay Tokio serves shares this origin, so
         // storage would hand it to them
         var key = new URLSearchParams(location.hash.slice(1)).get("key") || "";
+        // A new link opened in this tab changes only that
+        window.addEventListener("hashchange", function () {
+          location.reload();
+        });
         var paused = false;
         var timers = {};
         var CALL_MS = 5000;

@@ -918,6 +918,12 @@ describe("MusicService", () => {
         await vi.advanceTimersByTimeAsync(0);
         expect(queue()).toEqual(["A (playing)", "B", "C"]);
 
+        // Nobody asked for it, and nothing played before A
+        expect(service.revoke("D")).toBe(false);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(service.previous()).toBe(false);
+        await vi.advanceTimersByTimeAsync(0);
+
         expect(service.revoke("c")).toBe(true);
         await vi.advanceTimersByTimeAsync(0);
         expect(queue()).toEqual(["A (playing)", "B"]);

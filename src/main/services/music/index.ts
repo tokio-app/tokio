@@ -187,16 +187,28 @@ export class MusicService extends ProviderService<MusicProvider> {
     );
   }
 
-  // Takes every waiting request for the song out, whoever asked, as the host
+  // Takes every waiting request for the song out, whoever asked, as the host.
+  // False when there was none; behind a song search it can't tell yet.
   public revoke(query: string): boolean {
     if (!this.isActive()) return false;
-    return this._queue.enqueue(() => this._music_queue.revoke(query));
+    // With nothing ahead of it, the task runs before enqueue returns
+    let done = true;
+    const taken = this._queue.enqueue(() => {
+      done = this._music_queue.revoke(query);
+    });
+    return taken && done;
   }
 
-  // Plays the song before the one playing again, as the host's !last does
+  // Plays the song before the one playing again, as the host's !last does.
+  // False when there's none, as revoke tells it.
   public previous(): boolean {
     if (!this.isActive()) return false;
-    return this._queue.enqueue(() => this._music_queue.triggerPrevious());
+    let done = true;
+    const taken = this._queue.enqueue(() => {
+      done = this._music_queue.hasPrevious();
+      return this._music_queue.triggerPrevious();
+    });
+    return taken && done;
   }
 
   // The host is the handle of the LIVE's account
@@ -261,9 +273,9 @@ export class MusicService extends ProviderService<MusicProvider> {
     } else if (control === controls.last) {
       this._queue.enqueue(() => this._music_queue.triggerPrevious());
     } else if (control === controls.revoke) {
-      this._queue.enqueue(() =>
-        this._music_queue.revoke(args, limited ? by : undefined),
-      );
+      this._queue.enqueue(() => {
+        this._music_queue.revoke(args, limited ? by : undefined);
+      });
     }
   }
 

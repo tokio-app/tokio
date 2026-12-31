@@ -52,6 +52,10 @@ import {
   studioElements,
   studioView,
   withSource,
+  newOverlayName,
+  onEventOf,
+  pictureSource,
+  WHOLE,
 } from "@/common/util";
 import {
   BackButton,
@@ -77,7 +81,7 @@ import { accepts, ttsDefaultsOf } from "@/pages/Alerts/helper";
 import { useTriggerChoices } from "@/pages/Alerts/useTriggerChoices";
 import { capitalize } from "@/helper/format";
 import { useTimerPush } from "@/pages/CountdownTimer/helper";
-import { newOverlayName, sizeText } from "@/pages/Studio/helper";
+import { sizeText } from "@/pages/Studio/helper";
 import { ViewLinkIcon } from "@/pages/Studio/ViewLinkIcon";
 import toolsStyles from "@/pages/Tools/tools.module.css";
 import { PlatformsContext } from "@/context/platforms";
@@ -121,15 +125,12 @@ import {
   moveElement,
   moveItem,
   moveItems,
-  onEventOf,
   Point,
-  pictureSource,
   recrop,
   recropOther,
   fitText,
   stepElement,
   whenText,
-  WHOLE,
   withoutFile,
   withSound,
   Words,

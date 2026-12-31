@@ -48,13 +48,7 @@ function setup(items: Alert[] = [alert()]) {
     Object.assign(profile, data);
     return true;
   });
-  const addFiles = (list: typeof sounds) =>
-    vi.fn(async (files: typeof sounds) => {
-      for (const f of files) {
-        if (!list.some((s) => s.file === f.file)) list.push(f);
-      }
-      return true;
-    });
+  const libraries = { sounds, media, minecraftPictures: pictures };
   const storeManagerService = {
     getActiveProfileFile: () => settings.activeProfile.file,
     getSettings: () => settings,
@@ -64,19 +58,17 @@ function setup(items: Alert[] = [alert()]) {
     getSounds: () => sounds,
     getMedia: () => media,
     getMinecraftPictures: () => pictures,
-    addSounds: addFiles(sounds),
-    addMediaFiles: addFiles(media),
-    addSound: async (s: (typeof sounds)[number]) => {
-      sounds.push(s);
+    addFiles: async (name: keyof typeof libraries, files: typeof sounds) => {
+      const list = libraries[name];
+      for (const f of files) {
+        if (!list.some((s) => s.file === f.file)) list.push(f);
+      }
       return true;
     },
-    addMinecraftPictures: async (added: typeof pictures) => {
-      pictures.push(...added);
-      return true;
-    },
-    removeSound: vi.fn(async (file: string) => {
-      sounds.splice(
-        sounds.findIndex((s) => s.file === file),
+    removeFile: vi.fn(async (name: keyof typeof libraries, file: string) => {
+      const list = libraries[name];
+      list.splice(
+        list.findIndex((s) => s.file === file),
         1,
       );
       return true;
@@ -165,6 +157,7 @@ function setup(items: Alert[] = [alert()]) {
       alertsService,
       gamesService,
       overlayService,
+      serverService: { hasClient: () => false },
     },
     { stack: alerts },
   );
@@ -173,6 +166,7 @@ function setup(items: Alert[] = [alert()]) {
     profile,
     sounds,
     pictures,
+    media,
     updateProfileData,
     storeManagerService,
     alertsService,
@@ -438,6 +432,24 @@ describe("alerts MCP tools", () => {
       });
     });
 
+    it("joins the group there is, whatever the name's case", async () => {
+      const s = setup([alert({ group: "Gifts" }), alert({ id: "a2" })]);
+      const { call } = await mcpClient(s.h.handler);
+      const save = (id: string, group: string) =>
+        call("save_item", { kind: "alert", id, changes: { group } });
+
+      await save("a2", " gifts ");
+      expect(s.profile.alerts.items.map((a) => a.group)).toEqual([
+        "Gifts",
+        "Gifts",
+      ]);
+
+      // Alone in it, its own name's case can change
+      await save("a2", "");
+      await save("a1", "GIFTS");
+      expect(s.profile.alerts.items[0].group).toBe("GIFTS");
+    });
+
     it("keeps the cut for the same sound and drops it for another", async () => {
       const s = setup();
       const { call } = await mcpClient(s.h.handler);
@@ -465,6 +477,73 @@ describe("alerts MCP tools", () => {
         start: 0,
         end: null,
       });
+    });
+
+    it("keeps the volume and an image's time for another file", async () => {
+      const media = {
+        name: "Party",
+        file: "party.png",
+        start: 0,
+        end: null,
+        duration: 15,
+        volume: 20,
+      };
+      const s = setup([alert({ media })]);
+      s.media.push(
+        { name: "Cat", file: "cat.gif" },
+        { name: "Clip", file: "clip.mp4" },
+      );
+      const { call } = await mcpClient(s.h.handler);
+      const swap = async (changes: object) => {
+        await call("save_item", {
+          kind: "alert",
+          id: "a1",
+          changes: { media: changes },
+        });
+        return s.profile.alerts.items[0].media;
+      };
+
+      expect(await swap({ file: "cat.gif" })).toEqual({
+        ...media,
+        name: "Cat",
+        file: "cat.gif",
+      });
+      // A video's length is no image's, and the other way round
+      expect(await swap({ file: "clip.mp4", start: 2 })).toEqual({
+        ...media,
+        name: "Clip",
+        file: "clip.mp4",
+        start: 2,
+        duration: 5,
+      });
+      expect(await swap({ file: "party.png", volume: 50 })).toEqual({
+        ...media,
+        duration: 5,
+        volume: 50,
+      });
+    });
+
+    it("drops the message for a sound sent alone, and the other way round", async () => {
+      const tts = {
+        voice: { engine: "sapi", name: "Sabina", lang: "es-MX", id: "" },
+        message: "Thanks {username}",
+        speed: 1,
+        pitch: 1,
+      };
+      const s = setup([alert({ sound: null, tts })]);
+      const { call } = await mcpClient(s.h.handler);
+      const save = async (changes: object) => {
+        await call("save_item", { kind: "alert", id: "a1", changes });
+        return s.profile.alerts.items[0];
+      };
+
+      expect(await save({ sound: { file: "bell.mp3" } })).toMatchObject({
+        sound: { file: "bell.mp3" },
+        tts: null,
+      });
+      expect(await save({ tts })).toMatchObject({ sound: null, tts });
+      // Clearing one says nothing about the other
+      expect(await save({ sound: null, volume: 50 })).toMatchObject({ tts });
     });
 
     it("replaces its voice whole, never keeping the last engine's id", async () => {
@@ -642,8 +721,10 @@ describe("alerts MCP tools", () => {
       const s = setup([alert({ sound: null, media })]);
       const { call } = await mcpClient(s.h.handler);
 
-      await call("test", { kind: "alert", id: "a1" });
+      const res = await call("test", { kind: "alert", id: "a1" });
 
+      // No browser source has its overlay open
+      expect(res.value).toEqual({ reachedStream: false });
       expect(s.alertsService.readSound).not.toHaveBeenCalled();
       expect(s.h.pushed(APP_EVENTS_RESPONSE.ALERT_AUDIO)).toEqual([
         {
@@ -827,6 +908,31 @@ describe("alerts MCP tools", () => {
         },
       ]);
       expect(s.h.notices.at(-1)?.code).toBe(FEEDBACK_CODES.MEDIA_ADDED);
+    });
+
+    it("warns about a video streaming apps can't show, by path or url", async () => {
+      const s = setup();
+      s.alertsService.hevcOf.mockImplementation(async (files) => files);
+      const path = join(dir, "phone.mp4");
+      await writeFile(path, "x");
+      const { call } = await mcpClient(s.h.handler);
+
+      const byPath = await call("add_to_library", { kind: "media", path });
+      const notice = s.h.notices.at(-1);
+      const byURL = await call("add_to_library", {
+        kind: "media",
+        url: "https://example.com/phone.mp4",
+      });
+
+      const warning = expect.stringContaining("only the sound of HEVC");
+      expect(byPath.value).toEqual({
+        id: "abc.webm",
+        name: "clip",
+        new: true,
+        warning,
+      });
+      expect(byURL.value).toEqual({ id: "f00d.gif", name: "cat", warning });
+      expect(notice?.code).toBe(FEEDBACK_CODES.MEDIA_HEVC);
     });
 
     it("says why a url's media wasn't added", async () => {

@@ -1,9 +1,10 @@
 import { SavedEmote } from "@/common/schemas";
 import { APP_EVENTS, APP_EVENTS_RESPONSE, CustomGift } from "@/common/types";
+import { giftOptions } from "@/common/util";
 import { useIpcListener, useIpcRequest } from "@/hooks";
 import { useLanguage } from "@/ui/i18n";
 import { useMemo, useState } from "react";
-import { emoteOptions, giftOptions } from "./helper";
+import { emoteOptions } from "./helper";
 
 /**
  * The gifts and emotes a trigger can pick, for Alerts and Games. The page

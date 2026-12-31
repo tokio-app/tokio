@@ -19,9 +19,9 @@ paths:
 
 - `defs.ts` holds the contract, `registry.ts` the generic tools, and `tools/<area>.ts` each area's sections, kinds and verbs. An area imports `../defs` and `../common`, never `../registry` (a cycle).
 - Keep the tool count low, since some clients cap it around 40. A new setting is a section field, a new item a kind; a tool of its own is only for a verb.
-- Every input is a strict, plain `z.object`, so it converts to JSON Schema. The stored data is checked again with its real schema before it's saved: some store setters keep what they get, and one bad value makes every later save fail. `refuseUnknown` refuses the keys the schema would drop (unknown fields, and a record's keys outside its enum, as in `permissions.platforms`), which would report success and change nothing.
+- Every input is a strict, plain `z.object`, so it converts to JSON Schema. The stored data is checked again with its real schema before it's saved: some store setters keep what they get, and one bad value makes every later save fail. `refuseUnknown` refuses the keys the schema would drop (unknown fields, a list's items' too, and a record's keys outside its enum, as in `permissions.platforms`), which would report success and change nothing.
 - Every tool sets all four annotations: MCP's defaults are destructive and open-world.
-- A clear that can't be undone goes under a destructive tool, never an action of a WRITE one, which a client may always allow: `clear_history` also clears the past giveaway winners (`of: "winners"`).
+- A clear that can't be undone goes under a destructive tool, never an action of a WRITE one, which a client may always allow: `clear_history` also clears the past giveaway winners (`of: "winners"`) and resets the countdown (`of: "countdown"`), which the `timer` tool refuses (the user's call).
 
 ## Reads and writes
 
@@ -55,16 +55,18 @@ Paths to import (`add_to_library`) go through `checkPath`: absolute, a file, and
 
 - The SDK and the tools load with the first request past the checks (`createMcpRoutes`), not at startup, where they held 8 MB of main's heap. Code that runs at startup imports only `@/mcp` and `@/mcp/common`, which takes only types from the SDK (`lazy.test.ts` checks it).
 - `set_key` refuses a key with whitespace or a control character inside, and trims only the ends. Node's fetch rejects such a header value with the whole value in its error message, which the engines and the connector library log. Settings' key fields are single-line, so MCP is the only way one gets in.
-- `music`'s `connect` returns at once and lets `CONNECT_MUSIC` finish on its own: Spotify waits for the streamer to log in, which would stall every other write.
-- `refuseUnknown` stops at arrays, so the saves check what's in them: Overlay Studio's each item (an element against its own kind's schema, since the union passes a key only another kind has), its `also_triggers` and the `counters`, and an alert's its `also_triggers`. An alert's save also fills `gifts: []` into each, since arrays replace on merge and `gifts` has no default. A game step's unknown keys are still dropped quietly.
+- `music`'s `connect` does nothing while a player is connected, since `CONNECT_MUSIC` ends its session and drops the queue. Else it returns at once and lets `CONNECT_MUSIC` finish on its own: Spotify waits for the streamer to log in, which would stall every other write.
+- `unknownKeys` checks a union's value against the option its `kind` or `type` names, and without one, as in a partial change, against the option that knows the most keys.
+- An alert's save fills `gifts: []` into each of its `also_triggers`, since arrays replace on merge and `gifts` has no default.
 - `save_item` refuses a studio counter with an empty, repeated or taken name (a `STUDIO_NUMBERS` name or an event variable), which the schema takes for the editor's sake. `save_item` and `edit_studio_overlay` both refuse a new web page element with no URL (`blankPage`) for the same reason; one already saved empty doesn't block a save.
 - Both refuse the trigger filters the editor has no field for (`hiddenKeys` in `tools/overlays.ts`): the streamer couldn't see or clear them. A default value passes, since a copy of a stored overlay sends them.
-- Both settle the overlay's views (`settleViews`, `.claude/rules/studio.md`) after the strict parse.
+- Both settle the overlay's views (`settleViews`, `.claude/rules/studio.md`) after the strict parse. A `save_item` with another `size` and no `items` starts from `otherView`, as the editor's Canvas does.
   - `edit_studio_overlay` with a `view` runs its ops on `inView` and swaps back, since `set: { other: { x } }` would merge into `null` and fail the parse. It settles again after each op, so an item added and then moved in one call is laid out from where it was added, and the move stays in its view.
+- Both answer `warnings` for what will stay empty (`warningsOf`), never a refusal: an AI may add the box before it installs the overlay.
 - `edit_studio_overlay`'s ops are one object shape with optional fields, not a union: some clients choke on `anyOf`. They apply in order to a copy and save once, so a failed op saves nothing.
 - An overlay settings save from MCP leaves that overlay's open settings dialog alone, so the dialog's Save then writes over MCP's.
 - A voice saved through `tts` or an alert's `tts` replaces the whole voice: a partial one would keep the last engine's `id` (`.claude/rules/tts.md`).
-- An Overlay Studio sound or media element takes its file and voice as an alert does (`withFile`, in both tools): the file must be in its library, and another file starts uncut and uncropped on `change`, where `deepMerge` would keep the old cut. A sound also refuses what the editor can't show (`.claude/rules/studio-reactions.md`).
+- An Overlay Studio sound or media element takes its file and voice as an alert does (`withFile`, in both tools): the file must be in its library, and another file starts uncut and uncropped on `change`, where `deepMerge` would keep the old cut, as another gift, page or overlay does (`startOver`). A sound also refuses what the editor can't show (`.claude/rules/studio-reactions.md`).
 - An embedded alert's moving Whens aren't refused, unlike a sound's: one saved before it followed its alert has them (`whenOf`), and a copy of it must still save.
 - `preview_studio_overlay` (`tools/studio.ts`) draws the stored overlay, never the editor's unsaved copy, since it's read-only and doesn't flush. Its hidden window (`helper/studioPreview.ts`) has its own in-memory partition: the app's session cancels every WebSocket to the overlay server (`initSession`), and embeds need theirs. Permissions, new windows, navigation and sound are refused there.
   - Windows clamps a window to the screen, hidden or offscreen, which squeezed the canvas. So the window takes the picture's shape within the work area, and the capture is scaled to the size asked.
@@ -75,7 +77,7 @@ Paths to import (`add_to_library`) go through `checkPath`: absolute, a file, and
 
 - The `platforms` section is the profile's platforms (`SET_PLATFORMS`): a change while live keeps a platform that's on and says so. Its names are saved without connecting (`SET_CHANNELS`).
 - A `platforms` write invokes only the handlers for what changed, each after `guardProfile`, so a switch between them can't land a name in another profile.
-- `connect` joins every platform, or only its `platforms`, refused before invoking when empty or naming one the profile doesn't use. `disconnect` leaves them all, or only its `platform`. Each refuses the other's field: a disconnect that ignored `platforms` would end the whole LIVE.
+- `connect` joins every platform, or only its `platforms`, refused before invoking when empty or naming one the profile doesn't use. `disconnect` leaves them all, or only its `platform`. Each refuses the fields only the other takes: a disconnect that ignored `platforms` or `kick` would end the whole LIVE.
 - `save_item` refuses `min_coins` and `roles` on a game action's trigger, and `get` leaves them out (`ActionTriggerSchema`), as the Games page can't show them.
-- `stepProblem` refuses `mod` steps on Minecraft's actions and any other on a mod game's, and an `amount` the Games page has no field for. Each mod game has a section (`modSection`) and an overlay one, `<game>_overlay`.
+- `stepProblem` refuses `mod` steps on Minecraft's actions and any other on a mod game's, and an `amount` the Games page has no field for. Each mod game's section and its overlay one, `<game>_overlay`, come from `MOD_GAMES` (`modSections`).
 - **Settings → AI assistants** shows each assistant's setup (`ASSISTANTS`, `src/renderer/src/pages/Settings/helper.ts`), as the website's MCP page does: change both when a client changes how it adds an HTTP server. Codex takes a static header only in `config.toml`, and Claude Desktop only through `mcp-remote`.

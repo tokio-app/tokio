@@ -151,20 +151,22 @@ export class MusicQueue extends TokioEmitter {
 
   // Removes every request for the song that's still waiting, by its request
   // or its title, whatever its case, spaces and accents. Songs that played
-  // or are playing stay, and with `by` so do other viewers' requests.
-  public revoke(id: string, by?: string) {
+  // or are playing stay, and with `by` so do other viewers' requests. False
+  // when none was.
+  public revoke(id: string, by?: string): boolean {
     const key = requestKey(id);
-    if (!key) return;
+    if (!key) return false;
     const kept = this._queue.filter(
       (item, index) =>
         index <= this._currentIndex ||
         (by !== undefined && by !== item.by) ||
         (requestKey(item.id) !== key && requestKey(item.song.title) !== key),
     );
-    if (kept.length === this._queue.length) return;
+    if (kept.length === this._queue.length) return false;
 
     this._queue = kept;
     this.emit(TOKIO_EVENTS.MUSIC_CHANGE, this.getSongs());
+    return true;
   }
 
   // The track is playing or waiting
@@ -196,6 +198,11 @@ export class MusicQueue extends TokioEmitter {
     return this._currentIndex < this._queue.length - 1;
   }
 
+  // A song played before the one playing
+  public hasPrevious() {
+    return this._currentIndex > 0;
+  }
+
   // Skips `from` only while it still plays, so a Next that waited skips
   // nothing once another song started
   public async triggerNext(from = this.playing()) {
@@ -216,7 +223,7 @@ export class MusicQueue extends TokioEmitter {
   }
 
   public async triggerPrevious() {
-    if (this._currentIndex > 0) {
+    if (this.hasPrevious()) {
       this.pause();
       this._currentIndex--;
 

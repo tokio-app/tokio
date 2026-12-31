@@ -22,6 +22,7 @@ import {
   guardProfile,
   invalid,
   invokeOk,
+  matches,
   ok,
   profileOf,
   pushProfile,
@@ -134,10 +135,9 @@ export const kinds: Kinds = {
       "The id is the profile's file. Each profile keeps its own TTS, music, alerts and games settings; the profile tool switches them. remove deletes a profile with its LIVE history and fans, never the active one (switch first) or the only one.",
     list: ({ storeManagerService }, { query, limit }) => {
       const active = storeManagerService.getSettings().activeProfile.file;
-      const wanted = query?.toLowerCase();
       const found = storeManagerService
         .getProfiles()
-        .filter((p) => !wanted || p.name.toLowerCase().includes(wanted));
+        .filter((p) => matches(query, p.name));
       return ok({
         total: found.length,
         profiles: found.slice(0, limit).map((p) => ({
@@ -215,12 +215,16 @@ const gifters = (top: Gifter[], platform: Platform) => {
 };
 
 function activity(item: ActivityItem) {
+  const { id, type } = item;
+  if (item.type === "join") {
+    const { count, users } = item;
+    return { id, type, count, viewers: users.map(viewer) };
+  }
+  const by = { id, type, ...viewer(item.user) };
   switch (item.type) {
     case "chat":
       return {
-        id: item.id,
-        type: item.type,
-        ...viewer(item.user),
+        ...by,
         viewerText: item.text,
         ...(item.translation && {
           translation: {
@@ -234,75 +238,28 @@ function activity(item: ActivityItem) {
       // In TikTok's coins, none for YouTube's
       const currency = GIFT_CURRENCY[platformOf(item.user)];
       return {
-        id: item.id,
-        type: item.type,
-        ...viewer(item.user),
+        ...by,
         giftName: item.gift.name,
         count: item.gift.count,
         ...(currency && { [currency]: item.gift.coins }),
       };
     }
     case "superchat":
-      return {
-        id: item.id,
-        type: item.type,
-        ...viewer(item.user),
-        amount: item.amount,
-      };
-    case "join":
-      return {
-        id: item.id,
-        type: item.type,
-        count: item.count,
-        viewers: item.users.map(viewer),
-      };
+      return { ...by, amount: item.amount };
     case "sub":
-      return {
-        id: item.id,
-        type: item.type,
-        ...viewer(item.user),
-        months: item.months,
-      };
+      return { ...by, months: item.months };
     case "giftsub":
-      return {
-        id: item.id,
-        type: item.type,
-        ...viewer(item.user),
-        count: item.count,
-      };
+      return { ...by, count: item.count };
     case "cheer":
-      return {
-        id: item.id,
-        type: item.type,
-        ...viewer(item.user),
-        bits: item.bits,
-        viewerText: item.text,
-      };
+      return { ...by, bits: item.bits, viewerText: item.text };
     case "kicks":
-      return {
-        id: item.id,
-        type: item.type,
-        ...viewer(item.user),
-        kicks: item.kicks,
-        viewerText: item.text,
-      };
+      return { ...by, kicks: item.kicks, viewerText: item.text };
     case "raid":
-      return {
-        id: item.id,
-        type: item.type,
-        ...viewer(item.user),
-        viewers: item.viewers,
-      };
+      return { ...by, viewers: item.viewers };
     case "redeem":
-      return {
-        id: item.id,
-        type: item.type,
-        ...viewer(item.user),
-        reward: item.reward,
-        viewerText: item.text,
-      };
+      return { ...by, reward: item.reward, viewerText: item.text };
     default:
-      return { id: item.id, type: item.type, ...viewer(item.user) };
+      return by;
   }
 }
 
@@ -452,11 +409,14 @@ export const tools: ToolDef<any>[] = [
       handler,
       { action, username, youtube, kick, platforms, platform },
     ) => {
-      // One letter apart: a disconnect that ignored `platforms` would end the
-      // whole LIVE
-      if (action === "disconnect" && platforms) {
+      // A disconnect that ignored one of connect's fields would end the whole
+      // LIVE
+      const joining = Object.entries({ platforms, username, youtube, kick })
+        .filter(([, value]) => value !== undefined)
+        .map(([field]) => `\`${field}\``);
+      if (action === "disconnect" && joining.length > 0) {
         return fail(
-          "disconnect takes `platform`, one platform, not `platforms`. Nothing was done.",
+          `disconnect takes \`platform\`, one platform, not ${joining.join(", ")}. Nothing was done.`,
         );
       }
       if (action === "connect" && platform) {
@@ -538,6 +498,11 @@ export const tools: ToolDef<any>[] = [
     annotations: WRITE,
     run: async (handler, { action, name, from }) => {
       const { storeManagerService } = handler;
+      if (from !== undefined && (action === "create" || action === "switch")) {
+        return fail(
+          `${action} doesn't take \`from\`: clone copies the profile \`from\` as \`name\`. Nothing was done.`,
+        );
+      }
       if (action === "rename") {
         const target =
           from === undefined

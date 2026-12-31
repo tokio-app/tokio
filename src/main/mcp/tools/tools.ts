@@ -92,7 +92,7 @@ export const sections: Sections = {
       return error ?? ok({ saved: true, timer: timerState(handler) });
     },
     notes:
-      "The active profile's countdown timer (Tools → Countdown), a subathon clock viewers add time to. start is the minutes it starts from and goes back to on reset; cap the minutes added time stops at (0, no limit); multiplier multiplies every trigger's seconds. seconds holds what each event adds: coin per coin of TikTok's gifts, kick per Kick sent on Kick, likes every likes_every likes, superfan, follow, share and chat (0 leaves one out); chat counts only messages with chat.keyword, once per viewer every chat.cooldown seconds. look sets its overlay at http://tokio-app.local:37891/timer/ (colors #rrggbb or #rrggbbaa; names empty for the app language's). The timer tool starts and adjusts it.",
+      "The active profile's countdown timer (Tools → Countdown), a subathon clock viewers add time to. start is the minutes it starts from and goes back to on reset; cap the minutes added time stops at (0, no limit); multiplier multiplies every trigger's seconds. seconds holds what each event adds: coin per coin of TikTok's gifts, kick per Kick sent on Kick, bit per Bit sent on Twitch, superchat per Super Chat or Super Sticker, sub per subscription, gift_sub per sub given to others, likes every likes_every likes, superfan, follow, share and chat (0 leaves one out); chat counts only messages with chat.keyword, once per viewer every chat.cooldown seconds. look sets its overlay at http://tokio-app.local:37891/timer/ (colors #rrggbb or #rrggbbaa; names empty for the app language's). The timer tool starts and adjusts it.",
   }),
 };
 
@@ -213,10 +213,16 @@ export const tools: ToolDef<any>[] = [
     name: "timer",
     title: "Countdown timer",
     description:
-      "Drives the active profile's countdown timer. start counts down (from the starting time, or where it was), pause holds it (events still add time), stop holds it and takes no more time, reset goes back to the starting time. add and remove change the clock by `seconds`, except before the first start. Returns the timer's status and the seconds left.",
+      "Drives the active profile's countdown timer. start counts down (from the starting time, or where it was), pause holds it (events still add time), stop holds it and takes no more time. add and remove change the clock by `seconds`, except before the first start. Going back to the starting time is clear_history with of countdown. Returns the timer's status and the seconds left.",
     input: TimerInput,
     annotations: WRITE,
     run: async (handler, { action, seconds }) => {
+      // Everything viewers added would be lost: only the destructive tool
+      if (action === "reset") {
+        return fail(
+          "A reset loses the time added so far: ask the streamer, then call clear_history with of countdown. Nothing was done.",
+        );
+      }
       if (action === "add" || action === "remove") {
         if (seconds === undefined)
           return fail("Give the seconds to add or remove.");
@@ -272,12 +278,20 @@ export const tools: ToolDef<any>[] = [
   }),
   defineTool({
     name: "clear_history",
-    title: "Clear LIVE history or past winners",
+    title: "Clear LIVE history or past winners, or reset the countdown",
     description:
-      "of lives (the default) deletes every LIVE the active profile kept and its gifters' all-time ranking (Tools → LIVE history); a LIVE going on carries on. of winners forgets the profile's past giveaway winners (list giveaway_winners), which skip_winners keeps from joining. It can't be undone: ask the streamer first.",
-    input: z.object({ of: z.enum(["lives", "winners"]).optional() }).strict(),
+      "of lives (the default) deletes every LIVE the active profile kept and its gifters' all-time ranking (Tools → LIVE history); a LIVE going on carries on. of winners forgets the profile's past giveaway winners (list giveaway_winners), which skip_winners keeps from joining. of countdown stops the profile's countdown timer and puts it back at its starting time, losing the time viewers added, and returns its status and the seconds left. It can't be undone: ask the streamer first.",
+    input: z
+      .object({ of: z.enum(["lives", "winners", "countdown"]).optional() })
+      .strict(),
     annotations: DESTROY,
     run: async (handler, { of = "lives" }) => {
+      if (of === "countdown") {
+        const { error } = await invokeOk(handler, APP_EVENTS.TIMER_CONTROL, {
+          action: "reset",
+        });
+        return error ?? ok(timerState(handler));
+      }
       const { error } = await invokeOk(
         handler,
         of === "winners" ? APP_EVENTS.CLEAR_WINNERS : APP_EVENTS.CLEAR_LIVES,

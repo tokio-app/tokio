@@ -92,7 +92,13 @@ export function shortcutProblem(
   const parts = accelerator.split("+");
   const key = parts.pop() ?? "";
   const mods = new Set(parts);
-  if (mods.size !== parts.length || parts.some((m) => !MODIFIERS.has(m))) {
+  // Two names of one key count once
+  const keys = new Set(
+    parts.map((m) =>
+      m === "Control" ? "Ctrl" : mac && m === "Super" ? "Command" : m,
+    ),
+  );
+  if (keys.size !== parts.length || parts.some((m) => !MODIFIERS.has(m))) {
     return "its modifiers must be Ctrl, Alt, Shift, Super, or on macOS Control and Command, each once";
   }
   if (ALONE.test(key)) return undefined;
@@ -186,7 +192,7 @@ export const sections: Sections = {
     notes: [
       `language: Tokio's own language, "system" to follow the computer's, or one of ${APP_LANGUAGES.map((l) => `${l.tag} (${l.name})`).join(", ")}.`,
       'translation: the language chat messages are translated to, for TTS, alerts and overlays ({translation}), or "" for off. Google translates them: ask the streamer before turning it on.',
-      "tray: closing the window keeps Tokio running in the tray. updates: checks for Tokio's new versions. overlay_updates: installs new versions of the official overlays (not breaking ones). detailed_logs: also logs each LIVE event, for bug reports; the logs grow faster.",
+      "tray: closing the window keeps Tokio running in the tray. updates: checks for Tokio's new versions. overlay_updates: installs new versions of the official overlays (not breaking ones). detailed_logs: also logs each LIVE event, for bug reports; the logs grow faster, so ask the streamer before turning it on.",
     ].join("\n"),
   }),
 

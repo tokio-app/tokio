@@ -160,8 +160,20 @@ describe("music MCP tools", () => {
       expect(musicService.skip).not.toHaveBeenCalled();
     });
 
-    it("starts CONNECT_MUSIC with the profile's player and returns at once", async () => {
+    it("leaves a player that's connected, and its queue, alone", async () => {
       const { h, musicService } = setup();
+      const invoke = vi.spyOn(h.handler, "invoke");
+      const { call } = await mcpClient(h.handler);
+
+      const res = await call("music", { action: "connect" });
+
+      expect(res.value).toMatchObject({ connected: true });
+      expect(invoke).not.toHaveBeenCalled();
+      expect(musicService.disconnect).not.toHaveBeenCalled();
+    });
+
+    it("starts CONNECT_MUSIC with the profile's player and returns at once", async () => {
+      const { h, musicService } = setup({ connected: false });
       const invoke = vi.spyOn(h.handler, "invoke");
       const { call } = await mcpClient(h.handler);
 
@@ -187,7 +199,7 @@ describe("music MCP tools", () => {
     });
 
     it("leaves the write chain free while the player still connects", async () => {
-      const { h, musicService } = setup();
+      const { h, musicService } = setup({ connected: false });
       // Spotify waiting for the streamer to log in
       let finish: (res: { success: boolean }) => void = () => {};
       musicService.connect.mockReturnValue(
@@ -208,7 +220,7 @@ describe("music MCP tools", () => {
     });
 
     it("reports a failed connect through the handler's notice", async () => {
-      const { h, musicService } = setup();
+      const { h, musicService } = setup({ connected: false });
       musicService.connect.mockResolvedValue({ success: false });
       const { call } = await mcpClient(h.handler);
 
@@ -226,11 +238,20 @@ describe("music MCP tools", () => {
 
       const res = await call("music", { action: "disconnect" });
 
-      expect(res.isError).toBe(false);
+      expect(res.value).toMatchObject({ done: true });
       expect(musicService.disconnect).toHaveBeenCalledOnce();
       expect(h.pushed(APP_EVENTS_RESPONSE.MUSIC_CONNECTED)).toEqual([
         { success: false },
       ]);
+    });
+
+    it("doesn't say it disconnected when no player was connected", async () => {
+      const { h } = setup({ connected: false });
+      const { call } = await mcpClient(h.handler);
+
+      const res = await call("music", { action: "disconnect" });
+
+      expect(res.value).toMatchObject({ done: false, connected: false });
     });
   });
 });

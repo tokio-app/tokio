@@ -1,4 +1,4 @@
-import type { Alert } from "../schemas/profile";
+import type { Alert, MediaFile } from "../schemas/profile";
 import {
   AlertTrigger,
   AppEvents,
@@ -6,6 +6,7 @@ import {
   TOKIO_EVENTS,
   TokioEventMap,
 } from "../types/connector";
+import type { CustomGift } from "../types/overlay";
 
 const USER = ["username", "handle"];
 // The windows offer {translation} only while Chat translation is on
@@ -217,4 +218,61 @@ export function cutPart(
   const start = Math.min(Math.max(0, cut.start), duration);
   const stop = Math.min(cut.end ?? duration, duration);
   return stop > start ? { start, stop } : { start: 0, stop: duration };
+}
+
+/** The groups the alerts are in, each once, in the list's order. */
+export const alertGroups = (items: Pick<Alert, "group">[]) => [
+  ...new Set(items.map((alert) => alert.group).filter(Boolean)),
+];
+
+/**
+ * A group's name as typed, or as one of `groups` has it when it only differs
+ * by case, so "gifts" joins "Gifts".
+ */
+export const groupNamed = (typed: string, groups: string[]) => {
+  const name = typed.trim();
+  return groups.find((g) => g.toLowerCase() === name.toLowerCase()) ?? name;
+};
+
+/**
+ * TikTok's gifts, then the ones seen in LIVEs that it doesn't list: TikTok's
+ * entry is the one for a gift on both.
+ */
+export function mergeGifts(
+  gifts: CustomGift[],
+  custom: CustomGift[],
+): CustomGift[] {
+  const listed = new Set(gifts.map((gift) => gift.value));
+  return [...gifts, ...custom.filter((gift) => !listed.has(gift.value))];
+}
+
+/** The gifts to pick from, both lists', cheapest first. */
+export const giftOptions = (gifts: CustomGift[], custom: CustomGift[]) =>
+  mergeGifts(gifts, custom).sort(
+    (a, b) => a.coins - b.coins || a.label.localeCompare(b.label),
+  );
+
+// Seconds an alert's image or video shows at least, until changed
+const MEDIA_DURATION = 5;
+
+/**
+ * An image or video picked for an alert. Another file keeps the volume, and
+ * the duration unless one is a video, whose length no image should take. It
+ * plays whole.
+ */
+export function mediaClip(
+  file: MediaFile,
+  current: Alert["media"],
+): NonNullable<Alert["media"]> {
+  const cut = current?.file === file.file ? current : null;
+  const image = [file, current].every(
+    (f) => f && mediaKind(f.file) === "image",
+  );
+  return {
+    ...file,
+    duration: ((cut || image) && current?.duration) || MEDIA_DURATION,
+    volume: current?.volume ?? 100,
+    start: cut?.start ?? 0,
+    end: cut?.end ?? null,
+  };
 }

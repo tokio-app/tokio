@@ -4,7 +4,7 @@ import controls from "@/events/pages/controls";
 import { t } from "@/helper/i18n";
 import { ControlsService } from "@/services/controls";
 import { createHandler } from "@test/handler";
-import { JSDOM } from "jsdom";
+import { JSDOM, VirtualConsole } from "jsdom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ServerService } from "./index";
 import {
@@ -315,6 +315,7 @@ describe("remote routes", () => {
   describe("page", () => {
     let dom: JSDOM;
     let requests: { path: string; init?: RequestInit }[];
+    let virtualConsole: VirtualConsole;
     const doc = () => dom.window.document;
     const byId = (id: string) => doc().getElementById(id)!;
     // The header: who Tokio is on, or what keeps the page from working
@@ -327,8 +328,10 @@ describe("remote routes", () => {
     const open = async (hash: string) => {
       const page = url("/remote/");
       requests = [];
+      virtualConsole = new VirtualConsole();
       dom = new JSDOM(await (await fetch(page)).text(), {
         url: page + hash,
+        virtualConsole,
         runScripts: "dangerously",
         pretendToBeVisual: true,
         beforeParse(window) {
@@ -510,6 +513,27 @@ describe("remote routes", () => {
       await vi.waitFor(() => expect(who()).toBe(labels.text.newLink));
       expect(button("pause").disabled).toBe(true);
     });
+
+    it.each(["#key=old", ""])(
+      "loads again when a new link opens in its tab, from %j",
+      async (hash) => {
+        setup();
+        await open(hash);
+        // jsdom has no navigation: it reports the reload it can't do
+        const reloads = vi.fn();
+        virtualConsole.on("jsdomError", reloads);
+
+        dom.window.location.hash = `#key=${KEY}`;
+
+        await vi.waitFor(() =>
+          expect(reloads).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+              message: expect.stringContaining("navigation"),
+            }),
+          ),
+        );
+      },
+    );
 
     it("says when remote control is off", async () => {
       setup();

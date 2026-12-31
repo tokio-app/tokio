@@ -1,7 +1,7 @@
 import { MessageKey } from "@/common/i18n";
 import { Alert, STUDIO_GAMES, StudioSource } from "@/common/schemas";
 import { OverlayApp, PollsBoardView } from "@/common/types";
-import { alertName } from "@/common/util";
+import { alertName, sourceValue } from "@/common/util";
 import {
   Btn,
   EmptyState,
@@ -21,7 +21,7 @@ import { useT } from "@/ui/i18n";
 import { Fragment, ReactNode, useId, useState } from "react";
 import { FiCheck } from "react-icons/fi";
 import { Embed } from "./Embed";
-import { gameName, sourceValue } from "./helper";
+import { gameName } from "./helper";
 import styles from "./studioeditor.module.css";
 
 type Choice = {

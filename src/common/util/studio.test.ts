@@ -12,6 +12,7 @@ import {
   StudioOverlay,
   StudioSize,
   StudioOverlaySchema,
+  StudioSource,
 } from "../schemas/studio";
 import {
   AlertTrigger,
@@ -24,6 +25,7 @@ import { embedSize, embedZoom } from "../studio/stage";
 import { NO_MONEY } from "./format";
 import {
   fillStudioText,
+  counterWarning,
   goalValue,
   inView,
   isAlertEmbed,
@@ -43,6 +45,9 @@ import {
   settleViews,
   SAMPLE_NUMBERS,
   studioEventVariables,
+  newOverlayName,
+  pictureSource,
+  sourceValue,
   studioItems,
   studioNumbersFor,
   studioView,
@@ -1566,5 +1571,82 @@ describe("testedItems and testable", () => {
     // Other embeds keep their own
     expect(reactsToEvents(timer)).toBe(true);
     expect(whenOf({ ...timer, when: "loop" })).toBe("loop");
+  });
+});
+
+describe("newOverlayName", () => {
+  const name = (n: number) => `Overlay ${n}`;
+  const named = (name: string) => ({ name });
+
+  it("starts at 1", () => {
+    expect(newOverlayName([], name)).toBe("Overlay 1");
+  });
+
+  it("takes the first number no overlay's name uses", () => {
+    const overlays = [
+      named("Overlay 1"),
+      named("Overlay 3"),
+      named("Main scene"),
+    ];
+
+    expect(newOverlayName(overlays, name)).toBe("Overlay 2");
+  });
+
+  it("counts a name typed with spaces around it as taken", () => {
+    expect(newOverlayName([named(" Overlay 1 ")], name)).toBe("Overlay 2");
+  });
+});
+
+describe("counterWarning", () => {
+  const counter = (name: string) => ({
+    name,
+    trigger: TriggerSchema.parse({ type: TOKIO_EVENTS.GIFT, gifts: [] }),
+  });
+
+  it("warns about an empty name, a taken one and a reserved one", () => {
+    const counters = ["roses", "", "roses", "likes", "username", "lions"].map(
+      counter,
+    );
+    expect(counters.map((_, i) => counterWarning(counters, i))).toEqual([
+      "studio.counters.taken",
+      "studio.counters.noName",
+      "studio.counters.taken",
+      "studio.counters.reserved",
+      "studio.counters.reserved",
+      null,
+    ]);
+  });
+});
+
+describe("sourceValue", () => {
+  it("tells every source apart, a game's by its column and a page by its URL", () => {
+    const sources: StudioSource[] = [
+      { type: "installed", id: "gift-jar" },
+      { type: "alert", id: "gift-jar", profiles: {} },
+      { type: "timer" },
+      { type: "polls" },
+      { type: "games", game: "minecraft", column: null },
+      { type: "games", game: "minecraft", column: 2 },
+      { type: "games", game: "peak", column: null },
+      { type: "games", game: "peak", column: 2 },
+      { type: "url", url: "" },
+      { type: "url", url: "https://example.com/" },
+    ];
+    expect(new Set(sources.map(sourceValue)).size).toBe(sources.length);
+    expect(sourceValue(null)).toBeNull();
+  });
+});
+
+describe("pictureSource", () => {
+  it("knows what a picture shows, to reset its crop when it changes", () => {
+    const shown = (kind: string, fields: object = {}) =>
+      pictureSource(element("e", { kind, ...fields }));
+
+    expect(shown("media", { file: "a.png" })).toBe("a.png");
+    expect(shown("gift", { gift: 5655 })).toBe(5655);
+    expect(shown("emote")).toBeNull();
+    expect(shown("overlay", { source: { type: "timer" } })).toBe("timer");
+    expect(shown("overlay")).toBeNull();
+    expect(shown("shape")).toBeNull();
   });
 });

@@ -6,7 +6,6 @@ import {
   SavedEmote,
 } from "@/common/schemas";
 import { translate } from "@/common/i18n";
-import { CustomGift } from "@/common/types";
 import { EmoteOption } from "@/components";
 
 // A new TTS message starts with the TTS page's voice, speed and pitch.
@@ -28,18 +27,6 @@ export function emoteOptions(
     label: translate(language, "alerts.emote", { number: index + 1 }),
     img: emote.image,
   }));
-}
-
-// TikTok's gifts and the ones seen in LIVEs that it doesn't list, cheapest
-// first. A gift TikTok lists later keeps TikTok's details.
-export function giftOptions(
-  gifts: CustomGift[],
-  custom: CustomGift[],
-): CustomGift[] {
-  const listed = new Set(gifts.map((gift) => gift.value));
-  return [...gifts, ...custom.filter((gift) => !listed.has(gift.value))].sort(
-    (a, b) => a.coins - b.coins || a.label.localeCompare(b.label),
-  );
 }
 
 /**
@@ -92,17 +79,3 @@ export function waveform(
   const loudest = Math.max(...peaks);
   return loudest > 0 ? peaks.map((peak) => peak / loudest) : peaks;
 }
-
-/** The groups the alerts are in, each once, in the list's order. */
-export const alertGroups = (items: Alert[]) => [
-  ...new Set(items.map((alert) => alert.group).filter(Boolean)),
-];
-
-/**
- * A group's name as typed, or as one of `groups` has it when it only differs
- * by case, so "gifts" joins "Gifts".
- */
-export const groupNamed = (typed: string, groups: string[]) => {
-  const name = typed.trim();
-  return groups.find((g) => g.toLowerCase() === name.toLowerCase()) ?? name;
-};

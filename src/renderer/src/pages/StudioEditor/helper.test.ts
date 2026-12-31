@@ -6,19 +6,22 @@ import {
   StudioElementSchema,
   StudioGroup,
   StudioItem,
-  StudioSource,
   StudioTriggerSchema,
   TriggerSchema,
 } from "@/common/schemas";
 import { EMOTE_TRIGGER, TOKIO_EVENTS } from "@/common/types";
-import { newStudioElement, newStudioGroup, studioView } from "@/common/util";
+import {
+  newStudioElement,
+  newStudioGroup,
+  studioView,
+  WHOLE,
+} from "@/common/util";
 import { gift, studioOverlay } from "@test/fixtures";
 import { describe, expect, it } from "vitest";
 import {
   alignTo,
   alignEach,
   copyItem,
-  counterWarning,
   neverPlays,
   renameCounter,
   retype,
@@ -28,10 +31,8 @@ import {
   cropOf,
   frameOf,
   pictureFrames,
-  pictureSource,
   recrop,
   recropOther,
-  WHOLE,
   elementName,
   kindName,
   guideAt,
@@ -63,7 +64,6 @@ import {
   groupElements,
   spaceEvenly,
   roundBox,
-  sourceValue,
   rulerTicks,
   whenText,
   withView,
@@ -433,46 +433,6 @@ describe("renameCounter", () => {
     const renamed = renameCounter(withText(long, "a"), 0, "counter");
     expect(renamed.counters[0].name).toBe("counter");
     expect(words(renamed)).toBe(long);
-  });
-});
-
-describe("counterWarning", () => {
-  const counter = (name: string) => ({
-    name,
-    trigger: TriggerSchema.parse({ type: TOKIO_EVENTS.GIFT, gifts: [] }),
-  });
-
-  it("warns about an empty name, a taken one and a reserved one", () => {
-    const counters = ["roses", "", "roses", "likes", "username", "lions"].map(
-      counter,
-    );
-    expect(counters.map((_, i) => counterWarning(counters, i))).toEqual([
-      "studio.counters.taken",
-      "studio.counters.noName",
-      "studio.counters.taken",
-      "studio.counters.reserved",
-      "studio.counters.reserved",
-      null,
-    ]);
-  });
-});
-
-describe("sourceValue", () => {
-  it("tells every source apart, a game's by its column and a page by its URL", () => {
-    const sources: StudioSource[] = [
-      { type: "installed", id: "gift-jar" },
-      { type: "alert", id: "gift-jar", profiles: {} },
-      { type: "timer" },
-      { type: "polls" },
-      { type: "games", game: "minecraft", column: null },
-      { type: "games", game: "minecraft", column: 2 },
-      { type: "games", game: "peak", column: null },
-      { type: "games", game: "peak", column: 2 },
-      { type: "url", url: "" },
-      { type: "url", url: "https://example.com/" },
-    ];
-    expect(new Set(sources.map(sourceValue)).size).toBe(sources.length);
-    expect(sourceValue(null)).toBeNull();
   });
 });
 
@@ -1659,15 +1619,5 @@ describe("cropping", () => {
       picture: { x: -20, y: -125, width: 500, height: 250 },
       frame: frames.frame,
     });
-  });
-
-  it("knows what a picture shows, to reset its crop when it changes", () => {
-    expect(pictureSource(element("media", { file: "a.png" }))).toBe("a.png");
-    expect(pictureSource(element("gift", { gift: 5655 }))).toBe(5655);
-    expect(pictureSource(element("emote"))).toBeNull();
-    const timer = element("overlay", { source: { type: "timer" } });
-    expect(pictureSource(timer)).toBe(sourceValue({ type: "timer" }));
-    expect(pictureSource(element("overlay"))).toBeNull();
-    expect(pictureSource(element("shape"))).toBeNull();
   });
 });

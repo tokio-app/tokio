@@ -3,6 +3,8 @@ import {
   STUDIO_MAX_LIST_ROWS,
   STUDIO_SIZES,
   StudioAlertSource,
+  StudioCounter,
+  StudioCrop,
   StudioElement,
   StudioElementKind,
   StudioElementOf,
@@ -17,6 +19,7 @@ import {
   StudioPictureKind,
   StudioSize,
   StudioSource,
+  StudioTrigger,
   StudioWhen,
 } from "../schemas/studio";
 import type { OverlaySize } from "../schemas/store";
@@ -41,6 +44,7 @@ import type {
   StudioView,
 } from "../types/studio";
 import {
+  ALERT_MESSAGE_VARIABLES,
   countedVariables,
   mediaKind,
   messageValues,
@@ -230,6 +234,9 @@ export function resized(
   return { ...element, ...box, viewport };
 }
 
+// A crop that keeps all of the picture
+export const WHOLE: StudioCrop = { left: 0, top: 0, right: 0, bottom: 0 };
+
 /** An embed showing another source, uncropped and whole in the boxes it had. */
 export const withSource = (
   element: StudioElementOf<"overlay">,
@@ -238,7 +245,7 @@ export const withSource = (
 ): StudioElementOf<"overlay"> => ({
   ...element,
   source,
-  crop: { left: 0, top: 0, right: 0, bottom: 0 },
+  crop: WHOLE,
   viewport: roomier(source, element, installed),
   other: element.other && {
     ...element.other,
@@ -248,7 +255,9 @@ export const withSource = (
 
 // Every group and element of the overlay, a group just before its elements,
 // so the stage gets its reacts in the order the overlay holds them
-export const studioItems = (overlay: StudioOverlay): StudioItem[] =>
+export const studioItems = (
+  overlay: Pick<StudioOverlay, "items">,
+): StudioItem[] =>
   overlay.items.flatMap((item) =>
     item.kind === "group" ? [item, ...item.elements] : [item],
   );
@@ -1216,3 +1225,118 @@ export const sampleDeps = (
       .list(element)
       .map((entry) => listRow(entry, language, listInUsd(element))),
 });
+
+/**
+ * A new name: "Overlay N" (or "Group N"), N the first number that no item's
+ * name uses. `name(n)` writes it in the window's language.
+ */
+export function newOverlayName(
+  items: readonly { name: string }[],
+  name: (number: number) => string,
+): string {
+  const taken = new Set(items.map((item) => item.name.trim()));
+  let number = 1;
+  while (taken.has(name(number))) number++;
+  return name(number);
+}
+
+// Names a text already fills with something else: a LIVE number wins over
+// a counter, and a counter over the event's value
+const RESERVED = new Set<string>([
+  ...STUDIO_NUMBERS,
+  ...Object.values(ALERT_MESSAGE_VARIABLES).flat(),
+]);
+
+/**
+ * What's wrong with a counter's name, null for nothing. The editor warns,
+ * never refuses: the name is half typed on every autosave.
+ */
+export function counterWarning(counters: StudioCounter[], index: number) {
+  const { name } = counters[index];
+  if (!name) return "studio.counters.noName";
+  if (RESERVED.has(name)) return "studio.counters.reserved";
+  if (counters.some((c, i) => i !== index && c.name === name)) {
+    return "studio.counters.taken";
+  }
+  return null;
+}
+
+// Events no viewer sends, so a viewer's picture can't react to them, nor
+// to a goal
+const NO_VIEWER: StudioTrigger["type"][] = [
+  GOAL_TRIGGER,
+  TOKIO_EVENTS.ENVELOPE,
+  TOKIO_EVENTS.SUPER_FAN_BOX,
+  TOKIO_EVENTS.MUSIC_CHANGE,
+];
+
+/**
+ * The trigger that sends what a gift or emote element shows: the gift or the
+ * emote sent. Null for a picked one, and for the other kinds.
+ */
+export const sentBy = (element: StudioElement): AlertTrigger | null =>
+  element.kind === "gift" && element.gift === null
+    ? TOKIO_EVENTS.GIFT
+    : element.kind === "emote" && element.emote === null
+      ? EMOTE_TRIGGER
+      : null;
+
+/**
+ * Whether an element can react to the event: what's sent only shows on its
+ * own, a viewer's picture needs the viewer it brings, and a message says
+ * what it brings, which a goal has none of.
+ */
+export function reactsTo(element: StudioElement, type: StudioTrigger["type"]) {
+  const sent = sentBy(element);
+  if (sent) return type === sent;
+  if (element.kind === "viewer") return !NO_VIEWER.includes(type);
+  return type !== GOAL_TRIGGER || !(element.kind === "sound" && element.tts);
+}
+
+/**
+ * A new element for a group: one that waits for an event hides it until
+ * then, so it reacts to the same one, as far as its kind can.
+ */
+export function onEventOf(
+  element: StudioElement,
+  group: StudioGroup | undefined,
+): StudioElement {
+  if (group?.when !== "event") return element;
+  const [trigger, ...others] = triggersOf(group).filter(({ type }) =>
+    reactsTo(element, type),
+  );
+  if (!trigger) return element;
+  return {
+    ...element,
+    trigger,
+    // What's sent keeps one trigger
+    also_triggers: sentBy(element) ? [] : others,
+    likes_every: group.likes_every,
+  };
+}
+
+/**
+ * What an embed frames as text, null for nothing, to tell two apart: another
+ * game, column or web page is another one.
+ */
+export function sourceValue(source: StudioSource | null) {
+  if (!source) return null;
+  if ("id" in source) return `${source.type}:${source.id}`;
+  if (source.type === "url") return `url:${source.url}`;
+  if (source.type === "games") {
+    return `games:${source.game}:${source.column ?? ""}`;
+  }
+  return source.type;
+}
+
+/** What a picture element shows, which a new one of resets its crop. */
+export const pictureSource = (element: StudioElement) =>
+  element.kind === "media"
+    ? element.file
+    : element.kind === "gift"
+      ? element.gift
+      : element.kind === "emote"
+        ? (element.emote?.id ?? null)
+        : element.kind === "overlay"
+          ? sourceValue(element.source)
+          : null;

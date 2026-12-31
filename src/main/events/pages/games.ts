@@ -342,7 +342,7 @@ events.push(
   APP_EVENTS.REMOVE_MINECRAFT_PICTURE,
   async (services, e, { file }) => {
     const { gamesService, storeManagerService, notifier } = services;
-    if (!(await storeManagerService.removeMinecraftPicture(file))) {
+    if (!(await storeManagerService.removeFile("minecraftPictures", file))) {
       throw saveFailure();
     }
     const cleared = await storeManagerService.removeFromGames(file);

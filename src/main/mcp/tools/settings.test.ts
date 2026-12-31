@@ -346,6 +346,8 @@ describe("settings MCP sections", () => {
       "Alt+Shift+S",
       "Ctrl+Alt+S",
       "Ctrl+Ctrl+S",
+      "Ctrl+Control+C",
+      "Control+Shift+S",
       "Ctrl+Shift+Hyper",
       "Meta+Shift+S",
     ])("refuses %j", (accelerator) => {
@@ -356,6 +358,8 @@ describe("settings MCP sections", () => {
       expect(shortcutProblem("Command+Shift+S", true)).toBeUndefined();
       expect(shortcutProblem("Control+Alt+S", true)).toBeUndefined();
       expect(shortcutProblem("Command+Shift+S", false)).toBeDefined();
+      expect(shortcutProblem("Control+Ctrl+C", true)).toBeDefined();
+      expect(shortcutProblem("Super+Command+C", true)).toBeDefined();
     });
   });
 

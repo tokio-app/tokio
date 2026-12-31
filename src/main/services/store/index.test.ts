@@ -2621,11 +2621,11 @@ describe("StoreManagerService", () => {
     it("adds a sound file once and removes it", async () => {
       const store = await init();
 
-      await store.addSound(sound);
-      await store.addSound({ ...sound, name: "Other name" });
+      await store.addFiles("sounds", [sound]);
+      await store.addFiles("sounds", [{ ...sound, name: "Other name" }]);
       expect(store.getSounds()).toEqual([sound]);
 
-      await store.removeSound("ding.mp3");
+      await store.removeFile("sounds", "ding.mp3");
       expect(store.getSounds()).toEqual([]);
     });
 
@@ -2633,19 +2633,19 @@ describe("StoreManagerService", () => {
       const store = await init();
       vi.spyOn(json, "saveFile").mockResolvedValueOnce(false);
 
-      expect(await store.addSound(sound)).toBe(false);
-      expect(await store.addSound(sound)).toBe(true);
+      expect(await store.addFiles("sounds", [sound])).toBe(false);
+      expect(await store.addFiles("sounds", [sound])).toBe(true);
       expect((await readJSON(storeFile)).settings.sounds).toEqual([sound]);
     });
 
     it.each([
-      ["sounds", "addSounds", "getSounds"],
-      ["media", "addMediaFiles", "getMedia"],
+      ["sounds", "getSounds"],
+      ["media", "getMedia"],
     ] as const)(
       "adds a batch of %s with one save, listing each file once",
-      async (library, add, get) => {
+      async (library, get) => {
         const store = await init();
-        await store[add]([sound]);
+        await store.addFiles(library, [sound]);
         const save = vi.spyOn(json, "saveFile");
         const batch = [
           sound,
@@ -2654,7 +2654,7 @@ describe("StoreManagerService", () => {
           { name: "A again", file: "a.mp3" },
         ];
 
-        expect(await store[add](batch)).toBe(true);
+        expect(await store.addFiles(library, batch)).toBe(true);
 
         expect(save).toHaveBeenCalledOnce();
         const expected = [sound, batch[1], batch[2]];
@@ -2665,17 +2665,17 @@ describe("StoreManagerService", () => {
 
     it("saves once for a batch with nothing new, and again after a failed save", async () => {
       const store = await init();
-      await store.addSounds([sound]);
+      await store.addFiles("sounds", [sound]);
       const save = vi.spyOn(json, "saveFile");
 
-      expect(await store.addSounds([sound, sound])).toBe(true);
+      expect(await store.addFiles("sounds", [sound, sound])).toBe(true);
       expect(save).toHaveBeenCalledOnce();
 
       save.mockResolvedValueOnce(false);
       const other = { name: "Other", file: "other.mp3" };
-      expect(await store.addSounds([other])).toBe(false);
+      expect(await store.addFiles("sounds", [other])).toBe(false);
       expect(store.getSounds()).toEqual([sound, other]);
-      expect(await store.addSounds([])).toBe(true);
+      expect(await store.addFiles("sounds", [])).toBe(true);
       expect((await readJSON(storeFile)).settings.sounds).toEqual([
         sound,
         other,
@@ -2824,11 +2824,11 @@ describe("StoreManagerService", () => {
     it("adds a media file once and removes it", async () => {
       const store = await init();
 
-      await store.addMedia(picture);
-      await store.addMedia({ ...picture, name: "Other name" });
+      await store.addFiles("media", [picture]);
+      await store.addFiles("media", [{ ...picture, name: "Other name" }]);
       expect((await init()).getMedia()).toEqual([picture]);
 
-      await store.removeMedia("party.png");
+      await store.removeFile("media", "party.png");
       expect(store.getMedia()).toEqual([]);
     });
   });
@@ -2870,11 +2870,14 @@ describe("StoreManagerService", () => {
     it("adds a picture once and removes it", async () => {
       const store = await init();
 
-      await store.addMinecraftPictures([tnt]);
-      await store.addMinecraftPictures([{ ...tnt, name: "Other name" }, tnt]);
+      await store.addFiles("minecraftPictures", [tnt]);
+      await store.addFiles("minecraftPictures", [
+        { ...tnt, name: "Other name" },
+        tnt,
+      ]);
       expect((await init()).getMinecraftPictures()).toEqual([tnt]);
 
-      await store.removeMinecraftPicture("tnt.png");
+      await store.removeFile("minecraftPictures", "tnt.png");
       expect(store.getMinecraftPictures()).toEqual([]);
     });
 

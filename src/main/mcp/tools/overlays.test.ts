@@ -15,6 +15,13 @@ import {
   type Platform,
   TOKIO_EVENTS,
 } from "@/common/types";
+import {
+  createAlert,
+  defaultProfile,
+  otherView,
+  settleViews,
+  studioElements,
+} from "@/common/util";
 import overlays from "@/events/pages/overlays";
 import studio from "@/events/pages/studio";
 import tools from "@/events/pages/tools";
@@ -386,6 +393,8 @@ describe("overlays MCP tools", () => {
           { name: "Clip", file: "clip.mp4" },
         ],
         getLiveStats: () => ({ likes: 0, viewers: 0, views: 0 }),
+        getProfiles: () => [{ name: "Main", file: "main.json" }],
+        getActiveProfileFile: () => "main.json",
         getSettings: () => ({ server: { enabled: true } }),
         getProfileData: async (): Promise<{ platforms: Platform[] } | null> =>
           null,
@@ -411,6 +420,7 @@ describe("overlays MCP tools", () => {
         }),
       };
       const studioTest = vi.fn();
+      const hasClient = vi.fn((_id: string) => true);
       const h = createHandler(
         {
           storeManagerService: store,
@@ -435,13 +445,14 @@ describe("overlays MCP tools", () => {
           },
           serverService: {
             sendToClient: vi.fn(() => true),
-            hasClient: () => true,
+            hasClient,
+            running: true,
             cameraKey: "k",
           },
         },
         { stack: studio },
       );
-      return { h, held, store, studioTest };
+      return { h, held, store, studioTest, hasClient };
     };
 
     const text = {
@@ -630,7 +641,7 @@ describe("overlays MCP tools", () => {
 
       expect(res.isError).toBe(true);
       expect(res.text).toContain(
-        "items.0.also_triggers.0.delay, items.0.elements.0.also_triggers.1.goals, counters.1.every",
+        "counters.1.every, items.0.also_triggers.0.delay, items.0.elements.0.also_triggers.1.goals",
       );
       expect(store.saveStudioOverlay).not.toHaveBeenCalled();
     });
@@ -748,6 +759,86 @@ describe("overlays MCP tools", () => {
       expect(held).toEqual([]);
     });
 
+    it("lays an overlay out on another canvas, as the editor does", async () => {
+      const low = { ...text, id: "low", x: 180, y: 1600 };
+      const { h, held } = setup();
+      const { call } = await mcpClient(h.handler);
+      const save = (changes: object) =>
+        call("save_item", { kind: "studio_overlay", id: ID, changes });
+
+      held[0] = StudioOverlaySchema.parse({ id: ID, items: [low] });
+      const portrait = held[0];
+      await save({ size: "landscape" });
+      // Its gap to the bottom, kept
+      expect(held[0]).toEqual(
+        settleViews({ ...otherView(portrait), both_views: false }),
+      );
+      expect(held[0].items[0]).toMatchObject({ y: 1080 - (1920 - 1600) });
+
+      // One view of two keeps its own layout
+      held[0] = settleViews({ ...portrait, both_views: true });
+      const placed = { ...held[0].items[0].other!, x: 1500, y: 20 };
+      Object.assign(held[0].items[0], { other: placed });
+      await save({ size: "landscape", both_views: false });
+      expect(held[0].items[0]).toMatchObject({ x: 1500, y: 20, other: null });
+    });
+
+    it("says which elements will show nothing, saving them", async () => {
+      const box = { x: 0, y: 0, width: 100, height: 100 };
+      const shows = (id: string, source: object) => ({
+        ...box,
+        kind: "overlay",
+        id,
+        source,
+      });
+      const { h, held } = setup();
+      h.handler.storeManagerService.getProfileData = async () => ({
+        ...defaultProfile,
+        alerts: {
+          ...defaultProfile.alerts,
+          items: [{ ...createAlert(0), id: "a1" }],
+        },
+      });
+      const { call } = await mcpClient(h.handler);
+
+      const saved = await call("save_item", {
+        kind: "studio_overlay",
+        changes: {
+          items: [
+            shows("ok", { type: "installed", id: "mine" }),
+            shows("jar", { type: "installed", id: "gift-jarr" }),
+            shows("al", { type: "alert", id: "a1", profiles: { Main: "a1" } }),
+            shows("gone", { type: "alert", id: "a9" }),
+          ],
+        },
+      });
+      expect(saved.isError).toBe(false);
+      expect(saved.value).toMatchObject({
+        warnings: [
+          "jar: no overlay gift-jarr is installed, so it shows nothing.",
+          "al: no profile has the id Main (list profiles), so its pick is never shown.",
+          "gone: the active profile has no alert a9, so it shows nothing there.",
+        ],
+      });
+
+      const { id } = held.at(-1)!;
+      const edited = await call("edit_studio_overlay", {
+        id,
+        ops: [
+          ...["jar", "al", "gone"].map((id) => ({ op: "remove", id })),
+          { op: "add", item: { kind: "list", id: "subs", source: "giftsubs" } },
+        ],
+      });
+      expect(edited.value).toMatchObject({
+        warnings: ["subs: TikTok has no gifted subs, so the list stays empty."],
+      });
+      const last = await call("edit_studio_overlay", {
+        id,
+        ops: [{ op: "remove", id: "subs" }],
+      });
+      expect(last.value).not.toHaveProperty("warnings");
+    });
+
     describe("testing one item", () => {
       const seeded = () => {
         const s = setup();
@@ -836,6 +927,17 @@ describe("overlays MCP tools", () => {
         expect(s.studioTest.mock.calls[0][3]).toBe("jar");
         expect((await test("peak")).isError).toBe(true);
         expect(s.studioTest).toHaveBeenCalledOnce();
+      });
+
+      it.each([true, false])("says whether a page got it: %s", async (open) => {
+        const s = seeded();
+        s.hasClient.mockReturnValue(open);
+        const { call } = await mcpClient(s.h.handler);
+
+        const res = await call("test", { kind: "studio_overlay", id: ID });
+
+        expect(res.value).toEqual({ reachedStream: open });
+        expect(s.hasClient).toHaveBeenLastCalledWith(`studio:${ID}`);
       });
 
       it("plays an item a two-view overlay shows in one view only", async () => {
@@ -984,6 +1086,62 @@ describe("overlays MCP tools", () => {
           id: ID,
           ops,
         });
+
+      it("gives what joins a group that waits for an event the group's trigger", async () => {
+        const gifts = { type: TOKIO_EVENTS.GIFT, gifts: [5655] };
+        const box = { x: 0, y: 0, width: 100, height: 100 };
+        const popUp = (id: string, elements: object[]) => ({
+          kind: "group",
+          id,
+          when: "event",
+          trigger: gifts,
+          elements,
+        });
+        const { h, held } = seeded();
+        const { call } = await mcpClient(h.handler);
+
+        const res = await call("edit_studio_overlay", {
+          id: ID,
+          ops: [
+            { op: "add", item: popUp("p", [{ kind: "viewer", id: "in" }]) },
+            { op: "add", group: "p", item: { kind: "sound", id: "added" } },
+            {
+              op: "add",
+              behind: "added",
+              item: { kind: "text", id: "behind" },
+            },
+            {
+              op: "add",
+              group: "p",
+              item: {
+                kind: "viewer",
+                id: "own",
+                trigger: { type: TOKIO_EVENTS.SHARE },
+              },
+            },
+            { op: "add", item: { kind: "viewer", id: "alone" } },
+          ],
+        });
+        await call("save_item", {
+          kind: "studio_overlay",
+          changes: {
+            items: [popUp("q", [{ ...box, kind: "viewer", id: "saved" }])],
+          },
+        });
+
+        expect(res.isError).toBe(false);
+        const triggers = held
+          .flatMap(studioElements)
+          .map((e) => [e.id, e.trigger] as const);
+        expect(Object.fromEntries(triggers)).toMatchObject({
+          in: gifts,
+          added: gifts,
+          behind: gifts,
+          own: { type: TOKIO_EVENTS.SHARE },
+          alone: { type: TOKIO_EVENTS.FOLLOW },
+          saved: gifts,
+        });
+      });
 
       it("edits the view asked for, centering what it adds there", async () => {
         const { h, held, store } = seeded();
@@ -1292,6 +1450,57 @@ describe("overlays MCP tools", () => {
           { id: "a", kind: "text", label: "" },
         ]);
         expect(held[0].items[1]).toMatchObject({ text: "hi", x: 5, y: 0 });
+      });
+
+      it("starts another overlay, gift or page uncropped, whole in its box", async () => {
+        const box = { x: 0, y: 0, width: 440, height: 170 };
+        const cut = { ...box, kind: "overlay", crop: { left: 0.5 } };
+        const { h, held } = seeded();
+        held[0] = StudioOverlaySchema.parse({
+          id: ID,
+          items: [
+            {
+              ...cut,
+              id: "e",
+              viewport: { width: 880, height: 340 },
+              source: { type: "installed", id: "last-gift" },
+            },
+            { ...cut, id: "al", source: { type: "alert", id: "a1" } },
+            {
+              ...cut,
+              id: "w",
+              viewport: { width: 880, height: 340 },
+              source: { type: "url", url: "https://example.com/a" },
+            },
+            { ...cut, id: "gi", kind: "gift", gift: 1 },
+          ],
+        });
+        const whole = { left: 0, top: 0, right: 0, bottom: 0 };
+
+        const res = await edit(h, [
+          {
+            op: "change",
+            id: "e",
+            set: { source: { id: "top-likes" } },
+          },
+          { op: "change", id: "al", set: { source: { id: "a2" } } },
+          {
+            op: "change",
+            id: "w",
+            set: { source: { url: "https://example.com/b" } },
+          },
+          { op: "change", id: "gi", set: { gift: 2, crop: { top: 0.1 } } },
+        ]);
+
+        expect(res.isError).toBe(false);
+        expect(held[0].items).toMatchObject([
+          // The room Top Likes needs
+          { ...box, crop: whole, viewport: { width: 480, height: 410 } },
+          // Its box and crop are every profile's
+          { crop: { left: 0.5 }, source: { id: "a2" } },
+          { crop: whole, viewport: { width: 880, height: 340 } },
+          { gift: 2, crop: { ...whole, top: 0.1 } },
+        ]);
       });
 
       it("crops and rounds an embed, and refuses a crop whose sides meet", async () => {
@@ -1622,6 +1831,26 @@ describe("overlays MCP tools", () => {
           ]);
           expect(soundOf(held)).toMatchObject({
             sound: { name: "Tada", file: "tada.mp3", start: 0, end: null },
+          });
+        });
+
+        it("drops the message for a sound sent alone, and the other way round", async () => {
+          const { h, held } = seeded();
+          const tts = { voice, message: "Hi", speed: 1, pitch: 1 };
+          await edit(h, [{ op: "add", item: { kind: "sound", id: "s", tts } }]);
+
+          await edit(h, [
+            { op: "change", id: "s", set: { sound: { file: "boom.mp3" } } },
+          ]);
+          expect(soundOf(held)).toMatchObject({
+            sound: { file: "boom.mp3" },
+            tts: null,
+          });
+
+          await edit(h, [{ op: "change", id: "s", set: { tts } }]);
+          expect(soundOf(held)).toMatchObject({
+            sound: null,
+            tts: { message: "Hi" },
           });
         });
 
