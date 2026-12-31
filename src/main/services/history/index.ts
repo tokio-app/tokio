@@ -61,6 +61,8 @@ export const MAX_GIFTERS = 10_000;
 export const TOP_GIFTERS = 10;
 // LIVE history gets this many of each platform's
 const SHOWN_GIFTERS = 100;
+// Dollars with cents don't subtract to exactly nothing
+const ROUNDING = 1e-6;
 
 // clear() renames a profile's folder to <name>.cleared-<digits>
 const CLEARED = ".cleared-";
@@ -919,14 +921,15 @@ export class HistoryService extends Service {
         const gifter = this._gifters.get(userId);
         if (
           !gifter ||
-          gifter.coins < coins ||
+          gifter.coins < coins - ROUNDING ||
           gifter.gifts < gifts ||
           gifter.giftSubs < giftSubs
         )
           continue;
+        const rest = gifter.coins - coins;
         const left = {
           ...gifter,
-          coins: gifter.coins - coins,
+          coins: rest > ROUNDING ? rest : 0,
           gifts: gifter.gifts - gifts,
           giftSubs: gifter.giftSubs - giftSubs,
         };
