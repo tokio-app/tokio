@@ -1,4 +1,4 @@
-import type { Alert } from "../schemas/profile";
+import type { Alert, MediaFile } from "../schemas/profile";
 import {
   AlertTrigger,
   AppEvents,
@@ -251,3 +251,28 @@ export const giftOptions = (gifts: CustomGift[], custom: CustomGift[]) =>
   mergeGifts(gifts, custom).sort(
     (a, b) => a.coins - b.coins || a.label.localeCompare(b.label),
   );
+
+// Seconds an alert's image or video shows at least, until changed
+const MEDIA_DURATION = 5;
+
+/**
+ * An image or video picked for an alert. Another file keeps the volume, and
+ * the duration unless one is a video, whose length no image should take. It
+ * plays whole.
+ */
+export function mediaClip(
+  file: MediaFile,
+  current: Alert["media"],
+): NonNullable<Alert["media"]> {
+  const cut = current?.file === file.file ? current : null;
+  const image = [file, current].every(
+    (f) => f && mediaKind(f.file) === "image",
+  );
+  return {
+    ...file,
+    duration: ((cut || image) && current?.duration) || MEDIA_DURATION,
+    volume: current?.volume ?? 100,
+    start: cut?.start ?? 0,
+    end: cut?.end ?? null,
+  };
+}

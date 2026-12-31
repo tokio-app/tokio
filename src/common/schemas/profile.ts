@@ -96,9 +96,7 @@ export const CUT = {
 // An alert's sound, cut, and an Overlay Studio sound element's
 export const AlertClipSchema = AlertSoundSchema.extend(CUT);
 
-// Seconds an alert's image or video shows at least, until changed, and the
-// most it can be set to
-export const MEDIA_DURATION = 5;
+// The most seconds an alert's image or video can be set to show at least
 export const MEDIA_MAX_DURATION = 60;
 
 // An image or video, file a basename inside the media folder. It stays on

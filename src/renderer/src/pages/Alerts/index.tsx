@@ -1,10 +1,10 @@
-import { Alert, AlertSound, MEDIA_DURATION, MediaFile } from "@/common/schemas";
+import { Alert, AlertSound, MediaFile } from "@/common/schemas";
 import { APP_EVENTS_RESPONSE } from "@/common/types";
 import {
   alertGroups,
   createAlert,
   defaultProfile,
-  mediaKind,
+  mediaClip,
   newRowTrigger,
   triggersOf,
 } from "@/common/util";
@@ -132,23 +132,10 @@ export function Alerts() {
     setOutput(res.id, { sound: res.sound, tts: null });
   });
 
-  // Another file keeps the alert's volume, and its duration unless one is a
-  // video, whose length no image should take. It plays whole.
   const setMedia = (id: string, file: MediaFile | null) => {
     update((s) => {
       const alert = s.items.find((a) => a.id === id);
-      if (!alert) return;
-      const cut = alert.media?.file === file?.file ? alert.media : null;
-      const image = [file, alert.media].every(
-        (f) => f && mediaKind(f.file) === "image",
-      );
-      alert.media = file && {
-        ...file,
-        duration: ((cut || image) && alert.media?.duration) || MEDIA_DURATION,
-        volume: alert.media?.volume ?? 100,
-        start: cut?.start ?? 0,
-        end: cut?.end ?? null,
-      };
+      if (alert) alert.media = file && mediaClip(file, alert.media);
     });
     // A browsed file can arrive while another alert's picker is open
     setMediaFor((current) => (current === id ? null : current));

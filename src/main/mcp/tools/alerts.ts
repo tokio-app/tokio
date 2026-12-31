@@ -3,7 +3,6 @@ import {
   ALERT_TRIGGERS,
   AlertItemSchema,
   isRecord,
-  MEDIA_DURATION,
   type MediaFile,
   type Profile,
   AlertsSchema,
@@ -24,6 +23,7 @@ import {
   getAlertOverlayURL,
   giftOptions,
   groupNamed,
+  mediaClip,
   samplePlatform,
 } from "@/common/util";
 import { noticeAdded } from "@/events/pages/alerts";
@@ -126,8 +126,8 @@ const alertRow = (alert: Alert) => ({
 
 /**
  * The alert `changes` make of `stored`. A sound or media file other than the
- * stored one starts over, as a pick in the editor does: the old cut,
- * duration and volume were for the old file. Names come from the library.
+ * stored one plays whole, as a pick in the editor does. Names come from the
+ * library.
  */
 function mergeAlert(
   stored: Alert,
@@ -138,15 +138,17 @@ function mergeAlert(
   | { error: CallToolResult; alert?: undefined }
   | { error?: undefined; alert: Alert } {
   const base = structuredClone(stored);
-  for (const field of ["sound", "media"] as const) {
-    const change = changes[field];
-    if (
-      isRecord(change) &&
-      "file" in change &&
-      change.file !== base[field]?.file
-    ) {
-      base[field] = null;
-    }
+  if (
+    isRecord(changes.sound) &&
+    "file" in changes.sound &&
+    changes.sound.file !== stored.sound?.file
+  ) {
+    base.sound = null;
+  }
+  if (isRecord(changes.media) && "file" in changes.media) {
+    const { file } = changes.media;
+    const picked = media.find((m) => m.file === file);
+    base.media = picked ? mediaClip(picked, stored.media) : null;
   }
   const merged = deepMerge(base, changes);
   if (!isRecord(merged))
@@ -184,14 +186,7 @@ function mergeAlert(
         ),
       };
     }
-    merged.media = {
-      start: 0,
-      end: null,
-      duration: MEDIA_DURATION,
-      volume: 100,
-      ...shown,
-      name: listed.name,
-    };
+    merged.media = { ...shown, name: listed.name };
   }
   const parsed = AlertItemSchema.safeParse(merged);
   return parsed.success

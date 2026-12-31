@@ -174,6 +174,7 @@ function setup(items: Alert[] = [alert()]) {
     profile,
     sounds,
     pictures,
+    media,
     updateProfileData,
     storeManagerService,
     alertsService,
@@ -483,6 +484,50 @@ describe("alerts MCP tools", () => {
         file: "bell.mp3",
         start: 0,
         end: null,
+      });
+    });
+
+    it("keeps the volume and an image's time for another file", async () => {
+      const media = {
+        name: "Party",
+        file: "party.png",
+        start: 0,
+        end: null,
+        duration: 15,
+        volume: 20,
+      };
+      const s = setup([alert({ media })]);
+      s.media.push(
+        { name: "Cat", file: "cat.gif" },
+        { name: "Clip", file: "clip.mp4" },
+      );
+      const { call } = await mcpClient(s.h.handler);
+      const swap = async (changes: object) => {
+        await call("save_item", {
+          kind: "alert",
+          id: "a1",
+          changes: { media: changes },
+        });
+        return s.profile.alerts.items[0].media;
+      };
+
+      expect(await swap({ file: "cat.gif" })).toEqual({
+        ...media,
+        name: "Cat",
+        file: "cat.gif",
+      });
+      // A video's length is no image's, and the other way round
+      expect(await swap({ file: "clip.mp4", start: 2 })).toEqual({
+        ...media,
+        name: "Clip",
+        file: "clip.mp4",
+        start: 2,
+        duration: 5,
+      });
+      expect(await swap({ file: "party.png", volume: 50 })).toEqual({
+        ...media,
+        duration: 5,
+        volume: 50,
       });
     });
 
