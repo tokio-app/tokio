@@ -855,8 +855,11 @@ function startOver(
       ? { ...item, sound: null }
       : item;
   }
-  // What doesn't parse is refused once merged
-  const next = StudioElementSchema.safeParse(deepMerge(item, set)).data;
+  // Without the new crop, which can't go with the old one. What doesn't parse
+  // is refused once merged.
+  const next = StudioElementSchema.safeParse(
+    deepMerge(item, { ...set, crop: undefined }),
+  ).data;
   if (!next || pictureSource(next) === pictureSource(item)) return item;
   if (item.kind === "media") {
     return { ...item, crop: WHOLE, start: 0, end: null };

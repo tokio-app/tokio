@@ -1672,6 +1672,21 @@ describe("overlays MCP tools", () => {
             end: null,
             crop: { left: 0, top: 0, right: 0, bottom: 0 },
           });
+
+          // One with a crop of its own, which would meet the last one's
+          await edit(h, [
+            { op: "change", id: "m", set: { crop: { left: 0.5 } } },
+            {
+              op: "change",
+              id: "m",
+              set: { file: "clip.mp4", crop: { right: 0.6 } },
+            },
+          ]);
+
+          expect(mediaOf(held)).toMatchObject({
+            file: "clip.mp4",
+            crop: { left: 0, top: 0, right: 0.6, bottom: 0 },
+          });
         });
       });
 
