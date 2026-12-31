@@ -1,4 +1,5 @@
 import { MessageKey } from "@/common/i18n";
+import { clockText } from "@/common/polls/board";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
@@ -34,10 +35,6 @@ const MIC_FAILURES: Record<CameraFailure, MessageKey> = {
   failed: "tts.cloneVoice.micFailed",
 };
 
-// 2:05 for 125
-const clock = (seconds: number) =>
-  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-
 // A sample with an id for its row, so removing one keeps the others' state
 type Row = VoiceSample & { id: number };
 let rows = 0;
@@ -52,14 +49,19 @@ type Props = {
 // Decoding resamples every sample to this rate
 const JOIN_RATE = 44100;
 
-// The samples as one WAV, or the first one that doesn't decode
+// The samples as one WAV, or the first one that doesn't decode. Those after
+// the cut are never decoded: a long file takes hundreds of MB.
 async function join(samples: Row[], maxSeconds: number) {
   const context = new OfflineAudioContext(1, 1, JOIN_RATE);
   const buffers: AudioBuffer[] = [];
+  let frames = 0;
   for (const row of samples) {
+    if (frames >= maxSeconds * JOIN_RATE) break;
     try {
       // A copy: decoding detaches the bytes it gets
-      buffers.push(await context.decodeAudioData(row.data.slice().buffer));
+      const buffer = await context.decodeAudioData(row.data.slice().buffer);
+      buffers.push(buffer);
+      frames += buffer.length;
     } catch {
       return { unreadable: row };
     }
@@ -277,8 +279,8 @@ export function CloneVoiceModal({ engines, onClose }: Props) {
               <span className={styles.dot} aria-hidden />
               <span className={styles.time}>
                 {t("tts.cloneVoice.elapsed", {
-                  time: clock(recorder.seconds),
-                  max: clock(limits.maxSeconds),
+                  time: clockText(recorder.seconds * 1000),
+                  max: clockText(limits.maxSeconds * 1000),
                 })}
               </span>
               <span className={styles.track} aria-hidden>
