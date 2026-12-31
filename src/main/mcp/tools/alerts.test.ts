@@ -531,6 +531,29 @@ describe("alerts MCP tools", () => {
       });
     });
 
+    it("drops the message for a sound sent alone, and the other way round", async () => {
+      const tts = {
+        voice: { engine: "sapi", name: "Sabina", lang: "es-MX", id: "" },
+        message: "Thanks {username}",
+        speed: 1,
+        pitch: 1,
+      };
+      const s = setup([alert({ sound: null, tts })]);
+      const { call } = await mcpClient(s.h.handler);
+      const save = async (changes: object) => {
+        await call("save_item", { kind: "alert", id: "a1", changes });
+        return s.profile.alerts.items[0];
+      };
+
+      expect(await save({ sound: { file: "bell.mp3" } })).toMatchObject({
+        sound: { file: "bell.mp3" },
+        tts: null,
+      });
+      expect(await save({ tts })).toMatchObject({ sound: null, tts });
+      // Clearing one says nothing about the other
+      expect(await save({ sound: null, volume: 50 })).toMatchObject({ tts });
+    });
+
     it("replaces its voice whole, never keeping the last engine's id", async () => {
       const s = setup([
         alert({

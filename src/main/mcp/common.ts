@@ -221,6 +221,23 @@ export function unknownKeys(
   });
 }
 
+/**
+ * The changes to an alert or a Studio sound, which plays a sound or speaks a
+ * message: sending one alone drops the other, as a pick in the window does.
+ * With both kept, the message would win.
+ */
+export const soundOrMessage = (
+  changes: Record<string, unknown>,
+): Record<string, unknown> => {
+  if (isRecord(changes.sound) && !("tts" in changes)) {
+    return { ...changes, tts: null };
+  }
+  if (isRecord(changes.tts) && !("sound" in changes)) {
+    return { ...changes, sound: null };
+  }
+  return changes;
+};
+
 /** An error result naming the unknown keys, undefined when there are none. */
 export const refuseKeys = (keys: string[]): CallToolResult | undefined =>
   keys.length === 0

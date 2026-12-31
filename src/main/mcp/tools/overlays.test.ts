@@ -1638,6 +1638,26 @@ describe("overlays MCP tools", () => {
           });
         });
 
+        it("drops the message for a sound sent alone, and the other way round", async () => {
+          const { h, held } = seeded();
+          const tts = { voice, message: "Hi", speed: 1, pitch: 1 };
+          await edit(h, [{ op: "add", item: { kind: "sound", id: "s", tts } }]);
+
+          await edit(h, [
+            { op: "change", id: "s", set: { sound: { file: "boom.mp3" } } },
+          ]);
+          expect(soundOf(held)).toMatchObject({
+            sound: { file: "boom.mp3" },
+            tts: null,
+          });
+
+          await edit(h, [{ op: "change", id: "s", set: { tts } }]);
+          expect(soundOf(held)).toMatchObject({
+            sound: null,
+            tts: { message: "Hi" },
+          });
+        });
+
         it("replaces a message's voice whole", async () => {
           const { h, held } = seeded();
           const tts = {
