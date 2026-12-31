@@ -17,7 +17,6 @@ import {
 import { catalogState, createTestLive, formatError } from "@/common/util";
 import { isMissing, renameWithRetry } from "@/helper/fs";
 import { isSaved } from "@/helper/library";
-import { track } from "@/helper/quit";
 import Logger from "@/logger";
 import { randomUUID } from "node:crypto";
 import {
@@ -32,9 +31,8 @@ import {
 import { join } from "node:path";
 import { JSONManagerService } from "../json";
 import { ServerService } from "../server";
-import { Service } from "../shared";
+import { CatalogService } from "../shared/catalogService";
 import { LOAD_RETRY_MS, StoreManagerService } from "../store";
-import { CHECK_INTERVAL_MS, STARTUP_DELAY_MS } from "../updater";
 import { YAMLManagerService } from "../yaml";
 import {
   chatCommands,
@@ -57,10 +55,6 @@ type OverlayStore = Pick<
   | "addTestOverlay"
   | "removeTestOverlay"
 >;
-
-// The catalog is read again after this long, so new versions show up while
-// Tokio stays open.
-export const CATALOG_TTL_MS = 15 * 60 * 1000;
 
 // Folders of installs in progress, inside the overlays folder so they can be
 // renamed into place. See installFromCatalog.
@@ -91,7 +85,12 @@ const sameGift = (a: CustomGift, b: CustomGift) =>
   a.img === b.img &&
   a.coins === b.coins;
 
-export class OverlayService extends Service {
+export class OverlayService extends CatalogService<
+  CatalogOverlay,
+  OverlayUpdates
+> {
+  protected logTag = "<Overlays>";
+  protected catalogName = "overlay";
   private _folder = "";
   private _giftsFile = "";
   private _customGiftsFile = "";
@@ -114,16 +113,8 @@ export class OverlayService extends Service {
   private _json: JSONManagerService;
   private _server: ServerService;
   private _store: OverlayStore;
-  private _catalog: { overlays: CatalogOverlay[]; time: number } | null = null;
-  private _catalogFetch: Promise<OverlayResult<CatalogOverlay[]>> | null = null;
   // Installs in progress, by overlay id
   private _installs = new Map<string, Promise<OverlayResult>>();
-  // The last task queued for each overlay's files, see _lock
-  private _locks = new Map<string, Promise<unknown>>();
-  // Automatic updates, see setAutoUpdate
-  private _startup?: NodeJS.Timeout;
-  private _interval?: NodeJS.Timeout;
-  private _onUpdates?: (updates: OverlayUpdates) => void;
   // Each overlay's chat commands, as its files last read hold them
   private _commands = new Map<string, string[]>();
 
@@ -315,42 +306,10 @@ export class OverlayService extends Service {
     }
   }
 
-  /**
-   * The official overlays, from the catalog of tokio-app/overlays. It's read
-   * again after CATALOG_TTL_MS, and a failure isn't kept, so the next call
-   * tries again.
-   */
-  public getCatalog(): Promise<OverlayResult<CatalogOverlay[]>> {
-    // Pages opening together share one read.
-    this._catalogFetch ??= this._fetchCatalog().finally(
-      () => (this._catalogFetch = null),
-    );
-    return this._catalogFetch;
-  }
-
-  private async _fetchCatalog(): Promise<OverlayResult<CatalogOverlay[]>> {
-    if (this._catalog && Date.now() - this._catalog.time < CATALOG_TTL_MS) {
-      return { success: true, data: this._catalog.overlays };
-    }
-
-    try {
-      const { overlays, dropped } = await fetchCatalog();
-      if (dropped.length > 0) {
-        Logger.warn(
-          `<Overlays> Skipped catalog entries that can't be read: ${dropped.join(", ")}`,
-          this._logFile,
-        );
-      }
-      this._catalog = { overlays, time: Date.now() };
-      return { success: true, data: overlays };
-    } catch (error) {
-      // Usually just offline.
-      Logger.warn(
-        `<Overlays> Unable to read the overlay catalog -- ${formatError(error)}`,
-        this._logFile,
-      );
-      return { success: false };
-    }
+  // The official overlays, from tokio-app/overlays
+  protected async loadCatalog() {
+    const { overlays, dropped } = await fetchCatalog();
+    return { entries: overlays, dropped };
   }
 
   /**
@@ -415,42 +374,6 @@ export class OverlayService extends Service {
   /** Every stored overlay's chat commands, which Chat translation leaves. */
   public chatCommands(): string[] {
     return [...this._commands.values()].flat();
-  }
-
-  /**
-   * Runs updateAll on startup and every few hours while `auto` is on, and
-   * hands each result to the onUpdates listener.
-   */
-  public setAutoUpdate(auto: boolean): void {
-    this.dispose();
-    if (!auto) return;
-
-    this._startup = setTimeout(() => void this._autoUpdate(), STARTUP_DELAY_MS);
-    this._interval = setInterval(
-      () => void this._autoUpdate(),
-      CHECK_INTERVAL_MS,
-    );
-    this._startup.unref?.();
-    this._interval.unref?.();
-  }
-
-  /** Where each automatic pass's result goes. */
-  public onUpdates(listener: (updates: OverlayUpdates) => void): void {
-    this._onUpdates = listener;
-  }
-
-  /** Stops the automatic updates. */
-  public dispose(): void {
-    clearTimeout(this._startup);
-    clearInterval(this._interval);
-    this._startup = undefined;
-    this._interval = undefined;
-  }
-
-  // A quit waits for the pass, so it can't cut a folder swap short.
-  private async _autoUpdate(): Promise<void> {
-    const updates = await track(this.updateAll());
-    this._onUpdates?.(updates);
   }
 
   /**
@@ -742,23 +665,6 @@ export class OverlayService extends Service {
       );
     }
     return { success: sent };
-  }
-
-  /**
-   * Runs the tasks on one overlay's files one after another, so a write never
-   * puts back settings read before another's save. A task must not call a
-   * method that takes the lock, or it waits on itself.
-   */
-  private _lock<T>(id: string, task: () => Promise<T>): Promise<T> {
-    const run = (this._locks.get(id) ?? Promise.resolve())
-      .catch(() => {})
-      .then(task);
-    this._locks.set(id, run);
-    const idle = () => {
-      if (this._locks.get(id) === run) this._locks.delete(id);
-    };
-    run.then(idle, idle);
-    return run;
   }
 
   // Writes the overlay's saved config and the gifts into its HTML.

@@ -5,6 +5,7 @@ import Logger from "@/logger";
 import { JSONManagerService } from "@/services/json";
 import { ServerService } from "@/services/server";
 import { hasPending } from "@/helper/quit";
+import { CATALOG_TTL_MS } from "@/services/shared/catalogService";
 import { LOAD_RETRY_MS } from "@/services/store";
 import { CHECK_INTERVAL_MS, STARTUP_DELAY_MS } from "@/services/updater";
 import { YAMLManagerService } from "@/services/yaml";
@@ -36,7 +37,7 @@ import {
 } from "vitest";
 import { processHTML, REMOTE_SOCKET } from "./common";
 import { CATALOG_URL, RELEASES_PREFIX } from "./common/catalog";
-import { CATALOG_TTL_MS, OverlayService, OverlayUpdates } from "./index";
+import { OverlayService, OverlayUpdates } from "./index";
 
 vi.mock("./common", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./common")>();

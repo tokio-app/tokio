@@ -7,7 +7,7 @@ paths:
 
 # Mod installs
 
-Tokio installs, updates and removes the Tokio game mods itself (`ModInstallService`, `services/games/install.ts`): each mod game's `version.dll` (`MOD_GAMES`, `.claude/rules/mods.md`) and Minecraft Java Edition's jar, Minecraft included (the user's call). It mirrors the official overlays' catalog (`.claude/rules/overlays.md`, "Official overlays" and "Automatic updates").
+Tokio installs, updates and removes the Tokio game mods itself (`ModInstallService`, `services/games/install.ts`): each mod game's `version.dll` (`MOD_GAMES`, `.claude/rules/mods.md`) and Minecraft Java Edition's jar, Minecraft included (the user's call). It mirrors the official overlays' catalog (`.claude/rules/overlays.md`, "Official overlays" and "Automatic updates"): both extend `CatalogService` (`services/shared/catalogService.ts`).
 
 ## The catalog
 
