@@ -866,6 +866,16 @@ export function StudioStage({
     setMoving({ axis, index, at });
   };
 
+  // The pointer in canvas px, with where the canvas is on screen, null while
+  // it has no size
+  const pointAt = (e: MouseEvent) => {
+    const fitted = stageRef.current?.fit();
+    if (!fitted?.scale) return null;
+    const rect = root.current!.getBoundingClientRect();
+    const point = toCanvas({ x: e.clientX, y: e.clientY }, rect, fitted);
+    return { point, rect, fitted };
+  };
+
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     const target = e.target;
@@ -892,12 +902,11 @@ export function StudioStage({
       );
       return;
     }
-    const fitted = stageRef.current?.fit() ?? NO_FIT;
+    const pointer = pointAt(e);
+    if (!pointer) return;
+    const { point, rect, fitted } = pointer;
     const { scale } = fitted;
-    if (!scale) return;
     const at = { x: e.clientX, y: e.clientY, scale };
-    const rect = root.current!.getBoundingClientRect();
-    const point = toCanvas({ x: e.clientX, y: e.clientY }, rect, fitted);
 
     // Cropping: a handle drags its side or corner, a press inside the frame
     // the picture under it, and one past it keeps the crop and picks nothing
@@ -973,13 +982,14 @@ export function StudioStage({
       return;
     }
 
-    if (chosen && !stuck && handle?.dataset.handle === "rotate") {
-      const { x, y, width, height } = chosen.element;
+    const turned = chosen?.element ?? groupFrame;
+    if (single && turned && !stuck && handle?.dataset.handle === "rotate") {
+      const { x, y, width, height } = turned;
       start(
         e,
         {
           kind: "rotate",
-          id: chosen.element.id,
+          id: single,
           x: e.clientX,
           y: e.clientY,
           moved: false,
@@ -987,31 +997,7 @@ export function StudioStage({
             x: rect.left + fitted.left + (x + width / 2) * scale,
             y: rect.top + fitted.top + (y + height / 2) * scale,
           },
-        },
-        "rotate",
-      );
-      return;
-    }
-    if (
-      chosenGroup &&
-      groupFrame &&
-      !stuck &&
-      handle?.dataset.handle === "rotate"
-    ) {
-      const { x, y, width, height } = groupFrame;
-      start(
-        e,
-        {
-          kind: "rotate",
-          id: chosenGroup.id,
-          x: e.clientX,
-          y: e.clientY,
-          moved: false,
-          center: {
-            x: rect.left + fitted.left + (x + width / 2) * scale,
-            y: rect.top + fitted.top + (y + height / 2) * scale,
-          },
-          frame: groupFrame,
+          frame: groupFrame ?? undefined,
         },
         "rotate",
       );
@@ -1087,13 +1073,9 @@ export function StudioStage({
     const d = drag.current;
     if (!d) {
       // What a press here would drag shows its cursor
-      const fitted = stageRef.current?.fit() ?? NO_FIT;
-      if (!fitted.scale) return;
-      const point = toCanvas(
-        { x: e.clientX, y: e.clientY },
-        root.current!.getBoundingClientRect(),
-        fitted,
-      );
+      const pointer = pointAt(e);
+      if (!pointer) return;
+      const { point, fitted } = pointer;
       const embedded = embedAt(view, point);
       if (embedded !== pointed) setPointed(embedded);
       if (draft) {
@@ -1125,20 +1107,14 @@ export function StudioStage({
         e.clientX < seen.left + pane.clientWidth &&
         e.clientY >= seen.top &&
         e.clientY < seen.top + pane.clientHeight;
-      const fitted = stageRef.current?.fit();
-      let at: number | null = null;
-      if (inside && fitted?.scale) {
-        const point = toCanvas(
-          { x: e.clientX, y: e.clientY },
-          root.current!.getBoundingClientRect(),
-          fitted,
-        );
-        at = guideAt(
-          point[d.axis],
+      const pointer = inside ? pointAt(e) : null;
+      const at =
+        pointer &&
+        guideAt(
+          pointer.point[d.axis],
           e.altKey ? [] : d.lines,
-          SNAP_REACH / fitted.scale,
+          SNAP_REACH / pointer.fitted.scale,
         );
-      }
       if (at === d.at) return;
       d.at = at;
       setMoving({ axis: d.axis, index: d.index, at });
@@ -1167,13 +1143,9 @@ export function StudioStage({
       d.moved = true;
     }
     if (d.kind === "box") {
-      const fitted = stageRef.current?.fit();
-      if (!fitted?.scale) return;
-      d.to = toCanvas(
-        { x: e.clientX, y: e.clientY },
-        root.current!.getBoundingClientRect(),
-        fitted,
-      );
+      const pointer = pointAt(e);
+      if (!pointer) return;
+      d.to = pointer.point;
       setSpanned(spanOf(d.from, d.to));
       return;
     }
@@ -1303,17 +1275,9 @@ export function StudioStage({
   // A double-click on a picture crops it on the canvas, unless it's locked
   const onDoubleClick = (e: MouseEvent<HTMLDivElement>) => {
     if (draft || space) return;
-    const fitted = stageRef.current?.fit() ?? NO_FIT;
-    if (!fitted.scale) return;
-    const id = pickElement(
-      view,
-      locked,
-      toCanvas(
-        { x: e.clientX, y: e.clientY },
-        root.current!.getBoundingClientRect(),
-        fitted,
-      ),
-    );
+    const pointer = pointAt(e);
+    if (!pointer) return;
+    const id = pickElement(view, locked, pointer.point);
     const found = id === null ? undefined : croppedOf(id);
     if (found && CANVAS_CROPS.has(found.kind)) onCropStart(found.id);
   };
@@ -1388,13 +1352,7 @@ export function StudioStage({
   const cropFrame: CSSProperties | undefined =
     cropBox && cropped
       ? {
-          left: fit.left + cropBox.x * fit.scale,
-          top: fit.top + cropBox.y * fit.scale,
-          width: cropBox.width * fit.scale,
-          height: cropBox.height * fit.scale,
-          transform: cropBox.rotation
-            ? `rotate(${cropBox.rotation}deg)`
-            : undefined,
+          ...placed(cropBox, cropBox.rotation),
           borderRadius:
             (cropped.rounding / 100) *
             Math.min(cropBox.width, cropBox.height) *
