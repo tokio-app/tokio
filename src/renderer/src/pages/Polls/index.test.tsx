@@ -606,6 +606,52 @@ describe("Polls", () => {
     expect(screen.queryByRole("timer")).toBeNull();
   });
 
+  // Main sends the time left only when something changes
+  it("previews a running poll's time left, back on its tab or while its setup is edited", async () => {
+    vi.useFakeTimers();
+    const { user } = renderWithProviders(<Polls />, fakeTimers());
+    await polls((d) => {
+      d.state.poll = run({ remaining: 60_000 });
+    });
+    const card = () => document.querySelector(".polls-board .polls-time");
+    await wait(20_000);
+
+    await user.click(tab("Giveaway"));
+    await user.click(tab("Poll, running"));
+    expect(card()).toHaveTextContent("0:40");
+
+    await user.type(
+      within(
+        section("Setup").getByRole("group", { name: "Question" }),
+      ).getByRole("textbox"),
+      "N",
+    );
+    expect(card()).toHaveTextContent("0:40");
+  });
+
+  it("offers the gifts TikTok's list misses, and shows them as on stream", async () => {
+    const { user } = renderWithProviders(<Polls />);
+    await polls((d) => {
+      d.settings.poll.tiktok.mode = "both";
+      d.settings.poll.tiktok.counts = "chosen";
+      d.settings.poll.tiktok.chosen = [{ gift: 77, votes: 1 }];
+    });
+    expect(sentEvents()).toContain(APP_EVENTS.GET_CUSTOM_GIFTS);
+    await send(APP_EVENTS_RESPONSE.GET_GIFTS, { data: [gift(1, "Rose")] });
+    await send(APP_EVENTS_RESPONSE.CUSTOM_GIFTS, { data: [gift(77, "Tamal")] });
+
+    const chosen = within(
+      section("Setup").getByRole("group", { name: "The gifts that count" }),
+    );
+    expect(
+      chosen.getByRole("spinbutton", { name: "Votes for each Tamal" }),
+    ).toBeInTheDocument();
+    await user.click(chosen.getByRole("button"));
+    const picker = within(screen.getByRole("dialog"));
+    expect(picker.getByTitle("Tamal")).toBeInTheDocument();
+    expect(picker.getByTitle("Rose")).toBeInTheDocument();
+  });
+
   it("keeps what it shows when a request fails", async () => {
     renderWithProviders(<Polls />);
     await polls((d) => {

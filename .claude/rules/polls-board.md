@@ -19,7 +19,7 @@ Builds on `.claude/rules/polls.md` (what runs). `createPollsBoard` (`src/common/
 ## Drawing
 
 - The root's size is `--polls-base × --polls-size`. The host sets `--polls-base` as the size at 100%, 4.6% of its width (the page, `BoardPreview` and Studio's editor: change them together); the board sets `--polls-size` from the look. The page's preview sits on a wash, since a Panel card vanishes on a Panel; its rule needs two classes, as the board's own `.polls-board` loads later.
-- Pages count `remaining` down on their own clock: OBS may run on another PC. Main pushes only on changes.
+- Pages count `remaining` down on their own clock: OBS may run on another PC. Main pushes only on changes, so `BoardPreview` adds the time since the push (`stateAt`).
 - The board follows the served pages' Chromium 103 rules (`.claude/rules/served-pages.md`), in the app's previews too. There's no `@starting-style`, so the enter fade is a keyframe animation and the exit a timer. A span needs `display: block` before `height` or `transform` apply. An author `display` beats `[hidden]`, so `overlay.css` declares it again.
 - The view makes the colors 103 can't: the muted one is the text color's hex with an alpha, and a segment's ink is picked by luminance (`inkOn`, no `contrast-color()`).
 - Rows are kept by `key`, their option's place, so a leader moving up keeps its node: the board moves it with `insertBefore` and slides it from its old `offsetTop` (FLIP), as 103 has neither `moveBefore` nor view transitions.

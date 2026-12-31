@@ -11,8 +11,8 @@ import {
 import { PollsBoard, PollsState } from "@/common/types";
 import { usePlatforms } from "@/context/platforms";
 import { useLanguage } from "@/ui/i18n";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { PollsCard, TabProps } from "./helper";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { PollsCard, stateAt, TabProps } from "./helper";
 import styles from "./polls.module.css";
 
 // The overlay's base size, 4.6vw of its browser source
@@ -33,36 +33,7 @@ export function BoardPreview({
   const platforms = usePlatforms();
   const root = useRef<HTMLDivElement>(null);
   const board = useRef<PollsBoard | null>(null);
-  const { state } = polls.data;
-  const still = !state[card];
-
-  // Only when something it shows changes, not on every tick of the page
-  const view = useMemo(() => {
-    const pictures = new Map(gifts.map((gift) => [gift.value, gift.img]));
-    // The tab's card alone
-    const shown: PollsState = {
-      poll:
-        card === "poll"
-          ? (state.poll ?? samplePollRun(settings.poll, language))
-          : null,
-      giveaway:
-        card === "giveaway"
-          ? (state.giveaway ?? sampleGiveawayRun(settings.giveaway, language))
-          : null,
-      wheel:
-        card === "wheel"
-          ? // Shown between spins, or the preview would sit empty
-            state.wheel
-            ? { ...state.wheel, away: false }
-            : sampleWheelRun(settings.wheel, language)
-          : null,
-      results: [],
-    };
-    return pollsView(shown, settings, language, {
-      giftPicture: (id) => pictures.get(id) ?? "",
-      platforms,
-    });
-  }, [card, state, settings, language, gifts, platforms]);
+  const still = !polls.data.state[card];
 
   // The base follows the box's width, as the page's follows the source's
   useLayoutEffect(() => {
@@ -84,10 +55,37 @@ export function BoardPreview({
     };
   }, [still]);
 
-  // After the board's effect, so a new board draws at once
+  // After the board's effect, so a new board draws at once. Only when
+  // something it shows changes, not on every tick of the page.
   useEffect(() => {
-    board.current?.show(view);
-  }, [view]);
+    const pictures = new Map(gifts.map((gift) => [gift.value, gift.img]));
+    const state = stateAt(polls, performance.now());
+    // The tab's card alone
+    const shown: PollsState = {
+      poll:
+        card === "poll"
+          ? (state.poll ?? samplePollRun(settings.poll, language))
+          : null,
+      giveaway:
+        card === "giveaway"
+          ? (state.giveaway ?? sampleGiveawayRun(settings.giveaway))
+          : null,
+      wheel:
+        card === "wheel"
+          ? // Shown between spins, or the preview would sit empty
+            state.wheel
+            ? { ...state.wheel, away: false }
+            : sampleWheelRun(settings.wheel, language)
+          : null,
+      results: [],
+    };
+    board.current?.show(
+      pollsView(shown, settings, language, {
+        giftPicture: (id) => pictures.get(id) ?? "",
+        platforms,
+      }),
+    );
+  }, [card, polls, settings, language, gifts, platforms]);
 
   return (
     <div className={styles.preview}>
