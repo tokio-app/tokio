@@ -35,7 +35,7 @@ paths:
 - Their errors are `TTSRequestError`s holding only the status and the API's code and message, never a cause or the request, so the key can't reach `Logger`.
 - `failureKey` turns one into the notice's text for chat TTS, the tester and previews, and cloning. It reads the code before the status:
   - Older ElevenLabs errors send an empty quota as a 401, and an ElevenLabs key without a permission gets a 401 "unauthorized" that only its message tells apart from a wrong key, so the provider makes that code `missing_permissions`.
-  - Cartesia's free plan gets a 402 that only its message tells apart from no credits, so the provider makes that code `plan_required` (`notAllowed`).
+  - Cartesia's free plan gets a 402 that only its message tells apart from no credits, so the provider makes that code `plan_required` (`notAllowed`). ElevenLabs sends a full account as a 400 `voice_limit_reached`, also `notAllowed`, not bad samples.
   - The other engines' codes are their HTTP statuses, and a clone they refuse after a 200 (Fish Audio's failed training, Inworld's reply without a voice) is a 422, so it reads as unusable samples.
 - `GET_VOICES` warns when an engine with a saved key fails to list (`tts:voices:<engine>`), so a wrong key shows. `logVoicesFailure` logs each engine's failure once per `REPEAT_NOTICE_MS`, since every picker lists.
 

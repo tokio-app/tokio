@@ -44,6 +44,10 @@ describe("failureKey", () => {
     expect(failureKey(failed(402, "plan_required"), { cloning: true })).toBe(
       "main.tts.notAllowed",
     );
+    // ElevenLabs' answer when the account has no room for another voice
+    expect(
+      failureKey(failed(400, "voice_limit_reached"), { cloning: true }),
+    ).toBe("main.tts.notAllowed");
   });
 
   it("blames the samples for a 400 or 422 only when cloning", () => {
