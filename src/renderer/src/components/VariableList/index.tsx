@@ -58,10 +58,11 @@ export function VariableList({
 
   const insert = (name: string) => {
     const input = inputRef.current;
-    // A SettledInput's typed text isn't in value yet
-    const text = input?.value ?? value;
     const variable = `{${name}}`;
     const focused = input !== null && document.activeElement === input;
+    // What's typed in a SettledInput isn't in value yet. Else value: the
+    // field drops the line breaks a text can have from an AI.
+    const text = focused ? input.value : value;
     const cursor = focused
       ? (input.selectionStart ?? text.length)
       : text.length;
