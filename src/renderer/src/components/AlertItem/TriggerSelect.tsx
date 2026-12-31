@@ -38,7 +38,7 @@ export function withPlatform<T extends Row>(
   row: T,
   platform: Platform | undefined,
   events: readonly T["type"][],
-  retype: (row: T, type: T["type"]) => T = (r, type) => ({ ...r, type }),
+  retype: (row: T, type: T["type"]) => T,
 ): T {
   const next = { ...row };
   if (platform) next.platform = platform;
