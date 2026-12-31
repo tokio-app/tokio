@@ -7,14 +7,14 @@ import {
   PLATFORM_INPUT,
   PLATFORM_LABELS,
 } from "@/common/util";
-import { Btn, Input, Tabs } from "@/components";
+import { AddMenuButton, Btn, Input, Tabs } from "@/components";
 import { cx, formatDuration, PLATFORM_ICONS } from "@/helper";
 import { useMenu, useSlowMotion } from "@/hooks";
 import { rich, useT } from "@/ui/i18n";
 import { Link } from "@tanstack/react-router";
 import { type Ref, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { FiPlay, FiPlus, FiSquare } from "react-icons/fi";
+import { FiPlay, FiSquare } from "react-icons/fi";
 import styles from "../home.module.css";
 import { HomeTab, Views } from "../helper";
 import { StatValue } from "./StatValue";
@@ -94,8 +94,7 @@ const needs = (
   return typed(channels[platform]) ? null : "home.dashboard.needChannel";
 };
 
-// The platforms the profile doesn't use yet, in a list under its button: a
-// disclosure, plain buttons with no menu's arrow keys
+// The platforms the profile doesn't use yet
 function AddPlatform({
   platforms,
   onAdd,
@@ -110,38 +109,32 @@ function AddPlatform({
   if (addable.length === 0) return null;
   const add = t("home.dashboard.addPlatform");
   return (
-    <div className={styles.add} ref={menu.ref} onKeyDown={menu.onKeyDown}>
-      <Btn
-        ref={menu.toggleRef}
-        variant="icon"
-        title={add}
-        aria-label={add}
-        aria-expanded={menu.open}
-        onClick={menu.toggle}
-      >
-        <FiPlus size={18} />
-      </Btn>
-      {menu.open && (
-        <div className={styles.menu} role="group" aria-label={add}>
-          {addable.map((platform) => {
-            const Icon = PLATFORM_ICONS[platform];
-            return (
-              <button
-                key={platform}
-                type="button"
-                className={styles.menu_item}
-                onClick={() => {
-                  menu.toggle();
-                  onAdd(platform);
-                }}
-              >
-                <Icon size={16} aria-hidden /> {PLATFORM_LABELS[platform]}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
+    <AddMenuButton
+      label={add}
+      menu={menu}
+      iconSize={18}
+      menuProps={{
+        className: styles.menu,
+        role: "group",
+        "aria-label": add,
+      }}
+    >
+      {addable.map((platform) => {
+        const Icon = PLATFORM_ICONS[platform];
+        return (
+          <button
+            key={platform}
+            type="button"
+            onClick={() => {
+              menu.toggle();
+              onAdd(platform);
+            }}
+          >
+            <Icon size={16} aria-hidden /> {PLATFORM_LABELS[platform]}
+          </button>
+        );
+      })}
+    </AddMenuButton>
   );
 }
 

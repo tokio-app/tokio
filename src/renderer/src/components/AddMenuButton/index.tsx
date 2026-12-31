@@ -1,17 +1,19 @@
+import { cx } from "@/helper/cx";
 import { useMenu } from "@/hooks";
-import { ReactNode, Ref } from "react";
+import { ComponentProps, ReactNode } from "react";
 import { FiPlus } from "react-icons/fi";
 import { Btn } from "../Elements";
+import styles from "./addmenubutton.module.css";
 
 interface Props {
   // What the button and its menu are named
   label: string;
   menu: ReturnType<typeof useMenu>;
-  // The page's own classes for the anchor and the menu under the button
-  className: string;
-  menuClassName: string;
-  menuRef?: Ref<HTMLDivElement>;
-  // The menu's items, while it's open
+  iconSize?: number;
+  // The menu's own, its class for what differs on the page: its side, its
+  // width or its rows
+  menuProps?: ComponentProps<"div">;
+  // The menu's items, as buttons, while it's open
   children: ReactNode;
 }
 
@@ -23,13 +25,12 @@ interface Props {
 export function AddMenuButton({
   label,
   menu,
-  className,
-  menuClassName,
-  menuRef,
+  iconSize = 20,
+  menuProps,
   children,
 }: Props) {
   return (
-    <div className={className} ref={menu.ref} onKeyDown={menu.onKeyDown}>
+    <div className={styles.anchor} ref={menu.ref} onKeyDown={menu.onKeyDown}>
       <Btn
         ref={menu.toggleRef}
         variant="icon"
@@ -38,10 +39,10 @@ export function AddMenuButton({
         aria-expanded={menu.open}
         onClick={menu.toggle}
       >
-        <FiPlus size={20} />
+        <FiPlus size={iconSize} />
       </Btn>
       {menu.open && (
-        <div ref={menuRef} className={menuClassName}>
+        <div {...menuProps} className={cx(styles.menu, menuProps?.className)}>
           {children}
         </div>
       )}

@@ -610,8 +610,7 @@ export function LayersPanel({
           <AddMenuButton
             label={add}
             menu={menu}
-            className={styles.menu_anchor}
-            menuClassName={styles.menu}
+            menuProps={{ className: styles.menu }}
           >
             <div
               role="group"
@@ -627,7 +626,6 @@ export function LayersPanel({
                 <button
                   key={kind}
                   type="button"
-                  className={styles.menu_item}
                   disabled={elementsFull}
                   onClick={() => {
                     menu.close();
@@ -641,7 +639,6 @@ export function LayersPanel({
             {/* Last: a first overlay needs an element before a group */}
             <button
               type="button"
-              className={styles.menu_item}
               disabled={groupsFull}
               onClick={() => {
                 menu.close();

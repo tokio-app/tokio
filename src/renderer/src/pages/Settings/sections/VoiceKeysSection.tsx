@@ -73,15 +73,12 @@ export function VoiceKeysSection() {
           <AddMenuButton
             label={add}
             menu={menu}
-            className={styles.menu_anchor}
-            menuClassName={cx(styles.menu, up && styles.menu_up)}
-            menuRef={menuEl}
+            menuProps={{ ref: menuEl, className: cx(up && styles.menu_up) }}
           >
             {addable.map((engine) => (
               <button
                 key={engine.id}
                 type="button"
-                className={styles.menu_item}
                 onClick={() => {
                   menu.close();
                   setVisible((list) => [...list, engine.id]);
