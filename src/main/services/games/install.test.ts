@@ -375,6 +375,17 @@ describe("statuses", () => {
       expect.any(Error),
     );
   });
+
+  it("asks Windows where Steam is once for all the games", async () => {
+    const find = vi.fn(async () => steam);
+    const s = new ModInstallService("win32", find);
+    await s.statuses();
+    expect(find).toHaveBeenCalledOnce();
+
+    // Steam can move while Tokio runs
+    await s.statuses();
+    expect(find).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("catalog", () => {

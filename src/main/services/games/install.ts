@@ -51,7 +51,7 @@ const JAR = /^tokio-.*\.jar$/i;
 const MAX_MOD_BYTES = 50 * 1024 * 1024;
 const STEAM_DEFAULT = "C:\\Program Files (x86)\\Steam";
 // The catalog is read again after this long, as the overlays' is.
-export const MODS_CATALOG_TTL_MS = 15 * 60 * 1000;
+const MODS_CATALOG_TTL_MS = 15 * 60 * 1000;
 
 // Why an install or a remove failed: the game isn't supported here, its
 // folder is unknown, the version isn't the catalog's anymore, another mod's
@@ -73,7 +73,7 @@ export interface ModUpdates {
 const execFileAsync = promisify(execFile);
 
 /** Steam's folder, from the registry, else where Steam installs by default. */
-export async function steamFolder(): Promise<string> {
+async function steamFolder(): Promise<string> {
   try {
     const { stdout } = await execFileAsync(
       "reg",
@@ -166,7 +166,7 @@ export async function readModMarker(
 type JarInfo = { id: string; version: string; minecraft: string | null };
 
 /** A Fabric jar's id, version and Minecraft target, null for anything else. */
-export function readJar(data: Uint8Array): JarInfo | null {
+function readJar(data: Uint8Array): JarInfo | null {
   try {
     const files = unzipSync(data, {
       filter: ({ name, originalSize }) =>
@@ -188,7 +188,7 @@ export function readJar(data: Uint8Array): JarInfo | null {
 }
 
 /** Tokio's jars in a mods folder, by their fabric.mod.json, newest first. */
-export async function tokioJars(
+async function tokioJars(
   folder: string,
 ): Promise<(JarInfo & { file: string })[]> {
   let names: string[];
@@ -296,6 +296,7 @@ const failure = (error: ModFailure): ServiceResult => ({
  */
 export class ModInstallService extends Service {
   private _folders: () => Record<string, string> = () => ({});
+  private _steamRead: Promise<string> | null = null;
   private _catalog: { mods: CatalogMod[]; time: number } | null = null;
   private _catalogFetch: Promise<ServiceResult<CatalogMod[]>> | null = null;
   // The last task queued for each game's files, see _lock
@@ -371,8 +372,10 @@ export class ModInstallService extends Service {
     if (!this.supported(game)) return "";
     const { steam, exe, subfolder } = MOD_TARGETS[game];
     if (saved && (await isFile(join(saved, exe)))) return saved;
+    // Games asked about together share one read
+    this._steamRead ??= this._steam().finally(() => (this._steamRead = null));
     return (
-      (await findSteamGame(await this._steam(), steam, exe, subfolder)) ?? ""
+      (await findSteamGame(await this._steamRead, steam, exe, subfolder)) ?? ""
     );
   }
 
