@@ -7,7 +7,7 @@ import {
   OverlayMetaSchema,
 } from "@/common/schemas";
 import { CustomGift, OverlayConfigRedux } from "@/common/types";
-import { SERVER_PORT } from "@/common/util";
+import { mergeGifts, SERVER_PORT } from "@/common/util";
 import { writeFileAtomic } from "@/helper/fs";
 import { YAMLManagerService } from "@/services/yaml";
 import { readdir, readFile } from "node:fs/promises";
@@ -49,19 +49,12 @@ export const REMOTE_SOCKET = `(() => {
 // Where Tokio writes the overlay's ID, and its settings when it has them.
 export const hasSetupBlock = (html: string) => SCRIPT_REGEX.test(html);
 
-/**
- * Every gift there is to pick: TikTok's list, then the custom ones it misses,
- * so TikTok's entry is the one for a gift on both.
- */
-export async function allGifts(lists: {
+/** Every gift there is to pick, see mergeGifts. */
+export const allGifts = async (lists: {
   getGifts(): Promise<CustomGift[]>;
   getCustomGifts(): Promise<CustomGift[]>;
-}): Promise<CustomGift[]> {
-  const gifts = await lists.getGifts();
-  const listed = new Set(gifts.map((gift) => gift.value));
-  const custom = await lists.getCustomGifts();
-  return [...gifts, ...custom.filter((gift) => !listed.has(gift.value))];
-}
+}): Promise<CustomGift[]> =>
+  mergeGifts(await lists.getGifts(), await lists.getCustomGifts());
 
 /** Whether the settings pick the gift: what the overlay reads has it then. */
 export const picksGift = (config: OverlayConfig, gift: CustomGift) =>

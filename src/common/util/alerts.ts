@@ -6,6 +6,7 @@ import {
   TOKIO_EVENTS,
   TokioEventMap,
 } from "../types/connector";
+import type { CustomGift } from "../types/overlay";
 
 const USER = ["username", "handle"];
 // The windows offer {translation} only while Chat translation is on
@@ -232,3 +233,21 @@ export const groupNamed = (typed: string, groups: string[]) => {
   const name = typed.trim();
   return groups.find((g) => g.toLowerCase() === name.toLowerCase()) ?? name;
 };
+
+/**
+ * TikTok's gifts, then the ones seen in LIVEs that it doesn't list: TikTok's
+ * entry is the one for a gift on both.
+ */
+export function mergeGifts(
+  gifts: CustomGift[],
+  custom: CustomGift[],
+): CustomGift[] {
+  const listed = new Set(gifts.map((gift) => gift.value));
+  return [...gifts, ...custom.filter((gift) => !listed.has(gift.value))];
+}
+
+/** The gifts to pick from, both lists', cheapest first. */
+export const giftOptions = (gifts: CustomGift[], custom: CustomGift[]) =>
+  mergeGifts(gifts, custom).sort(
+    (a, b) => a.coins - b.coins || a.label.localeCompare(b.label),
+  );

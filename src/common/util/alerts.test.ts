@@ -1,5 +1,5 @@
 import { ALERT_TRIGGERS } from "@/common/schemas";
-import { EMOTE_TRIGGER, TOKIO_EVENTS } from "@/common/types";
+import { CustomGift, EMOTE_TRIGGER, TOKIO_EVENTS } from "@/common/types";
 import { describe, expect, it } from "vitest";
 import {
   ALERT_MESSAGE_VARIABLES,
@@ -8,6 +8,7 @@ import {
   createAlert,
   cutPart,
   formatAlertMessage,
+  giftOptions,
   groupNamed,
   mediaKind,
 } from "./alerts";
@@ -192,5 +193,37 @@ describe("createAlert", () => {
 
   it("gives each alert its own id", () => {
     expect(createAlert().id).not.toBe(createAlert().id);
+  });
+});
+
+describe("giftOptions", () => {
+  // Each costs its id in coins
+  const gift = (value: number, label: string): CustomGift => ({
+    value,
+    label,
+    img: "",
+    coins: value,
+  });
+  const rose = gift(1, "Rose");
+  const heart = { ...gift(8, "Heart Me"), coins: 1 };
+  const galaxy = gift(1000, "Galaxy");
+  const lion = gift(29999, "Lion");
+
+  it("adds the gifts saved from LIVEs to TikTok's, cheapest first, then by name", () => {
+    const listed = [lion, rose];
+
+    expect(giftOptions(listed, [galaxy, heart])).toEqual([
+      heart,
+      rose,
+      galaxy,
+      lion,
+    ]);
+    expect(listed).toEqual([lion, rose]);
+  });
+
+  it("lists a gift TikTok also has once, as TikTok has it", () => {
+    expect(giftOptions([rose], [{ ...rose, label: "Old Rose" }])).toEqual([
+      rose,
+    ]);
   });
 });

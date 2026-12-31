@@ -22,6 +22,7 @@ import {
   newRowTrigger,
   formatError,
   getAlertOverlayURL,
+  giftOptions,
   groupNamed,
   samplePlatform,
 } from "@/common/util";
@@ -445,15 +446,11 @@ export const kinds: Kinds = {
     notes:
       "TikTok's gifts and the ones viewers sent that its list misses, cheapest first. A gift trigger takes their ids.",
     list: async ({ overlayService }, { query, limit }) => {
-      const tiktok = await overlayService.getGifts();
-      const listed = new Set(tiktok.map((g) => g.value));
-      const custom = (await overlayService.getCustomGifts()).filter(
-        (g) => !listed.has(g.value),
-      );
       const wanted = query?.toLowerCase();
-      const found = [...tiktok, ...custom]
-        .filter((g) => !wanted || g.label.toLowerCase().includes(wanted))
-        .sort((a, b) => a.coins - b.coins || a.label.localeCompare(b.label));
+      const found = giftOptions(
+        await overlayService.getGifts(),
+        await overlayService.getCustomGifts(),
+      ).filter((g) => !wanted || g.label.toLowerCase().includes(wanted));
       return ok({
         total: found.length,
         gifts: found

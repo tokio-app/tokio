@@ -1,10 +1,9 @@
 import { defaultProfile } from "@/common/util";
-import { alertClip, alertSound, gift } from "@test/fixtures";
+import { alertClip, alertSound } from "@test/fixtures";
 import { describe, expect, it } from "vitest";
 import {
   accepts,
   emoteOptions,
-  giftOptions,
   soundClip,
   ttsDefaultsOf,
   waveform,
@@ -46,32 +45,6 @@ describe("emoteOptions", () => {
     expect(emoteOptions(emotes, "en")).toEqual([
       { value: "e1", label: "Emote 1", img: "https://example.com/e1.png" },
       { value: "e2", label: "Emote 2", img: "https://example.com/e2.png" },
-    ]);
-  });
-});
-
-describe("giftOptions", () => {
-  // The fixture's gifts cost their id in coins
-  const rose = gift(1, "Rose");
-  const heart = { ...gift(8, "Heart Me"), coins: 1 };
-  const galaxy = gift(1000, "Galaxy");
-  const lion = gift(29999, "Lion");
-
-  it("adds the gifts saved from LIVEs to TikTok's, cheapest first, then by name", () => {
-    const listed = [lion, rose];
-
-    expect(giftOptions(listed, [galaxy, heart])).toEqual([
-      heart,
-      rose,
-      galaxy,
-      lion,
-    ]);
-    expect(listed).toEqual([lion, rose]);
-  });
-
-  it("lists a gift TikTok also has once, as TikTok has it", () => {
-    expect(giftOptions([rose], [{ ...rose, label: "Old Rose" }])).toEqual([
-      rose,
     ]);
   });
 });
