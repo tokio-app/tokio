@@ -4518,8 +4518,8 @@ describe("init events", () => {
       const s = await live();
       const [onFailure] = s.translationService.onFailure.mock.calls[0];
       vi.useFakeTimers();
-      const down = new TranslationError("network", "Google down");
-      const busy = new TranslationError("http_429", "Google busy", 429);
+      const down = new TranslationError("Google down");
+      const busy = new TranslationError("Google busy", 429);
 
       onFailure(down);
       onFailure(down);

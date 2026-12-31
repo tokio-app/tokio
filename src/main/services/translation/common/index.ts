@@ -6,13 +6,12 @@ import { formatError } from "@/common/util";
 export type Translated = { text: string; from: string };
 
 /**
- * A failed request to Google: its HTTP status, or a code like `network`. It
- * never has a cause, so the chat's text, which the request's URL carries,
- * can't reach the logs.
+ * A failed request to Google, with its HTTP status when it had one. It never
+ * has a cause, so the chat's text, which the request's URL carries, can't
+ * reach the logs.
  */
 export class TranslationError extends Error {
   constructor(
-    public readonly code: string,
     message: string,
     public readonly status?: number,
   ) {
@@ -52,14 +51,10 @@ export async function request(
     res = await fetch(url, init);
   } catch (error) {
     // oxlint-disable-next-line preserve-caught-error
-    throw new TranslationError(
-      "network",
-      `Google request failed: ${formatError(error)}`,
-    );
+    throw new TranslationError(`Google request failed: ${formatError(error)}`);
   }
   if (!res.ok) {
     throw new TranslationError(
-      `http_${res.status}`,
       `Google request failed: HTTP ${res.status}`,
       res.status,
     );
@@ -69,7 +64,6 @@ export async function request(
   } catch (error) {
     // oxlint-disable-next-line preserve-caught-error
     throw new TranslationError(
-      "bad_response",
       `Google sent an unreadable response: ${formatError(error)}`,
       res.status,
     );
@@ -78,7 +72,4 @@ export async function request(
 
 // A reply that isn't the shape the endpoint gives
 export const unexpected = () =>
-  new TranslationError(
-    "bad_response",
-    "Google sent a response of an unexpected shape.",
-  );
+  new TranslationError("Google sent a response of an unexpected shape.");

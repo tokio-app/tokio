@@ -317,7 +317,7 @@ describe("TranslationService", () => {
 
       expect((await translated("hello"))?.translation).toBeUndefined();
       expect(onFailure.mock.calls[0][0]).toMatchObject({
-        code: "bad_response",
+        message: "Google sent a response of an unexpected shape.",
       });
     });
   });
