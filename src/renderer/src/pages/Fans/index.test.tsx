@@ -419,6 +419,27 @@ describe("Fans", () => {
       expect(rows()[0]).toHaveAttribute("aria-setsize", "5001");
     });
 
+    it("starts at the first match of a search, a filter or another tab", async () => {
+      const { user } = renderWithProviders(<Fans />);
+      const twitch = fan("Ana Twitch", 0, { platform: "twitch" });
+      await fans([...many, twitch]);
+
+      scrollTo(3000 * ROW);
+      await user.click(
+        screen.getByRole("checkbox", { name: "Super Fans only" }),
+      );
+      expect(names()[0]).toBe("Fan 4001");
+
+      scrollTo(500 * ROW);
+      await user.click(screen.getByRole("button", { name: "Search" }));
+      await user.type(screen.getByPlaceholderText("Name or @handle"), "9");
+      expect(names()[0]).toBe("Fan 4009");
+
+      scrollTo(100 * ROW);
+      await user.click(screen.getByRole("tab", { name: "All" }));
+      expect(place(rows()[0])[0]).toBe("1");
+    });
+
     it("searches and filters all of them", async () => {
       const { user } = renderWithProviders(<Fans />);
       await fans(many);

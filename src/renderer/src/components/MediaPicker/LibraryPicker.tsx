@@ -75,6 +75,7 @@ export function LibraryPicker({
   const t = useT();
   const [library, setLibrary] = useState<MediaFile[]>([]);
   const [search, setSearch] = useState("");
+  const gridRef = useRef<HTMLDivElement>(null);
   // What main says of the last request, a file over the limit or of another
   // kind among them
   const [failed, setFailed] = useState<string | null>(null);
@@ -126,7 +127,11 @@ export function LibraryPicker({
           <SearchToggle
             placeholder={t(texts.search)}
             value={search}
-            onChange={setSearch}
+            onChange={(next) => {
+              setSearch(next);
+              // The matches start at the top, wherever it was scrolled to
+              gridRef.current?.scrollTo({ top: 0 });
+            }}
           />
         }
         footer={
@@ -153,7 +158,7 @@ export function LibraryPicker({
           </>
         }
       >
-        <div className={styles.grid}>
+        <div ref={gridRef} className={styles.grid}>
           {owned.map((item) => (
             <button
               key={item.id}

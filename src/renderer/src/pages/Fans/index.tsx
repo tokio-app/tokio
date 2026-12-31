@@ -176,6 +176,8 @@ export function Fans() {
   } else {
     content = (
       <VirtualList
+        // Another list starts at its first fan, wherever this one was scrolled
+        key={`${tab}:${superfansOnly}:${query}`}
         items={shown}
         itemKey={fanKey}
         row={row}

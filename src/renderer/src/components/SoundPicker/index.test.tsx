@@ -323,6 +323,22 @@ describe("SoundPicker", () => {
       expect(listed()).toEqual(["Bell", "Big Bell"]);
     });
 
+    it("shows the first matches, wherever the list was scrolled to", async () => {
+      const { user } = setup();
+      await sounds(LIBRARY);
+      const scroll = vi.spyOn(Element.prototype, "scrollTo");
+
+      await user.type(
+        screen.getByPlaceholderText("Filter your sounds..."),
+        "b",
+      );
+
+      expect(scroll).toHaveBeenCalledExactlyOnceWith({ top: 0 });
+      expect(scroll.mock.contexts[0]).toContainElement(
+        screen.getByRole("button", { name: "Big Bell" }),
+      );
+    });
+
     it("says when there are none, or none match", async () => {
       const { user } = setup();
       await sounds([]);
