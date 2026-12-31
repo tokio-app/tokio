@@ -10,7 +10,7 @@ TikTok's connector. `ConnectorService`, which runs one LIVE across platforms, is
 
 ## The Euler Stream key
 
-- The connector's provider key is the user's own Euler Stream API key, which signs the connection (`SET_PROVIDER`). **Settings → TikTok LIVE** shows a provider picker too once more than one connector is registered.
+- The connector's provider key is the user's own Euler Stream API key, which signs the connection (`SET_PROVIDER`).
 
 ## The default connector
 

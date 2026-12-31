@@ -460,7 +460,6 @@
   "home.feed.redeem": "Channel points",
   "home.feed.superchat": "Super Chats",
   "settings.providers.description": "Your <euler>Euler Stream</euler> API key. <signup>Get one free</signup>; your <pricing>plan</pricing> sets how often you can connect.",
-  "settings.providers.connector": "TikTok events",
   "settings.providers.key": "Euler Stream API key",
   "settings.providers.keyPlaceholder": "Your API key...",
   "settings.twitch.description": "Sign in to connect to your channel.",

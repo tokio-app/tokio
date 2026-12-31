@@ -1,12 +1,11 @@
-import { MessageKey } from "@/common/i18n";
-import { AppProvider, AppSettings } from "@/common/schemas";
+import { AppSettings } from "@/common/schemas";
 import { APP_EVENTS } from "@/common/types";
 import {
   EULER_PRICING_URL,
   EULER_SIGNUP_URL,
   EULER_STREAM_URL,
 } from "@/common/util";
-import { Field, FormGrid, Input, Section, Select } from "@/components";
+import { Field, FormGrid, Input, Section } from "@/components";
 import { useAutosave } from "@/hooks";
 import { rich, useT } from "@/ui/i18n";
 import { ReactNode } from "react";
@@ -25,6 +24,11 @@ const link = (href: string) => (text: ReactNode) => (
 
 export function ProvidersSection({ settings }: Props) {
   const t = useT();
+  const { name, key: saved } = settings.activeConnProvider;
+  // Saved as it changes
+  const [key, setKey] = useAutosave(saved, (key) =>
+    window.api.emit(APP_EVENTS.SET_PROVIDER, { name, key, type: "connector" }),
+  );
   return (
     <Section
       icon={<FiBox />}
@@ -36,56 +40,15 @@ export function ProvidersSection({ settings }: Props) {
       })}
     >
       <FormGrid>
-        <ProviderForm
-          type="connector"
-          labelKey="settings.providers.connector"
-          providers={settings.providers.connector}
-          active={settings.activeConnProvider}
-        />
-      </FormGrid>
-    </Section>
-  );
-}
-
-interface FormProps {
-  type: "connector";
-  labelKey: MessageKey;
-  providers: AppProvider[];
-  active: AppProvider;
-}
-
-// Saved as it changes
-function ProviderForm({ type, labelKey, providers, active }: FormProps) {
-  const [provider, setProvider] = useAutosave(
-    { name: active.name, key: active.key },
-    ({ name, key }) =>
-      window.api.emit(APP_EVENTS.SET_PROVIDER, { name, key, type }),
-  );
-  const t = useT();
-
-  return (
-    <div className={styles.provider}>
-      {/* Nothing to pick from with a single connector */}
-      {providers.length > 1 && (
-        <Field label={t(labelKey)}>
-          <Select
-            options={providers.map((p) => ({ label: p.name, value: p.name }))}
-            value={provider.name}
-            onChange={(name) => setProvider((p) => ({ ...p, name }))}
+        <Field label={t("settings.providers.key")}>
+          <Input
+            type="password"
+            placeholder={t("settings.providers.keyPlaceholder")}
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
           />
         </Field>
-      )}
-      <Field label={t("settings.providers.key")}>
-        <Input
-          type="password"
-          placeholder={t("settings.providers.keyPlaceholder")}
-          value={provider.key}
-          onChange={(e) => {
-            const key = e.target.value;
-            setProvider((p) => ({ ...p, key }));
-          }}
-        />
-      </Field>
-    </div>
+      </FormGrid>
+    </Section>
   );
 }

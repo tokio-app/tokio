@@ -460,7 +460,6 @@
   "home.feed.redeem": "Puntos del canal",
   "home.feed.superchat": "Super Chats",
   "settings.providers.description": "Tu clave de API de <euler>Euler Stream</euler>. <signup>Consigue una gratis</signup>; tu <pricing>plan</pricing> define cada cuánto puedes conectarte.",
-  "settings.providers.connector": "Eventos de TikTok",
   "settings.providers.key": "Clave de API de Euler Stream",
   "settings.providers.keyPlaceholder": "Tu clave de API...",
   "settings.twitch.description": "Inicia sesión para conectarte a tu canal.",
