@@ -26,7 +26,8 @@ export class GiftStreaks {
   /** The gifts an event adds, and the streak's count with them. */
   public add(
     { user, gift }: GiftEvent,
-    now = Date.now(),
+    // Not Date.now(), so a clock change can't make a new streak look late
+    now = performance.now(),
   ): { added: number; total: number } {
     const key = `${user.handle || user.username}:${gift.id}`;
     const count = Math.max(1, gift.comboCount);
