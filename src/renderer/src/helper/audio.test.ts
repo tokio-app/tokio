@@ -199,12 +199,16 @@ describe("AudioQueue", () => {
 
     await queue.enqueue(bytes(), { minDuration: 5, onScheduled });
     await queue.enqueue(bytes(), { minDuration: 1, onScheduled });
+    expect(onScheduled.mock.calls).toEqual([[0.25, 5]]);
 
-    await play(5);
+    // The next one's only shortly before its turn
+    await play(3.4);
+    expect(onScheduled).toHaveBeenCalledOnce();
+    await play(1.6);
     expect(tone.players.map((p) => p.startedAt)).toEqual([10, 15.5]);
-    expect(onScheduled.mock.calls).toEqual([
-      [0.25, 5],
-      [5.75, 2],
+    expect(onScheduled.mock.calls[1]).toEqual([
+      expect.closeTo(BUILD_AHEAD + 0.25, 1),
+      2,
     ]);
   });
 
@@ -836,7 +840,10 @@ describe("AudioQueue", () => {
 
     it("builds each player shortly before its time, and starts it on time", async () => {
       const queue = new AudioQueue();
-      const onScheduled = vi.fn<(delay: number) => void>();
+      // When each is heard, as its picture is timed
+      const heard: number[] = [];
+      const onScheduled = (delay: number) =>
+        heard.push(tone.clock.now - 0.25 + delay);
 
       await enqueue(queue, 1000, { onScheduled });
       expect(tone.players).toHaveLength(2);
@@ -853,10 +860,8 @@ describe("AudioQueue", () => {
       }
       expect(early).toHaveLength(998);
       expect(Math.min(...early)).toBeGreaterThan(BUILD_AHEAD / 2);
-      expect(tone.players.map((p) => p.startedAt)).toEqual(
-        // What's heard is 0.25 s behind the fake's now()
-        onScheduled.mock.calls.map(([delay]) => 10 + delay - 0.25),
-      );
+      const starts = tone.players.map((p) => p.startedAt);
+      expect(starts).toEqual(heard.map((at) => expect.closeTo(at, 5)));
       expect(vi.getTimerCount()).toBe(0);
     });
 
@@ -954,9 +959,9 @@ describe("AudioQueue", () => {
       it("plays the ones after one that can't be decoded again, on time", async () => {
         const error = vi.spyOn(console, "error").mockImplementation(() => {});
         const queue = new AudioQueue();
-        const [onFailed, onEnded] = [vi.fn(), vi.fn()];
+        const [onFailed, onEnded, onScheduled] = [vi.fn(), vi.fn(), vi.fn()];
         await enqueue(queue, 2);
-        await queue.enqueue(bytes(), { onFailed, onEnded });
+        await queue.enqueue(bytes(), { onFailed, onEnded, onScheduled });
         await enqueue(queue, 2);
         tone.decode.mockRejectedValueOnce(new Error("Unable to decode"));
 
@@ -965,6 +970,8 @@ describe("AudioQueue", () => {
         expect(onFailed).toHaveBeenCalledOnce();
         expect(onEnded).toHaveBeenCalledOnce();
         expect(error).toHaveBeenCalledOnce();
+        // Its picture shows all the same
+        expect(onScheduled).toHaveBeenCalledOnce();
         expect(tone.players.map((p) => p.startedAt)).toEqual([10, 12, 16, 18]);
       });
 
@@ -995,14 +1002,15 @@ describe("AudioQueue", () => {
 
     it("drops waiting sounds on stop, and plays the ones after it", async () => {
       const queue = new AudioQueue();
-      const onEnded = vi.fn();
-      await enqueue(queue, 5, { onEnded });
+      const [onEnded, onScheduled] = [vi.fn(), vi.fn()];
+      await enqueue(queue, 5, { onEnded, onScheduled });
 
       queue.stop();
       expect(vi.getTimerCount()).toBe(0);
       await play(20);
       expect(tone.players).toHaveLength(2);
       expect(onEnded).not.toHaveBeenCalled();
+      expect(onScheduled).toHaveBeenCalledTimes(2);
 
       await enqueue(queue, 3);
       await play(4);

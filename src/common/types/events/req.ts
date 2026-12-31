@@ -568,8 +568,8 @@ export interface AppEventsMap {
   [APP_EVENTS.GET_SOUND_DATA]: {
     file: string;
   };
-  // An alert's media got its place in the window's queue: main shows it on
-  // the alert's overlay when its turn comes.
+  // An alert with media is about to play in the window's queue: main shows it
+  // on the alert's overlay when its turn comes.
   [APP_EVENTS.SHOW_ALERT_MEDIA]: {
     // The alert, whose overlay connects with its id
     id: string;

@@ -24,8 +24,8 @@ export interface EnqueueOptions {
   // start and to its end when missing
   start?: number;
   end?: number;
-  // Called once the item has its place: seconds until it starts, and how
-  // long its place lasts
+  // Called shortly before the item starts: seconds until then, and how long
+  // its place lasts
   onScheduled?: (delay: number, duration: number) => void;
   // Called when the sound can't be decoded. With a minDuration the item
   // keeps its place, silent.
@@ -50,6 +50,7 @@ interface ActiveItem {
   // Its own speed and pitch, which setFilters leaves alone
   ownFilters?: { speed: number; pitch: number };
   onEnded?: () => void;
+  onScheduled?: (delay: number, duration: number) => void;
   onFailed?: (error: unknown) => void;
   // Missing until it's about to start
   nodes?: {
@@ -419,7 +420,8 @@ export class AudioQueue {
     next: EnqueueOptions,
     bytes?: Uint8Array | ArrayBuffer,
   ) {
-    const { gain = 1, key, onEnded, onFailed, minDuration = 0 } = next;
+    const { gain = 1, key, minDuration = 0 } = next;
+    const { onEnded, onScheduled, onFailed } = next;
     const speed = clampRate(next.speed ?? this.currentFilters.speed);
     const pitch = clampRate(next.pitch ?? this.currentFilters.pitch);
 
@@ -451,18 +453,18 @@ export class AudioQueue {
           ? { speed, pitch }
           : undefined,
       onEnded,
+      onScheduled,
       onFailed,
     };
     if (item.startAt - Tone.now() <= BUILD_AHEAD) {
       this.build(item, buffer);
+      this.announce(item);
     } else {
       this.unbuilt.push(item);
     }
     this.active.push(item);
     if (this.buildTimer === undefined) this.buildDue();
 
-    // Tone.now() is ahead of what's heard by the look ahead.
-    next.onScheduled?.(this.nextPlayTime - Tone.immediate(), place);
     this.nextPlayTime += place + this.gapTime;
   }
 
@@ -490,6 +492,8 @@ export class AudioQueue {
       }
       // Started in the past, a late one would lose its beginning
       item.startAt = Math.max(item.startAt, now);
+      // Before its player, which can fail: its picture shows then too
+      this.announce(item);
       void this.buildWaiting(item);
     }
   }
@@ -512,6 +516,11 @@ export class AudioQueue {
       // Its caller was told it had a place, so it waits for the end
       this.finish(item);
     }
+  }
+
+  // Tone.now() is ahead of what's heard by the look ahead.
+  private announce({ startAt, length, onScheduled }: ActiveItem) {
+    onScheduled?.(startAt - Tone.immediate(), length);
   }
 
   private finish(item: ActiveItem) {

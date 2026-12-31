@@ -36,8 +36,8 @@ export function soundData(file: string): Promise<Uint8Array> {
 
 /**
  * Queues an alert's sound, or a silent place when it only shows media. Its
- * media goes to main once its place is known, and main shows it on the
- * alert's overlay when its turn comes, with a sound that can't play too.
+ * media goes to main shortly before its turn, and main shows it on the
+ * alert's overlay when that comes, with a sound that can't play too.
  */
 export function queueAlert(
   queue: AudioQueue,
