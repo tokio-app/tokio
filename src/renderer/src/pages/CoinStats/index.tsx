@@ -127,11 +127,14 @@ export function CoinStats() {
   // is picked. Each platform's counts in its own currency, never added up.
   const platforms = historyPlatforms(history?.lives ?? []);
   const tabs = statsTabs(platforms);
-  const tab = picked && tabs.includes(picked) ? picked : tabs[0];
+  const tabIn = (all: StatsTab[]) =>
+    picked && all.includes(picked) ? picked : all[0];
+  const tab = tabIn(tabs);
   const by = ranked?.tab === tab ? ranked.by : "amount";
   // A platform's tab lists the LIVEs that were on it
-  const tabLives =
-    tab === "all" ? shown : shown.filter((l) => platformParts(l)[tab]);
+  const livesOn = (on: StatsTab, lives: LiveSummary[]) =>
+    on === "all" ? lives : lives.filter((l) => platformParts(l)[on]);
+  const tabLives = livesOn(tab, shown);
   // One on another platform's tab alone shows the totals
   const live = tabLives.find((l) => l.startedAt === selected);
   // The LIVEs the gifters come from: all of the selected one, or the filter's
@@ -155,14 +158,15 @@ export function CoinStats() {
   // Pushed again when a LIVE ends
   useIpcListener(APP_EVENTS_RESPONSE.LIVES, (res) => {
     if (!res) return;
-    const fresh = switched.current;
+    const kept = switched.current ? undefined : selected;
     switched.current = false;
+    const next = visible(res.data.lives);
+    const gone = kept != null && !next.some((l) => l.startedAt === kept);
+    // A deleted one's place is in its tab's list, or in the tab that opens
+    // when it was the last one there
+    const nextTab = tabIn(statsTabs(historyPlatforms(res.data.lives)));
     setSelected(
-      keepSelection(
-        fresh ? undefined : selected,
-        fresh ? [] : visible(history?.lives ?? []),
-        visible(res.data.lives),
-      ),
+      keepSelection(kept, tabLives, gone ? livesOn(nextTab, next) : next),
     );
     setHistory(res.data);
     setNow(Date.now());

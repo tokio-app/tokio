@@ -4,6 +4,7 @@ import {
   FEEDBACK_CODES,
   Gifter,
   LiveSummary,
+  Platform,
 } from "@/common/types";
 import { gifter, liveSummary, profileReply } from "@test/fixtures";
 import { send, sent } from "@test/ipc";
@@ -511,6 +512,88 @@ describe("LIVE history", () => {
     await lives([friday]);
     expect(selected()).toMatch(/^Friday/);
     expect(sent(APP_EVENTS.GET_LIVE).at(-1)).toEqual({ startedAt: FRIDAY });
+  });
+
+  describe("a delete on a platform's tab", () => {
+    const at = (day: number) => new Date(2026, 9, day, 20).getTime();
+    const part = { amount: 100, gifts: 0, giftSubs: 1 };
+    const live = (day: number, ...on: Platform[]) =>
+      liveSummary(at(day), {
+        platforms: Object.fromEntries(on.map((p) => [p, part])),
+      });
+    const remove = async (
+      user: ReturnType<typeof renderWithProviders>["user"],
+    ) => {
+      await user.click(screen.getByRole("button", { name: "Delete LIVE" }));
+      await user.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: "Delete",
+        }),
+      );
+    };
+
+    it("selects the tab's next LIVE, the focus still on a LIVE's delete button", async () => {
+      const list = [
+        live(5, "tiktok", "twitch"),
+        live(4, "tiktok"),
+        live(3, "tiktok", "twitch"),
+        live(2, "tiktok"),
+        live(1, "tiktok", "twitch"),
+      ];
+      const { user } = renderWithProviders(<CoinStats />);
+      await lives(list);
+      await user.click(screen.getByRole("tab", { name: "Twitch" }));
+      await user.click(option(/October 3, 2026/));
+
+      await remove(user);
+      await lives(list.filter((l) => l.startedAt !== at(3)));
+
+      expect(selected()).toMatch(/October 1, 2026/);
+      expect(sent(APP_EVENTS.GET_LIVE).at(-1)).toEqual({ startedAt: at(1) });
+      expect(screen.getByRole("button", { name: "Delete LIVE" })).toHaveFocus();
+
+      // The tab's last one goes back to the one before it
+      await remove(user);
+      await lives([list[0], list[1], list[3]]);
+      expect(selected()).toMatch(/October 5, 2026/);
+    });
+
+    it("opens the next tab on its newest LIVE when its own goes", async () => {
+      const list = [
+        live(5, "tiktok"),
+        live(4, "twitch"),
+        live(3, "kick"),
+        live(2, "tiktok"),
+      ];
+      const { user } = renderWithProviders(<CoinStats />);
+      await lives(list);
+      await user.click(screen.getByRole("tab", { name: "Kick" }));
+      await user.click(option(/October 3, 2026/));
+
+      await remove(user);
+      await lives(list.filter((l) => l.startedAt !== at(3)));
+
+      expect(screen.getByRole("tab", { name: "TikTok" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      expect(selected()).toMatch(/October 5, 2026/);
+    });
+
+    it("keeps the LIVE picked on another tab", async () => {
+      const { user } = renderWithProviders(<CoinStats />);
+      const list = [live(5, "tiktok"), live(4, "twitch"), live(3, "tiktok")];
+      await lives(list);
+      await user.click(option(/October 3, 2026/));
+      await user.click(screen.getByRole("tab", { name: "Twitch" }));
+      expect(selected()).toMatch(/^All time/);
+
+      await lives([live(6, "twitch"), ...list]);
+
+      expect(selected()).toMatch(/^All time/);
+      await user.click(screen.getByRole("tab", { name: "TikTok" }));
+      expect(selected()).toMatch(/October 3, 2026/);
+    });
   });
 
   it("clears the history through its modal", async () => {

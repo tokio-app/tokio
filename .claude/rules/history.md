@@ -85,7 +85,7 @@ paths:
 - A selected LIVE that isn't on the picked tab stays selected for when its tab comes back.
 - The Tools row counts the LIVEs it keeps, as the other tools' rows count theirs, not a LIVE's money (the user's call).
 - The bar under each LIVE, in Iron and scaled to the best LIVE in the tab's money (gifts on All), is the page's one bold element. Hovered rows use Field (`--background-secondary`), since Iron would hide the bars.
-- Selection: the newest LIVE, or All time when there are none. After a delete, the one that took its place (`keepSelection`). A LIVE that ends and joins keeps the selection; another profile's `LIVES` starts from its newest.
+- Selection: the newest LIVE, or All time when there are none. After a delete, the one that took its place in the tab's list (`keepSelection`). A LIVE that ends and joins keeps the selection; another profile's `LIVES` starts from its newest.
 - The date presets count back from `now`, set with the filter and again when `LIVES` comes, so it doesn't move on every render.
   - Custom dates use Tokio's own `DateTimePicker`, the same on every system and in the app's language.
   - Rows stay all of their LIVE. The first row becomes the dates' totals with main's top gifters (`GET_GIFTERS`, asked again when the LIVEs change). Its amounts and gifts are the LIVEs all in the dates (`allTime` in `helper.ts`) until main's `totals`, read through `platformParts`, add the cut LIVEs' gifts.
