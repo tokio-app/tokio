@@ -842,6 +842,16 @@ describe("TwitchConnector", () => {
     });
   });
 
+  it("skips a message that's null, and keeps reading", async () => {
+    const onFollow = capture(TOKIO_EVENTS.FOLLOW);
+    await connector.connect("");
+
+    socket().send("null");
+    notify("channel.follow", viewer);
+
+    await vi.waitFor(() => expect(onFollow).toHaveBeenCalled());
+  });
+
   it("revokes on sign-out and clears the account", async () => {
     const onDisconnected = capture(TOKIO_EVENTS.DISCONNECTED);
     await connector.connect("");
