@@ -270,6 +270,37 @@ describe("the overlay picker", () => {
     );
   });
 
+  it("goes by the size an overlay's info.yaml gives", async () => {
+    const { user } = await open(studioOverlay("Main", { id: ID }));
+    await send(APP_EVENTS_RESPONSE.GET_OVERLAYS, {
+      success: true,
+      data: [
+        overlayApp("cat", { name: "Cat", size: "fill" }),
+        overlayApp("bar", {
+          name: "Bar",
+          size: { width: 500, height: 100 },
+        }),
+      ],
+    });
+    const zoom = () => page().queryByRole("spinbutton", { name: "Zoom (%)" });
+
+    await addFromMenu(user, "Overlay");
+    await user.click(tile("Bar"));
+    await waitFor(() =>
+      expect(lastSave()?.items[0]).toMatchObject({ width: 500, height: 100 }),
+    );
+    expect(zoom()).toHaveValue(100);
+
+    await user.click(field("Overlay").getByRole("button"));
+    await user.click(tile("Cat"));
+    await waitFor(() =>
+      expect(lastSave()?.items[0]).toMatchObject({
+        source: { type: "installed", id: "cat" },
+      }),
+    );
+    expect(zoom()).toBeNull();
+  });
+
   it("shows each profile its own alert in an alert's box, which keeps its crop", async () => {
     const party = { type: "alert", id: "party", profiles: {} } as const;
     const crop = { left: 0.25, top: 0, right: 0, bottom: 0 };

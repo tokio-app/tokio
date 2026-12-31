@@ -762,6 +762,31 @@ describe("OverlayMetaSchema", () => {
     ).toBe(false);
   });
 
+  it("reads the room it needs, leaving out a size it can't use", () => {
+    const size = (value: unknown) => {
+      const parsed = OverlayMetaSchema.parse({ ...info, size: value });
+      expect(parsed.name).toBe("Chat");
+      return parsed.size;
+    };
+
+    expect(size({ width: 440, height: 340 })).toEqual({
+      width: 440,
+      height: 340,
+    });
+    expect(size("fill")).toBe("fill");
+    expect(OverlayMetaSchema.parse(info)).toEqual(info);
+    for (const bad of [
+      "440x340",
+      300,
+      null,
+      { width: 440 },
+      { width: 0, height: 340 },
+      { width: 440, height: 100_000 },
+    ]) {
+      expect(size(bad)).toBeUndefined();
+    }
+  });
+
   it("reads the first Tokio that runs it", () => {
     expect(
       OverlayMetaSchema.parse({ ...info, tokio: "0.2.0-beta.2" }).tokio,

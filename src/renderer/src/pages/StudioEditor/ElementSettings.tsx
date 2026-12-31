@@ -14,7 +14,12 @@ import {
   StudioWhen,
   Trigger,
 } from "@/common/schemas";
-import { CustomGift, EMOTE_TRIGGER, TOKIO_EVENTS } from "@/common/types";
+import {
+  CustomGift,
+  EMOTE_TRIGGER,
+  OverlayApp,
+  TOKIO_EVENTS,
+} from "@/common/types";
 import {
   idPlatform,
   isAlertEmbed,
@@ -122,6 +127,8 @@ type Props = {
   counters: StudioCounter[];
   // The active profile's, for the columns of a game's overlay
   games: Profile["games"] | undefined;
+  // The installed overlays, for the sizes theirs give
+  installed: OverlayApp[];
   // An embed's name
   sourceLabel: (source: StudioSource) => string;
   // Opens the overlay picker for an overlay element
@@ -164,6 +171,7 @@ export function ElementSettings({
   emotes,
   counters,
   games,
+  installed,
   sourceLabel,
   onPickOverlay,
   typeURL,
@@ -597,9 +605,10 @@ export function ElementSettings({
         </Field>
         {/* What it frames comes first: the rest is about that */}
         {element.kind === "overlay" && own}
-        {element.kind === "overlay" && zoomsEmbed(element.source) && (
-          <ZoomFields element={element} onChange={onChange} />
-        )}
+        {element.kind === "overlay" &&
+          zoomsEmbed(element.source, installed) && (
+            <ZoomFields element={element} onChange={onChange} />
+          )}
         {/* Before a text's own fields: it decides what its variables are */}
         <ReactionFields
           // An embedded alert saved moving shows always
@@ -638,7 +647,7 @@ export function ElementSettings({
               linked={linked}
               onLinked={onLinked}
               words={words}
-              onBox={(box) => onChange(resized(element, box))}
+              onBox={(box) => onChange(resized(element, box, installed))}
               onFlip={(key) => {
                 const next = { ...element };
                 next[key] = !element[key];

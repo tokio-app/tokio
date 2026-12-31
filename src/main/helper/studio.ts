@@ -20,6 +20,7 @@ import {
   formatError,
   gameOverlayPath,
   goalValue,
+  InstalledSizes,
   listInUsd,
   listRow,
   pickedAlert,
@@ -143,7 +144,7 @@ function viewOf(
   overlay: StudioOverlay,
   services: Services,
   gifts: CustomGift[],
-  served: Set<string>,
+  installed: InstalledSizes,
   numbers: StudioNumbers,
   tops: Tops,
 ): StudioMessage {
@@ -151,7 +152,7 @@ function viewOf(
   // By the overlay's and the elements' ids, which both views share
   const deps: StudioViewDeps = {
     gifts,
-    served: (id) => served.has(id),
+    installed,
     mediaURL: alertMediaPath,
     soundURL: alertSoundPath,
     embedPath: (source) => embedPath(source, services.storeManagerService),
@@ -263,8 +264,8 @@ export const showsUptime = (overlay: StudioOverlay) =>
     (e) => e.kind === "text" && e.text.includes("{uptime}"),
   );
 
-// The gifts a view draws, and the ids of the overlays Tokio serves
-const giftsAndServed = async (
+// The gifts a view draws, and the overlays Tokio serves
+const giftsAndInstalled = async (
   overlayService: Pick<
     Services["overlayService"],
     "getGifts" | "getCustomGifts" | "getOverlays"
@@ -275,7 +276,7 @@ const giftsAndServed = async (
     ...(await overlayService.getGifts()),
     ...(await overlayService.getCustomGifts()),
   ],
-  served: new Set(overlayService.getOverlays().map((o) => o.id)),
+  installed: overlayService.getOverlays(),
 });
 
 /**
@@ -297,7 +298,9 @@ export async function sendStudioOverlays(
       );
     if (overlays.length === 0) return;
 
-    const { gifts, served } = await giftsAndServed(services.overlayService);
+    const { gifts, installed } = await giftsAndInstalled(
+      services.overlayService,
+    );
     // After the awaits, so a push can't show a LIVE that ended meanwhile
     const numbers = liveNumbers(services);
     const tops = topsOf(services.historyService);
@@ -305,7 +308,7 @@ export async function sendStudioOverlays(
       sendStudioMessage(
         services,
         overlay.id,
-        viewOf(overlay, services, gifts, served, numbers, tops),
+        viewOf(overlay, services, gifts, installed, numbers, tops),
       );
     }
   } catch (error) {
@@ -350,10 +353,10 @@ export async function studioSampleView(
   overlay: StudioOverlay,
 ): Promise<StudioView> {
   const profile = await storeManagerService.getProfileData();
-  const { gifts, served } = await giftsAndServed(overlayService);
+  const { gifts, installed } = await giftsAndInstalled(overlayService);
   return studioView(overlay, {
     gifts,
-    served: (id) => served.has(id),
+    installed,
     mediaURL: alertMediaPath,
     soundURL: alertSoundPath,
     embedPath: (source) => embedPath(source, storeManagerService),

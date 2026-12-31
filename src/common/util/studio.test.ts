@@ -10,6 +10,7 @@ import {
   StudioItem,
   StudioListSource,
   StudioOverlay,
+  StudioSize,
   StudioOverlaySchema,
 } from "../schemas/studio";
 import {
@@ -222,7 +223,7 @@ describe("studioView", () => {
       { value: 5655, label: "Rose", img: "https://gifts/rose.png", coins: 1 },
       { value: 5655, label: "Rose", img: "https://custom/rose.png", coins: 1 },
     ],
-    served: (id) => id === "gift-jar",
+    installed: [{ id: "gift-jar" }],
     mediaURL: (file, id) => `/alerts/media/${file}?${id}`,
     soundURL: (file, id) => `/alerts/sounds/${file}?${id}`,
     embedPath: (source) => `/${source.type}/`,
@@ -542,6 +543,36 @@ describe("studioView", () => {
     expect(elements[1]).toMatchObject({ crop, rounding: 20 });
   });
 
+  it("zooms no installed overlay whose info.yaml says it fills its page", () => {
+    const viewport = { width: 600, height: 400 };
+    const {
+      layers: [{ elements }],
+    } = studioView(
+      overlay(
+        ["fills", "sized", "unsized"].map((id) =>
+          element(id, {
+            kind: "overlay",
+            source: { type: "installed", id },
+            viewport,
+          }),
+        ),
+      ),
+      deps({
+        installed: [
+          { id: "fills", size: "fill" },
+          { id: "sized", size: { width: 440, height: 90 } },
+          { id: "unsized" },
+        ],
+      }),
+    );
+
+    expect(elements.map((e) => e.kind === "overlay" && e.viewport)).toEqual([
+      null,
+      viewport,
+      viewport,
+    ]);
+  });
+
   it("zooms only the embeds that don't fill their page themselves", () => {
     const viewport = { width: 600, height: 400 };
     const {
@@ -726,12 +757,12 @@ describe("resized", () => {
     });
 
   it("keeps the room an embed's page had, once: later sizes zoom from it", () => {
-    const smaller = resized(jar(), { width: 360, height: 180 });
+    const smaller = resized(jar(), { width: 360, height: 180 }, []);
     expect(smaller).toMatchObject({
       width: 360,
       viewport: { width: 720, height: 360 },
     });
-    expect(resized(smaller, { width: 1440, height: 720 })).toMatchObject({
+    expect(resized(smaller, { width: 1440, height: 720 }, [])).toMatchObject({
       width: 1440,
       viewport: { width: 720, height: 360 },
     });
@@ -739,7 +770,7 @@ describe("resized", () => {
 
   it("counts what a crop cut off as its page's", () => {
     const crop = { left: 0.5, top: 0, right: 0, bottom: 0 };
-    expect(resized(jar({ crop }), { width: 100 })).toMatchObject({
+    expect(resized(jar({ crop }), { width: 100 }, [])).toMatchObject({
       viewport: { width: 1440, height: 360 },
     });
   });
@@ -749,15 +780,38 @@ describe("resized", () => {
 
   it("gives an official overlay its box cuts the room it needs", () => {
     const cut = jar({ source: official("last-gift"), width: 230, height: 500 });
-    expect(resized(cut, { width: 220 })).toMatchObject({
+    expect(resized(cut, { width: 220 }, [])).toMatchObject({
       width: 220,
       viewport: { width: 440, height: 500 },
     });
     const small = { width: 230, height: 210 };
     for (const id of ["gift-jar", "an-imported-one"]) {
       const other = jar({ source: official(id), ...small });
-      expect(resized(other, { width: 100 })).toMatchObject({ viewport: small });
+      expect(resized(other, { width: 100 }, [])).toMatchObject({
+        viewport: small,
+      });
     }
+  });
+
+  it("goes by the size its info.yaml gives, before the official list's", () => {
+    const small = { width: 230, height: 210 };
+    const room = { width: 600, height: 400 };
+    for (const id of ["last-gift", "an-imported-one"]) {
+      const cut = jar({ source: official(id), ...small });
+      if (cut.kind !== "overlay") throw new Error("not an embed");
+      const installed = [{ id, size: room }];
+      expect(resized(cut, { width: 100 }, installed)).toMatchObject({
+        viewport: room,
+      });
+      expect(withSource(cut, official(id), installed)).toMatchObject({
+        viewport: room,
+      });
+    }
+    const jars = [{ id: "last-gift", size: "fill" as const }];
+    const cut = jar({ source: official("last-gift"), ...small });
+    expect(resized(cut, { width: 100 }, jars)).toMatchObject({
+      viewport: small,
+    });
   });
 
   it("shows another source uncropped, whole in both views' boxes", () => {
@@ -768,14 +822,14 @@ describe("resized", () => {
     if (small.kind !== "overlay") throw new Error("not an embed");
 
     const gift = official("last-gift");
-    expect(withSource(small, gift)).toEqual({
+    expect(withSource(small, gift, [])).toEqual({
       ...small,
       source: gift,
       crop: { ...crop, left: 0 },
       viewport: { width: 440, height: 340 },
       other: { ...wide, viewport: null },
     });
-    expect(withSource(small, { type: "timer" })).toMatchObject({
+    expect(withSource(small, { type: "timer" }, [])).toMatchObject({
       viewport: null,
       width: 200,
     });
@@ -783,16 +837,16 @@ describe("resized", () => {
 
   it("zooms nothing when the box shrinks by the part a crop cuts", () => {
     const crop = { left: 0.5, top: 0, right: 0, bottom: 0 };
-    const cropped = resized(jar(), { ...jar({ crop }), width: 360 });
+    const cropped = resized(jar(), { ...jar({ crop }), width: 360 }, []);
     if (cropped.kind !== "overlay") throw new Error("not an embed");
     expect(cropped).toMatchObject({ width: 360, crop });
     expect(embedZoom(embedSize(cropped, crop), cropped.viewport)).toBe(1);
   });
 
   it("leaves a move, and every other kind, as they were", () => {
-    expect(resized(jar(), { x: 50, width: 720 })).toEqual(jar({ x: 50 }));
+    expect(resized(jar(), { x: 50, width: 720 }, [])).toEqual(jar({ x: 50 }));
     const shape = element("s", { kind: "shape" });
-    expect(resized(shape, { width: 10 })).toEqual({ ...shape, width: 10 });
+    expect(resized(shape, { width: 10 }, [])).toEqual({ ...shape, width: 10 });
   });
 
   it("loads an embed saved before zooms as it was", () => {
@@ -975,7 +1029,7 @@ describe("views", () => {
   it("shows each view on its canvas, each hiding its own", () => {
     const deps: StudioViewDeps = {
       gifts: [],
-      served: () => false,
+      installed: [],
       mediaURL: () => "",
       soundURL: () => "",
       embedPath: () => "",
@@ -1029,6 +1083,32 @@ describe("newStudioElement", () => {
     for (const id of ["gift-jar", "an-imported-one"]) {
       expect(embed(id)).toMatchObject({ x: 180, width: 720, height: 720 });
     }
+  });
+
+  it("starts an installed overlay in the size its info.yaml gives, zoomed to fit the canvas", () => {
+    const embed = (width: number, height: number, size: StudioSize) =>
+      newStudioElement(
+        "overlay",
+        size,
+        ["tiktok"],
+        { type: "installed", id: "mine" },
+        [{ id: "mine", size: { width, height } }],
+      );
+    expect(embed(500, 100, "portrait")).toMatchObject({
+      ...{ x: 290, y: 910, width: 500, height: 100 },
+      viewport: null,
+    });
+    // A full-screen one made for the other canvas
+    expect(embed(1920, 1080, "landscape")).toMatchObject({
+      ...{ x: 0, y: 0, width: 1920, height: 1080 },
+      viewport: null,
+    });
+    expect(embed(1920, 1080, "portrait")).toMatchObject({
+      ...{ x: 0, width: 1080, height: 608 },
+      viewport: { width: 1920, height: 1080 },
+    });
+    // Never thinner than a box can be
+    expect(embed(3840, 1, "portrait")).toMatchObject({ height: 1 });
   });
 
   it("starts on the profile's platforms: their event, and a list their first one's gifters", () => {
