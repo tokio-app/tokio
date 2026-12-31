@@ -1,10 +1,11 @@
-import { APP_LANGUAGES } from "@/common/i18n";
+import { APP_LANGUAGES, type MessageKey } from "@/common/i18n";
 import { Profile, ProfileSchema } from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
   AppEventsResponseMap,
   FEEDBACK_CODES,
+  FeedbackSource,
 } from "@/common/types";
 import { SERVER_PORT, TRANSLATION_LANGUAGES } from "@/common/util";
 import { replyStudio } from "@/events/pages/studio";
@@ -650,165 +651,117 @@ events.push(
   },
 );
 
-events.push(
-  APP_EVENTS.SET_AUTO_UPDATES,
-  async ({ storeManagerService, updaterService, notifier }, e, { enabled }) => {
-    const saved = await storeManagerService.updateUpdatesSettings(enabled);
-    updaterService.setAuto(enabled);
-    replySettings(e, storeManagerService);
-    if (!saved) throw saveFailure();
-    if (enabled) {
-      notifier.success(
-        "system",
-        FEEDBACK_CODES.UPDATES_ENABLED,
-        t("main.settings.updatesOn"),
-      );
-    } else {
-      notifier.info(
-        "system",
-        FEEDBACK_CODES.UPDATES_DISABLED,
-        t("main.settings.updatesOff", { about: t("nav.about") }),
-      );
-    }
-  },
-  {
-    failure: {
-      code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
-      message: "main.failure.setAutoUpdates",
-    },
-  },
-);
+// What turning a switch tells the user. The text waits for t's language.
+type SwitchNotice = [code: FEEDBACK_CODES, text: () => string];
 
-events.push(
-  APP_EVENTS.SET_OVERLAY_UPDATES,
-  async ({ storeManagerService, overlayService, notifier }, e, { enabled }) => {
-    const saved =
-      await storeManagerService.updateOverlayUpdatesSettings(enabled);
-    overlayService.setAutoUpdate(enabled);
-    replySettings(e, storeManagerService);
-    if (!saved) throw saveFailure();
-    if (enabled) {
-      notifier.success(
-        "overlays",
-        FEEDBACK_CODES.OVERLAY_UPDATES_ENABLED,
-        t("main.settings.overlayUpdatesOn"),
-      );
-    } else {
-      notifier.info(
-        "overlays",
-        FEEDBACK_CODES.OVERLAY_UPDATES_DISABLED,
-        t("main.settings.overlayUpdatesOff", {
-          official: t("overlays.official.title"),
-        }),
-      );
-    }
-  },
+// A setting with a switch: saved, applied, sent, then told. A save that failed
+// still applies, as main holds the change until the next start.
+const pushSwitch = (
+  event:
+    | APP_EVENTS.SET_AUTO_UPDATES
+    | APP_EVENTS.SET_OVERLAY_UPDATES
+    | APP_EVENTS.SET_MOD_UPDATES
+    | APP_EVENTS.SET_TRAY
+    | APP_EVENTS.SET_LOGS,
   {
-    source: "overlays",
-    failure: {
-      code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
-      message: "main.failure.setOverlayUpdates",
+    source = "system",
+    save,
+    apply,
+    on,
+    off,
+    failure,
+  }: {
+    source?: FeedbackSource;
+    save: (store: StoreManagerService, enabled: boolean) => Promise<boolean>;
+    apply: (services: AppHandlerVariables, enabled: boolean) => void;
+    on: SwitchNotice;
+    off: SwitchNotice;
+    failure: MessageKey;
+  },
+) =>
+  events.push(
+    event,
+    async (services, e, { enabled }) => {
+      const { storeManagerService: store, notifier } = services;
+      const saved = await save(store, enabled);
+      apply(services, enabled);
+      replySettings(e, store);
+      if (!saved) throw saveFailure();
+      if (enabled) notifier.success(source, on[0], on[1]());
+      else notifier.info(source, off[0], off[1]());
     },
-  },
-);
-
-events.push(
-  APP_EVENTS.SET_MOD_UPDATES,
-  async (
-    { storeManagerService, modInstallService, notifier },
-    e,
-    { enabled },
-  ) => {
-    const saved = await storeManagerService.updateModUpdatesSettings(enabled);
-    modInstallService.setAutoUpdate(enabled);
-    replySettings(e, storeManagerService);
-    if (!saved) throw saveFailure();
-    if (enabled) {
-      notifier.success(
-        "games",
-        FEEDBACK_CODES.MOD_UPDATES_ENABLED,
-        t("main.settings.modUpdatesOn"),
-      );
-    } else {
-      notifier.info(
-        "games",
-        FEEDBACK_CODES.MOD_UPDATES_DISABLED,
-        t("main.settings.modUpdatesOff", { games: t("nav.games") }),
-      );
-    }
-  },
-  {
-    source: "games",
-    failure: {
-      code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
-      message: "main.failure.setModUpdates",
+    {
+      source,
+      failure: { code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED, message: failure },
     },
-  },
-);
+  );
 
-events.push(
-  APP_EVENTS.SET_TRAY,
-  async (
-    { storeManagerService, trayService, notifier, win },
-    e,
-    { enabled },
-  ) => {
-    const saved = await storeManagerService.updateTraySettings(enabled);
+pushSwitch(APP_EVENTS.SET_AUTO_UPDATES, {
+  save: (store, auto) => store.updateUpdatesSettings(auto),
+  apply: ({ updaterService }, auto) => updaterService.setAuto(auto),
+  on: [FEEDBACK_CODES.UPDATES_ENABLED, () => t("main.settings.updatesOn")],
+  off: [
+    FEEDBACK_CODES.UPDATES_DISABLED,
+    () => t("main.settings.updatesOff", { about: t("nav.about") }),
+  ],
+  failure: "main.failure.setAutoUpdates",
+});
+
+pushSwitch(APP_EVENTS.SET_OVERLAY_UPDATES, {
+  source: "overlays",
+  save: (store, auto) => store.updateOverlayUpdatesSettings(auto),
+  apply: ({ overlayService }, auto) => overlayService.setAutoUpdate(auto),
+  on: [
+    FEEDBACK_CODES.OVERLAY_UPDATES_ENABLED,
+    () => t("main.settings.overlayUpdatesOn"),
+  ],
+  off: [
+    FEEDBACK_CODES.OVERLAY_UPDATES_DISABLED,
+    () =>
+      t("main.settings.overlayUpdatesOff", {
+        official: t("overlays.official.title"),
+      }),
+  ],
+  failure: "main.failure.setOverlayUpdates",
+});
+
+pushSwitch(APP_EVENTS.SET_MOD_UPDATES, {
+  source: "games",
+  save: (store, auto) => store.updateModUpdatesSettings(auto),
+  apply: ({ modInstallService }, auto) => modInstallService.setAutoUpdate(auto),
+  on: [
+    FEEDBACK_CODES.MOD_UPDATES_ENABLED,
+    () => t("main.settings.modUpdatesOn"),
+  ],
+  off: [
+    FEEDBACK_CODES.MOD_UPDATES_DISABLED,
+    () => t("main.settings.modUpdatesOff", { games: t("nav.games") }),
+  ],
+  failure: "main.failure.setModUpdates",
+});
+
+pushSwitch(APP_EVENTS.SET_TRAY, {
+  save: (store, enabled) => store.updateTraySettings(enabled),
+  apply: ({ trayService, win }, enabled) => {
     trayService.setEnabled(enabled);
     // Hidden in the tray (an AI can turn it off), it would have no way back
     if (!enabled && !win.isVisible()) win.show();
-    replySettings(e, storeManagerService);
-    if (!saved) throw saveFailure();
-    if (enabled) {
-      notifier.success(
-        "system",
-        FEEDBACK_CODES.TRAY_ENABLED,
-        t("main.settings.trayOn"),
-      );
-    } else {
-      notifier.info(
-        "system",
-        FEEDBACK_CODES.TRAY_DISABLED,
-        t("main.settings.trayOff"),
-      );
-    }
   },
-  {
-    failure: {
-      code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
-      message: "main.failure.setTray",
-    },
-  },
-);
+  on: [FEEDBACK_CODES.TRAY_ENABLED, () => t("main.settings.trayOn")],
+  off: [FEEDBACK_CODES.TRAY_DISABLED, () => t("main.settings.trayOff")],
+  failure: "main.failure.setTray",
+});
 
-events.push(
-  APP_EVENTS.SET_LOGS,
-  async ({ storeManagerService, notifier }, e, { enabled }) => {
-    const saved = await storeManagerService.updateLogsSettings(enabled);
-    Logger.setDebug(enabled);
-    replySettings(e, storeManagerService);
-    if (!saved) throw saveFailure();
-    if (enabled) {
-      notifier.success(
-        "system",
-        FEEDBACK_CODES.DEBUG_LOGS_ENABLED,
-        t("main.settings.debugLogsOn"),
-      );
-    } else {
-      notifier.info(
-        "system",
-        FEEDBACK_CODES.DEBUG_LOGS_DISABLED,
-        t("main.settings.debugLogsOff"),
-      );
-    }
-  },
-  {
-    failure: {
-      code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
-      message: "main.failure.setLogs",
-    },
-  },
-);
+pushSwitch(APP_EVENTS.SET_LOGS, {
+  save: (store, debug) => store.updateLogsSettings(debug),
+  apply: (_, debug) => Logger.setDebug(debug),
+  on: [FEEDBACK_CODES.DEBUG_LOGS_ENABLED, () => t("main.settings.debugLogsOn")],
+  off: [
+    FEEDBACK_CODES.DEBUG_LOGS_DISABLED,
+    () => t("main.settings.debugLogsOff"),
+  ],
+  failure: "main.failure.setLogs",
+});
 
 // Applies on pick, like the tray. Every window shows the change, so there's
 // no success notice.
