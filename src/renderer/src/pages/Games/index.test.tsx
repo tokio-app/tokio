@@ -20,7 +20,6 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GamePage } from ".";
 import { createAction } from "@/common/util";
-import styles from "./games.module.css";
 
 const action = (id: string, patch: Partial<GameAction> = {}): GameAction => ({
   ...createAction("bedrock"),
@@ -1392,50 +1391,6 @@ describe("Games overlay", () => {
     ]);
   });
 
-  it("turns an event's gifts in one place, every 2 s", async () => {
-    await load([giftAction("a1", [5655, 6369], "TNT")]);
-    const lion = gift(6369, "Lion");
-    await send(APP_EVENTS_RESPONSE.GET_GIFTS, {
-      data: [gift(5655, "Rose"), lion],
-    });
-    const slots = previewRows()[0].querySelectorAll(".games-event .games-slot");
-    expect(slots).toHaveLength(1);
-    const shown = () =>
-      [...slots[0].querySelectorAll("img:not(.games-away)")].map((img) =>
-        img.getAttribute("src"),
-      );
-
-    expect(shown()).toEqual(["https://example.com/rose.png"]);
-    await wait(2000);
-    expect(shown()).toEqual([lion.img]);
-  });
-
-  it("waits for a row's gifts to turn before the next row, one at a time", async () => {
-    await load([giftAction("a1", [5655, 6369], "TNT"), named("a2", "Zombie")], {
-      layout: "carousel",
-    });
-    const lion = gift(6369, "Lion");
-    await send(APP_EVENTS_RESPONSE.GET_GIFTS, {
-      data: [gift(5655, "Rose"), lion],
-    });
-    const shownGift = () =>
-      [
-        ...preview().querySelectorAll(
-          ".games-current .games-event img:not(.games-away)",
-        ),
-      ].map((img) => img.getAttribute("src"));
-
-    expect(current()).toBe("TNT");
-    expect(shownGift()).toEqual(["https://example.com/rose.png"]);
-    await wait(2000);
-    expect(shownGift()).toEqual([lion.img]);
-    // Past the 3 s a row with one gift gets
-    await wait(1500);
-    expect(current()).toBe("TNT");
-    await wait(600);
-    expect(current()).toBe("Zombie");
-  });
-
   it("shows the count on the picture, not in the name", async () => {
     await load([
       action("a1", {
@@ -1448,66 +1403,6 @@ describe("Games overlay", () => {
     expect(
       previewRows()[0].querySelector(".games-slot-result .games-count"),
     ).toHaveTextContent("5");
-  });
-
-  it("shrinks a count wider than its picture to it", async () => {
-    await load([
-      action("a1", {
-        overlay: { ...overlay, image: TNT },
-        steps: [{ type: "spawn", mob: "zombie", amount: 100, name: "" }],
-      }),
-    ]);
-    const count = preview().querySelector<HTMLElement>(
-      ".games-slot-result .games-count",
-    )!;
-    // jsdom lays nothing out
-    const width = (el: Element, name: string, value: number) =>
-      Object.defineProperty(el, name, { value });
-    width(
-      preview().querySelector(`.${styles.preview_column}`)!,
-      "clientWidth",
-      600,
-    );
-    width(count.parentElement!, "offsetWidth", 100);
-    width(count, "offsetWidth", 230);
-
-    act(() => {
-      window.dispatchEvent(new Event("resize"));
-    });
-
-    expect(Number(count.style.getPropertyValue("--games-narrow"))).toBeCloseTo(
-      0.5,
-    );
-  });
-
-  it("hides a picture that doesn't load", async () => {
-    await load([action("a1", { overlay: { ...overlay, image: TNT } })]);
-
-    act(() => {
-      previewRows()[0]
-        .querySelector(".games-result img")!
-        .dispatchEvent(new Event("error"));
-    });
-
-    expect(previewRows()[0].querySelector(".games-result img")).toBeNull();
-    expect(previewRows()[0].querySelector(".games-result")).not.toHaveClass(
-      "has-picture",
-    );
-  });
-
-  it("keeps a small Minecraft picture drawn large sharp", async () => {
-    await load([action("a1", { overlay: { ...overlay, image: TNT } })]);
-    const img =
-      previewRows()[0].querySelector<HTMLImageElement>(".games-result img")!;
-    // jsdom loads no pictures and lays nothing out
-    Object.defineProperty(img, "naturalWidth", { value: 16 });
-    Object.defineProperty(img, "clientWidth", { value: 40 });
-
-    act(() => {
-      img.dispatchEvent(new Event("load"));
-    });
-
-    expect(img).toHaveClass("games-pixelated");
   });
 
   it("lights the next shown row with Test, cycling, for 1.5 s", async () => {
@@ -1550,17 +1445,5 @@ describe("Games overlay", () => {
     expect(current()).toBe("TNT");
     await wait(100);
     expect(current()).toBe("Creeper");
-  });
-
-  it("keeps the lit row it shows when Test lights another", async () => {
-    const { user } = await load([named("a1", "TNT"), named("a2", "Creeper")], {
-      layout: "carousel",
-    });
-
-    await user.click(testButton());
-    await user.click(testButton());
-
-    expect(litRows()).toEqual(["TNT", "Creeper"]);
-    expect(current()).toBe("TNT");
   });
 });

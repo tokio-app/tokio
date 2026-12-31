@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/main/services/server/games*"
+  - "src/common/games/board.ts"
   - "src/common/games/overlay.css"
   - "src/common/games/sprites.ts"
   - "src/common/games/picture*.ts"
@@ -17,7 +18,7 @@ paths:
 
 Builds on `.claude/rules/games.md`. On a game's overlay, each shown action is a row with the event's pictures or text, a pixel arrow, then the picture and name the streamer picked. The game's page previews it over its URLs, and **Edit overlay** opens its editor.
 
-- `/games/<game>/` shows every column that has rows, side by side (Horizontal's each under the last), as Overlay Studio's canvas draws **All columns** (`games-columns`): change both together, since the canvas is what the streamer trusts. `/games/<game>/<column>/` shows one. Every page connects with the id `GAMES_PATH` and keeps its own game's rows and look from what main sends for all.
+- `/games/<game>/` shows every column that has rows, side by side (Horizontal's each under the last), as Overlay Studio's canvas draws **All columns** (`games-columns`), with the same board. `/games/<game>/<column>/` shows one. Every page connects with the id `GAMES_PATH` and keeps its own game's rows and look from what main sends for all.
 - Minecraft's look is `Profile.games.overlay`, every other game's `games.looks.<game>` (`gameLook`). An action's row is `GameActionSchema.overlay`, where `""` texts are automatic.
 
 ## Rows
@@ -27,7 +28,7 @@ Builds on `.claude/rules/games.md`. On a game's overlay, each shown action is a 
 - An action shows when it's enabled, `show` is on, and it has a picture or a name.
 - Follow, Share, Like, Chat and Super Fan get Tokio's own pixel art (`EVENT_SPRITES`), never TikTok's artwork, over pictures the streamer picks (the user's call). Super Fan's crown, not a star, was the user's pick.
 - An event with pictures shows only them, and its action's settings have no event text field; the page keeps the text, hidden, for when every picture fails.
-- Several pictures crossfade every `ROTATE_MS`. In one at a time a row starts from its first and its turn lasts until each has shown (the page's `turnMs`, the preview's `usePictureTurn`).
+- Several pictures crossfade every `ROTATE_MS`. In one at a time a row starts from its first and its turn lasts until each has shown.
 - **Chat** has `withText`: its side never gets `has-picture`, so its message shows by its bubble, with **Pictures only** too, and its settings keep the event text field.
 - With a picture, the first mob's, item's or mod step's amount (`gameCount`) goes on its corner like a stack and leaves the automatic name; without one it stays in the name.
 - A timed morph before any mob or item counts too: its seconds go on the picture's corner and never in the name, so without a picture they don't show (the user's call). In Sticker they, and a mod step's seconds, sit top right, since bottom right runs under the sticker (`games-timed`, the user's call). An amount stays bottom right while it fits beside the sticker, and wraps to the top when it doesn't: the user saw 100000 lose its first digit there. The wrap is the stylesheet's, so it holds for any font and size.
@@ -42,7 +43,8 @@ Builds on `.claude/rules/games.md`. On a game's overlay, each shown action is a 
 
 ## Stylesheet
 
-- `src/common/games/overlay.css` is the one look: the page inlines it, `OverlayPreview` imports it as a plain stylesheet, so the page's markup and script and the preview's must stay in step. Both set classes like `has-picture`, since there's no `:has()`.
+- `createGamesBoard` (`src/common/games/board.ts`) draws every column, on stream (`games.html`) and in the app (`OverlayPreview`), and `src/common/games/overlay.css` is its one look: the page inlines both, so they can't drift. The host sets `--games-size` and the room to fit (`room`), and follows `served-pages.md`'s Chromium 103 rules. The board sets classes like `has-picture`, since there's no `:has()`.
+- A change to the rows draws their column again from new nodes, in the app too, so it draws nothing while they're the same.
 - Pictures float over the game with a halo along their shape, no box behind, gifts and Minecraft pictures alike (the user's call: no black backgrounds).
 - A lit row's texts take the accent and its pictures glow, at once and without moving. A streaming program redraws the whole browser source for every frame that moves, and with likes and gifts coming all the time some row is always lighting up: the pulse these pictures had nearly doubled TikTok LIVE Studio's processor use, and pulsing only once saved nothing.
 - A Minecraft picture drawn at twice its size or more gets `games-pixelated` (`sharpen`). Gifts and smaller scales stay smooth, since Chromium's `pixelated` is nearest-neighbor when shrinking too.
@@ -53,7 +55,7 @@ Builds on `.claude/rules/games.md`. On a game's overlay, each shown action is a 
 - Arrow with **Text below pictures** tells a text with no picture beside it from the markup's order (`:last-child` on the event's side, `:first-child` on the result's), and keeps it on the pictures' line. Everything aligns to the top so the arrows stay there.
 - `horizontal` is a `layout`, so it can't be on with one at a time. Its gap between rows is wider than any inside one, so each reads as one recipe.
 - **Event pictures** sizes the gifts, emotes and sprites, not the action's picture (`--games-event-scale`). Every size that follows from it is a `calc` of it. The variables hold `em`s, so every element using them has the overlay's font size.
-- **Counts** (`count_size`) scales both `games-count`s by `--games-count-scale`. `fit` measures `.games`, not the overhang, so Medium and Large pad each column's list; Small has none, so older profiles look the same. A count wider than its picture shrinks to it (`narrow`, in the page and the preview), or a long one is cut at the source's edge.
+- **Counts** (`count_size`) scales both `games-count`s by `--games-count-scale`. `fit` measures `.games`, not the overhang, so Medium and Large pad each column's list; Small has none, so older profiles look the same. A count wider than its picture shrinks to it (`narrow`), or a long one is cut at the source's edge.
 - jsdom lays nothing out, so where the counts go is checked in `e2e/app.spec.ts`.
 
 ## Editor
@@ -65,8 +67,8 @@ Builds on `.claude/rules/games.md`. On a game's overlay, each shown action is a 
 - An action whose column the look no longer has shows in the last one (`columnOf`, as `gameOverlayRows`) and keeps its own until it's moved.
 - Horizontal calls columns rows, but the saved `columns` and `column` and the URLs stay the same: column 2 becomes row 2.
 - **Text** is one choice saved as two switches, `pictures_only` and `text_below` (`textPlace`), which MCP sets one by one.
-- On the stage each row has a button over it, placed by what `PreviewColumn` measures (`onDraw`): in most formats a row is only cells of its column's grid, with no box of its own.
-- One at a time turns to the picked action and stays on it.
+- On the stage each row has a button over it, placed by what `OverlayPreview` measures (`onDraw`): in most formats a row is only cells of its column's grid, with no box of its own.
+- One at a time turns to the picked action and stays on it (the board's `hold`). A Test of another shows that one for its turn.
 - The game's page and the editor both edit `games` (`useGameSettings`). Leaving one sends its last change before the other asks for the profile, and main answers after it's saved (`getProfileData`'s `fresh`).
 
 ## Pictures library

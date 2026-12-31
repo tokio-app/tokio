@@ -1,5 +1,6 @@
+import GAMES_BOARD from "@/common/games/board.ts?script";
 import GAMES_STYLES from "@/common/games/overlay.css?raw";
-import BOARD from "@/common/polls/board.ts?script";
+import POLLS_BOARD from "@/common/polls/board.ts?script";
 import POLLS_STYLES from "@/common/polls/overlay.css?raw";
 import STUDIO_STYLES from "@/common/studio/overlay.css?raw";
 import STAGE from "@/common/studio/stage.ts?script";
@@ -85,18 +86,17 @@ const page = (html: string) => {
 
 const ALERT_PAGE = page(ALERT_HTML);
 const TIMER_PAGE = page(TIMER_HTML.replace("/* __FONTS__ */", () => UPRIGHT));
-// With the look it shares with the Games page's preview
+// With the look and the board it shares with the app's previews
 const GAMES_PAGE = page(
-  GAMES_HTML.replace("/* __FONTS__ */", () => UPRIGHT).replace(
-    "/* __STYLES__ */",
-    () => GAMES_STYLES,
-  ),
+  GAMES_HTML.replace("/* __FONTS__ */", () => UPRIGHT)
+    .replace("/* __STYLES__ */", () => GAMES_STYLES)
+    .replace("/* __BOARD__ */", () => GAMES_BOARD),
 );
 // With the look and the board it shares with the app's previews
 const POLLS_PAGE = page(
   POLLS_HTML.replace("/* __FONTS__ */", () => UPRIGHT)
     .replace("/* __STYLES__ */", () => POLLS_STYLES)
-    .replace("/* __BOARD__ */", () => BOARD),
+    .replace("/* __BOARD__ */", () => POLLS_BOARD),
 );
 // With the look and the renderer it shares with Overlay Studio's editor
 const STUDIO_PAGE = page(

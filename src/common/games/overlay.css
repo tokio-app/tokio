@@ -1,12 +1,12 @@
 /*
- * The games overlay's look (/games/), shared by its page and the Games
- * page's preview so the two can't drift: ServerService inlines it into
- * src/main/services/server/games.html, and the preview imports it as a
- * plain stylesheet. Keep both pages' markup the same.
+ * The games overlay's look (/games/), for the markup board.ts draws, shared
+ * by its page and the app's previews so they can't drift: ServerService
+ * inlines both into src/main/services/server/games.html, and the previews
+ * import this as a plain stylesheet.
  *
  * It must work in OBS 30's browser (Chromium 103): no :has(), nesting,
- * subgrid or container queries. The page's script sets classes like
- * has-picture instead.
+ * subgrid or container queries. The board sets classes like has-picture
+ * instead.
  *
  * Every class starts with games-, as the app loads this stylesheet globally.
  * Each row reads like a crafting recipe: the event (TikTok's gift) is the
@@ -165,8 +165,8 @@
   display: none;
 }
 
-/* A small Minecraft picture drawn large keeps its pixels sharp (the page
-   and the preview set it, see sharpen) */
+/* A small Minecraft picture drawn large keeps its pixels sharp (see the
+   board's sharpen) */
 .games-pixelated {
   image-rendering: pixelated;
 }
@@ -178,8 +178,8 @@
   right: -0.15em;
   bottom: -0.2em;
   /* The offsets are in its own em, so a larger count keeps to the corner.
-     --games-narrow shrinks one wider than its picture (the page and the
-     preview set it, see narrow). */
+     --games-narrow shrinks one wider than its picture (see the board's
+     narrow). */
   font-size: calc(0.8em * var(--games-count-scale) * var(--games-narrow, 1));
   font-weight: 800;
   line-height: 1;
@@ -355,8 +355,7 @@
   height: var(--games-sticker);
 }
 
-/* Without the action's picture, the event's takes its place (the page and
-   the preview set has-result-picture) */
+/* Without the action's picture, the event's takes its place */
 .games-sticker .games-row:not(.has-result-picture) .games-event .games-slot {
   justify-self: end;
   align-self: start;

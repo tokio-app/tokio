@@ -1479,8 +1479,8 @@ describe("StudioEditor", () => {
         [...list.querySelectorAll(".games-name")].map((n) => n.textContent),
       ),
     ).toEqual([["Creeper party"], ["TNT rain", "Zombies"]]);
-    // The overlay's own class would lay its rows out from here too
-    expect(columns).not.toHaveClass("games-horizontal");
+    // Each under the last
+    expect(columns).toHaveClass("games-horizontal");
   });
 
   it("names an alert's embed, and offers only alerts with media", async () => {
