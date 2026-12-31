@@ -2,6 +2,7 @@ import { StudioOverlay } from "@/common/schemas";
 import { StudioView } from "@/common/types";
 import { AppHandlerVariables } from "@/types";
 import { BrowserWindow, screen, session } from "electron";
+import { denyPermissions } from "./network";
 import { studioSampleView } from "./studio";
 
 type Services = Pick<
@@ -82,11 +83,7 @@ async function capture(
   const width = Math.round(view.width * scale);
   const height = Math.round(view.height * scale);
 
-  const partition = session.fromPartition(PARTITION);
-  partition.setPermissionRequestHandler((_contents, _permission, callback) =>
-    callback(false),
-  );
-  partition.setPermissionCheckHandler(() => false);
+  denyPermissions(session.fromPartition(PARTITION));
 
   const win = new BrowserWindow({
     show: false,

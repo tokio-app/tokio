@@ -98,6 +98,7 @@ Playwright turns on Chromium's focus emulation for every page it drives, so `doc
 
 ## Gotchas
 
+- `page.screenshot()` lays out Overlay Studio's web pages (`<webview>`) at the window's size while it takes the picture, so they look cut off. Take it in main instead: `webContents.capturePage()` in `app.evaluate`.
 - Sidebar link names repeat on Home: scope them with `page.getByRole("navigation")`.
 - A shell started by a VS Code extension (Claude Code's, for one) inherits `ELECTRON_RUN_AS_NODE=1`, which makes Electron run as plain Node ("Process failed to launch!"). drive.mjs drops it. Unset it for any other launch, such as `yarn dev` or `npx electron .` (`env -u ELECTRON_RUN_AS_NODE …`).
 - Google refuses sign-ins in a browser Playwright drives. For YouTube Music, sign in once in a normal launch (`TOKIO_HOME=<dir>`, `ELECTRON_RUN_AS_NODE` unset), then pass `--home <dir>` to drive.mjs.

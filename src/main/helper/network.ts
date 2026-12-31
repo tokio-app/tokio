@@ -1,4 +1,5 @@
 import { APP_HOSTNAME, SERVER_PORT } from "@/common/util";
+import config from "@/config";
 import Logger from "@/logger";
 import { shell, type Session, type WebContents } from "electron";
 
@@ -107,8 +108,7 @@ export function openLinksOutside(contents: WebContents) {
  * Whether a frame of the app's session gets the permissions it asks for. Main
  * frames are always Tokio's own pages (stayOnPage), so they keep the
  * cameras, the microphone and local fonts; a subframe gets them only when
- * it's one of Tokio's overlays, never a web page an Overlay Studio element
- * shows.
+ * it's one of Tokio's overlays, never a page an overlay frames.
  */
 export const framePermitted = ({
   isMainFrame,
@@ -117,6 +117,21 @@ export const framePermitted = ({
   isMainFrame: boolean;
   requestingUrl?: string;
 }) => isMainFrame || (!!requestingUrl && isOverlayURL(requestingUrl));
+
+/** Cancels the WebSockets a session's pages open to the overlay server. */
+export function blockOverlaySockets(session: Session) {
+  session.webRequest.onBeforeRequest(config.URL_FILTER, (details, callback) =>
+    callback({ cancel: details.resourceType === "webSocket" }),
+  );
+}
+
+/** Denies a session's pages every permission. */
+export function denyPermissions(session: Session) {
+  session.setPermissionRequestHandler((_contents, _permission, callback) =>
+    callback(false),
+  );
+  session.setPermissionCheckHandler(() => false);
+}
 
 // What a music player's pages need: fullscreen videos, copying a link, and
 // the storage access logins ask for

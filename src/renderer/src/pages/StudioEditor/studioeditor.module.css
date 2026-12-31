@@ -836,6 +836,13 @@
   pointer-events: none;
 }
 
+/* Flex, which its inner frame needs to fill it */
+.web_page {
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+
 /* One cell as big as the box: an auto one grows with content larger than the
    box, which then scales down off center */
 .fit {

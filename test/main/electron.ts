@@ -62,6 +62,17 @@ const fakeSession = () => ({
         ) => boolean,
       ) => void
     >(),
+  webRequest: {
+    onBeforeRequest:
+      vi.fn<(filter: { urls: string[] }, listener: RequestListener) => void>(),
+    onHeadersReceived: vi.fn<(listener: HeadersListener) => void>(),
+  },
+  on: vi.fn<
+    (
+      event: "will-download",
+      listener: (event: { preventDefault: () => void }) => void,
+    ) => void
+  >(),
 });
 
 export class FakeWebContents extends EventEmitter {
@@ -301,9 +312,13 @@ type HeadersListener = (
   details: {
     url: string;
     resourceType?: string;
+    statusCode?: number;
     responseHeaders?: Record<string, string[]>;
   },
-  callback: (response: { responseHeaders?: Record<string, string[]> }) => void,
+  callback: (response: {
+    cancel?: boolean;
+    responseHeaders?: Record<string, string[]>;
+  }) => void,
 ) => void;
 
 // Global shortcuts by accelerator. Tests mark the ones another app holds
@@ -392,16 +407,7 @@ function createFakes() {
         }
         return partitions.get(partition)!;
       }),
-      defaultSession: {
-        ...fakeSession(),
-        webRequest: {
-          onBeforeRequest:
-            vi.fn<
-              (filter: { urls: string[] }, listener: RequestListener) => void
-            >(),
-          onHeadersReceived: vi.fn<(listener: HeadersListener) => void>(),
-        },
-      },
+      defaultSession: fakeSession(),
     },
     protocol: {
       registerSchemesAsPrivileged:
