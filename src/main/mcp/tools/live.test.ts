@@ -757,6 +757,23 @@ describe("live MCP tools", () => {
       expect(invoke).not.toHaveBeenCalled();
     });
 
+    it.each([{ kick: "mychannel" }, { youtube: "@me" }, { username: "me" }])(
+      "leaves nothing on a disconnect with connect's %o",
+      async (field) => {
+        const { h } = setup();
+        const invoke = vi.spyOn(h.handler, "invoke");
+        const { call } = await mcpClient(h.handler);
+
+        const res = await call("live", { action: "disconnect", ...field });
+
+        expect(res).toMatchObject({
+          isError: true,
+          text: `disconnect takes \`platform\`, one platform, not \`${Object.keys(field)[0]}\`. Nothing was done.`,
+        });
+        expect(invoke).not.toHaveBeenCalled();
+      },
+    );
+
     it("needs a Kick channel when the profile has none", async () => {
       const { h, profile } = setup();
       profile.platforms = ["kick"];

@@ -452,11 +452,14 @@ export const tools: ToolDef<any>[] = [
       handler,
       { action, username, youtube, kick, platforms, platform },
     ) => {
-      // One letter apart: a disconnect that ignored `platforms` would end the
-      // whole LIVE
-      if (action === "disconnect" && platforms) {
+      // A disconnect that ignored one of connect's fields would end the whole
+      // LIVE
+      const joining = Object.entries({ platforms, username, youtube, kick })
+        .filter(([, value]) => value !== undefined)
+        .map(([field]) => `\`${field}\``);
+      if (action === "disconnect" && joining.length > 0) {
         return fail(
-          "disconnect takes `platform`, one platform, not `platforms`. Nothing was done.",
+          `disconnect takes \`platform\`, one platform, not ${joining.join(", ")}. Nothing was done.`,
         );
       }
       if (action === "connect" && platform) {

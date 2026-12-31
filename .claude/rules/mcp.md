@@ -76,7 +76,7 @@ Paths to import (`add_to_library`) go through `checkPath`: absolute, a file, and
 
 - The `platforms` section is the profile's platforms (`SET_PLATFORMS`): a change while live keeps a platform that's on and says so. Its names are saved without connecting (`SET_CHANNELS`).
 - A `platforms` write invokes only the handlers for what changed, each after `guardProfile`, so a switch between them can't land a name in another profile.
-- `connect` joins every platform, or only its `platforms`, refused before invoking when empty or naming one the profile doesn't use. `disconnect` leaves them all, or only its `platform`. Each refuses the other's field: a disconnect that ignored `platforms` would end the whole LIVE.
+- `connect` joins every platform, or only its `platforms`, refused before invoking when empty or naming one the profile doesn't use. `disconnect` leaves them all, or only its `platform`. Each refuses the fields only the other takes: a disconnect that ignored `platforms` or `kick` would end the whole LIVE.
 - `save_item` refuses `min_coins` and `roles` on a game action's trigger, and `get` leaves them out (`ActionTriggerSchema`), as the Games page can't show them.
 - `stepProblem` refuses `mod` steps on Minecraft's actions and any other on a mod game's, and an `amount` the Games page has no field for. Each mod game has a section (`modSection`) and an overlay one, `<game>_overlay`.
 - **Settings → AI assistants** shows each assistant's setup (`ASSISTANTS`, `src/renderer/src/pages/Settings/helper.ts`), as the website's MCP page does: change both when a client changes how it adds an HTTP server. Codex takes a static header only in `config.toml`, and Claude Desktop only through `mcp-remote`.
