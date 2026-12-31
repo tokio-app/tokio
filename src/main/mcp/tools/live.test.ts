@@ -1121,6 +1121,7 @@ describe("live MCP tools", () => {
           keys[engine] = key;
           return true;
         }),
+        getStudio: () => [],
         removeVoices: vi.fn(async () => true),
         getProfileData: async () => defaultProfile,
         getProfiles: () => [{ name: "Main", file: "main.json" }],

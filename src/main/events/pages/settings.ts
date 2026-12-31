@@ -572,7 +572,8 @@ events.push(
 // Settings saves it as it's typed: no notice on success
 events.push(
   APP_EVENTS.SET_VOICE_KEY,
-  async ({ storeManagerService, ttsService }, e, { engine, key }) => {
+  async (handler, e, { engine, key }) => {
+    const { storeManagerService, ttsService } = handler;
     const target = ttsService.getEngines().find((v) => v.id === engine);
     if (!target?.keyLabel) {
       throw new Error(`The voice engine ${engine} takes no key.`);
@@ -598,6 +599,8 @@ events.push(
           profileReply(storeManagerService, profile),
         );
       }
+      // An editor left open, as MCP can remove a key, would save its copy
+      replyStudio(e, handler);
       if (!removed) throw saveFailure();
     }
   },
