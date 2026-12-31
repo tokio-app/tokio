@@ -2,7 +2,6 @@ import { DEFAULT_LANGUAGE, listOf, translate } from "@/common/i18n";
 import {
   ALERT_TRIGGERS,
   AppSettings,
-  CatalogOverlay,
   GOAL_TRIGGER,
   MOD_GAMES,
 } from "@/common/schemas";
@@ -16,10 +15,7 @@ import {
   Emotes,
   FEEDBACK_CODES,
   GiftEvent,
-  MINECRAFT_CONNECT_COMMANDS,
   POLLS_MESSAGE,
-  MINECRAFT_EDITION_NAMES,
-  ModInstall,
   PLATFORMS,
   TOKIO_EVENTS,
   TokioEventMap,
@@ -29,7 +25,6 @@ import {
   alertName,
   ALERTS_PATH,
   EMPTY_LIVE_STATS,
-  compareVersions,
   formatError,
   pickedAlert,
   STUDIO_SOCKET_PREFIX,
@@ -44,17 +39,24 @@ import {
   POLLS_PATH,
   timerTriggers,
   FAKE_LIVE,
-  isModGame,
-  isRobloxGame,
-  minecraftVersion,
 } from "@/common/util";
 import { pollsView } from "@/common/polls/view";
 import config from "@/config";
 import { globalShortcut, systemPreferences } from "electron";
 import { profileReply } from "@/events/pages/settings";
+import {
+  initUpdater,
+  installCheck,
+  reportModUpdates,
+  reportOverlayUpdates,
+} from "@/events/pages/updates";
 import { connectionState, createStack, replyFailure } from "@/helper/events";
-import { AppFailure, REPEAT_NOTICE_MS, saveFailure } from "@/helper/feedback";
-import { modName, sendGamesOverlay, sendGamesRun } from "@/helper/games";
+import { AppFailure, REPEAT_NOTICE_MS } from "@/helper/feedback";
+import {
+  reportGameError,
+  sendGamesOverlay,
+  sendGamesRun,
+} from "@/helper/games";
 import {
   fetchOverlayGifts,
   giftsFetched,
@@ -80,15 +82,11 @@ import { applyStoredShortcuts, warnTaken } from "@/helper/shortcuts";
 import { throttle } from "@/helper/throttle";
 import { windowShown } from "@/helper/window";
 import Logger from "@/logger";
-import { unquoted } from "@/logger/redact";
 import { createMcpRoutes } from "@/mcp";
 import { mediaShow, type AlertAudio } from "@/services/alerts";
 import { FAN_EVENTS } from "@/services/fans";
-import { MAX_BACKLOG } from "@/services/games";
-import { ModUpdates } from "@/services/games/install";
 import { HISTORY_EVENTS } from "@/services/history";
 import { ACTIVITY_EVENTS } from "@/services/live";
-import { OverlayUpdates } from "@/services/overlay";
 import { allGifts } from "@/services/overlay/common";
 import {
   createRemoteRoutes,
@@ -118,8 +116,6 @@ const HISTORY_SAVE_MS = 30_000;
 // New emotes are saved at most this often: each save rewrites the profile
 const EMOTES_SAVE_MS = 10_000;
 
-// Update notices repeat on every check, once a day is enough.
-const UPDATE_NOTICE_MS = 24 * 60 * 60 * 1000;
 // An alert whose picture no source shows, during a LIVE
 const UNSEEN_NOTICE_MS = 60 * 60 * 1000;
 // How long until the overlay server tries its port again, and at most
@@ -127,176 +123,6 @@ const SERVER_RETRY_MS = 15_000;
 const SERVER_RETRY_MAX_MS = 10 * 60 * 1000;
 
 const events = createStack("system");
-
-// Updates are found in the background, so main tells the user about them.
-const initUpdater = async ({
-  updaterService: updater,
-  win,
-  notifier,
-}: AppHandlerVariables) => {
-  await updater.initialize({
-    onStatus: (status) => {
-      if (!win.isDestroyed()) {
-        win.webContents.send(APP_EVENTS_RESPONSE.UPDATE_STATUS, status);
-      }
-    },
-    onUpdate: (status) => {
-      const options = {
-        key: `update:${status.version}`,
-        windowMs: UPDATE_NOTICE_MS,
-      };
-      if (status.state === "ready") {
-        notifier.info(
-          "system",
-          FEEDBACK_CODES.UPDATE_READY,
-          t("main.init.updateReady", { version: status.version }),
-          options,
-        );
-      } else {
-        notifier.info(
-          "system",
-          FEEDBACK_CODES.UPDATE_AVAILABLE,
-          t("main.init.updateAvailable", { version: status.version }),
-          options,
-        );
-      }
-    },
-    onDownloadFailed: () => {
-      notifier.warn(
-        "system",
-        FEEDBACK_CODES.UPDATE_DOWNLOAD_FAILED,
-        t("main.init.updateDownloadFailed"),
-        { windowMs: UPDATE_NOTICE_MS },
-      );
-    },
-  });
-};
-
-// Official overlays update in the background, so main tells the user what
-// changed and what waits for them.
-const reportOverlayUpdates = (
-  { overlayService, win, notifier }: AppHandlerVariables,
-  { updated, breaking, failed, saved }: OverlayUpdates,
-) => {
-  const names = (entries: CatalogOverlay[]) =>
-    listOf(
-      language(),
-      entries.map((o) => o.name),
-    );
-
-  if (updated.length > 0) {
-    // Pages showing the overlays get the new versions
-    if (!win.isDestroyed()) {
-      win.webContents.send(APP_EVENTS_RESPONSE.GET_OVERLAYS, {
-        success: true,
-        data: overlayService.getOverlays(),
-      });
-    }
-    notifier.info(
-      "overlays",
-      FEEDBACK_CODES.OVERLAYS_UPDATED,
-      t("main.overlays.autoUpdated", {
-        count: updated.length,
-        names: names(updated),
-      }),
-    );
-  }
-  // Once a day each, as every pass finds them again
-  for (const { id, name, version } of breaking) {
-    notifier.info(
-      "overlays",
-      FEEDBACK_CODES.OVERLAY_UPDATE_WAITING,
-      t("main.overlays.updateWaiting", {
-        name,
-        version,
-        official: t("overlays.official.title"),
-      }),
-      { key: `overlay-update:${id}@${version}`, windowMs: UPDATE_NOTICE_MS },
-    );
-  }
-  // installFromCatalog logged why
-  if (failed.length > 0) {
-    notifier.warn(
-      "overlays",
-      FEEDBACK_CODES.OVERLAY_UPDATE_FAILED,
-      t("main.overlays.autoUpdateFailed", {
-        count: failed.length,
-        names: names(failed),
-      }),
-      // Its own key, so a failed Update click still gets its notice
-      { key: "overlay-update:failed", windowMs: UPDATE_NOTICE_MS },
-    );
-  }
-  if (!saved) notifier.report({ source: "overlays", error: saveFailure() });
-};
-
-// Game mods update in the background too, so main tells the user what
-// changed and what waits for them, as for the overlays.
-const reportModUpdates = async (
-  { modInstallService, win, notifier }: AppHandlerVariables,
-  { updated, breaking, waiting, failed }: ModUpdates,
-) => {
-  const names = (mods: ModInstall[]) =>
-    listOf(
-      language(),
-      mods.map((m) => modName(m.game)),
-    );
-  const games = t("nav.games");
-
-  if (updated.length > 0) {
-    notifier.info(
-      "games",
-      FEEDBACK_CODES.MODS_UPDATED,
-      t("main.mods.autoUpdated", {
-        count: updated.length,
-        names: names(updated),
-      }),
-    );
-    // The Games page gets the new versions
-    const data = await modInstallService.statuses();
-    if (!win.isDestroyed()) {
-      win.webContents.send(APP_EVENTS_RESPONSE.MOD_INSTALLS, {
-        success: true,
-        data,
-      });
-    }
-  }
-  // Once a day each, as every pass finds them again
-  for (const { game, latest } of breaking) {
-    const version = latest?.version ?? "";
-    notifier.info(
-      "games",
-      FEEDBACK_CODES.MOD_UPDATE_WAITING,
-      t("main.mods.updateWaiting", { game: modName(game), version, games }),
-      { key: `mod-update:${game}@${version}`, windowMs: UPDATE_NOTICE_MS },
-    );
-  }
-  for (const { game, latest } of waiting) {
-    const version = latest?.version ?? "";
-    notifier.info(
-      "games",
-      FEEDBACK_CODES.MOD_UPDATE_WAITING,
-      t("main.mods.minecraftWaiting", {
-        version,
-        minecraft: minecraftVersion(latest?.minecraft ?? ""),
-        games,
-      }),
-      { key: `mod-update:${game}@${version}`, windowMs: UPDATE_NOTICE_MS },
-    );
-  }
-  // install logged why
-  if (failed.length > 0) {
-    notifier.warn(
-      "games",
-      FEEDBACK_CODES.MOD_UPDATE_FAILED,
-      t("main.mods.autoUpdateFailed", {
-        count: failed.length,
-        names: names(failed),
-      }),
-      { key: "mod-update:failed", windowMs: UPDATE_NOTICE_MS },
-    );
-  }
-};
 
 // Live events reach TTS, music, alerts and the UI from here. No request waits
 // for them, so their failures are reported to the user directly.
@@ -946,7 +772,6 @@ const registerGames = (handler: AppHandlerVariables) => {
     connectorService: conn,
     gamesService: games,
     storeManagerService: store,
-    pathManagerService: paths,
     win,
     notifier,
   } = handler;
@@ -957,117 +782,7 @@ const registerGames = (handler: AppHandlerVariables) => {
       data: { settings: store.getSettings().games, status },
     });
   });
-  // Logged once per notice, as they can repeat on every event
-  games.onError((action, { offline, full, message, key, params, detail }) => {
-    const { edition } = action;
-    const roblox = isRobloxGame(edition)
-      ? t(`roblox.games.${edition}.name`)
-      : undefined;
-    const mod = isModGame(edition)
-      ? t(`mods.games.${edition}.name`)
-      : undefined;
-    const modLogged = isModGame(edition)
-      ? translate(DEFAULT_LANGUAGE, `mods.games.${edition}.name`)
-      : undefined;
-    const label = t(ALERT_TRIGGER_LABELS[action.trigger.type]);
-    // Logs stay English
-    const logged = translate(
-      DEFAULT_LANGUAGE,
-      ALERT_TRIGGER_LABELS[action.trigger.type],
-    );
-    if (full) {
-      if (
-        notifier.warn(
-          "games",
-          FEEDBACK_CODES.GAME_BACKLOG_FULL,
-          mod
-            ? t("main.init.modBacklogFull", {
-                label,
-                max: String(MAX_BACKLOG),
-                game: mod,
-              })
-            : t("main.init.gameBacklogFull", {
-                label,
-                max: String(MAX_BACKLOG),
-              }),
-          { key: `game:${action.id}:full`, windowMs: REPEAT_NOTICE_MS },
-        )
-      ) {
-        Logger.warn(
-          `<Games> The ${logged} action has ${MAX_BACKLOG} runs waiting, new ones are skipped.`,
-          paths.files.logs.games,
-        );
-      }
-    } else if (offline && isRobloxGame(action.edition)) {
-      if (
-        notifier.warn(
-          "games",
-          FEEDBACK_CODES.GAME_NOT_CONNECTED,
-          t("main.init.robloxNotConnected", { game: roblox ?? "", label }),
-          { key: `game:${action.edition}:offline`, windowMs: 60_000 },
-        )
-      ) {
-        Logger.warn(
-          `<Games> The ${logged} action didn't run, the player isn't in the ${action.edition} game.`,
-          paths.files.logs.games,
-        );
-      }
-    } else if (offline && mod) {
-      if (
-        notifier.warn(
-          "games",
-          FEEDBACK_CODES.GAME_NOT_CONNECTED,
-          t("main.init.modNotConnected", { game: mod, label }),
-          { key: `game:${edition}:offline`, windowMs: 60_000 },
-        )
-      ) {
-        Logger.warn(
-          `<Games> The ${logged} action didn't run, ${modLogged} isn't connected.`,
-          paths.files.logs.games,
-        );
-      }
-    } else if (offline) {
-      // Named by edition: the other one may be connected
-      const game = `Minecraft ${MINECRAFT_EDITION_NAMES[action.edition]}`;
-      const connect = MINECRAFT_CONNECT_COMMANDS[action.edition];
-      if (
-        notifier.warn(
-          "games",
-          FEEDBACK_CODES.GAME_NOT_CONNECTED,
-          t("main.init.gameNotConnected", {
-            game,
-            label,
-            connect,
-            games: t("nav.games"),
-          }),
-          { key: "game:minecraft:offline", windowMs: 60_000 },
-        )
-      ) {
-        Logger.warn(
-          `<Games> The ${logged} action didn't run, ${game} isn't connected.`,
-          paths.files.logs.games,
-        );
-      }
-    } else if (
-      notifier.warn(
-        "games",
-        FEEDBACK_CODES.GAME_COMMAND_FAILED,
-        roblox
-          ? t("main.init.robloxStepFailed", { label, game: roblox, message })
-          : mod
-            ? t("main.init.modStepFailed", { label, game: mod, message })
-            : t("main.init.gameCommandFailed", { label, message }),
-        { key: `game:${action.id}`, windowMs: REPEAT_NOTICE_MS },
-      )
-    ) {
-      // A mod's detail is English, often the game's exception
-      const why = `${key ? translate(DEFAULT_LANGUAGE, key, params) : unquoted(message)}${detail ? ` (${detail})` : ""}`;
-      Logger.warn(
-        `<Games> A ${roblox || mod ? "step" : "command"} of the ${logged} action failed${modLogged ? ` in ${modLogged}` : ""} -- ${why}`,
-        paths.files.logs.games,
-      );
-    }
-  });
+  games.onError((action, error) => reportGameError(handler, action, error));
   // Gift streaks' ends may be missed. Roblox's heartbeat is read only during
   // a LIVE session.
   conn.on(TOKIO_EVENTS.CONNECTED, () => games.setLive(true));
@@ -1967,35 +1682,6 @@ function versionChange({ app, storeManagerService }: AppHandlerVariables) {
   // A failed save was logged, and What's new shows again on the next start
   void storeManagerService.updateSettings({ lastVersion: version });
   return storeManagerService.wasRebuilt() ? undefined : last;
-}
-
-// The update Tokio restarted to install last run. When Tokio is still on an
-// older version, Windows likely refused the unsigned installer: the update
-// button then downloads it, since restarting would fail the same way.
-function installCheck({
-  app,
-  storeManagerService,
-  updaterService,
-  pathManagerService,
-  notifier,
-}: AppHandlerVariables) {
-  const installing = storeManagerService.getSettings().installingVersion;
-  if (!installing) return;
-  // A failed save was logged, and the check repeats on the next start
-  void storeManagerService.updateSettings({ installingVersion: "" });
-  const version = app.getVersion();
-  // That version, or a newer one the streamer installed by hand
-  if (compareVersions(version, installing) >= 0) return;
-  Logger.warn(
-    `<Updater> The update to ${installing} didn't install: Tokio is still on ${version}.`,
-    pathManagerService.files.logs.system,
-  );
-  notifier.warn(
-    "system",
-    FEEDBACK_CODES.UPDATE_NOT_INSTALLED,
-    t("main.init.updateNotInstalled", { version: installing }),
-  );
-  updaterService.markManual(installing);
 }
 
 events.push(
