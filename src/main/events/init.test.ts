@@ -849,8 +849,14 @@ describe("init events", () => {
     });
 
     // The failure callback the alerts got for a follow
-    async function onFailure() {
+    async function onFailure(items: Alert[] = []) {
       const s = await live();
+      if (items.length > 0) {
+        s.storeManagerService.getProfileData.mockResolvedValue({
+          ...defaultProfile,
+          alerts: { ...defaultProfile.alerts, items },
+        });
+      }
       s.conn.emit(TOKIO_EVENTS.FOLLOW, { user });
       await vi.waitFor(() => {
         expect(s.alertsService.handle).toHaveBeenCalled();
@@ -869,7 +875,7 @@ describe("init events", () => {
     it("warns that a TTS alert couldn't be spoken", async () => {
       const { s, callback } = await onFailure();
 
-      callback(alert({ tts: speech }));
+      callback(alert({ name: "Follow thanks", tts: speech }));
 
       expect(s.h.notices).toEqual([
         expect.objectContaining({
@@ -877,46 +883,42 @@ describe("init events", () => {
           source: "alerts",
           code: FEEDBACK_CODES.ALERT_TTS_FAILED,
           message:
-            "Unable to speak the Follow alert. Try another voice in Alerts.",
+            "Unable to speak “Follow thanks”. Try another voice in Alerts.",
         }),
       ]);
     });
 
-    it("names the Or row that fired, not the alert's first", async () => {
-      const { s, callback } = await onFailure();
-      const first = alert();
+    it("logs the Or row that fired, not the alert's first, and never its name", async () => {
+      const { callback } = await onFailure();
+      const first = alert({ name: "For Ana" });
 
       callback(
         {
           ...first,
           also_triggers: [{ ...first.trigger, type: EMOTE_TRIGGER }],
         },
-        undefined,
+        "ENOENT",
         { ...first.trigger, type: EMOTE_TRIGGER },
       );
 
-      expect(s.h.notices).toEqual([
-        expect.objectContaining({
-          message:
-            "The sound of the Emote alert is missing. Pick it again in Alerts.",
-        }),
+      expect(logWarn.mock.calls).toEqual([
+        [
+          "<Alerts> The sound of the Emote alert is missing -- ENOENT",
+          "alerts.log",
+        ],
       ]);
     });
 
-    it("names a Kicks row Kicks", async () => {
-      const { s, callback } = await onFailure();
-      const first = alert();
+    it("names an alert without a name by its place, as Alerts does", async () => {
+      const unnamed = alert({ id: "alert-b", name: "" });
+      const { s, callback } = await onFailure([alert(), unnamed]);
 
-      callback(first, undefined, {
-        ...first.trigger,
-        type: TOKIO_EVENTS.KICKS,
-        platform: "kick",
-      });
+      callback(unnamed);
 
       expect(s.h.notices).toEqual([
         expect.objectContaining({
           message:
-            "The sound of the Kicks alert is missing. Pick it again in Alerts.",
+            "The sound of “alert-2” is missing. Pick it again in Alerts.",
         }),
       ]);
     });
@@ -924,11 +926,7 @@ describe("init events", () => {
     it("warns that a sound alert's sound is missing", async () => {
       const { s, callback } = await onFailure();
 
-      callback(
-        alert({
-          trigger: { ...alert().trigger, type: TOKIO_EVENTS.SHARE },
-        }),
-      );
+      callback(alert({ name: "Share bell" }));
 
       expect(s.h.notices).toEqual([
         expect.objectContaining({
@@ -936,7 +934,7 @@ describe("init events", () => {
           source: "alerts",
           code: FEEDBACK_CODES.ALERT_SOUND_MISSING,
           message:
-            "The sound of the Share alert is missing. Pick it again in Alerts.",
+            "The sound of “Share bell” is missing. Pick it again in Alerts.",
         }),
       ]);
     });
@@ -995,13 +993,15 @@ describe("init events", () => {
       ]);
     });
 
-    it("names the trigger in the user's language, and in English in the log", async () => {
+    it("warns in the user's language, and logs in English", async () => {
       const { s, callback } = await onFailure();
       setLanguage("es-419");
 
-      callback(alert({ tts: speech }), "Engine down");
+      callback(alert({ name: "Gracias", tts: speech }), "Engine down");
 
-      expect(s.h.notices[0].message).toContain("Seguir");
+      expect(s.h.notices[0].message).toBe(
+        "No se pudo decir “Gracias”. Prueba otra voz en Alertas.",
+      );
       expect(logError.mock.calls).toEqual([
         [
           "<Alerts> Unable to speak the Follow alert -- Engine down",
