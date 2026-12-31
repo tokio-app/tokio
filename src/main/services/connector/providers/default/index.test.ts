@@ -371,6 +371,27 @@ describe("TikTokLiveConnector", () => {
       expect(live.listening).toHaveLength(1);
       expect(connector.isConnected()).toBe(false);
     });
+
+    it("is off once a disconnect stopped a connect, so the next one is its own", async () => {
+      let end = () => {};
+      live.connect.gate = new Promise((resolve) => (end = resolve));
+      const pending = connected();
+      // As the library does: its connect fails once it's disconnected
+      Object.assign(connection(), {
+        disconnect: async () => {
+          live.connect.error = new AbortError();
+          end();
+        },
+      });
+
+      await connector.disconnect();
+      expect(connector.isConnected()).toBe(false);
+
+      live.connect.error = undefined;
+      expect(await connector.connect("@other")).toEqual({ success: true });
+      expect(connection().username).toBe("other");
+      expect(await pending).toMatchObject({ error: { kind: "canceled" } });
+    });
   });
 
   it("logs the connection's warnings with their reason, errors, connects and stops, routine lines at debug", async () => {
