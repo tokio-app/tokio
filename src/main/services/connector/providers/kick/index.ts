@@ -144,6 +144,7 @@ export class KickConnector extends ConnectorProvider {
     );
     this.emit(TOKIO_EVENTS.CONNECTED);
     if (viewers !== null) this._goLive(conn, viewers);
+    else this._poll(conn);
     return { success: true };
   }
 
@@ -194,19 +195,27 @@ export class KickConnector extends ConnectorProvider {
   }
 
   private _goLive(conn: Connection, viewers?: number) {
+    if (!conn.live) {
+      // Its two offline answers count from now
+      clearInterval(conn.poll);
+      conn.poll = undefined;
+    }
     conn.live = conn.wasLive = true;
     conn.offline = 0;
     if (viewers !== undefined) this._viewers(viewers);
-    conn.poll ??= setInterval(() => {
+    this._poll(conn);
+  }
+
+  // The viewers while it's live, and until then whether it is: the feed
+  // doesn't repeat a start that came before the connect
+  private _poll(conn: Connection) {
+    if (conn.poll) return;
+    const timer = setInterval(() => {
       lookup(this._config, conn.slug).then(
         ({ viewers: count }) => {
-          if (this._conn !== conn || !conn.live) return;
-          if (count !== null) {
-            conn.offline = 0;
-            this._viewers(count);
-          } else if (++conn.offline === 2) {
-            this._offline(conn);
-          }
+          if (this._conn !== conn || conn.poll !== timer) return;
+          if (count !== null) this._goLive(conn, count);
+          else if (conn.live && ++conn.offline === 2) this._offline(conn);
         },
         (err) =>
           this._logOnce(
@@ -215,6 +224,7 @@ export class KickConnector extends ConnectorProvider {
           ),
       );
     }, this._config.VIEWERS_MS);
+    conn.poll = timer;
   }
 
   private _viewers(viewers: number) {
@@ -380,6 +390,7 @@ export class KickConnector extends ConnectorProvider {
     // The stream ended or started while away
     if (viewers !== null) this._goLive(conn, viewers);
     else if (conn.wasLive) this._offline(conn);
+    else this._poll(conn);
   }
 
   // The wait between tries: false when a stop ended it

@@ -2558,7 +2558,7 @@ describe("settings events", () => {
 
     it("says what failed in the reply, with no notice", async () => {
       const h = setup(async () => {
-        throw new TranslationError("network", "Google down");
+        throw new TranslationError("Google down");
       });
 
       await h.invoke(settings, APP_EVENTS.TEST_TRANSLATION, {

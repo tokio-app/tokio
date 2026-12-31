@@ -551,6 +551,54 @@ describe("KickConnector", () => {
       expect(connector.isConnected()).toBe(false);
     });
 
+    it("goes on after an offline answer between two live ones, however often", async () => {
+      kick.viewers = 120;
+      const onDisconnected = capture(TOKIO_EVENTS.DISCONNECTED);
+      await connector.connect("streamer");
+      const lookups = () =>
+        kick.urls.filter((u) => u.endsWith("/channels/streamer")).length;
+      const before = lookups();
+
+      // Offline, live, offline, live...
+      kick.override = (url) => {
+        if (url.endsWith("/channels/streamer")) {
+          kick.viewers = kick.viewers === null ? 120 : null;
+        }
+        return undefined;
+      };
+      await vi.waitFor(() => expect(lookups() - before).toBeGreaterThan(3));
+
+      expect(onDisconnected).not.toHaveBeenCalled();
+      expect(connector.isConnected()).toBe(true);
+    });
+
+    it("goes live when a later lookup says so, with no start in the feed, and ends with it", async () => {
+      const onRoom = capture(TOKIO_EVENTS.ROOM_USER);
+      const onDisconnected = capture(TOKIO_EVENTS.DISCONNECTED);
+      await connector.connect("streamer");
+      // More offline answers than end a stream it saw live
+      await vi.waitFor(() =>
+        expect(
+          kick.urls.filter((u) => u.endsWith("/channels/streamer")).length,
+        ).toBeGreaterThan(3),
+      );
+      expect(onDisconnected).not.toHaveBeenCalled();
+      expect(connector.isConnected()).toBe(true);
+
+      kick.viewers = 120;
+      await vi.waitFor(() =>
+        expect(onRoom).toHaveBeenCalledWith({
+          ranks: [],
+          viewers: 120,
+          views: 0,
+        }),
+      );
+      publish("channel.10", "App\\Events\\StopStreamBroadcast", {});
+      await vi.waitFor(() =>
+        expect(onDisconnected).toHaveBeenCalledWith({ reason: "ended" }),
+      );
+    });
+
     it("emits DISCONNECTED without a reason on disconnect, after the events sent", async () => {
       const onDisconnected = capture(TOKIO_EVENTS.DISCONNECTED);
       await connector.connect("streamer");

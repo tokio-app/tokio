@@ -221,8 +221,8 @@ export class TwitchConnector
     for (const [type, event] of conn.early.splice(0)) {
       this._notify(conn, type, event);
     }
-    if (viewers === undefined) this._recheck(conn);
-    else if (viewers !== null) this._goLive(conn, viewers);
+    if (viewers != null) this._goLive(conn, viewers);
+    else this._recheck(conn);
     return { success: true };
   }
 
@@ -361,8 +361,8 @@ export class TwitchConnector
     }, this._config.STREAMS_POLL_MS);
   }
 
-  // After a live check that failed: asks again until Twitch answers, as a
-  // failed check is neither live nor offline
+  // After a live check that failed or said offline: asks again until the
+  // stream is live, as Helix lists it late, or ended if it was seen live
   private _recheck(conn: Connection) {
     if (conn.poll) return; // a stream.online during _start decided
     const timer = setInterval(() => {
@@ -370,7 +370,7 @@ export class TwitchConnector
         (viewers) => {
           if (this._conn !== conn || conn.poll !== timer) return;
           if (viewers !== null) this._goLive(conn, viewers);
-          else this._offline(conn);
+          else if (conn.wasLive) this._offline(conn);
         },
         (err) =>
           this._logOnce(
@@ -525,9 +525,10 @@ export class TwitchConnector
     this._onReconnect?.("reconnected");
     // The stream ended or started while away. A stream.online during _start
     // already started the poll, and Helix lags behind EventSub.
-    if (viewers === undefined) this._recheck(conn);
-    else if (viewers !== null) this._goLive(conn, viewers);
-    else if (conn.wasLive && !conn.poll) this._offline(conn);
+    if (viewers != null) this._goLive(conn, viewers);
+    else if (viewers === null && conn.wasLive && !conn.poll)
+      this._offline(conn);
+    else this._recheck(conn);
   }
 
   // The wait between tries: false when a stop ended it

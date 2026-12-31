@@ -41,7 +41,7 @@ paths:
 
 ## Errors
 
-`TranslationError` holds only the status and a code: never a cause, the request or the chat text, which Google's URL carries.
+`TranslationError` holds only the status: never a cause, the request or the chat text, which Google's URL carries.
 
 ## Contract
 

@@ -11,9 +11,9 @@ import { emoteOnly, rolesOf } from "../../../common";
 import { slugOf } from "./api";
 
 type Sender = {
-  id: number;
+  id?: number;
   username: string;
-  slug: string;
+  slug?: string;
   // A subscriber's or founder's count is their months subscribed
   identity?: { badges?: { type: string; count?: number }[] };
 };
@@ -30,7 +30,7 @@ type GiftedSubscriptions = {
 // Kick's feed names it a gift, but viewers only pick how many KICKs to send
 // and may pin a message: the gift is Kick's name for the amount's tier
 type KicksGifted = {
-  sender: { id: number; username: string; profile_picture?: string | null };
+  sender: { id?: number; username: string; profile_picture?: string | null };
   gift: { gift_id: string | number; name: string; amount: number };
   message?: string | null;
 };
@@ -82,6 +82,10 @@ const EMOTE = /\[emote:(\d+):[^\]]*\]/g;
 const emotePicture = (id: string) =>
   `https://files.kick.com/emotes/${id}/fullsize`;
 
+// None without a number, or every such viewer would be the same one
+const idOf = (id?: number) =>
+  typeof id === "number" ? `kick:${id}` : undefined;
+
 // A viewer the feed names only by their username: no id, no picture
 function named(username: string): UserData {
   return {
@@ -118,10 +122,11 @@ function toChat(e: ChatMessage): ChatEvent {
   return {
     user: {
       username: e.sender.username,
-      handle: e.sender.slug,
+      // The fans file refuses to save a viewer without a handle
+      handle: e.sender.slug ?? slugOf(e.sender.username),
       profilePictures: [],
       follower: false,
-      userId: `kick:${e.sender.id}`,
+      userId: idOf(e.sender.id),
       platform: "kick",
       ...rolesOf(badges, months),
     },
@@ -181,7 +186,7 @@ export function fromPublication(event: string, data: any): Mapped | null {
             handle: slugOf(e.sender.username),
             profilePictures: picture ? [picture] : [],
             follower: false,
-            userId: `kick:${e.sender.id}`,
+            userId: idOf(e.sender.id),
             platform: "kick",
           },
           // KICKs like Twitch's Bits, never a gift (the user's call)

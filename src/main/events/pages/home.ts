@@ -132,11 +132,21 @@ events.push(
       replyState();
       return;
     }
+    const asked = toUsername(username);
+    // Only looking for a LIVE that stopped, it leaves for another account's
+    if (
+      platforms.includes("tiktok") &&
+      asked &&
+      connectorService.status().tiktok === "waiting" &&
+      asked !== connectorService.channel("tiktok")
+    ) {
+      await connectorService.disconnect("tiktok");
+    }
     // Connected or connecting, a platform stays on its channel
     const on = connectorService.status();
     const channelOf = (platform: Platform, typed: string) =>
       on[platform] ? connectorService.channel(platform) : typed;
-    const name = channelOf("tiktok", toUsername(username));
+    const name = channelOf("tiktok", asked);
     // Each platform's channel, or the account signed in to for Twitch
     const targets: Partial<Record<Platform, string>> = {};
     for (const platform of platforms) {

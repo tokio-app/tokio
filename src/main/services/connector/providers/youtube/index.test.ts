@@ -218,6 +218,20 @@ describe("YouTubeConnector", () => {
   });
 
   describe("the chat", () => {
+    it("waits between polls when YouTube asks for no wait", async () => {
+      await connector.disconnect();
+      connector = new YouTubeConnector({ fetch: youtube.fetch, POLL_MS: 300 });
+      youtube.state.polls = Array.from({ length: 50 }, () => ({
+        actions: [],
+        timeoutMs: 0,
+      }));
+      await connector.connect("madeup");
+      await new Promise((r) => setTimeout(r, 150));
+
+      // The first poll, then one after a third of POLL_MS
+      expect(youtube.state.continuations).toHaveLength(2);
+    });
+
     it("drops the first answer's history and sends what comes after", async () => {
       const onChat = capture(TOKIO_EVENTS.CHAT);
       const onSuperChat = capture(TOKIO_EVENTS.SUPER_CHAT);

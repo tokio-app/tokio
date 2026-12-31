@@ -721,14 +721,20 @@ describe("TwitchConnector", () => {
       twitch.override = undefined;
       await vi.waitFor(() => expect(streamsCalls()).toBeGreaterThan(failed));
       await sleep(150);
-      // The recheck said offline once, then stopped
-      expect(streamsCalls()).toBe(failed + 1);
-      notify("stream.offline", { broadcaster_user_id: BROADCASTER });
-      await sleep(50);
-
+      // Offline ends nothing never seen live, and it keeps asking
+      expect(streamsCalls()).toBeGreaterThan(failed + 1);
       expect(onRoom).not.toHaveBeenCalled();
       expect(onDisconnected).not.toHaveBeenCalled();
       expect(connector.isConnected()).toBe(true);
+
+      twitch.live = 120;
+      await vi.waitFor(() =>
+        expect(onRoom).toHaveBeenCalledWith({
+          ranks: [],
+          viewers: 120,
+          views: 0,
+        }),
+      );
     });
 
     it("lets a stream.online during the recheck win over its empty answer", async () => {
@@ -774,6 +780,62 @@ describe("TwitchConnector", () => {
 
       expect(streamsCalls()).toBe(calls);
     });
+  });
+
+  describe("a stream Helix doesn't list yet", () => {
+    it("goes live once it does, and its end ends the LIVE", async () => {
+      const onRoom = capture(TOKIO_EVENTS.ROOM_USER);
+      const onDisconnected = capture(TOKIO_EVENTS.DISCONNECTED);
+      await connector.connect("");
+      twitch.live = 120;
+
+      await vi.waitFor(() =>
+        expect(onRoom).toHaveBeenCalledWith({
+          ranks: [],
+          viewers: 120,
+          views: 0,
+        }),
+      );
+      notify("stream.offline", { broadcaster_user_id: BROADCASTER });
+      await vi.waitFor(() =>
+        expect(onDisconnected).toHaveBeenCalledWith({ reason: "ended" }),
+      );
+    });
+
+    it("is asked for after a drop too", async () => {
+      const onRoom = capture(TOKIO_EVENTS.ROOM_USER);
+      await connector.connect("");
+      socket().terminate();
+      await vi.waitFor(() => expect(states).toContain("reconnected"));
+      twitch.live = 120;
+
+      await vi.waitFor(() => expect(onRoom).toHaveBeenCalled());
+      expect(connector.isConnected()).toBe(true);
+    });
+  });
+
+  it("keeps the LIVE when the hourly token check fails on an outage or the network", async () => {
+    make({ VALIDATE_MS: 20 });
+    const onDisconnected = capture(TOKIO_EVENTS.DISCONNECTED);
+    await connector.connect("");
+    for (const down of [
+      () => json(503, {}),
+      () => {
+        throw new TypeError("fetch failed");
+      },
+    ]) {
+      let checks = 0;
+      twitch.override = (url) => {
+        if (url !== config.VALIDATE_URL) return undefined;
+        checks++;
+        return down();
+      };
+      await vi.waitFor(() => expect(checks).toBeGreaterThan(1));
+    }
+
+    expect(connector.isConnected()).toBe(true);
+    expect(onDisconnected).not.toHaveBeenCalled();
+    expect(saved).not.toHaveBeenCalledWith(NO_ACCOUNT);
   });
 
   describe("reconnects", () => {
@@ -840,6 +902,16 @@ describe("TwitchConnector", () => {
       notify("channel.follow", viewer);
       await vi.waitFor(() => expect(onFollow).toHaveBeenCalled());
     });
+  });
+
+  it("skips a message that's null, and keeps reading", async () => {
+    const onFollow = capture(TOKIO_EVENTS.FOLLOW);
+    await connector.connect("");
+
+    socket().send("null");
+    notify("channel.follow", viewer);
+
+    await vi.waitFor(() => expect(onFollow).toHaveBeenCalled());
   });
 
   it("revokes on sign-out and clears the account", async () => {

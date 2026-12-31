@@ -218,6 +218,29 @@ describe("TwitchAuth", () => {
       expect(failure).toMatchObject({ kind: "rateLimited" });
     });
 
+    it("keeps the account and its token through an outage", async () => {
+      let answer = (): Response => json(503, {});
+      const calls = stubFetch(() => answer());
+      const account = { id: "1", login: "streamer", key: "refresh-1" };
+      auth.setAccount(account);
+
+      await expect(auth.validate()).rejects.toMatchObject({ kind: "network" });
+      answer = () => {
+        throw new TypeError("fetch failed");
+      };
+      await expect(auth.validate()).rejects.toMatchObject({ kind: "network" });
+      expect(auth.account).toEqual(account);
+      expect(auth.lost).toBe(false);
+      expect(saved).not.toHaveBeenCalled();
+
+      answer = () =>
+        json(200, { access_token: "access-1", refresh_token: "refresh-2" });
+      await auth.refresh();
+      expect(tokenCalls(calls).at(-1)?.form.get("refresh_token")).toBe(
+        "refresh-1",
+      );
+    });
+
     it("keeps a quit waiting until the new token is saved", async () => {
       let answer!: (res: Response) => void;
       stubFetch(() => new Promise((r) => (answer = r)));

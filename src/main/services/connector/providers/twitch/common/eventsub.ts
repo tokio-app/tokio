@@ -137,12 +137,13 @@ export class EventSub {
   }
 
   private _message(socket: WebSocket, raw: string) {
-    let message: Envelope;
+    let message: Envelope | null;
     try {
       message = JSON.parse(raw);
     } catch {
       return;
     }
+    if (!message) return;
     const { metadata, payload } = message;
     // Detailed logs say what came, keepalives aside
     if (metadata && metadata.message_type !== "session_keepalive") {

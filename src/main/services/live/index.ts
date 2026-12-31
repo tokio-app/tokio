@@ -55,7 +55,6 @@ export const ACTIVITY_EVENTS = [
 
 type ActivityEvent = (typeof ACTIVITY_EVENTS)[number];
 
-// What each event does to the session, true when it changes it
 // Converts amounts by currency to US dollars
 type Rates = Pick<RatesService, "toUsd">;
 
@@ -67,6 +66,7 @@ const dollarsOnly: Rates = {
       : (amounts.USD ?? 0),
 };
 
+// What each event does to the session, true when it changes it
 type Recorders = {
   [K in ActivityEvent]: (data: TokioEventMap[K]) => boolean;
 };

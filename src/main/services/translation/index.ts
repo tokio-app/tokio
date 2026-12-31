@@ -176,10 +176,7 @@ export class TranslationService extends Service {
     }
     const translation = this._translation(parts, result, to);
     if (!translation) {
-      throw new TranslationError(
-        "lost_mention",
-        "The translation lost a mention.",
-      );
+      throw new TranslationError("The translation lost a mention.");
     }
     return { kind: "translated", translation };
   }

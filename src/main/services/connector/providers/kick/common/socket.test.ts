@@ -130,6 +130,20 @@ describe("KickSocket", () => {
     ]);
   });
 
+  it("skips a line that's null, and keeps reading", async () => {
+    await socket.open(url, "token-1", FEEDS);
+    client().ws.send(
+      `null\n${JSON.stringify({
+        push: {
+          channel: "channel.10",
+          pub: { data: { event: "StreamerIsLive", data: { id: 1 } } },
+        },
+      })}`,
+    );
+
+    await vi.waitFor(() => expect(handlers.publication).toHaveBeenCalledOnce());
+  });
+
   it("warns when a publication's handler throws, and keeps reading", async () => {
     handlers.publication.mockImplementationOnce(() => {
       throw new Error("bad event");

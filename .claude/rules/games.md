@@ -41,7 +41,7 @@ The **Games** page connects games to Tokio: Minecraft Bedrock Edition by itself,
 
 - A status change is logged once, at debug (an error status at warn), never per command. An error status comes with an English `cause`, which `GamesService` logs, never the translated `status.error`.
 - A failed listen at startup keeps the setting on and warns once (`GAME_LISTEN_FAILED`); after that only the page's status shows it.
-- `registerGames` (`src/main/events/init.ts`) turns `onError` into notices. `GAME_NOT_CONNECTED` is keyed by game, for 60 s, and names the edition, since the other one may be connected. `GAME_COMMAND_FAILED` and `GAME_BACKLOG_FULL` are keyed by action, for `REPEAT_NOTICE_MS`. Tokio's own failures carry their locale `key`, so the log line can be English.
+- `reportGameError` (`src/main/helper/games.ts`) turns `onError` into notices. `GAME_NOT_CONNECTED` is keyed by game, for 60 s, and names the edition, since the other one may be connected. `GAME_COMMAND_FAILED` and `GAME_BACKLOG_FULL` are keyed by action, for `REPEAT_NOTICE_MS`. Tokio's own failures carry their locale `key`, so the log line can be English.
 
 ## Renderer
 

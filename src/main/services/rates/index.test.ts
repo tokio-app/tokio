@@ -102,6 +102,27 @@ describe("RatesService", () => {
     );
   });
 
+  it("loads again on its own after a failure, one wait at a time", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockRejectedValue(new Error("503"));
+      await rates.refresh();
+      // A Super Chat as the wait ends loads too, before the timer
+      vi.setSystemTime(Date.now() + RETRY_MS);
+      await rates.refresh();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(vi.getTimerCount()).toBe(1);
+
+      fetchMock.mockImplementation(() => ok());
+      await vi.advanceTimersByTimeAsync(2 * RETRY_MS);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(rates.usdOf("MXN", 100)).toBe(5);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("logs the load at debug and tells the listeners", async () => {
     const debug = vi.spyOn(Logger, "debug");
     const listener = vi.fn();

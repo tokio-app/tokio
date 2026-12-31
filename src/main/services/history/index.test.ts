@@ -170,6 +170,20 @@ describe("HistoryService", () => {
     });
   });
 
+  it("forgets a combo when the LIVE ends, as its end can get lost", async () => {
+    const history = await loaded();
+    history.start("kai", 1000);
+    gifts(history, [1100, gift(viewer("1"), 1, 10, false)]);
+    history.end(2000);
+    history.start("kai", 3000);
+    gifts(history, [3100, gift(viewer("1"), 1, 12, false)]);
+    history.end(4000);
+
+    expect(history.getHistory().lives.map((live) => live.coins)).toEqual([
+      12, 10,
+    ]);
+  });
+
   it("counts nothing before a load or outside a LIVE", async () => {
     const history = service();
     history.start("kai", 1000);
@@ -1196,6 +1210,39 @@ describe("HistoryService", () => {
         expect.objectContaining({ coins: 50 }),
       );
       expect(await history.deleteLive(1000)).toBe(true);
+    });
+
+    it("takes Super Chats' cents off to nothing, and leaves gifted subs", async () => {
+      const history = await loaded();
+      const usd = (...amounts: number[]) => {
+        for (const amount of amounts)
+          history.record(
+            TOKIO_EVENTS.SUPER_CHAT,
+            superChat(tuber("youtube:y"), `$${amount}`, amount),
+          );
+      };
+      history.start("kai", 1000);
+      usd(4.99, 1.99);
+      history.end(2000);
+      history.start("kai", 3000);
+      usd(9.99);
+      history.end(4000);
+      history.start("kai", 5000);
+      history.record(TOKIO_EVENTS.GIFT_SUB, {
+        user: tuber("youtube:y"),
+        count: 5,
+        tier: "",
+      });
+      history.end(6000);
+
+      expect(await history.deleteLive(1000)).toBe(true);
+      expect(await history.deleteLive(3000)).toBe(true);
+      expect(history.getHistory()).toMatchObject({
+        gifters: [],
+        subGifters: [{ userId: "youtube:y", coins: 0, giftSubs: 5 }],
+      });
+      expect(await history.deleteLive(5000)).toBe(true);
+      expect(history.getHistory().subGifters).toEqual([]);
     });
 
     it("subtracts it once when two deletes run at once", async () => {

@@ -129,12 +129,13 @@ export class KickSocket {
       this._feed(socket);
       for (const line of raw.toString("utf8").split("\n")) {
         if (!line.trim()) continue;
-        let reply: Reply;
+        let reply: Reply | null;
         try {
           reply = JSON.parse(line);
         } catch {
           continue;
         }
+        if (!reply) continue;
         this._reply(socket, reply);
         // A reply can close the socket
         if (socket !== this._socket) return;

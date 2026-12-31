@@ -605,6 +605,114 @@ const ranksOf = (tally: Map<UserData, Tally>): RoomUserEvent["ranks"] =>
       position: i + 1,
     }));
 
+// One live event, its data in the event's shape
+type LiveEvent = {
+  [K in AppEvents]: { type: K; data: TokioEventMap[K] };
+}[AppEvents];
+
+// What Twitch, YouTube and Kick send, each event with how often it comes in a
+// made-up LIVE. An overlay's Test sends one of each, in this order.
+const otherEvents = (
+  from: () => UserData,
+  chat: () => LiveEvent,
+): Record<Exclude<Platform, "tiktok">, [number, () => LiveEvent][]> => ({
+  twitch: [
+    [60, chat],
+    [8, () => ({ type: TOKIO_EVENTS.FOLLOW, data: { user: from() } })],
+    [
+      5,
+      () => ({
+        type: TOKIO_EVENTS.SUBSCRIBE,
+        data: subscribeEventFactory(from(), TWITCH_TIERS),
+      }),
+    ],
+    [
+      2,
+      () => ({
+        type: TOKIO_EVENTS.GIFT_SUB,
+        data: giftSubEventFactory(from(), TWITCH_GIFT_TIERS),
+      }),
+    ],
+    [6, () => ({ type: TOKIO_EVENTS.CHEER, data: cheerEventFactory(from()) })],
+    // Another channel's streamer
+    [
+      1,
+      () => ({
+        type: TOKIO_EVENTS.RAID,
+        data: raidEventFactory(twitchViewer()),
+      }),
+    ],
+    [
+      4,
+      () => ({ type: TOKIO_EVENTS.REDEEM, data: redeemEventFactory(from()) }),
+    ],
+  ],
+  youtube: [
+    [60, chat],
+    [
+      6,
+      () => ({
+        type: TOKIO_EVENTS.GIFT,
+        data: youtubeGiftEventFactory(from()),
+      }),
+    ],
+    [
+      4,
+      () => ({
+        type: TOKIO_EVENTS.SUBSCRIBE,
+        data: subscribeEventFactory(from()),
+      }),
+    ],
+    [
+      2,
+      () => ({
+        type: TOKIO_EVENTS.GIFT_SUB,
+        data: giftSubEventFactory(from()),
+      }),
+    ],
+    [
+      6,
+      () => ({
+        type: TOKIO_EVENTS.SUPER_CHAT,
+        data: superChatEventFactory(from()),
+      }),
+    ],
+  ],
+  kick: [
+    [60, chat],
+    [6, () => ({ type: TOKIO_EVENTS.KICKS, data: kicksEventFactory(from()) })],
+    [
+      5,
+      () => ({
+        type: TOKIO_EVENTS.SUBSCRIBE,
+        data: subscribeEventFactory(kickSubber(from()), [""], false),
+      }),
+    ],
+    [
+      2,
+      () => ({
+        type: TOKIO_EVENTS.GIFT_SUB,
+        data: giftSubEventFactory(kickSubber(from())),
+      }),
+    ],
+    // Another channel's streamer hosting
+    [
+      1,
+      () => ({
+        type: TOKIO_EVENTS.RAID,
+        data: raidEventFactory(kickNamed()),
+      }),
+    ],
+    [
+      3,
+      () => ({
+        type: TOKIO_EVENTS.REDEEM,
+        data: redeemEventFactory(kickNamed(from())),
+      }),
+    ],
+  ],
+});
+
 /**
  * A LIVE for overlays' Test button, played one press at a time. Each call
  * sends every live event the profile's platforms send, each in its
@@ -696,65 +804,23 @@ export const createTestLive = (platforms: readonly Platform[]) => {
     ];
   };
 
+  const press = (
+    platform: Exclude<Platform, "tiktok">,
+    viewers: typeof cast,
+  ): TokioPayload[] =>
+    otherEvents(
+      () => pickRandom(viewers).viewer,
+      () => ({
+        type: TOKIO_EVENTS.CHAT,
+        data: chatEventFactory(pickRandom(viewers).chatter, undefined, true),
+      }),
+    )[platform].map(([, make]) => make());
+
   const presses: Record<Platform, () => TokioPayload[]> = {
     tiktok: tiktokPress,
-    twitch: () => {
-      const from = () => pickRandom(twitch).viewer;
-      return [
-        {
-          type: TOKIO_EVENTS.CHAT,
-          data: chatEventFactory(pickRandom(twitch).chatter, undefined, true),
-        },
-        { type: TOKIO_EVENTS.FOLLOW, data: { user: from() } },
-        {
-          type: TOKIO_EVENTS.SUBSCRIBE,
-          data: subscribeEventFactory(from(), TWITCH_TIERS),
-        },
-        {
-          type: TOKIO_EVENTS.GIFT_SUB,
-          data: giftSubEventFactory(from(), TWITCH_GIFT_TIERS),
-        },
-        { type: TOKIO_EVENTS.CHEER, data: cheerEventFactory(from()) },
-        { type: TOKIO_EVENTS.RAID, data: raidEventFactory(twitchViewer()) },
-        { type: TOKIO_EVENTS.REDEEM, data: redeemEventFactory(from()) },
-      ];
-    },
-    youtube: () => {
-      const from = () => pickRandom(youtube).viewer;
-      return [
-        {
-          type: TOKIO_EVENTS.CHAT,
-          data: chatEventFactory(pickRandom(youtube).chatter, undefined, true),
-        },
-        { type: TOKIO_EVENTS.GIFT, data: youtubeGiftEventFactory(from()) },
-        { type: TOKIO_EVENTS.SUBSCRIBE, data: subscribeEventFactory(from()) },
-        { type: TOKIO_EVENTS.GIFT_SUB, data: giftSubEventFactory(from()) },
-        { type: TOKIO_EVENTS.SUPER_CHAT, data: superChatEventFactory(from()) },
-      ];
-    },
-    kick: () => {
-      const from = () => pickRandom(kick).viewer;
-      return [
-        {
-          type: TOKIO_EVENTS.CHAT,
-          data: chatEventFactory(pickRandom(kick).chatter, undefined, true),
-        },
-        { type: TOKIO_EVENTS.KICKS, data: kicksEventFactory(from()) },
-        {
-          type: TOKIO_EVENTS.SUBSCRIBE,
-          data: subscribeEventFactory(kickSubber(from()), [""], false),
-        },
-        {
-          type: TOKIO_EVENTS.GIFT_SUB,
-          data: giftSubEventFactory(kickSubber(from())),
-        },
-        { type: TOKIO_EVENTS.RAID, data: raidEventFactory(kickNamed()) },
-        {
-          type: TOKIO_EVENTS.REDEEM,
-          data: redeemEventFactory(kickNamed(from())),
-        },
-      ];
-    },
+    twitch: () => press("twitch", twitch),
+    youtube: () => press("youtube", youtube),
+    kick: () => press("kick", kick),
   };
 
   return (): TokioPayload[] => {
@@ -848,11 +914,6 @@ export const createTestLive = (platforms: readonly Platform[]) => {
 // A made-up LIVE's room fills up to this many viewers, a newcomer now and then
 const FAKE_CAST = 40;
 
-// One live event, its data in the event's shape
-type LiveEvent = {
-  [K in AppEvents]: { type: K; data: TokioEventMap[K] };
-}[AppEvents];
-
 // Each platform's viewer, and the same viewer as its chat shows them
 const VIEWERS: Record<
   Platform,
@@ -909,158 +970,56 @@ export const createFakeLive = (platform: Platform) => {
   const queued: LiveEvent[] = [];
 
   // Each event with how often it comes
-  const MIX: Record<Platform, [number, () => LiveEvent][]> = {
-    tiktok: [
-      [30, chat],
-      [
-        20,
-        () => {
-          const likeCount = randomInt(1, 15);
-          totalLikes += likeCount + randomInt(0, 40);
-          return {
-            type: TOKIO_EVENTS.LIKE,
-            data: { user: from(), likeCount, totalLikes },
-          };
+  const tiktokEvents: [number, () => LiveEvent][] = [
+    [30, chat],
+    [
+      20,
+      () => {
+        const likeCount = randomInt(1, 15);
+        totalLikes += likeCount + randomInt(0, 40);
+        return {
+          type: TOKIO_EVENTS.LIKE,
+          data: { user: from(), likeCount, totalLikes },
+        };
+      },
+    ],
+    [
+      15,
+      () => ({
+        type: TOKIO_EVENTS.MEMBER_JOIN,
+        data: {
+          user: (cast.length < FAKE_CAST ? newcomer() : pickRandom(cast))
+            .viewer,
         },
-      ],
-      [
-        15,
-        () => ({
-          type: TOKIO_EVENTS.MEMBER_JOIN,
-          data: {
-            user: (cast.length < FAKE_CAST ? newcomer() : pickRandom(cast))
-              .viewer,
-          },
-        }),
-      ],
-      [15, () => ({ type: TOKIO_EVENTS.GIFT, data: nextGift() })],
-      [6, () => ({ type: TOKIO_EVENTS.FOLLOW, data: { user: from() } })],
-      [
-        4,
-        () => ({
-          type: TOKIO_EVENTS.SHARE,
-          data: { user: from(), shareCount: 1 },
-        }),
-      ],
-      [
-        3,
-        () => ({
-          type: TOKIO_EVENTS.SUPER_FAN_JOIN,
-          data: { user: superFan() },
-        }),
-      ],
-      [1, () => ({ type: TOKIO_EVENTS.SUPER_FAN, data: { user: superFan() } })],
-      [
-        0.5,
-        () => {
-          queued.push({ type: TOKIO_EVENTS.ENVELOPE, data: undefined });
-          return { type: TOKIO_EVENTS.SUPER_FAN_BOX, data: undefined };
-        },
-      ],
+      }),
     ],
-    twitch: [
-      [60, chat],
-      [8, () => ({ type: TOKIO_EVENTS.FOLLOW, data: { user: from() } })],
-      [
-        5,
-        () => ({
-          type: TOKIO_EVENTS.SUBSCRIBE,
-          data: subscribeEventFactory(from(), TWITCH_TIERS),
-        }),
-      ],
-      [
-        2,
-        () => ({
-          type: TOKIO_EVENTS.GIFT_SUB,
-          data: giftSubEventFactory(from(), TWITCH_GIFT_TIERS),
-        }),
-      ],
-      [
-        6,
-        () => ({ type: TOKIO_EVENTS.CHEER, data: cheerEventFactory(from()) }),
-      ],
-      [
-        4,
-        () => ({ type: TOKIO_EVENTS.REDEEM, data: redeemEventFactory(from()) }),
-      ],
-      // Another channel's streamer
-      [
-        1,
-        () => ({
-          type: TOKIO_EVENTS.RAID,
-          data: raidEventFactory(twitchViewer()),
-        }),
-      ],
+    [15, () => ({ type: TOKIO_EVENTS.GIFT, data: nextGift() })],
+    [6, () => ({ type: TOKIO_EVENTS.FOLLOW, data: { user: from() } })],
+    [
+      4,
+      () => ({
+        type: TOKIO_EVENTS.SHARE,
+        data: { user: from(), shareCount: 1 },
+      }),
     ],
-    youtube: [
-      [60, chat],
-      [
-        6,
-        () => ({
-          type: TOKIO_EVENTS.SUPER_CHAT,
-          data: superChatEventFactory(from()),
-        }),
-      ],
-      [
-        6,
-        () => ({
-          type: TOKIO_EVENTS.GIFT,
-          data: youtubeGiftEventFactory(from()),
-        }),
-      ],
-      [
-        4,
-        () => ({
-          type: TOKIO_EVENTS.SUBSCRIBE,
-          data: subscribeEventFactory(from()),
-        }),
-      ],
-      [
-        2,
-        () => ({
-          type: TOKIO_EVENTS.GIFT_SUB,
-          data: giftSubEventFactory(from()),
-        }),
-      ],
+    [
+      3,
+      () => ({
+        type: TOKIO_EVENTS.SUPER_FAN_JOIN,
+        data: { user: superFan() },
+      }),
     ],
-    kick: [
-      [60, chat],
-      [
-        6,
-        () => ({ type: TOKIO_EVENTS.KICKS, data: kicksEventFactory(from()) }),
-      ],
-      [
-        5,
-        () => ({
-          type: TOKIO_EVENTS.SUBSCRIBE,
-          data: subscribeEventFactory(kickSubber(from()), [""], false),
-        }),
-      ],
-      [
-        2,
-        () => ({
-          type: TOKIO_EVENTS.GIFT_SUB,
-          data: giftSubEventFactory(kickSubber(from())),
-        }),
-      ],
-      [
-        3,
-        () => ({
-          type: TOKIO_EVENTS.REDEEM,
-          data: redeemEventFactory(kickNamed(from())),
-        }),
-      ],
-      // Another channel's streamer hosting
-      [
-        1,
-        () => ({
-          type: TOKIO_EVENTS.RAID,
-          data: raidEventFactory(kickNamed()),
-        }),
-      ],
+    [1, () => ({ type: TOKIO_EVENTS.SUPER_FAN, data: { user: superFan() } })],
+    [
+      0.5,
+      () => {
+        queued.push({ type: TOKIO_EVENTS.ENVELOPE, data: undefined });
+        return { type: TOKIO_EVENTS.SUPER_FAN_BOX, data: undefined };
+      },
     ],
-  };
-  const mix = MIX[platform];
+  ];
+  const mix =
+    platform === "tiktok" ? tiktokEvents : otherEvents(from, chat)[platform];
   const total = mix.reduce((sum, [often]) => sum + often, 0);
 
   let viewers = randomInt(20, 200);

@@ -2480,6 +2480,24 @@ describe("StoreManagerService", () => {
       expect(res).toEqual({ success: true, data: [saved("e3")] });
     });
 
+    it("saves them to the profile they came on when another was picked since", async () => {
+      const store = await init();
+      await store.createNewProfile("Stream");
+      await store.recordEmotes([emote("e1")]);
+      const file = store.getActiveProfileFile();
+      await store.updateActiveProfile("stream.json");
+
+      // No list: the pickers show the other profile's
+      expect(await store.recordEmotes([emote("e2")], file)).toEqual({
+        success: true,
+      });
+      expect((await readJSON(defaultProfileFile)).emotes).toEqual([
+        saved("e1"),
+        saved("e2"),
+      ]);
+      expect((await store.getProfileData())?.emotes).toEqual([]);
+    });
+
     describe("the cap", () => {
       const unused = (count: number) =>
         Array.from({ length: count }, (_, n) => saved(`n${n}`));
