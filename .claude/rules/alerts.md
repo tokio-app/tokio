@@ -34,7 +34,8 @@ The trigger rows, their matching, minimums and roles are in `.claude/rules/trigg
 - TikTok's list (`extra/gifts.json`) misses some, like other regions' gifts. `OverlayService.recordGift` saves the ones viewers send that aren't on it to `extra/custom-gifts.json`, shared by all profiles.
   - It saves nothing while TikTok's list is empty, since every gift would look missing.
   - After a failed save it writes nothing for `LOAD_RETRY_MS`, as emote saves do, so a file that can't be written isn't tried and logged on every gift.
-  - A gift TikTok drops from its list is kept there too while a Studio element shows it (`refreshGifts`'s `shown`), or that element would go blank.
+  - A gift TikTok drops from its list is kept there too when a Studio element shows it or a Studio trigger picks it, the active profile's alerts, game actions, polls or wheel pick it (`pickedGifts`), or an overlay's settings do, or it would lose its name and picture.
+  - What shows gifts reads both lists through `allGifts` (`services/overlay/common`), where TikTok's entry wins.
   - A file that's there but doesn't read is never written over, and a gift's details count as compared once a run only after their save went through.
 
 ## Page

@@ -143,8 +143,7 @@ describe("overlays events", () => {
   describe("IMPORT_OVERLAY", () => {
     const setup = (success = true, saved = true) => {
       const overlayService = {
-        getGifts: vi.fn(async () => gifts),
-        import: vi.fn(async (_path: string, _gifts: CustomGift[]) => ({
+        import: vi.fn(async (_path: string) => ({
           success,
           saved,
         })),
@@ -180,7 +179,7 @@ describe("overlays events", () => {
       expect(h.sent()).toEqual([]);
     });
 
-    it("imports the folder with the gifts and answers with the overlays", async () => {
+    it("imports the folder and answers with the overlays", async () => {
       const { h, overlayService } = setup();
       pickFolder("/streams/chat-box");
 
@@ -188,7 +187,6 @@ describe("overlays events", () => {
 
       expect(overlayService.import).toHaveBeenCalledExactlyOnceWith(
         "/streams/chat-box",
-        gifts,
       );
       expect(h.replies(APP_EVENTS_RESPONSE.GET_OVERLAYS)).toEqual([
         { success: true, data: [imported] },
@@ -364,7 +362,7 @@ describe("overlays events", () => {
       const after = [overlay({ version: "1.1.0" }), imported];
       const overlayService = {
         getOverlays: vi.fn(() => installed),
-        getGifts: vi.fn(async () => gifts),
+        getGifts: async () => [],
         getCustomGifts: async () => [],
         getCatalog: vi.fn(
           async (): Promise<{ success: boolean; data?: CatalogOverlay[] }> => ({
@@ -373,11 +371,7 @@ describe("overlays events", () => {
           }),
         ),
         installFromCatalog: vi.fn(
-          async (
-            _id: string,
-            _gifts: CustomGift[],
-            _entry?: CatalogOverlay,
-          ) => {
+          async (_id: string, _entry?: CatalogOverlay) => {
             if (success) overlayService.getOverlays.mockReturnValue(after);
             return { success, saved };
           },
@@ -417,7 +411,6 @@ describe("overlays events", () => {
 
       expect(overlayService.installFromCatalog).toHaveBeenCalledExactlyOnceWith(
         "gift-jar",
-        gifts,
         catalogEntry,
       );
       expect(h.replies(APP_EVENTS_RESPONSE.GET_OVERLAYS)).toEqual([
@@ -503,7 +496,6 @@ describe("overlays events", () => {
 
       expect(overlayService.installFromCatalog).toHaveBeenCalledExactlyOnceWith(
         "gift-jar",
-        gifts,
         newer,
       );
       expect(h.replies(APP_EVENTS_RESPONSE.INSTALL_OVERLAY)).toEqual([
@@ -759,32 +751,25 @@ describe("overlays events", () => {
     const failing = () =>
       createHandler({
         overlayService: {
-          getGifts: async () => gifts,
           saveConfig: async () => ({ success: false }),
         },
       });
 
-    it("saves the settings with main's gifts, answers with them and sends them to the overlay", async () => {
+    it("saves the settings, answers with them and sends them to the overlay", async () => {
       const saved = { title: "Gift Jar", goal: 100 };
-      const saveConfig = vi.fn(
-        async (_id: string, _config: OverlayConfig, _gifts: CustomGift[]) => ({
-          success: true,
-          data: saved,
-        }),
-      );
+      const saveConfig = vi.fn(async (_id: string, _config: OverlayConfig) => ({
+        success: true,
+        data: saved,
+      }));
       const sendToClient = vi.fn((_id: string, _payload: TokioPayload) => true);
       const h = createHandler({
-        overlayService: { getGifts: async () => gifts, saveConfig },
+        overlayService: { saveConfig },
         serverService: { sendToClient },
       });
 
       await h.invoke(overlays, APP_EVENTS.SAVE_OVERLAY_CONFIG, request);
 
-      expect(saveConfig).toHaveBeenCalledExactlyOnceWith(
-        "gift-jar",
-        config,
-        gifts,
-      );
+      expect(saveConfig).toHaveBeenCalledExactlyOnceWith("gift-jar", config);
       expect(h.replies(APP_EVENTS_RESPONSE.SAVE_OVERLAY_CONFIG)).toEqual([
         { success: true, data: saved, id: "gift-jar" },
       ]);

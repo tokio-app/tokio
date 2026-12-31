@@ -303,6 +303,52 @@ describe("OverlayService", () => {
       expect(await service.getCustomGifts()).toEqual([lion]);
     });
 
+    // An overlay whose settings pick Lion
+    const withLion = (dir: string) =>
+      overlay(dir, {
+        "info.yaml": info("Goal", true),
+        "config.yaml": [
+          config("Saved"),
+          "  - name: Gift",
+          "    id: gift",
+          "    section: main",
+          "    type: gifts",
+          "    attributes: { value: 2, default: 1 }",
+        ].join("\n"),
+        "index.html": `<body>${SETUP}</body>`,
+      });
+
+    it("keeps a gift TikTok drops while an overlay's settings pick it", async () => {
+      await withLion(join(folder, "goal"));
+      stored = [{ id: "goal", name: "Goal", version: "1.0.0", config: true }];
+      const lion = { value: 2, label: "Lion", img: "lion.png", coins: 29999 };
+      const old = { value: 3, label: "Old", img: "old.png", coins: 1 };
+      await service.load([...gifts, lion, old]);
+      const html = () => readFile(join(folder, "goal", "index.html"), "utf-8");
+      const before = await html();
+      expect(before).toContain('"label":"Lion"');
+
+      await service.refreshGifts([{ ...gifts[0], label: "Red rose" }]);
+
+      expect(await service.getCustomGifts()).toEqual([lion]);
+      expect(await html()).toBe(before);
+    });
+
+    it("writes the custom gifts an overlay's settings pick, TikTok's entry first", async () => {
+      const lion = { value: 2, label: "Lion", img: "lion.png", coins: 29999 };
+      await writeFile(join(root, "custom-gifts.json"), JSON.stringify([lion]));
+      await service.load(gifts);
+      const picked = join(root, "goal");
+      await withLion(picked);
+
+      expect(await service.import(picked)).toEqual(done);
+
+      const page = join(folder, stored[0].id, "index.html");
+      expect(await readFile(page, "utf-8")).toContain('"img":"lion.png"');
+      await service.refreshGifts([...gifts, { ...lion, img: "new.png" }]);
+      expect(await readFile(page, "utf-8")).toContain('"img":"new.png"');
+    });
+
     it("doesn't write a dropped gift over a custom gifts file it can't read", async () => {
       await service.load(gifts);
       await writeFile(join(root, "custom-gifts.json"), "[{ broken");
@@ -348,7 +394,7 @@ describe("OverlayService", () => {
       const moved = [{ ...gifts[0], img: "rose.png" }];
       const refresh = service.refreshGifts(moved);
       await vi.waitFor(() => expect(processHTML).toHaveBeenCalled());
-      const save = service.saveConfig("title", changed, moved);
+      const save = service.saveConfig("title", changed);
       await Promise.race([save, new Promise((r) => setTimeout(r, 100))]);
       resume();
       await Promise.all([refresh, save]);
@@ -701,7 +747,7 @@ describe("OverlayService", () => {
       const source = join(root, "source");
       await configurable(source);
 
-      expect(await service.import(source, gifts)).toEqual(done);
+      expect(await service.import(source)).toEqual(done);
 
       const [id] = await readdir(folder);
       expect(stored).toMatchObject([{ id, name: "Title", external: true }]);
@@ -723,7 +769,7 @@ describe("OverlayService", () => {
       await Promise.all(files.map((file) => chmod(file, 0o444)));
 
       try {
-        expect(await service.import(source, gifts)).toEqual(done);
+        expect(await service.import(source)).toEqual(done);
 
         const [id] = await readdir(folder);
         const html = await readFile(join(folder, id, "index.html"), "utf-8");
@@ -747,7 +793,7 @@ describe("OverlayService", () => {
           await chmod(source, 0o555);
 
           try {
-            expect(await service.import(source, gifts)).toEqual(done);
+            expect(await service.import(source)).toEqual(done);
 
             const [id] = await readdir(folder);
             expect((await lstat(join(folder, id))).mode & 0o200).toBe(0o200);
@@ -767,7 +813,7 @@ describe("OverlayService", () => {
       // junction needs no admin rights on Windows, elsewhere it's a link.
       await symlink(secret, join(source, "data"), "junction");
 
-      expect(await service.import(source, gifts)).toEqual(done);
+      expect(await service.import(source)).toEqual(done);
 
       const [id] = await readdir(folder);
       expect(await readdir(join(folder, id))).not.toContain("data");
@@ -787,7 +833,7 @@ describe("OverlayService", () => {
       const picked = join(root, "picked");
       await symlink(real, picked, "junction");
 
-      expect(await service.import(picked, gifts)).toEqual(done);
+      expect(await service.import(picked)).toEqual(done);
 
       const [id] = await readdir(folder);
       expect((await lstat(join(folder, id))).isSymbolicLink()).toBe(false);
@@ -809,7 +855,7 @@ describe("OverlayService", () => {
         await writeFile(outside, config("Saved"));
         await symlink(outside, join(source, "config.yaml"));
 
-        expect(await service.import(source, gifts)).toEqual({
+        expect(await service.import(source)).toEqual({
           success: false,
         });
         expect(await readdir(folder)).toEqual([]);
@@ -825,7 +871,7 @@ describe("OverlayService", () => {
         "index.html": `<body>${SETUP}</body>`,
       });
 
-      expect(await service.import(source, gifts)).toEqual(done);
+      expect(await service.import(source)).toEqual(done);
 
       const [id] = await readdir(folder);
       const html = await readFile(join(folder, id, "index.html"), "utf-8");
@@ -839,7 +885,7 @@ describe("OverlayService", () => {
         "index.html": `<body>${SETUP}</body>`,
       });
 
-      expect(await service.import(source, gifts)).toEqual(done);
+      expect(await service.import(source)).toEqual(done);
 
       const [id] = await readdir(folder);
       const html = await readFile(join(folder, id, "index.html"), "utf-8");
@@ -855,7 +901,7 @@ describe("OverlayService", () => {
         "index.html": "<h1>clock</h1>",
       });
 
-      expect(await service.import(source, gifts)).toEqual({ success: false });
+      expect(await service.import(source)).toEqual({ success: false });
       expect(await readdir(folder)).toEqual([]);
       expect(stored).toEqual([]);
     });
@@ -868,7 +914,7 @@ describe("OverlayService", () => {
       });
       const error = vi.spyOn(Logger, "error");
 
-      expect(await service.import(source, gifts)).toEqual({ success: false });
+      expect(await service.import(source)).toEqual({ success: false });
       expect(error).toHaveBeenCalledWith(
         expect.stringContaining("info.yaml"),
         undefined,
@@ -880,7 +926,7 @@ describe("OverlayService", () => {
       const source = join(root, "source");
       await overlay(source, { "index.html": "<p></p>" });
 
-      expect(await service.import(source, gifts)).toEqual({ success: false });
+      expect(await service.import(source)).toEqual({ success: false });
       expect(await readdir(folder)).toEqual([]);
       expect(stored).toEqual([]);
     });
@@ -890,7 +936,7 @@ describe("OverlayService", () => {
       await configurable(source);
       writes = false;
 
-      expect(await service.import(source, gifts)).toEqual({
+      expect(await service.import(source)).toEqual({
         success: true,
         saved: false,
       });
@@ -905,7 +951,7 @@ describe("OverlayService", () => {
       await configurable(source);
       vi.mocked(processHTML).mockResolvedValueOnce({ success: false });
 
-      expect(await service.import(source, gifts)).toEqual({ success: false });
+      expect(await service.import(source)).toEqual({ success: false });
       expect(await readdir(folder)).toEqual([]);
       expect(mount).not.toHaveBeenCalled();
     });
@@ -915,7 +961,7 @@ describe("OverlayService", () => {
     it("deletes an imported overlay and stops serving it", async () => {
       const source = join(root, "source");
       await configurable(source);
-      await service.import(source, gifts);
+      await service.import(source);
       const [id] = await readdir(folder);
 
       expect(await service.remove(id)).toEqual(done);
@@ -953,7 +999,7 @@ describe("OverlayService", () => {
     it("keeps the overlay whole when its folder stays held", async () => {
       const source = join(root, "source");
       await configurable(source);
-      await service.import(source, gifts);
+      await service.import(source);
       const [id] = await readdir(folder);
       const files = await readdir(join(folder, id));
       // renameWithRetry's 5 retries and its last try
@@ -1029,7 +1075,7 @@ describe("OverlayService", () => {
     it("serves an official overlay under its catalog id", async () => {
       publish(release("1.0.0"));
 
-      expect(await service.installFromCatalog("gift-jar", gifts)).toEqual(done);
+      expect(await service.installFromCatalog("gift-jar")).toEqual(done);
 
       expect(await readdir(folder)).toEqual(["gift-jar"]);
       expect(stored).toEqual([
@@ -1050,19 +1096,19 @@ describe("OverlayService", () => {
     it("updates an installed overlay and keeps its settings", async () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       publish(release("1.0.0", { "old.js": "1" }));
-      await service.installFromCatalog("gift-jar", gifts);
+      await service.installFromCatalog("gift-jar");
       const saved = (await service.getConfig("gift-jar")).data!;
       const field = saved.fields[0];
       if (field.type !== "input") throw new Error("Expected an input field");
       field.attributes.value = "Mine";
-      await service.saveConfig("gift-jar", saved, gifts);
+      await service.saveConfig("gift-jar", saved);
       mount.mockClear();
 
       vi.setSystemTime(Date.now() + CATALOG_TTL_MS);
       publish(release("1.0.1", { "new.js": "2" }));
       // It reads the saved settings inside the overlay's lock, so it finishes
       // only when that read doesn't wait on the lock.
-      expect(await service.installFromCatalog("gift-jar", gifts)).toEqual(done);
+      expect(await service.installFromCatalog("gift-jar")).toEqual(done);
 
       // No staging folder or old copy is left.
       expect(await readdir(folder)).toEqual(["gift-jar"]);
@@ -1089,7 +1135,7 @@ describe("OverlayService", () => {
       beforeEach(async () => {
         vi.useFakeTimers({ toFake: ["Date"] });
         publish(release("1.0.0"));
-        await service.installFromCatalog("gift-jar", gifts);
+        await service.installFromCatalog("gift-jar");
       });
 
       // Updates to 1.0.1 while the renames after the kept settings', the new
@@ -1107,7 +1153,7 @@ describe("OverlayService", () => {
           .mockImplementationOnce(fs.rename)
           .mockImplementationOnce(fs.rename);
         for (const error of errors) renames.mockRejectedValueOnce(error);
-        return service.installFromCatalog("gift-jar", gifts);
+        return service.installFromCatalog("gift-jar");
       };
 
       it("puts the installed version back", async () => {
@@ -1149,7 +1195,7 @@ describe("OverlayService", () => {
           .mockImplementationOnce(fs.rename);
         for (let i = 0; i < 6; i++) renames.mockRejectedValueOnce(busy);
 
-        expect(await service.installFromCatalog("gift-jar", gifts)).toEqual({
+        expect(await service.installFromCatalog("gift-jar")).toEqual({
           success: false,
         });
 
@@ -1181,7 +1227,7 @@ describe("OverlayService", () => {
       broken.entry.sha256 = "0".repeat(64);
       publish(broken);
 
-      expect(await service.installFromCatalog("gift-jar", gifts)).toEqual({
+      expect(await service.installFromCatalog("gift-jar")).toEqual({
         success: false,
       });
 
@@ -1193,7 +1239,7 @@ describe("OverlayService", () => {
     it("refuses a download that isn't a valid overlay", async () => {
       publish(release("1.0.0", { "index.html": "<body></body>" }));
 
-      expect(await service.installFromCatalog("gift-jar", gifts)).toEqual({
+      expect(await service.installFromCatalog("gift-jar")).toEqual({
         success: false,
       });
       expect(await readdir(folder)).toEqual([]);
@@ -1202,7 +1248,7 @@ describe("OverlayService", () => {
     it("fails for an overlay that isn't in the catalog", async () => {
       publish(release("1.0.0"));
 
-      expect(await service.installFromCatalog("top-likes", gifts)).toEqual({
+      expect(await service.installFromCatalog("top-likes")).toEqual({
         success: false,
       });
       expect(await readdir(folder)).toEqual([]);
@@ -1212,7 +1258,7 @@ describe("OverlayService", () => {
       publish(release("1.0.0"));
       writes = false;
 
-      expect(await service.installFromCatalog("gift-jar", gifts)).toEqual({
+      expect(await service.installFromCatalog("gift-jar")).toEqual({
         success: true,
         saved: false,
       });
@@ -1223,7 +1269,7 @@ describe("OverlayService", () => {
     it("doesn't put back an overlay removed while its update downloaded", async () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       publish(release("1.0.0"));
-      await service.installFromCatalog("gift-jar", gifts);
+      await service.installFromCatalog("gift-jar");
       vi.setSystemTime(Date.now() + CATALOG_TTL_MS);
       const fetchMock = publish(release("1.0.1"));
       const serve = fetchMock.getMockImplementation()!;
@@ -1234,7 +1280,7 @@ describe("OverlayService", () => {
         return serve(url);
       });
 
-      const update = service.installFromCatalog("gift-jar", gifts);
+      const update = service.installFromCatalog("gift-jar");
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
       expect(await service.remove("gift-jar")).toEqual(done);
       resume();
@@ -1249,8 +1295,8 @@ describe("OverlayService", () => {
       const fetchMock = publish(release("1.0.0"));
 
       const results = await Promise.all([
-        service.installFromCatalog("gift-jar", gifts),
-        service.installFromCatalog("gift-jar", gifts),
+        service.installFromCatalog("gift-jar"),
+        service.installFromCatalog("gift-jar"),
       ]);
 
       expect(results).toEqual([done, done]);
@@ -1273,7 +1319,7 @@ describe("OverlayService", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       publish(...releases);
       for (const r of releases) {
-        await service.installFromCatalog(r.entry.id, gifts);
+        await service.installFromCatalog(r.entry.id);
       }
       vi.setSystemTime(Date.now() + CATALOG_TTL_MS);
     };
@@ -1424,7 +1470,7 @@ describe("OverlayService", () => {
     if (field.type !== "input") throw new Error("Expected an input field");
     field.attributes.value = "Changed";
 
-    expect(await service.saveConfig("title", res.data!, gifts)).toEqual({
+    expect(await service.saveConfig("title", res.data!)).toEqual({
       success: true,
       data: { title: "Changed" },
     });
@@ -1496,7 +1542,7 @@ describe("OverlayService", () => {
       if (field.type !== "input") throw new Error("Expected an input field");
       field.attributes.value = "!redes";
 
-      await service.saveConfig("links", changed, gifts);
+      await service.saveConfig("links", changed);
       expect(service.chatCommands()).toEqual(["!links", "!redes", "!discord"]);
 
       await service.remove("links");
@@ -1507,7 +1553,7 @@ describe("OverlayService", () => {
       const source = join(root, "source");
       await commandsOverlay(source);
 
-      await service.import(source, gifts);
+      await service.import(source);
 
       expect(service.chatCommands()).toEqual([
         "!links",
@@ -1522,7 +1568,7 @@ describe("OverlayService", () => {
         "config.yaml": commandsConfig(command),
       });
       publish(release("1.0.0", files("!socials")));
-      await service.installFromCatalog("gift-jar", gifts);
+      await service.installFromCatalog("gift-jar");
       expect(service.chatCommands()).toEqual(["!jar", "!socials", "!discord"]);
 
       vi.useFakeTimers({ toFake: ["Date"] });
@@ -1533,7 +1579,7 @@ describe("OverlayService", () => {
           "info.yaml": `name: Gift Jar\nversion: 1.0.1\nconfig: true\n`,
         }),
       );
-      await service.installFromCatalog("gift-jar", gifts);
+      await service.installFromCatalog("gift-jar");
       // The saved settings stay, info.yaml's command went with the update
       expect(service.chatCommands()).toEqual(["!socials", "!discord"]);
     });
@@ -1557,7 +1603,7 @@ describe("OverlayService", () => {
     if (field.type !== "input") throw new Error("Expected an input field");
     field.attributes.value = "Changed";
 
-    expect(await service.saveConfig("title", old, gifts)).toEqual({
+    expect(await service.saveConfig("title", old)).toEqual({
       success: true,
       data: { title: "Changed" },
     });
@@ -1587,7 +1633,7 @@ describe("OverlayService", () => {
 
     for (const id of ["..", "title"]) {
       expect(await service.getConfig(id)).toEqual({ success: false });
-      expect(await service.saveConfig(id, saved, gifts)).toEqual({
+      expect(await service.saveConfig(id, saved)).toEqual({
         success: false,
       });
     }
@@ -1620,7 +1666,7 @@ describe("OverlayService", () => {
     });
     const save = vi.spyOn(YAMLManagerService.prototype, "saveFile");
 
-    expect(await service.saveConfig("clock", settings, gifts)).toEqual({
+    expect(await service.saveConfig("clock", settings)).toEqual({
       success: false,
     });
     expect(save).not.toHaveBeenCalled();

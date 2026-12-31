@@ -50,6 +50,25 @@ export const REMOTE_SOCKET = `(() => {
 export const hasSetupBlock = (html: string) => SCRIPT_REGEX.test(html);
 
 /**
+ * Every gift there is to pick: TikTok's list, then the custom ones it misses,
+ * so TikTok's entry is the one for a gift on both.
+ */
+export async function allGifts(lists: {
+  getGifts(): Promise<CustomGift[]>;
+  getCustomGifts(): Promise<CustomGift[]>;
+}): Promise<CustomGift[]> {
+  const gifts = await lists.getGifts();
+  const listed = new Set(gifts.map((gift) => gift.value));
+  const custom = await lists.getCustomGifts();
+  return [...gifts, ...custom.filter((gift) => !listed.has(gift.value))];
+}
+
+/** Whether the settings pick the gift: what the overlay reads has it then. */
+export const picksGift = (config: OverlayConfig, gift: CustomGift) =>
+  JSON.stringify(getOverlayConfig(config, [gift])) !==
+  JSON.stringify(getOverlayConfig(config, []));
+
+/**
  * Overlays installed in the overlays folder, each in a folder named by its id.
  * Lets a rebuilt store get its overlay list back. Other folders (installs in
  * progress, copies the user made) are left out: their names may not be paths

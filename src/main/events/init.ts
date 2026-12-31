@@ -88,6 +88,7 @@ import { ModUpdates } from "@/services/games/install";
 import { HISTORY_EVENTS } from "@/services/history";
 import { ACTIVITY_EVENTS } from "@/services/live";
 import { OverlayUpdates } from "@/services/overlay";
+import { allGifts } from "@/services/overlay/common";
 import {
   createRemoteRoutes,
   remoteLabels,
@@ -1180,11 +1181,7 @@ const registerPolls = ({
   // The overlay counts a time limit down on its own.
   const sendOverlay = async () => {
     try {
-      // TikTok's first, so its entry wins for a gift on both lists
-      const gifts = [
-        ...(await overlays.getGifts()),
-        ...(await overlays.getCustomGifts()),
-      ];
+      const gifts = await allGifts(overlays);
       const giftPicture = (id: number) =>
         gifts.find((gift) => gift.value === id)?.img ?? "";
       // Its help line names what the profile's platforms send

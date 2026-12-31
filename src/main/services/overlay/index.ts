@@ -35,10 +35,12 @@ import { CatalogService } from "../shared/catalogService";
 import { LOAD_RETRY_MS, StoreManagerService } from "../store";
 import { YAMLManagerService } from "../yaml";
 import {
+  allGifts,
   chatCommands,
   findOverlays,
   hasSetupBlock,
   overlayEntry,
+  picksGift,
   processHTML,
   processOverlay,
 } from "./common";
@@ -167,7 +169,7 @@ export class OverlayService extends CatalogService<
     }
 
     for (const overlay of this._store.getSettings().overlays) {
-      const info = await this._writeHTML(overlay.id, gifts);
+      const info = await this._writeHTML(overlay.id);
 
       if (!info) {
         // Only a missing folder: one that lost its permissions keeps its entry.
@@ -200,19 +202,28 @@ export class OverlayService extends CatalogService<
    */
   public async refreshGifts(
     gifts: CustomGift[],
-    // The ids Overlay Studio's elements show: one TikTok drops from its list
-    // is kept with the custom ones, or its element would go blank
-    shown: ReadonlySet<number> = new Set(),
+    // The ids the profile and Overlay Studio pick: one TikTok drops from its
+    // list is kept with the custom ones, as is one an overlay's settings
+    // pick, or it would lose its name and picture
+    picked: ReadonlySet<number> = new Set(),
   ): Promise<void> {
     const before = await this.getGifts();
     if (JSON.stringify(gifts) === JSON.stringify(before)) return;
 
     const listed = new Set(gifts.map((gift) => gift.value));
-    const dropped = before.filter(
-      ({ value }) => shown.has(value) && !listed.has(value),
+    const dropped = before.filter((gift) => !listed.has(gift.value));
+    const configs: OverlayConfig[] = [];
+    for (const { id } of dropped.length > 0 ? this._overlays : []) {
+      const { data } = await this._lock(id, () => this._readConfig(id));
+      if (data) configs.push(data);
+    }
+    const kept = dropped.filter(
+      (gift) =>
+        picked.has(gift.value) ||
+        configs.some((config) => picksGift(config, gift)),
     );
-    if (dropped.length > 0) {
-      const keep = this._giftSave.then(() => this._keepGifts(dropped));
+    if (kept.length > 0) {
+      const keep = this._giftSave.then(() => this._keepGifts(kept));
       this._giftSave = keep.catch(() => {});
       await keep;
     }
@@ -222,7 +233,7 @@ export class OverlayService extends CatalogService<
     const loaded = new Set(this._overlays.map((o) => o.id));
     for (const overlay of this._store.getSettings().overlays) {
       if (!loaded.has(overlay.id)) continue;
-      if (!(await this._writeHTML(overlay.id, gifts))) {
+      if (!(await this._writeHTML(overlay.id))) {
         Logger.warn(
           `<Overlays> Unable to update the gifts of overlay ${overlay.id}.`,
           this._logFile,
@@ -235,10 +246,7 @@ export class OverlayService extends CatalogService<
    * Copies the overlay in `basedir` into the overlays folder, with the
    * settings its config.yaml holds written into its HTML.
    */
-  public async import(
-    basedir: string,
-    gifts: CustomGift[],
-  ): Promise<OverlayResult> {
+  public async import(basedir: string): Promise<OverlayResult> {
     const id = randomUUID();
     const dir = this._dir(id);
     // Copied and checked here first, so a quit midway leaves only a folder
@@ -278,7 +286,13 @@ export class OverlayService extends CatalogService<
       const { config, htmlContent, info } = res.data!;
 
       // The HTML holds no folder path, so the folder can move after.
-      const html = await processHTML(id, htmlContent, staging, config, gifts);
+      const html = await processHTML(
+        id,
+        htmlContent,
+        staging,
+        config,
+        await allGifts(this),
+      );
       if (!html.success) {
         Logger.error(
           `<Overlays> Unable to write the HTML of overlay ${basedir} -- ${formatError(html.error)}`,
@@ -319,13 +333,12 @@ export class OverlayService extends CatalogService<
    */
   public installFromCatalog(
     id: string,
-    gifts: CustomGift[],
     entry?: CatalogOverlay,
   ): Promise<OverlayResult> {
     // A second request for the same overlay gets the first one's result.
     let install = this._installs.get(id);
     if (!install) {
-      install = this._installFromCatalog(id, gifts, entry).finally(() =>
+      install = this._installFromCatalog(id, entry).finally(() =>
         this._installs.delete(id),
       );
       this._installs.set(id, install);
@@ -349,14 +362,13 @@ export class OverlayService extends CatalogService<
     const catalog = await this.getCatalog();
     if (!catalog.success) return updates;
 
-    const gifts = await this.getGifts();
     for (const entry of catalog.data!) {
       const state = catalogState(entry, this._overlays);
       if (state === "breaking") updates.breaking.push(entry);
       if (state !== "update") continue;
 
       // This entry, so a catalog read again can't install a breaking version
-      const res = await this.installFromCatalog(entry.id, gifts, entry);
+      const res = await this.installFromCatalog(entry.id, entry);
       if (!res.success) {
         updates.failed.push(entry);
         continue;
@@ -454,15 +466,13 @@ export class OverlayService extends CatalogService<
   public saveConfig(
     id: string,
     config: OverlayConfig,
-    gifts: CustomGift[],
   ): Promise<OverlayResult<OverlayConfigRedux>> {
-    return this._lock(id, () => this._saveConfig(id, config, gifts));
+    return this._lock(id, () => this._saveConfig(id, config));
   }
 
   private async _saveConfig(
     id: string,
     config: OverlayConfig,
-    gifts: CustomGift[],
   ): Promise<OverlayResult<OverlayConfigRedux>> {
     if (!this._isStored(id)) return { success: false };
     try {
@@ -486,7 +496,7 @@ export class OverlayService extends CatalogService<
         res.data!.htmlContent,
         dir,
         merged,
-        gifts,
+        await allGifts(this),
       );
       if (!html.success) return { success: false };
       this._commands.set(id, chatCommands(res.data!.info, merged));
@@ -668,10 +678,7 @@ export class OverlayService extends CatalogService<
   }
 
   // Writes the overlay's saved config and the gifts into its HTML.
-  private _writeHTML(
-    id: string,
-    gifts: CustomGift[],
-  ): Promise<OverlayMetadata | null> {
+  private _writeHTML(id: string): Promise<OverlayMetadata | null> {
     return this._lock(id, async () => {
       const dir = this._dir(id);
       const res = await processOverlay(dir, this._yaml);
@@ -682,7 +689,7 @@ export class OverlayService extends CatalogService<
         res.data!.htmlContent,
         dir,
         res.data!.config,
-        gifts,
+        await allGifts(this),
       );
       if (!html.success) return null;
       this._commands.set(id, chatCommands(res.data!.info, res.data!.config));
@@ -692,7 +699,6 @@ export class OverlayService extends CatalogService<
 
   private async _installFromCatalog(
     id: string,
-    gifts: CustomGift[],
     judged?: CatalogOverlay,
   ): Promise<OverlayResult> {
     let entry = judged;
@@ -743,7 +749,6 @@ export class OverlayService extends CatalogService<
           zip,
           staging,
           update,
-          gifts,
         );
         await this._swap(staging, id);
         this._commands.set(id, commands);
@@ -773,7 +778,6 @@ export class OverlayService extends CatalogService<
     zip: Uint8Array,
     staging: string,
     update: boolean,
-    gifts: CustomGift[],
   ): Promise<{ info: OverlayMetadata; commands: string[] }> {
     await extractZip(zip, staging);
 
@@ -799,7 +803,7 @@ export class OverlayService extends CatalogService<
       res.data!.htmlContent,
       staging,
       config,
-      gifts,
+      await allGifts(this),
     );
     if (!html.success) throw new Error("Unable to write its HTML.");
     const info = { ...res.data!.info, external: false };

@@ -50,7 +50,7 @@ The gifts `OverlayService.recordGift` saves are described in `.claude/rules/aler
 - `YAMLManagerService` logs why it refused an `info.yaml` or `config.yaml` to `overlays.log`. `processOverlay` parses `info.yaml` with `parseFile`, since `loadFile` takes an empty or comment-only file for a missing one and logs nothing.
 - Imports, saves, updates and every start write the settings `config.yaml` holds into the HTML (`processHTML`), only when the HTML changed.
 - At each start `load` checks every stored overlay. One that fails isn't served but stays stored, so fixing it keeps its id and OBS link; only an overlay whose folder is missing (`ENOENT`, not a permission error) is forgotten.
-- Saving settings writes `config.yaml` first, so settings the schema refuses change nothing, then the HTML with the gifts main keeps; the renderer doesn't send gifts.
+- Saving settings writes `config.yaml` first, so settings the schema refuses change nothing, then the HTML with the gifts main keeps, the custom ones too; the renderer doesn't send gifts.
 - The `SAVE_OVERLAY_CONFIG` handler sends the saved settings (`tokio:config`) to the live overlays itself, so they get them even after the page closed; the page posts them only to its previews. A save reply updates its overlay even after its dialog closed. It closes the overlay's open dialog only while that dialog's own save is out, since MCP's saves reach the page too.
 - A save merges the dialog's values onto the installed version's fields (`mergeOverlayConfig`), so a dialog opened before an update can't write the old version's fields.
 - `OverlayService` runs each overlay's file work one after another through `_lock(id)`, so a gift refresh can't write back settings read before a save.

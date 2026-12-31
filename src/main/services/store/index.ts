@@ -34,6 +34,7 @@ import {
   MEDIA_EXTENSIONS,
   pickedAlert,
   studioElements,
+  studioTriggers,
   triggersOf,
 } from "@/common/util";
 import { defaultStoreData } from "@/common/util/constants/store";
@@ -1019,32 +1020,16 @@ export class StoreManagerService extends Service {
 
   // The emotes an alert, a game action or a Studio item names
   private _usedEmotes(profile: Profile): Set<string> {
-    const triggers: { emotes: string[] }[] = [
+    const overlays = this.getStudio();
+    const triggers = [
       ...profile.alerts.items.flatMap((item) => triggersOf(item)),
       ...profile.games.actions.map((action) => action.trigger),
+      ...overlays.flatMap((overlay) => studioTriggers(overlay)),
     ];
-    // A Studio item's triggers but its goals, which name no emotes
-    const reacting = (item: StudioOverlay["items"][number]) =>
-      triggersOf(item).flatMap((trigger) =>
-        "emotes" in trigger ? [trigger] : [],
-      );
-    const used = new Set<string>();
-    for (const overlay of this.getStudio()) {
-      triggers.push(...overlay.counters.map((counter) => counter.trigger));
-      for (const item of overlay.items) {
-        if (item.kind === "group") triggers.push(...reacting(item));
-      }
-      for (const element of studioElements(overlay)) {
-        triggers.push(...reacting(element));
-        if (element.kind === "emote" && element.emote) {
-          used.add(element.emote.id);
-        }
-      }
-    }
-    for (const trigger of triggers) {
-      for (const id of trigger.emotes) used.add(id);
-    }
-    return used;
+    const shown = overlays
+      .flatMap((overlay) => studioElements(overlay))
+      .flatMap((e) => (e.kind === "emote" && e.emote ? [e.emote.id] : []));
+    return new Set([...shown, ...triggers.flatMap(({ emotes }) => emotes)]);
   }
 
   // Not saved on their own: they ride along with the store's next save, and
