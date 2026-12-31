@@ -90,7 +90,7 @@
     "@types/ws": "^8.18.1",
     "@vitejs/plugin-react": "^5.1.1",
     "@vitest/coverage-v8": "5.0.5",
-    "electron": "^45.8.2",
+    "electron": "^45.8.3",
     "electron-builder": "^26.0.12",
     "electron-vite": "^5.0.0",
     "fallow": "^3.41.0",
@@ -106,9 +106,9 @@
     "vitest": "^5.0.3"
   },
   "resolutions": {
-    "tar": "^8.0.2",
-    "**/app-builder-lib/minimatch": "^11.0.8",
-    "**/@electron/universal/minimatch": "^11.0.8",
+    "tar": "^8.2.1",
+    "**/app-builder-lib/minimatch": "^11.0.25",
+    "**/@electron/universal/minimatch": "^11.0.25",
     "**/app-builder-lib/semver": "^7.8.6",
     "**/electron-updater/semver": "^7.8.6"
   }
