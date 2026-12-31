@@ -252,8 +252,11 @@ export interface AppEventsMap {
   [APP_EVENTS.GET_VOICES]: void;
 
   //TTS PAGE
+  // `file`: the profile the change was made on, else the active one, as in
+  // the other sections' saves
   [APP_EVENTS.UPDATE_TTS_SETTINGS]: {
     settings: Profile["tts"];
+    file?: string;
   };
 
   //TTS PAGE TESTER AND VOICE PREVIEWS
@@ -289,6 +292,7 @@ export interface AppEventsMap {
   //MUSIC PAGE
   [APP_EVENTS.UPDATE_MUSIC_SETTINGS]: {
     settings: Profile["music"];
+    file?: string;
   };
 
   [APP_EVENTS.CONNECT_MUSIC]: {
@@ -324,12 +328,9 @@ export interface AppEventsMap {
     file: string;
   };
 
-  [APP_EVENTS.IMPORT_ENTITY]: {
-    type: "profile";
-  };
+  [APP_EVENTS.IMPORT_ENTITY]: void;
 
   [APP_EVENTS.EXPORT_ENTITY]: {
-    type: "profile";
     file: string;
   };
 
@@ -529,6 +530,7 @@ export interface AppEventsMap {
   // ALERTS
   [APP_EVENTS.UPDATE_ALERTS_SETTINGS]: {
     settings: Profile["alerts"];
+    file?: string;
   };
   [APP_EVENTS.SEARCH_SOUNDS]: {
     // Without a query, trending sounds are returned.
@@ -600,6 +602,7 @@ export interface AppEventsMap {
   [APP_EVENTS.SET_GAMES_SETTINGS]: { settings: Partial<GamesSettings> };
   [APP_EVENTS.UPDATE_GAMES_SETTINGS]: {
     settings: Profile["games"];
+    file?: string;
   };
   // Runs the steps with a sample of the trigger in the connected game
   [APP_EVENTS.TEST_GAME_ACTION]: {

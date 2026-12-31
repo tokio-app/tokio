@@ -152,6 +152,24 @@ describe("StoreManagerService", () => {
       expect(await readJSON(storeFile)).toEqual(defaultStoreData);
     });
 
+    it("keeps a corrupted store it can't back up, and doesn't start", async () => {
+      await writeFile(storeFile, "{ oops");
+      const fs = await import("node:fs/promises");
+      const write = fs.writeFile;
+      vi.spyOn(fs, "writeFile").mockImplementation((path, ...rest) =>
+        typeof path === "string" && path.includes(".corrupted-")
+          ? Promise.reject(new Error("ENOSPC: no space left on device"))
+          : write(path, ...rest),
+      );
+
+      await expect(init()).rejects.toThrow("Unable to initialize store.");
+
+      expect(await readFile(storeFile, "utf-8")).toBe("{ oops");
+      expect(await readdir(paths.folders.settingsFolder)).toEqual([
+        "store.json",
+      ]);
+    });
+
     it("keeps a store it can't read, and doesn't start", async () => {
       await mkdir(storeFile);
 
@@ -164,7 +182,7 @@ describe("StoreManagerService", () => {
     });
 
     it("doesn't start, and leaves a valid store it couldn't read once", async () => {
-      await (await init()).updateTraySettings(false);
+      await (await init()).updateSettings({ tray: { enabled: false } });
       const saved = await readFile(storeFile, "utf-8");
       busy.add(storeFile);
 
@@ -532,6 +550,55 @@ describe("StoreManagerService", () => {
       expect(other.alerts.items[0].tts.voice).toEqual(fallback);
     });
 
+    it("puts the default voice in Overlay Studio's messages too, in a group or not", async () => {
+      const store = await init();
+      const voice = { name: "Ava", lang: "mul", id: "v1" };
+      const message = (id: string, engine: string) =>
+        StudioElementSchema.parse({
+          id,
+          kind: "sound",
+          x: 0,
+          y: 0,
+          width: 100,
+          height: 100,
+          tts: {
+            voice: { ...voice, engine },
+            message: "Hi",
+            speed: 1,
+            pitch: 1,
+          },
+        });
+      const id = randomUUID();
+      const overlay = StudioOverlaySchema.parse({
+        id,
+        name: "One",
+        items: [
+          StudioGroupSchema.parse({
+            kind: "group",
+            id: "G1",
+            name: "G1",
+            elements: [message("a", "ElevenLabs")],
+          }),
+          message("b", "ElevenLabs"),
+          message("c", "Edge"),
+        ],
+      });
+      await store.addStudioOverlay(id, "One", overlay);
+
+      expect(await store.removeVoices("ElevenLabs")).toBe(true);
+
+      const fallback = { ...defaultProfile.tts.voice, id: "" };
+      expect(
+        studioElements((await init()).getStudio()[0]).map(
+          (e) => e.kind === "sound" && e.tts,
+        ),
+      ).toMatchObject([
+        { voice: fallback, message: "Hi" },
+        { voice: fallback, message: "Hi" },
+        { voice: { ...voice, engine: "Edge" }, message: "Hi" },
+      ]);
+    });
+
     it("sweeps every profile when one is deleted during the sweep", async () => {
       const store = await init();
       for (const name of ["Alpha", "Bravo", "Charlie"]) {
@@ -554,6 +621,29 @@ describe("StoreManagerService", () => {
         );
         expect(profile.tts.voice.id).toBe("");
       }
+    });
+
+    it("leaves alone a profile deleted while the sweep read it", async () => {
+      const store = await init();
+      await store.createNewProfile("Stream");
+      const parse = json.parseFile.bind(json);
+      const deleted: Promise<unknown>[] = [];
+      vi.spyOn(json, "parseFile").mockImplementation(
+        (path, content, schema) => {
+          if (path.endsWith("stream.json")) {
+            deleted.push(store.deleteProfile("stream.json"));
+          }
+          return parse(path, content, schema);
+        },
+      );
+      const update = vi.spyOn(store, "updateProfileData");
+
+      expect(await store.removeVoices("Default")).toBe(true);
+
+      expect(await Promise.all(deleted)).toEqual(["deleted"]);
+      expect(update.mock.calls.map(([, file]) => file)).toEqual([
+        "default.json",
+      ]);
     });
 
     it("keeps one entry, with the last key, for two keys saved at once", async () => {
@@ -588,8 +678,8 @@ describe("StoreManagerService", () => {
       });
 
       await Promise.all([
-        store.updateServerSettings(true),
-        store.updateUpdatesSettings(false),
+        store.updateSettings({ server: { enabled: true } }),
+        store.updateSettings({ updates: { auto: false } }),
       ]);
 
       expect(most).toBe(1);
@@ -603,7 +693,9 @@ describe("StoreManagerService", () => {
       // A folder where the store writes its temporary file
       await mkdir(`${storeFile}.tmp`);
 
-      expect(await store.updateServerSettings(true)).toBe(false);
+      expect(await store.updateSettings({ server: { enabled: true } })).toBe(
+        false,
+      );
       expect(await store.createNewProfile("Stream")).toBe("unsaved");
       expect(await store.cloneProfile("default.json", "Copy")).toBe("unsaved");
       expect(store.getProfiles()).toEqual(defaultStoreData.profiles);
@@ -617,8 +709,8 @@ describe("StoreManagerService", () => {
       const store = await init();
       await settle(1000);
 
-      const first = store.updateServerSettings(true);
-      const second = store.updateUpdatesSettings(false);
+      const first = store.updateSettings({ server: { enabled: true } });
+      const second = store.updateSettings({ updates: { auto: false } });
       expect(hasPending()).toBe(true);
 
       await Promise.all([first, second]);
@@ -856,7 +948,7 @@ describe("StoreManagerService", () => {
     it("saves the setting", async () => {
       const store = await init();
 
-      await store.updateUpdatesSettings(false);
+      await store.updateSettings({ updates: { auto: false } });
 
       expect((await readJSON(storeFile)).settings.updates).toEqual({
         auto: false,
@@ -880,7 +972,7 @@ describe("StoreManagerService", () => {
     it("saves the official overlays setting", async () => {
       const store = await init();
 
-      await store.updateOverlayUpdatesSettings(false);
+      await store.updateSettings({ overlayUpdates: { auto: false } });
 
       expect((await readJSON(storeFile)).settings.overlayUpdates).toEqual({
         auto: false,
@@ -910,7 +1002,7 @@ describe("StoreManagerService", () => {
     it("saves the game mods setting and each game's mod folder", async () => {
       const store = await init();
 
-      await store.updateModUpdatesSettings(false);
+      await store.updateSettings({ modUpdates: { auto: false } });
       await store.setModFolder("playrooms", "D:\\Games\\Playrooms");
       await store.setModFolder("minecraft", "C:\\mods");
 
@@ -939,7 +1031,9 @@ describe("StoreManagerService", () => {
     it("saves the version being installed", async () => {
       const store = await init();
 
-      expect(await store.updateInstallingVersion("2.0.0")).toBe(true);
+      expect(await store.updateSettings({ installingVersion: "2.0.0" })).toBe(
+        true,
+      );
 
       expect((await readJSON(storeFile)).settings.installingVersion).toBe(
         "2.0.0",
@@ -964,7 +1058,7 @@ describe("StoreManagerService", () => {
     it("saves the setting", async () => {
       const store = await init();
 
-      await store.updateTraySettings(false);
+      await store.updateSettings({ tray: { enabled: false } });
 
       expect((await readJSON(storeFile)).settings.tray).toEqual({
         enabled: false,
@@ -989,7 +1083,7 @@ describe("StoreManagerService", () => {
     it("saves the setting", async () => {
       const store = await init();
 
-      await store.updateLogsSettings(true);
+      await store.updateSettings({ logs: { debug: true } });
 
       expect((await readJSON(storeFile)).settings.logs).toEqual({
         debug: true,
@@ -1014,7 +1108,7 @@ describe("StoreManagerService", () => {
     it("saves the setting", async () => {
       const store = await init();
 
-      await store.updateLanguage("es-419");
+      await store.updateSettings({ language: "es-419" });
 
       expect((await readJSON(storeFile)).settings.language).toBe("es-419");
       expect((await init()).getSettings().language).toBe("es-419");
@@ -1041,7 +1135,7 @@ describe("StoreManagerService", () => {
       const feed = structuredClone(defaultStoreData.settings.activityFeed);
       feed.kick.chat = false;
 
-      await store.updateActivityFeed(feed);
+      await store.updateSettings({ activityFeed: feed });
 
       expect((await readJSON(storeFile)).settings.activityFeed).toEqual(feed);
       expect((await init()).getSettings().activityFeed).toEqual(feed);
@@ -1191,7 +1285,9 @@ describe("StoreManagerService", () => {
         howtofish: { enabled: false },
       });
       // Later saves still pass the store's schema
-      expect(await store.updateTraySettings(false)).toBe(true);
+      expect(await store.updateSettings({ tray: { enabled: false } })).toBe(
+        true,
+      );
     });
   });
 
@@ -1228,7 +1324,9 @@ describe("StoreManagerService", () => {
 
       expect(store.getSettings().shortcuts).toEqual(none);
       // Later saves still pass the store's schema
-      expect(await store.updateTraySettings(false)).toBe(true);
+      expect(await store.updateSettings({ tray: { enabled: false } })).toBe(
+        true,
+      );
     });
   });
 
@@ -1276,7 +1374,9 @@ describe("StoreManagerService", () => {
       await expect(store.updateRemote({ enabled: "yes" })).rejects.toThrow();
 
       expect(store.getSettings().remote).toEqual(off);
-      expect(await store.updateTraySettings(false)).toBe(true);
+      expect(await store.updateSettings({ tray: { enabled: false } })).toBe(
+        true,
+      );
     });
   });
 
@@ -1639,6 +1739,32 @@ describe("StoreManagerService", () => {
         expect(await fileOf(store, "Stream")).toBe("stream-2.json");
       });
 
+      it("deletes the profile's file after an update still writing to it", async () => {
+        const store = await withData();
+        const profile = join(paths.folders.profilesFolder, "stream.json");
+        let release!: () => void;
+        const released = new Promise<void>((resolve) => (release = resolve));
+        const save = json.saveArbitraryFile.bind(json);
+        vi.spyOn(json, "saveArbitraryFile").mockImplementation(
+          async (path, data) => {
+            if (path === profile) await released;
+            return save(path, data);
+          },
+        );
+
+        const saving = store.updateProfileData(
+          { connector: { username: "streamer" } },
+          "stream.json",
+        );
+        const deleting = store.deleteProfile("stream.json");
+        await Promise.race([deleting, new Promise((r) => setTimeout(r, 100))]);
+        release();
+
+        expect(await deleting).toBe("deleted");
+        await saving;
+        expect(await exists(profile)).toBe(false);
+      });
+
       it("says so when the profile's own file can't be deleted", async () => {
         const store = await withData();
         vi.spyOn(Logger, "warn");
@@ -1868,7 +1994,7 @@ describe("StoreManagerService", () => {
       const store = await init();
       await store.createNewProfile("Stream");
       const release = holdStoreSave();
-      const earlier = store.updateServerSettings(true);
+      const earlier = store.updateSettings({ server: { enabled: true } });
       vi.spyOn(json, "saveFile").mockResolvedValueOnce(false);
 
       const switching = store.updateActiveProfile("stream.json");
@@ -1888,7 +2014,7 @@ describe("StoreManagerService", () => {
     it("saves the undone listing over an earlier save that wrote it", async () => {
       const store = await init();
       const release = holdStoreSave();
-      const earlier = store.updateServerSettings(true);
+      const earlier = store.updateSettings({ server: { enabled: true } });
       vi.spyOn(json, "saveFile").mockResolvedValueOnce(false);
 
       const adding = store.addProfile({ file: "stream.json", name: "Stream" });
@@ -1900,6 +2026,42 @@ describe("StoreManagerService", () => {
       expect((await readJSON(storeFile)).profiles).toEqual(
         defaultStoreData.profiles,
       );
+    });
+
+    it("saves the undone rename over an earlier save that wrote it", async () => {
+      const store = await init();
+      const release = holdStoreSave();
+      const earlier = store.updateSettings({ server: { enabled: true } });
+      vi.spyOn(json, "saveFile").mockResolvedValueOnce(false);
+
+      const renaming = store.renameProfile("default.json", "Main");
+      await vi.waitFor(() => expect(store.getProfiles()[0].name).toBe("Main"));
+      release();
+      expect(await earlier).toBe(true);
+      expect(await renaming).toBe("unsaved");
+      await settle(1000);
+
+      expect((await readJSON(storeFile)).profiles).toEqual(
+        defaultStoreData.profiles,
+      );
+    });
+
+    it("saves the undone delete over an earlier save that wrote it", async () => {
+      const store = await init();
+      await store.createNewProfile("Stream");
+      const listed = store.getProfiles().map((p) => p.file);
+      const release = holdStoreSave();
+      const earlier = store.updateSettings({ server: { enabled: true } });
+      vi.spyOn(json, "saveFile").mockResolvedValueOnce(false);
+
+      const deleting = store.deleteProfile("stream.json");
+      release();
+      expect(await earlier).toBe(true);
+      expect(await deleting).toBe("unsaved");
+      await settle(1000);
+
+      const saved: { file: string }[] = (await readJSON(storeFile)).profiles;
+      expect(saved.map((p) => p.file)).toEqual(listed);
     });
 
     it("updates a profile other than the active one when given its file", async () => {
@@ -2574,32 +2736,33 @@ describe("StoreManagerService", () => {
       ).toBeNull();
     });
 
+    const alert = (id: string): Alert => ({
+      id,
+      name: id,
+      group: "",
+      enabled: true,
+      trigger: {
+        type: TOKIO_EVENTS.FOLLOW,
+        gifts: [],
+        every_gift: false,
+        emotes: [],
+        keyword: "",
+        user: "",
+        min_coins: 0,
+        roles: [],
+      },
+      also_triggers: [],
+      sound: { ...sound, start: 0, end: null },
+      tts: null,
+      media: null,
+      volume: 100,
+    });
+    const withAlerts = (...items: Alert[]) => ({
+      alerts: { ...defaultProfile.alerts, items },
+    });
+
     it("keeps an alerts update still writing when it takes a file off", async () => {
       const store = await init();
-      const alert = (id: string): Alert => ({
-        id,
-        name: id,
-        group: "",
-        enabled: true,
-        trigger: {
-          type: TOKIO_EVENTS.FOLLOW,
-          gifts: [],
-          every_gift: false,
-          emotes: [],
-          keyword: "",
-          user: "",
-          min_coins: 0,
-          roles: [],
-        },
-        also_triggers: [],
-        sound: { ...sound, start: 0, end: null },
-        tts: null,
-        media: null,
-        volume: 100,
-      });
-      const withAlerts = (...items: Alert[]) => ({
-        alerts: { ...defaultProfile.alerts, items },
-      });
       await store.updateProfileData(withAlerts(alert("a")));
 
       const saving = store.updateProfileData(
@@ -2611,6 +2774,31 @@ describe("StoreManagerService", () => {
       const { items } = (await readJSON(defaultProfileFile)).alerts;
       expect(items.map((a: Alert) => [a.id, a.sound])).toEqual([
         ["a", null],
+        ["b", null],
+      ]);
+    });
+
+    it("keeps an alerts update that starts while it waits for another", async () => {
+      const store = await init();
+      await store.updateProfileData(withAlerts(alert("a"), alert("b")));
+
+      const saving = store.updateProfileData({
+        connector: { username: "streamer" },
+      });
+      const sweep = store.removeFromAlerts("sound", "ding.mp3");
+      await new Promise((resolve) => setImmediate(resolve));
+      const editing = store.updateProfileData(
+        withAlerts({ ...alert("a"), name: "New name" }, alert("b")),
+      );
+      expect(await Promise.all([saving, sweep, editing])).toEqual([
+        true,
+        true,
+        true,
+      ]);
+
+      const { items } = (await readJSON(defaultProfileFile)).alerts;
+      expect(items.map((a: Alert) => [a.name, a.sound])).toEqual([
+        ["New name", null],
         ["b", null],
       ]);
     });
@@ -2958,7 +3146,9 @@ describe("StoreManagerService", () => {
 
       expect(store.getStudio()[0].items).toEqual([]);
       // Later saves still pass the store's schema
-      expect(await store.updateTraySettings(false)).toBe(true);
+      expect(await store.updateSettings({ tray: { enabled: false } })).toBe(
+        true,
+      );
     });
 
     it("says when the store file wasn't written, keeping the change", async () => {

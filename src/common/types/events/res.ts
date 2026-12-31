@@ -85,24 +85,14 @@ export enum APP_EVENTS_RESPONSE {
   CLONE_PROFILE = "app:settings:res:clone:profile",
   RENAME_PROFILE = "app:settings:res:rename:profile",
   DELETE_PROFILE = "app:settings:res:delete:profile",
-  IMPORT_ENTITY = "app:settings:res:import:entity",
-  EXPORT_ENTITY = "app:settings:res:export:entity",
   SET_PROVIDER = "app:settings:res:set:provider",
   GET_VOICE_KEYS = "app:settings:res:voice-keys",
   SET_VOICE_KEY = "app:settings:res:set:voice-key",
-  SET_SERVER = "app:settings:res:set:server",
-  SET_AUTO_UPDATES = "app:settings:res:set:updates",
-  SET_OVERLAY_UPDATES = "app:settings:res:set:overlay-updates",
-  SET_MOD_UPDATES = "app:settings:res:set:mod-updates",
-  SET_TRAY = "app:settings:res:set:tray",
-  SET_LOGS = "app:settings:res:set:logs",
   LANGUAGE = "app:settings:res:language",
   TEST_TRANSLATION = "app:settings:res:test:translation",
   REQ_FQDN = "app:settings:res:fqdn",
   GET_NETWORK_ADDRESSES = "app:settings:res:network",
   SET_SHORTCUTS = "app:settings:res:set:shortcuts",
-  SET_REMOTE = "app:settings:res:set:remote",
-  NEW_REMOTE_KEY = "app:settings:res:new:remote-key",
   // The code to type at Twitch's page while a sign-in waits, pushed
   TWITCH_CODE = "app:settings:res:twitch:code",
   // The account signed in to, "" once signed out
@@ -297,14 +287,6 @@ export interface AppEventsResponseMap {
     leftovers?: boolean;
   }>;
 
-  [APP_EVENTS_RESPONSE.IMPORT_ENTITY]: Reply<{
-    type: "profile";
-  }>;
-
-  [APP_EVENTS_RESPONSE.EXPORT_ENTITY]: Reply<{
-    type: "profile";
-  }>;
-
   [APP_EVENTS_RESPONSE.SET_PROVIDER]: Reply<{
     type: "connector";
   }>;
@@ -316,13 +298,6 @@ export interface AppEventsResponseMap {
 
   [APP_EVENTS_RESPONSE.SET_VOICE_KEY]: Reply;
 
-  [APP_EVENTS_RESPONSE.SET_SERVER]: Reply;
-
-  [APP_EVENTS_RESPONSE.SET_AUTO_UPDATES]: Reply;
-  [APP_EVENTS_RESPONSE.SET_OVERLAY_UPDATES]: Reply;
-  [APP_EVENTS_RESPONSE.SET_MOD_UPDATES]: Reply;
-  [APP_EVENTS_RESPONSE.SET_TRAY]: Reply;
-  [APP_EVENTS_RESPONSE.SET_LOGS]: Reply;
   // The language the windows show, resolved from the setting
   [APP_EVENTS_RESPONSE.LANGUAGE]: string;
   // Failures too carry the tester's id
@@ -336,9 +311,6 @@ export interface AppEventsResponseMap {
   [APP_EVENTS_RESPONSE.GET_NETWORK_ADDRESSES]: { addresses: string[] };
   // The actions whose shortcut another app holds, which don't fire
   [APP_EVENTS_RESPONSE.SET_SHORTCUTS]: Reply<{ taken: ControlAction[] }>;
-  // The key comes in the GET_SETTINGS echo sent before them
-  [APP_EVENTS_RESPONSE.SET_REMOTE]: Reply;
-  [APP_EVENTS_RESPONSE.NEW_REMOTE_KEY]: Reply;
   // uri is Twitch's page with the code filled in, which Tokio opens
   [APP_EVENTS_RESPONSE.TWITCH_CODE]: {
     code: string;

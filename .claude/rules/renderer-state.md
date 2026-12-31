@@ -20,7 +20,8 @@ paths:
 - A change still waiting is sent on `pagehide` (not `beforeunload`, which can keep the window open), and dropped when another profile loads. A failed save reloads the profile.
 - Nothing is saved before a profile has loaded, so the defaults it starts from never reach one.
 - `onLoad(profile, switched)` runs on every load. `switched` is true for another profile than the last one (by `GET_PROFILE`'s `file`, so a rename isn't one), not a resync, so a page can drop what it waits for from the last profile.
-- Main saves to whichever profile is active, so call `flushSettings()` before switching profiles: it sends the changes still waiting to the profile they were made on, and the `useAutosave` fields still waiting.
+- Each save names the profile it was made on (`file`), as an AI can switch profiles before the page hears of it. Main writes that profile's file, and does the rest only while it's the active one.
+- Call `flushSettings()` before switching profiles: it sends the changes still waiting, which the new profile's load would drop, and the `useAutosave` fields still waiting, which main saves to whichever profile is active.
 
 ## Saving one field
 

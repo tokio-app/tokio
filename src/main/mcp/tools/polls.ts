@@ -7,6 +7,7 @@ import {
 } from "@/common/schemas";
 import { APP_EVENTS, type PollsViewer } from "@/common/types";
 import { POLLS_PATH, viewerMatcher } from "@/common/util";
+import { allGifts } from "@/services/overlay/common";
 import { z } from "zod";
 import { fail, guardProfile, invokeOk, ok } from "../common";
 import {
@@ -88,12 +89,7 @@ export const pollsState = ({ pollsService }: Handler) => {
 // The gift ids the page's picker offers: TikTok's list and the ones viewers
 // sent that it misses
 const giftIds = async ({ overlayService }: Handler) =>
-  new Set(
-    [
-      ...(await overlayService.getGifts()),
-      ...(await overlayService.getCustomGifts()),
-    ].map((gift) => gift.value),
-  );
+  new Set((await allGifts(overlayService)).map((gift) => gift.value));
 
 export const sections: Sections = {
   polls: defineSection({

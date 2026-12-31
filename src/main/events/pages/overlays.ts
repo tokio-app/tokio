@@ -37,8 +37,7 @@ events.push(
     });
     if (diagRes.canceled || !diagRes.filePaths[0]) return;
 
-    const gifts = await overlayService.getGifts();
-    const res = await overlayService.import(diagRes.filePaths[0], gifts);
+    const res = await overlayService.import(diagRes.filePaths[0]);
     if (!res.success) {
       throw new Error(`${diagRes.filePaths[0]} is not a valid overlay.`);
     }
@@ -147,8 +146,7 @@ events.push(
         { level: "warning" },
       );
     }
-    const gifts = await overlayService.getGifts();
-    const res = await overlayService.installFromCatalog(id, gifts, entry);
+    const res = await overlayService.installFromCatalog(id, entry);
     if (!res.success) {
       throw new AppFailure(
         updating
@@ -258,8 +256,7 @@ events.push(
 events.push(
   APP_EVENTS.SAVE_OVERLAY_CONFIG,
   async ({ overlayService, serverService, notifier }, e, { config, id }) => {
-    const gifts = await overlayService.getGifts();
-    const res = await overlayService.saveConfig(id, config, gifts);
+    const res = await overlayService.saveConfig(id, config);
     if (!res.success) throw new Error(`Unable to save overlay ${id}.`);
     e.reply(APP_EVENTS_RESPONSE.SAVE_OVERLAY_CONFIG, {
       success: true,

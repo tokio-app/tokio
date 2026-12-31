@@ -135,20 +135,22 @@ describe("updates events", () => {
 
     it("opens nothing when the app installs the update itself", async () => {
       const install = vi.fn(() => ({ success: true }));
-      const updateInstallingVersion = vi.fn(async (_v: string) => true);
+      const updateSettings = vi.fn(async (_patch: object) => true);
       const h = createHandler({
         updaterService: {
           getStatus: () => ({ state: "ready", version: "1.2.0" }),
           install,
         },
-        storeManagerService: { updateInstallingVersion },
+        storeManagerService: { updateSettings },
       });
 
       await h.invoke(updates, APP_EVENTS.INSTALL_UPDATE);
 
-      expect(updateInstallingVersion).toHaveBeenCalledExactlyOnceWith("1.2.0");
+      expect(updateSettings).toHaveBeenCalledExactlyOnceWith({
+        installingVersion: "1.2.0",
+      });
       // Saved first, for the next start to check
-      expect(updateInstallingVersion.mock.invocationCallOrder[0]).toBeLessThan(
+      expect(updateSettings.mock.invocationCallOrder[0]).toBeLessThan(
         install.mock.invocationCallOrder[0],
       );
       expect(install).toHaveBeenCalledOnce();
@@ -163,7 +165,7 @@ describe("updates events", () => {
           getStatus: () => ({ state: "ready", version: "1.2.0" }),
           install,
         },
-        storeManagerService: { updateInstallingVersion: async () => false },
+        storeManagerService: { updateSettings: async () => false },
       });
 
       await h.invoke(updates, APP_EVENTS.INSTALL_UPDATE);

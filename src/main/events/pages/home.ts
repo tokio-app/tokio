@@ -433,7 +433,9 @@ events.push(
 events.push(
   APP_EVENTS.SET_ACTIVITY_FEED,
   async ({ storeManagerService, liveService, notifier }, e, { feed }) => {
-    const saved = await storeManagerService.updateActivityFeed(feed);
+    const saved = await storeManagerService.updateSettings({
+      activityFeed: feed,
+    });
     liveService.setFeed(feed);
     e.reply(APP_EVENTS_RESPONSE.LIVE_SESSION, {
       data: liveService.getSession(),

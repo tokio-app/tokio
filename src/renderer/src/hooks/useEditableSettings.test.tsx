@@ -283,8 +283,11 @@ describe("useEditableSettings", () => {
     });
     await wait(300);
 
+    // Each names the profile it was made on: main may have switched already
+    const { file } = loaded;
     expect(sent(APP_EVENTS.UPDATE_MUSIC_SETTINGS)).toEqual([
       {
+        file,
         settings: {
           ...loaded.profile.music,
           protection: { ...loaded.profile.music.protection, cooldown: 9 },
@@ -292,7 +295,7 @@ describe("useEditableSettings", () => {
       },
     ]);
     expect(sent(APP_EVENTS.UPDATE_ALERTS_SETTINGS)).toEqual([
-      { settings: { ...loaded.profile.alerts, queue_length: 5 } },
+      { file, settings: { ...loaded.profile.alerts, queue_length: 5 } },
     ]);
     expect(saves()).toEqual([]);
   });

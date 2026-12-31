@@ -332,7 +332,6 @@ describe("overlays MCP tools", () => {
       // With the entry it judged
       expect(installFromCatalog).toHaveBeenCalledExactlyOnceWith(
         "gift-jar",
-        expect.anything(),
         entry(),
       );
       expect(h.pushed(APP_EVENTS_RESPONSE.INSTALL_OVERLAY)).toEqual([

@@ -42,33 +42,48 @@ describe("music events", () => {
 
       await h.invoke(music, APP_EVENTS.UPDATE_MUSIC_SETTINGS, { settings });
 
-      expect(updateProfileData).toHaveBeenCalledExactlyOnceWith({
-        music: settings,
-      });
+      expect(updateProfileData).toHaveBeenCalledExactlyOnceWith(
+        { music: settings },
+        undefined,
+      );
       expect(h.replies(APP_EVENTS_RESPONSE.UPDATE_MUSIC_SETTINGS)).toEqual([
         { success: true },
       ]);
       expect(h.notices).toEqual([]);
     });
 
-    it.each([true, false])(
-      "gets the ad blocker ready once turned on (%s)",
-      async (block_ads) => {
+    it.each([
+      ["on", true, "a.json", 1],
+      ["off", false, "a.json", 0],
+      ["on, in a profile no longer active", true, "b.json", 0],
+    ])(
+      "gets the ad blocker ready once it's on, in the active profile (%s)",
+      async (_, block_ads, file, times) => {
         const { music, createHandler } = await load();
         const prepareAdBlocker = vi.fn();
+        const updateProfileData = vi.fn(async () => true);
         const h = createHandler({
-          storeManagerService: { updateProfileData: async () => true },
+          storeManagerService: {
+            updateProfileData,
+            getActiveProfileFile: () => "a.json",
+          },
           musicService: { prepareAdBlocker },
         });
+        const changed = {
+          ...settings,
+          provider: { ...settings.provider, block_ads },
+        };
 
         await h.invoke(music, APP_EVENTS.UPDATE_MUSIC_SETTINGS, {
-          settings: {
-            ...settings,
-            provider: { ...settings.provider, block_ads },
-          },
+          settings: changed,
+          file,
         });
 
-        expect(prepareAdBlocker).toHaveBeenCalledTimes(block_ads ? 1 : 0);
+        expect(updateProfileData).toHaveBeenCalledExactlyOnceWith(
+          { music: changed },
+          file,
+        );
+        expect(prepareAdBlocker).toHaveBeenCalledTimes(times);
       },
     );
 

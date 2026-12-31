@@ -4,8 +4,9 @@ import {
   FEEDBACK_CODES,
   Platform,
 } from "@/common/types";
-import { studioElements } from "@/common/util";
+import { studioElements, studioTriggers, triggersOf } from "@/common/util";
 import type { ConnectorService } from "@/services/connector";
+import type { StoreManagerService } from "@/services/store";
 import { AppHandlerVariables } from "@/types";
 import { AppFailure } from "./feedback";
 import { sendGamesOverlay } from "./games";
@@ -29,6 +30,37 @@ export const fetchOverlayGifts = async (
 // Only a profile with TikTok asks TikTok for its gifts (the user's call)
 export const usesTikTok = (platforms: readonly Platform[]) =>
   platforms.includes("tiktok");
+
+// The gifts Overlay Studio's elements show and its triggers pick, and the
+// active profile's alerts, game actions, polls and wheel
+// shortcut: another profile's picks aren't read, so one only it has can lose
+// its gift; read every profile's file here if that's ever reported
+const pickedGifts = async (
+  store: StoreManagerService,
+): Promise<ReadonlySet<number>> => {
+  const shown = store
+    .getStudio()
+    .flatMap((overlay) => [
+      ...studioElements(overlay).flatMap((e) =>
+        e.kind === "gift" && e.gift !== null ? [e.gift] : [],
+      ),
+      ...studioTriggers(overlay).flatMap((trigger) => trigger.gifts),
+    ]);
+  const profile = await store.getProfileData();
+  if (!profile) return new Set(shown);
+  const { alerts, games, polls } = profile;
+  const voting = [
+    ...polls.poll.options.flatMap((option) => option.gifts),
+    ...polls.poll.tiktok.chosen,
+    ...polls.wheel.tiktok,
+  ];
+  return new Set([
+    ...shown,
+    ...alerts.items.flatMap(triggersOf).flatMap((trigger) => trigger.gifts),
+    ...games.actions.flatMap((action) => action.trigger.gifts),
+    ...voting.map(({ gift }) => gift),
+  ]);
+};
 
 // This run's fetch, by handler: a second trigger waits on the same one
 const fetches = new WeakMap<object, Promise<void>>();
@@ -55,11 +87,10 @@ export function refreshTikTokGifts(
       return;
     }
     const { overlayService, storeManagerService } = handler;
-    const shown = storeManagerService
-      .getStudio()
-      .flatMap((overlay) => studioElements(overlay))
-      .flatMap((e) => (e.kind === "gift" && e.gift !== null ? [e.gift] : []));
-    await overlayService.refreshGifts(gifts, new Set(shown));
+    await overlayService.refreshGifts(
+      gifts,
+      await pickedGifts(storeManagerService),
+    );
     // Gift pictures may have changed. Before this, the games and studio
     // overlays get the saved ones when they connect.
     await sendGamesOverlay(handler);

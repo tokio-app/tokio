@@ -9,6 +9,7 @@ import {
 } from "@/common/util";
 import { language, t } from "@/helper/i18n";
 import Logger from "@/logger";
+import { allGifts } from "@/services/overlay/common";
 import { AppHandlerVariables } from "@/types";
 
 // What the games overlay page (services/server/games.html) reads
@@ -45,11 +46,7 @@ export async function sendGamesOverlay({
   try {
     const profile = await storeManagerService.getProfileData();
     if (!profile) return;
-    // TikTok's first, so its entry wins for a gift on both lists
-    const gifts = [
-      ...(await overlayService.getGifts()),
-      ...(await overlayService.getCustomGifts()),
-    ];
+    const gifts = await allGifts(overlayService);
     const data: GamesOverlayData = {
       look: profile.games.overlay,
       looks: Object.fromEntries(

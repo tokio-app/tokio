@@ -107,12 +107,10 @@ describe("settings MCP sections", () => {
   describe("activity_feed", () => {
     const setup = () => {
       const settings = storeSettings();
-      const updateActivityFeed = vi.fn(
-        async (feed: typeof settings.activityFeed) => {
-          settings.activityFeed = feed;
-          return true;
-        },
-      );
+      const updateSettings = vi.fn(async (patch: object) => {
+        Object.assign(settings, patch);
+        return true;
+      });
       const setFeed = vi.fn();
       const h = createHandler(
         {
@@ -120,17 +118,17 @@ describe("settings MCP sections", () => {
             getActiveProfileFile: () => settings.activeProfile.file,
             getSettings: () => settings,
             getProfiles: () => [],
-            updateActivityFeed,
+            updateSettings,
           },
           liveService: { setFeed, getSession: () => ({}) },
         },
         { stack: home },
       );
-      return { h, updateActivityFeed, setFeed };
+      return { h, updateSettings, setFeed };
     };
 
     it("saves the merged feed through SET_ACTIVITY_FEED, then sends the settings", async () => {
-      const { h, updateActivityFeed, setFeed } = setup();
+      const { h, updateSettings, setFeed } = setup();
       const { call } = await mcpClient(h.handler);
 
       const res = await call("update_settings", {
@@ -142,7 +140,9 @@ describe("settings MCP sections", () => {
       // Kick's chats alone
       const feed = structuredClone(defaultStoreData.settings.activityFeed);
       feed.kick.chat = false;
-      expect(updateActivityFeed).toHaveBeenCalledExactlyOnceWith(feed);
+      expect(updateSettings).toHaveBeenCalledExactlyOnceWith({
+        activityFeed: feed,
+      });
       expect(setFeed).toHaveBeenCalledWith(feed);
       expect(h.pushed(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
       expect(
@@ -158,15 +158,16 @@ describe("settings MCP sections", () => {
         getActiveProfileFile: () => settings.activeProfile.file,
         getSettings: () => settings,
         getProfiles: () => [],
-        updateTraySettings: vi.fn(async (enabled: boolean) => {
-          settings.tray.enabled = enabled;
+        // Detailed logs can't be saved
+        updateSettings: vi.fn(async (patch: object) => {
+          if ("logs" in patch) return false;
+          Object.assign(settings, patch);
           return true;
         }),
         updateTranslationLanguage: vi.fn(async (language: string) => {
           settings.translation.language = language;
           return true;
         }),
-        updateLogsSettings: vi.fn(async () => false),
       };
       const h = createHandler(
         { storeManagerService: store, trayService: { setEnabled: vi.fn() } },
@@ -223,7 +224,9 @@ describe("settings MCP sections", () => {
         [APP_EVENTS.SET_TRAY, { enabled: false }],
       ]);
       expect(store.updateTranslationLanguage).toHaveBeenCalledWith("es");
-      expect(store.updateTraySettings).toHaveBeenCalledWith(false);
+      expect(store.updateSettings).toHaveBeenCalledWith({
+        tray: { enabled: false },
+      });
       // Their handlers sent the settings
       expect(h.pushed(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(2);
     });

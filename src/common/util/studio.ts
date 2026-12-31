@@ -264,6 +264,17 @@ export const studioGroups = (overlay: Pick<StudioOverlay, "items">) =>
   );
 
 /**
+ * Every trigger of the overlay's, its counters' too, but the goals, which
+ * name no gifts or emotes.
+ */
+export const studioTriggers = (overlay: StudioOverlay) => [
+  ...overlay.counters.map((counter) => counter.trigger),
+  ...studioItems(overlay)
+    .flatMap((item) => triggersOf(item))
+    .flatMap((trigger) => ("gifts" in trigger ? [trigger] : [])),
+];
+
+/**
  * The seconds an item waits once it's set off: its own delay, after its
  * group's when that comes in with it, since the group hides it until then.
  */

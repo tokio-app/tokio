@@ -63,10 +63,11 @@ const noticeAdded = async (
 
 events.push(
   APP_EVENTS.UPDATE_ALERTS_SETTINGS,
-  async ({ storeManagerService }, e, { settings }) => {
-    const res = await storeManagerService.updateProfileData({
-      alerts: settings,
-    });
+  async ({ storeManagerService }, e, { settings, file }) => {
+    const res = await storeManagerService.updateProfileData(
+      { alerts: settings },
+      file,
+    );
     if (!res) throw new LoggedError("The alerts settings were not saved.");
     e.reply(APP_EVENTS_RESPONSE.UPDATE_ALERTS_SETTINGS, { success: true });
   },

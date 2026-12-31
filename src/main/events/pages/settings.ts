@@ -1,10 +1,11 @@
-import { APP_LANGUAGES } from "@/common/i18n";
+import { APP_LANGUAGES, type MessageKey } from "@/common/i18n";
 import { Profile, ProfileSchema } from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
   AppEventsResponseMap,
   FEEDBACK_CODES,
+  FeedbackSource,
 } from "@/common/types";
 import { SERVER_PORT, TRANSLATION_LANGUAGES } from "@/common/util";
 import { replyStudio } from "@/events/pages/studio";
@@ -27,9 +28,6 @@ import { AppHandlerVariables, ReplyEvent } from "@/types";
 const events = createStack("system");
 
 const MIN_NAME = ProfileSchema.shape.name.minLength ?? 1;
-
-// What the file dialogs call each kind of entity
-const ENTITY_NAMES = { profile: "main.settings.entity.profile" } as const;
 
 // The name trimmed, for a new profile or the one in `own`'s file. A shorter
 // name would make the profile fail to load, and two profiles can't share one,
@@ -420,8 +418,8 @@ events.push(
 
 events.push(
   APP_EVENTS.EXPORT_ENTITY,
-  async ({ storeManagerService, win, notifier }, e, { type, file }) => {
-    const name = t(ENTITY_NAMES[type]);
+  async ({ storeManagerService, win, notifier }, _, { file }) => {
+    const name = t("main.settings.entity.profile");
     // A renamed profile keeps its file's name, so the dialog proposes its own
     const listed = storeManagerService
       .getProfiles()
@@ -438,15 +436,9 @@ events.push(
     });
     if (diagRes.canceled) return;
 
-    const res =
-      type === "profile" &&
-      (await storeManagerService.exportProfile(file, diagRes.filePath));
-    if (!res) throw new Error(`The ${type} was not exported.`);
+    const res = await storeManagerService.exportProfile(file, diagRes.filePath);
+    if (!res) throw new Error("The profile was not exported.");
 
-    e.reply(APP_EVENTS_RESPONSE.EXPORT_ENTITY, {
-      success: true,
-      type,
-    });
     notifier.success(
       "system",
       FEEDBACK_CODES.PROFILE_EXPORTED,
@@ -458,12 +450,6 @@ events.push(
       code: FEEDBACK_CODES.PROFILE_EXPORT_FAILED,
       message: "main.failure.exportEntity",
     },
-    onError: (e, error, { type }) =>
-      e.reply(APP_EVENTS_RESPONSE.EXPORT_ENTITY, {
-        success: false,
-        type,
-        error,
-      }),
   },
 );
 
@@ -496,8 +482,8 @@ events.push(
 
 events.push(
   APP_EVENTS.IMPORT_ENTITY,
-  async ({ storeManagerService, win, notifier }, e, { type }) => {
-    const name = t(ENTITY_NAMES[type]);
+  async ({ storeManagerService, win, notifier }, e) => {
+    const name = t("main.settings.entity.profile");
     const diagRes = await showOpenDialog(win, {
       title: t("main.dialog.import", { type: name }),
       properties: ["openFile"],
@@ -510,17 +496,10 @@ events.push(
     });
     if (diagRes.canceled) return;
 
-    const res =
-      type === "profile"
-        ? await storeManagerService.importProfile(diagRes.filePaths[0])
-        : null;
-    assertListed(e, storeManagerService, res, `Importing the ${type}`);
+    const res = await storeManagerService.importProfile(diagRes.filePaths[0]);
+    assertListed(e, storeManagerService, res, "Importing the profile");
 
     replySettings(e, storeManagerService);
-    e.reply(APP_EVENTS_RESPONSE.IMPORT_ENTITY, {
-      success: true,
-      type,
-    });
     notifier.success(
       "system",
       FEEDBACK_CODES.PROFILE_IMPORTED,
@@ -532,12 +511,6 @@ events.push(
       code: FEEDBACK_CODES.PROFILE_IMPORT_FAILED,
       message: "main.failure.importEntity",
     },
-    onError: (e, error, { type }) =>
-      e.reply(APP_EVENTS_RESPONSE.IMPORT_ENTITY, {
-        success: false,
-        type,
-        error,
-      }),
   },
 );
 
@@ -642,9 +615,9 @@ events.push(
   async ({ storeManagerService, serverService, notifier }, e, { enabled }) => {
     // Save the state the server ended up in, so a taken port turns the toggle off.
     const res = await serverService.toggleServer(enabled);
-    const saved = await storeManagerService.updateServerSettings(
-      enabled && res,
-    );
+    const saved = await storeManagerService.updateSettings({
+      server: { enabled: enabled && res },
+    });
     replySettings(e, storeManagerService);
 
     // Only a start fails: stopping always works
@@ -655,9 +628,6 @@ events.push(
       );
     }
     if (!saved) throw saveFailure();
-    e.reply(APP_EVENTS_RESPONSE.SET_SERVER, {
-      success: true,
-    });
     if (enabled) {
       notifier.success(
         "server",
@@ -678,187 +648,120 @@ events.push(
       code: FEEDBACK_CODES.SERVER_START_FAILED,
       message: "main.failure.setServer",
     },
-    onError: replyFailure(APP_EVENTS_RESPONSE.SET_SERVER),
   },
 );
 
-events.push(
-  APP_EVENTS.SET_AUTO_UPDATES,
-  async ({ storeManagerService, updaterService, notifier }, e, { enabled }) => {
-    const saved = await storeManagerService.updateUpdatesSettings(enabled);
-    updaterService.setAuto(enabled);
-    replySettings(e, storeManagerService);
-    if (!saved) throw saveFailure();
-    e.reply(APP_EVENTS_RESPONSE.SET_AUTO_UPDATES, {
-      success: true,
-    });
-    if (enabled) {
-      notifier.success(
-        "system",
-        FEEDBACK_CODES.UPDATES_ENABLED,
-        t("main.settings.updatesOn"),
-      );
-    } else {
-      notifier.info(
-        "system",
-        FEEDBACK_CODES.UPDATES_DISABLED,
-        t("main.settings.updatesOff", { about: t("nav.about") }),
-      );
-    }
-  },
+// What turning a switch tells the user. The text waits for t's language.
+type SwitchNotice = [code: FEEDBACK_CODES, text: () => string];
+
+// A setting with a switch: saved, applied, sent, then told. A save that failed
+// still applies, as main holds the change until the next start.
+const pushSwitch = (
+  event:
+    | APP_EVENTS.SET_AUTO_UPDATES
+    | APP_EVENTS.SET_OVERLAY_UPDATES
+    | APP_EVENTS.SET_MOD_UPDATES
+    | APP_EVENTS.SET_TRAY
+    | APP_EVENTS.SET_LOGS,
   {
-    failure: {
-      code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
-      message: "main.failure.setAutoUpdates",
+    source = "system",
+    save,
+    apply,
+    on,
+    off,
+    failure,
+  }: {
+    source?: FeedbackSource;
+    save: (store: StoreManagerService, enabled: boolean) => Promise<boolean>;
+    apply: (services: AppHandlerVariables, enabled: boolean) => void;
+    on: SwitchNotice;
+    off: SwitchNotice;
+    failure: MessageKey;
+  },
+) =>
+  events.push(
+    event,
+    async (services, e, { enabled }) => {
+      const { storeManagerService: store, notifier } = services;
+      const saved = await save(store, enabled);
+      apply(services, enabled);
+      replySettings(e, store);
+      if (!saved) throw saveFailure();
+      if (enabled) notifier.success(source, on[0], on[1]());
+      else notifier.info(source, off[0], off[1]());
     },
-    onError: replyFailure(APP_EVENTS_RESPONSE.SET_AUTO_UPDATES),
-  },
-);
-
-events.push(
-  APP_EVENTS.SET_OVERLAY_UPDATES,
-  async ({ storeManagerService, overlayService, notifier }, e, { enabled }) => {
-    const saved =
-      await storeManagerService.updateOverlayUpdatesSettings(enabled);
-    overlayService.setAutoUpdate(enabled);
-    replySettings(e, storeManagerService);
-    if (!saved) throw saveFailure();
-    e.reply(APP_EVENTS_RESPONSE.SET_OVERLAY_UPDATES, {
-      success: true,
-    });
-    if (enabled) {
-      notifier.success(
-        "overlays",
-        FEEDBACK_CODES.OVERLAY_UPDATES_ENABLED,
-        t("main.settings.overlayUpdatesOn"),
-      );
-    } else {
-      notifier.info(
-        "overlays",
-        FEEDBACK_CODES.OVERLAY_UPDATES_DISABLED,
-        t("main.settings.overlayUpdatesOff", {
-          official: t("overlays.official.title"),
-        }),
-      );
-    }
-  },
-  {
-    source: "overlays",
-    failure: {
-      code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
-      message: "main.failure.setOverlayUpdates",
+    {
+      source,
+      failure: { code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED, message: failure },
     },
-    onError: replyFailure(APP_EVENTS_RESPONSE.SET_OVERLAY_UPDATES),
-  },
-);
+  );
 
-events.push(
-  APP_EVENTS.SET_MOD_UPDATES,
-  async (
-    { storeManagerService, modInstallService, notifier },
-    e,
-    { enabled },
-  ) => {
-    const saved = await storeManagerService.updateModUpdatesSettings(enabled);
-    modInstallService.setAutoUpdate(enabled);
-    replySettings(e, storeManagerService);
-    if (!saved) throw saveFailure();
-    e.reply(APP_EVENTS_RESPONSE.SET_MOD_UPDATES, { success: true });
-    if (enabled) {
-      notifier.success(
-        "games",
-        FEEDBACK_CODES.MOD_UPDATES_ENABLED,
-        t("main.settings.modUpdatesOn"),
-      );
-    } else {
-      notifier.info(
-        "games",
-        FEEDBACK_CODES.MOD_UPDATES_DISABLED,
-        t("main.settings.modUpdatesOff", { games: t("nav.games") }),
-      );
-    }
-  },
-  {
-    source: "games",
-    failure: {
-      code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
-      message: "main.failure.setModUpdates",
-    },
-    onError: replyFailure(APP_EVENTS_RESPONSE.SET_MOD_UPDATES),
-  },
-);
+pushSwitch(APP_EVENTS.SET_AUTO_UPDATES, {
+  save: (store, auto) => store.updateSettings({ updates: { auto } }),
+  apply: ({ updaterService }, auto) => updaterService.setAuto(auto),
+  on: [FEEDBACK_CODES.UPDATES_ENABLED, () => t("main.settings.updatesOn")],
+  off: [
+    FEEDBACK_CODES.UPDATES_DISABLED,
+    () => t("main.settings.updatesOff", { about: t("nav.about") }),
+  ],
+  failure: "main.failure.setAutoUpdates",
+});
 
-events.push(
-  APP_EVENTS.SET_TRAY,
-  async (
-    { storeManagerService, trayService, notifier, win },
-    e,
-    { enabled },
-  ) => {
-    const saved = await storeManagerService.updateTraySettings(enabled);
+pushSwitch(APP_EVENTS.SET_OVERLAY_UPDATES, {
+  source: "overlays",
+  save: (store, auto) => store.updateSettings({ overlayUpdates: { auto } }),
+  apply: ({ overlayService }, auto) => overlayService.setAutoUpdate(auto),
+  on: [
+    FEEDBACK_CODES.OVERLAY_UPDATES_ENABLED,
+    () => t("main.settings.overlayUpdatesOn"),
+  ],
+  off: [
+    FEEDBACK_CODES.OVERLAY_UPDATES_DISABLED,
+    () =>
+      t("main.settings.overlayUpdatesOff", {
+        official: t("overlays.official.title"),
+      }),
+  ],
+  failure: "main.failure.setOverlayUpdates",
+});
+
+pushSwitch(APP_EVENTS.SET_MOD_UPDATES, {
+  source: "games",
+  save: (store, auto) => store.updateSettings({ modUpdates: { auto } }),
+  apply: ({ modInstallService }, auto) => modInstallService.setAutoUpdate(auto),
+  on: [
+    FEEDBACK_CODES.MOD_UPDATES_ENABLED,
+    () => t("main.settings.modUpdatesOn"),
+  ],
+  off: [
+    FEEDBACK_CODES.MOD_UPDATES_DISABLED,
+    () => t("main.settings.modUpdatesOff", { games: t("nav.games") }),
+  ],
+  failure: "main.failure.setModUpdates",
+});
+
+pushSwitch(APP_EVENTS.SET_TRAY, {
+  save: (store, enabled) => store.updateSettings({ tray: { enabled } }),
+  apply: ({ trayService, win }, enabled) => {
     trayService.setEnabled(enabled);
     // Hidden in the tray (an AI can turn it off), it would have no way back
     if (!enabled && !win.isVisible()) win.show();
-    replySettings(e, storeManagerService);
-    if (!saved) throw saveFailure();
-    e.reply(APP_EVENTS_RESPONSE.SET_TRAY, {
-      success: true,
-    });
-    if (enabled) {
-      notifier.success(
-        "system",
-        FEEDBACK_CODES.TRAY_ENABLED,
-        t("main.settings.trayOn"),
-      );
-    } else {
-      notifier.info(
-        "system",
-        FEEDBACK_CODES.TRAY_DISABLED,
-        t("main.settings.trayOff"),
-      );
-    }
   },
-  {
-    failure: {
-      code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
-      message: "main.failure.setTray",
-    },
-    onError: replyFailure(APP_EVENTS_RESPONSE.SET_TRAY),
-  },
-);
+  on: [FEEDBACK_CODES.TRAY_ENABLED, () => t("main.settings.trayOn")],
+  off: [FEEDBACK_CODES.TRAY_DISABLED, () => t("main.settings.trayOff")],
+  failure: "main.failure.setTray",
+});
 
-events.push(
-  APP_EVENTS.SET_LOGS,
-  async ({ storeManagerService, notifier }, e, { enabled }) => {
-    const saved = await storeManagerService.updateLogsSettings(enabled);
-    Logger.setDebug(enabled);
-    replySettings(e, storeManagerService);
-    if (!saved) throw saveFailure();
-    e.reply(APP_EVENTS_RESPONSE.SET_LOGS, {
-      success: true,
-    });
-    if (enabled) {
-      notifier.success(
-        "system",
-        FEEDBACK_CODES.DEBUG_LOGS_ENABLED,
-        t("main.settings.debugLogsOn"),
-      );
-    } else {
-      notifier.info(
-        "system",
-        FEEDBACK_CODES.DEBUG_LOGS_DISABLED,
-        t("main.settings.debugLogsOff"),
-      );
-    }
-  },
-  {
-    failure: {
-      code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
-      message: "main.failure.setLogs",
-    },
-    onError: replyFailure(APP_EVENTS_RESPONSE.SET_LOGS),
-  },
-);
+pushSwitch(APP_EVENTS.SET_LOGS, {
+  save: (store, debug) => store.updateSettings({ logs: { debug } }),
+  apply: (_, debug) => Logger.setDebug(debug),
+  on: [FEEDBACK_CODES.DEBUG_LOGS_ENABLED, () => t("main.settings.debugLogsOn")],
+  off: [
+    FEEDBACK_CODES.DEBUG_LOGS_DISABLED,
+    () => t("main.settings.debugLogsOff"),
+  ],
+  failure: "main.failure.setLogs",
+});
 
 // Applies on pick, like the tray. Every window shows the change, so there's
 // no success notice.
@@ -872,7 +775,9 @@ events.push(
       replySettings(e, storeManagerService);
       throw new Error(`Tokio has no language "${setting}".`);
     }
-    const saved = await storeManagerService.updateLanguage(setting);
+    const saved = await storeManagerService.updateSettings({
+      language: setting,
+    });
     setLanguage(setting);
     e.reply(APP_EVENTS_RESPONSE.LANGUAGE, language());
     replySettings(e, storeManagerService);

@@ -1,3 +1,4 @@
+import { MOD_INSTALL_GAMES } from "@/common/schemas";
 import { strToU8, zipSync } from "fflate";
 import { createHash } from "node:crypto";
 import {
@@ -18,6 +19,7 @@ import {
   ModInstallService,
   readModMarker,
 } from "./install";
+import Logger from "@/logger";
 import { MODS_CATALOG_URL, MODS_RELEASES_PREFIX } from "./modCatalog";
 
 // A file the "game" holds: renames onto it and deletes of it fail as
@@ -351,6 +353,41 @@ describe("status", () => {
   });
 });
 
+describe("statuses", () => {
+  it("leaves out only the game whose files can't be read, and logs it", async () => {
+    // A folder in the DLL's place can't be read, as a blocked file can't
+    await mkdir(join(game, MOD_FILE));
+    folders = { minecraft: mods };
+    const error = vi.spyOn(Logger, "error");
+
+    const statuses = await service().statuses();
+
+    expect(statuses.map((s) => s.game)).toEqual(
+      MOD_INSTALL_GAMES.filter((g) => g !== "playrooms"),
+    );
+    expect(statuses.at(-1)).toMatchObject({
+      game: "minecraft",
+      state: "install",
+    });
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("<Mods> Unable to read the playrooms mod -- "),
+      undefined, // the test sets no log file
+      expect.any(Error),
+    );
+  });
+
+  it("asks Windows where Steam is once for all the games", async () => {
+    const find = vi.fn(async () => steam);
+    const s = new ModInstallService("win32", find);
+    await s.statuses();
+    expect(find).toHaveBeenCalledOnce();
+
+    // Steam can move while Tokio runs
+    await s.statuses();
+    expect(find).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("catalog", () => {
   it("shares one read between calls and keeps it", async () => {
     const s = service();
@@ -603,6 +640,18 @@ describe("updateAll", () => {
     const updated = await service().updateAll();
     expect(updated.updated.map((u) => u.game)).toEqual(["minecraft"]);
     expect(await readdir(mods)).toEqual(["tokio-0.3.0.jar"]);
+  });
+
+  it("asks for the catalog once when it can't be read", async () => {
+    catalog = null;
+
+    expect(await service().updateAll()).toEqual({
+      updated: [],
+      breaking: [],
+      waiting: [],
+      failed: [],
+    });
+    expect(fetch).toHaveBeenCalledOnce();
   });
 
   it("lists a failed update", async () => {

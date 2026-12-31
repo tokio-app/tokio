@@ -1169,16 +1169,16 @@ describe("home events", () => {
 
     it("saves the feed and replies with the events it still shows", async () => {
       const session = { startedAt: 1000, totals: noTotals, activity: [] };
-      const updateActivityFeed = vi.fn(async () => true);
+      const updateSettings = vi.fn(async () => true);
       const setFeed = vi.fn();
       const h = createHandler({
-        storeManagerService: { updateActivityFeed },
+        storeManagerService: { updateSettings },
         liveService: { setFeed, getSession: () => session },
       });
 
       await h.invoke(home, APP_EVENTS.SET_ACTIVITY_FEED, { feed });
 
-      expect(updateActivityFeed).toHaveBeenCalledWith(feed);
+      expect(updateSettings).toHaveBeenCalledWith({ activityFeed: feed });
       expect(setFeed).toHaveBeenCalledWith(feed);
       expect(h.sent()).toEqual([
         [APP_EVENTS_RESPONSE.LIVE_SESSION, { data: session }],
@@ -1196,7 +1196,7 @@ describe("home events", () => {
     it("shows the feed it changed, and says it wasn't saved", async () => {
       const session = { startedAt: 1000, totals: noTotals, activity: [] };
       const h = createHandler({
-        storeManagerService: { updateActivityFeed: async () => false },
+        storeManagerService: { updateSettings: async () => false },
         liveService: { setFeed: vi.fn(), getSession: () => session },
       });
 
@@ -1221,7 +1221,7 @@ describe("home events", () => {
       const setFeed = vi.fn();
       const h = createHandler({
         storeManagerService: {
-          updateActivityFeed: async () => {
+          updateSettings: async () => {
             throw new Error("not initialized");
           },
         },

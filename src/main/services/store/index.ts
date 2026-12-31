@@ -1,5 +1,4 @@
 import {
-  ActivityFeed,
   AlertSound,
   AppProvider,
   AppSettings,
@@ -34,6 +33,7 @@ import {
   MEDIA_EXTENSIONS,
   pickedAlert,
   studioElements,
+  studioTriggers,
   triggersOf,
 } from "@/common/util";
 import { defaultStoreData } from "@/common/util/constants/store";
@@ -66,6 +66,19 @@ type Providers = {
 // The accounts Tokio signs in to, each with its token in `key`
 type Accounts = AppSettings["accounts"];
 type AccountKind = keyof Accounts;
+
+// The settings updateSettings saves as they come
+type PlainSettings =
+  | "server"
+  | "updates"
+  | "overlayUpdates"
+  | "modUpdates"
+  | "tray"
+  | "logs"
+  | "language"
+  | "lastVersion"
+  | "installingVersion"
+  | "activityFeed";
 
 // safeStorage output starts with "v" and two digits: v10 and v11 so far, and a
 // newer key provider adds its own. Anything else was saved while encryption
@@ -121,7 +134,14 @@ export class StoreManagerService extends Service {
 
   // fresh waits for updates still writing and retries a failed file at once.
   public async getProfileData({ fresh = false }: { fresh?: boolean } = {}) {
-    if (fresh) await this._profileWrite;
+    if (fresh) {
+      // Another update may start while one is waited for
+      let write: Promise<unknown>;
+      do {
+        write = this._profileWrite;
+        await write;
+      } while (write !== this._profileWrite);
+    }
     if (this._memoryProfile !== null) return this._memoryProfile;
     const file = this._activeProfileFile();
     const failed = this._failedLoad;
@@ -581,27 +601,12 @@ export class StoreManagerService extends Service {
     return this._storeData!.profiles;
   }
 
-  public async updateServerSettings(enabled: boolean): Promise<boolean> {
+  /** Saves settings that are only a value: what needs more has its own. */
+  public async updateSettings<K extends PlainSettings>(
+    patch: Pick<AppSettings, K>,
+  ): Promise<boolean> {
     this._ensureInitialized();
-    this._storeData!.settings.server = { enabled };
-    return this._queueSave();
-  }
-
-  public async updateUpdatesSettings(auto: boolean): Promise<boolean> {
-    this._ensureInitialized();
-    this._storeData!.settings.updates = { auto };
-    return this._queueSave();
-  }
-
-  public async updateOverlayUpdatesSettings(auto: boolean): Promise<boolean> {
-    this._ensureInitialized();
-    this._storeData!.settings.overlayUpdates = { auto };
-    return this._queueSave();
-  }
-
-  public async updateModUpdatesSettings(auto: boolean): Promise<boolean> {
-    this._ensureInitialized();
-    this._storeData!.settings.modUpdates = { auto };
+    Object.assign(this._storeData!.settings, patch);
     return this._queueSave();
   }
 
@@ -612,24 +617,6 @@ export class StoreManagerService extends Service {
       ...this._storeData!.settings.modFolders,
       [game]: folder,
     };
-    return this._queueSave();
-  }
-
-  public async updateTraySettings(enabled: boolean): Promise<boolean> {
-    this._ensureInitialized();
-    this._storeData!.settings.tray = { enabled };
-    return this._queueSave();
-  }
-
-  public async updateLogsSettings(debug: boolean): Promise<boolean> {
-    this._ensureInitialized();
-    this._storeData!.settings.logs = { debug };
-    return this._queueSave();
-  }
-
-  public async updateLanguage(language: string): Promise<boolean> {
-    this._ensureInitialized();
-    this._storeData!.settings.language = language;
     return this._queueSave();
   }
 
@@ -644,24 +631,6 @@ export class StoreManagerService extends Service {
   // The saved language, at startup
   private _applyTranslation(settings: AppSettings) {
     this._providers.translation.setLanguage(settings.translation.language);
-  }
-
-  public async updateLastVersion(version: string): Promise<boolean> {
-    this._ensureInitialized();
-    this._storeData!.settings.lastVersion = version;
-    return this._queueSave();
-  }
-
-  public async updateInstallingVersion(version: string): Promise<boolean> {
-    this._ensureInitialized();
-    this._storeData!.settings.installingVersion = version;
-    return this._queueSave();
-  }
-
-  public async updateActivityFeed(feed: ActivityFeed): Promise<boolean> {
-    this._ensureInitialized();
-    this._storeData!.settings.activityFeed = { ...feed };
-    return this._queueSave();
   }
 
   // Throws on settings the schema refuses, before they reach the store: one
@@ -801,13 +770,14 @@ export class StoreManagerService extends Service {
 
   /**
    * Puts the default voice in place of every voice of the engine (the TTS
-   * page's, the special users', the alerts' spoken ones), in every profile.
-   * False when a profile that had one couldn't be saved.
+   * page's, the special users', the alerts' spoken ones), in every profile,
+   * and of Overlay Studio's messages. False when a profile or the store that
+   * had one couldn't be saved.
    */
-  public removeVoices(engine: string): Promise<boolean> {
+  public async removeVoices(engine: string): Promise<boolean> {
     // An empty id: saves merge into the profile, which would keep the old one
     const voice = { ...defaultProfile.tts.voice, id: "" };
-    return this._updateProfiles(({ tts, alerts }) => {
+    const saved = await this._updateProfiles(({ tts, alerts }) => {
       let changed = false;
       const swap = <T extends { voice: { engine: string } }>(item: T): T => {
         if (item.voice.engine !== engine) return item;
@@ -820,6 +790,14 @@ export class StoreManagerService extends Service {
       );
       return changed ? { tts: next, alerts: { ...alerts, items } } : null;
     });
+
+    let changed = false;
+    this._changeStudio((e) => {
+      if (e.kind !== "sound" || e.tts?.voice.engine !== engine) return e;
+      changed = true;
+      return { ...e, tts: { ...e.tts, voice } };
+    });
+    return changed ? (await this._queueSave()) && saved : saved;
   }
 
   /**
@@ -1003,32 +981,16 @@ export class StoreManagerService extends Service {
 
   // The emotes an alert, a game action or a Studio item names
   private _usedEmotes(profile: Profile): Set<string> {
-    const triggers: { emotes: string[] }[] = [
+    const overlays = this.getStudio();
+    const triggers = [
       ...profile.alerts.items.flatMap((item) => triggersOf(item)),
       ...profile.games.actions.map((action) => action.trigger),
+      ...overlays.flatMap((overlay) => studioTriggers(overlay)),
     ];
-    // A Studio item's triggers but its goals, which name no emotes
-    const reacting = (item: StudioOverlay["items"][number]) =>
-      triggersOf(item).flatMap((trigger) =>
-        "emotes" in trigger ? [trigger] : [],
-      );
-    const used = new Set<string>();
-    for (const overlay of this.getStudio()) {
-      triggers.push(...overlay.counters.map((counter) => counter.trigger));
-      for (const item of overlay.items) {
-        if (item.kind === "group") triggers.push(...reacting(item));
-      }
-      for (const element of studioElements(overlay)) {
-        triggers.push(...reacting(element));
-        if (element.kind === "emote" && element.emote) {
-          used.add(element.emote.id);
-        }
-      }
-    }
-    for (const trigger of triggers) {
-      for (const id of trigger.emotes) used.add(id);
-    }
-    return used;
+    const shown = overlays
+      .flatMap((overlay) => studioElements(overlay))
+      .flatMap((e) => (e.kind === "emote" && e.emote ? [e.emote.id] : []));
+    return new Set([...shown, ...triggers.flatMap(({ emotes }) => emotes)]);
   }
 
   // Not saved on their own: they ride along with the store's next save, and

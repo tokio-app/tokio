@@ -40,6 +40,7 @@ import {
 } from "@/common/util";
 import { language } from "@/helper/i18n";
 import Logger from "@/logger";
+import { allGifts } from "@/services/overlay/common";
 import { studioText } from "@/services/studio";
 import { AppHandlerVariables } from "@/types";
 import { z } from "zod";
@@ -271,11 +272,7 @@ const giftsAndInstalled = async (
     "getGifts" | "getCustomGifts" | "getOverlays"
   >,
 ) => ({
-  // TikTok's first, so its entry wins for a gift on both lists
-  gifts: [
-    ...(await overlayService.getGifts()),
-    ...(await overlayService.getCustomGifts()),
-  ],
+  gifts: await allGifts(overlayService),
   installed: overlayService.getOverlays(),
 });
 

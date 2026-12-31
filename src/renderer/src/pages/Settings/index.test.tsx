@@ -525,10 +525,8 @@ describe("Settings", () => {
       await user.click(profilesSection.getByRole("button", { name: "Import" }));
       await user.click(profilesSection.getByRole("button", { name: "Export" }));
 
-      expect(sent(APP_EVENTS.IMPORT_ENTITY)).toEqual([{ type: "profile" }]);
-      expect(sent(APP_EVENTS.EXPORT_ENTITY)).toEqual([
-        { type: "profile", file: "horror.json" },
-      ]);
+      expect(sent(APP_EVENTS.IMPORT_ENTITY)).toEqual([undefined]);
+      expect(sent(APP_EVENTS.EXPORT_ENTITY)).toEqual([{ file: "horror.json" }]);
     });
 
     it("deletes a profile picked among those that aren't active", async () => {

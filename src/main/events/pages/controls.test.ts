@@ -339,9 +339,6 @@ describe("remote", () => {
         }),
       }),
     ]);
-    expect(h.replies(APP_EVENTS_RESPONSE.SET_REMOTE)).toEqual([
-      { success: true },
-    ]);
 
     await setRemote(h, false);
     await setRemote(h, true);
@@ -383,9 +380,6 @@ describe("remote", () => {
     expect(settings.remote.key).toMatch(/^[\w-]{24}$/);
     expect(settings.remote.key).not.toBe(key);
     expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(2);
-    expect(h.replies(APP_EVENTS_RESPONSE.NEW_REMOTE_KEY)).toEqual([
-      { success: true },
-    ]);
     expect(h.notices.at(-1)).toEqual(
       expect.objectContaining({
         level: "success",
@@ -395,12 +389,9 @@ describe("remote", () => {
     );
   });
 
-  it.each([
-    [APP_EVENTS.SET_REMOTE, APP_EVENTS_RESPONSE.SET_REMOTE],
-    [APP_EVENTS.NEW_REMOTE_KEY, APP_EVENTS_RESPONSE.NEW_REMOTE_KEY],
-  ] as const)(
+  it.each([APP_EVENTS.SET_REMOTE, APP_EVENTS.NEW_REMOTE_KEY] as const)(
     "%s reports a change the store couldn't write, after the settings main holds",
-    async (event, response) => {
+    async (event) => {
       const { h } = setupRemote({ saved: false });
 
       await h.invoke(controls, event, { enabled: true });
@@ -410,7 +401,6 @@ describe("remote", () => {
         message: t("main.saveFailed", logsPlace()),
       };
       expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
-      expect(h.replies(response)).toEqual([{ success: false, error: failure }]);
       expect(h.notices).toEqual([expect.objectContaining(failure)]);
     },
   );

@@ -134,6 +134,7 @@ describe("TTS", () => {
     await wait(1);
     expect(sent(APP_EVENTS.UPDATE_TTS_SETTINGS)).toEqual([
       {
+        file: loaded.file,
         settings: {
           ...loaded.profile.tts,
           format: {

@@ -366,6 +366,7 @@ describe("Music", () => {
     await wait(1);
     expect(sent(APP_EVENTS.UPDATE_MUSIC_SETTINGS)).toEqual([
       {
+        file: loaded.file,
         settings: {
           ...loaded.profile.music,
           controls: {

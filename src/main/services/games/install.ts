@@ -8,10 +8,10 @@ import {
 import { ModInstall, ModInstallState } from "@/common/types";
 import { compareVersions, formatError, isBreaking } from "@/common/util";
 import { isBusy, isMissing, renameWithRetry } from "@/helper/fs";
-import { track } from "@/helper/quit";
 import Logger from "@/logger";
 import { downloadChecked } from "@/services/overlay/common/catalog";
-import { Service, ServiceResult } from "@/services/shared";
+import type { ServiceResult } from "@/services/shared";
+import { CatalogService } from "@/services/shared/catalogService";
 import { app } from "electron";
 import { strFromU8, unzipSync } from "fflate";
 import { execFile } from "node:child_process";
@@ -20,7 +20,6 @@ import { readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, normalize } from "node:path";
 import { promisify } from "node:util";
-import { CHECK_INTERVAL_MS, STARTUP_DELAY_MS } from "../updater";
 import { fetchModsCatalog, MODS_RELEASES_PREFIX } from "./modCatalog";
 
 // Where each mod game is and its mod goes: the catalog never says. A new
@@ -50,8 +49,6 @@ const JAR = /^tokio-.*\.jar$/i;
 // A DLL or a jar weighs a few MB, this only stops a wrong catalog or file.
 const MAX_MOD_BYTES = 50 * 1024 * 1024;
 const STEAM_DEFAULT = "C:\\Program Files (x86)\\Steam";
-// The catalog is read again after this long, as the overlays' is.
-export const MODS_CATALOG_TTL_MS = 15 * 60 * 1000;
 
 // Why an install or a remove failed: the game isn't supported here, its
 // folder is unknown, the version isn't the catalog's anymore, another mod's
@@ -73,7 +70,7 @@ export interface ModUpdates {
 const execFileAsync = promisify(execFile);
 
 /** Steam's folder, from the registry, else where Steam installs by default. */
-export async function steamFolder(): Promise<string> {
+async function steamFolder(): Promise<string> {
   try {
     const { stdout } = await execFileAsync(
       "reg",
@@ -166,7 +163,7 @@ export async function readModMarker(
 type JarInfo = { id: string; version: string; minecraft: string | null };
 
 /** A Fabric jar's id, version and Minecraft target, null for anything else. */
-export function readJar(data: Uint8Array): JarInfo | null {
+function readJar(data: Uint8Array): JarInfo | null {
   try {
     const files = unzipSync(data, {
       filter: ({ name, originalSize }) =>
@@ -188,7 +185,7 @@ export function readJar(data: Uint8Array): JarInfo | null {
 }
 
 /** Tokio's jars in a mods folder, by their fabric.mod.json, newest first. */
-export async function tokioJars(
+async function tokioJars(
   folder: string,
 ): Promise<(JarInfo & { file: string })[]> {
   let names: string[];
@@ -294,16 +291,11 @@ const failure = (error: ModFailure): ServiceResult => ({
  * tokio-app/game-mods publishes: a mod game's version.dll beside its exe, and
  * Minecraft's jar in the mods folder the streamer picked.
  */
-export class ModInstallService extends Service {
+export class ModInstallService extends CatalogService<CatalogMod, ModUpdates> {
+  protected logTag = "<Mods>";
+  protected catalogName = "mods";
   private _folders: () => Record<string, string> = () => ({});
-  private _catalog: { mods: CatalogMod[]; time: number } | null = null;
-  private _catalogFetch: Promise<ServiceResult<CatalogMod[]>> | null = null;
-  // The last task queued for each game's files, see _lock
-  private _locks = new Map<ModInstallGame, Promise<unknown>>();
-  // Automatic updates, see setAutoUpdate
-  private _startup?: NodeJS.Timeout;
-  private _interval?: NodeJS.Timeout;
-  private _onUpdates?: (updates: ModUpdates) => void;
+  private _steamRead: Promise<string> | null = null;
 
   constructor(
     private readonly _platform: NodeJS.Platform = process.platform,
@@ -317,43 +309,10 @@ export class ModInstallService extends Service {
     this._folders = folders;
   }
 
-  /**
-   * The game mods, from the catalog of tokio-app/game-mods. It's read again
-   * after MODS_CATALOG_TTL_MS, calls made while it's read share that read,
-   * and a failure isn't kept.
-   */
-  public getCatalog(): Promise<ServiceResult<CatalogMod[]>> {
-    this._catalogFetch ??= this._fetchCatalog().finally(
-      () => (this._catalogFetch = null),
-    );
-    return this._catalogFetch;
-  }
-
-  private async _fetchCatalog(): Promise<ServiceResult<CatalogMod[]>> {
-    if (
-      this._catalog &&
-      Date.now() - this._catalog.time < MODS_CATALOG_TTL_MS
-    ) {
-      return { success: true, data: this._catalog.mods };
-    }
-    try {
-      const { mods, dropped } = await fetchModsCatalog();
-      if (dropped.length > 0) {
-        Logger.warn(
-          `<Mods> Skipped catalog entries that can't be read: ${dropped.join(", ")}`,
-          this._logFile,
-        );
-      }
-      this._catalog = { mods, time: Date.now() };
-      return { success: true, data: mods };
-    } catch (error) {
-      // Usually just offline.
-      Logger.warn(
-        `<Mods> Unable to read the mods catalog -- ${formatError(error)}`,
-        this._logFile,
-      );
-      return { success: false };
-    }
+  // The game mods, from tokio-app/game-mods
+  protected async loadCatalog() {
+    const { mods, dropped } = await fetchModsCatalog();
+    return { entries: mods, dropped };
   }
 
   /** Whether Tokio can install the game's mod on this computer. */
@@ -371,8 +330,10 @@ export class ModInstallService extends Service {
     if (!this.supported(game)) return "";
     const { steam, exe, subfolder } = MOD_TARGETS[game];
     if (saved && (await isFile(join(saved, exe)))) return saved;
+    // Games asked about together share one read
+    this._steamRead ??= this._steam().finally(() => (this._steamRead = null));
     return (
-      (await findSteamGame(await this._steam(), steam, exe, subfolder)) ?? ""
+      (await findSteamGame(await this._steamRead, steam, exe, subfolder)) ?? ""
     );
   }
 
@@ -419,9 +380,24 @@ export class ModInstallService extends Service {
     };
   }
 
-  /** Every game's, in MOD_INSTALL_GAMES' order. */
-  public statuses(): Promise<ModInstall[]> {
-    return Promise.all(MOD_INSTALL_GAMES.map((game) => this.status(game)));
+  /**
+   * Every game's, in MOD_INSTALL_GAMES' order, without a game whose files
+   * can't be read (an antivirus, no access, a network share that's off).
+   */
+  public async statuses(): Promise<ModInstall[]> {
+    const statuses = await Promise.all(
+      MOD_INSTALL_GAMES.map((game) =>
+        this.status(game).catch((error: unknown) => {
+          Logger.error(
+            `<Mods> Unable to read the ${game} mod -- ${formatError(error)}`,
+            this._logFile,
+            error,
+          );
+          return null;
+        }),
+      ),
+    );
+    return statuses.filter((status) => status !== null);
   }
 
   // What's on disk, without the catalog: "install" stands for any state the
@@ -585,6 +561,8 @@ export class ModInstallService extends Service {
       waiting: [],
       failed: [],
     };
+    // getCatalog logged why it has none.
+    if (!(await this.getCatalog()).success) return updates;
     for (const game of MOD_INSTALL_GAMES) {
       const status = await this.status(game).catch(() => null);
       if (status?.state === "breaking") updates.breaking.push(status);
@@ -610,54 +588,5 @@ export class ModInstallService extends Service {
       }
     }
     return updates;
-  }
-
-  /**
-   * Runs updateAll on the app updater's timings while `auto` is on, and
-   * hands each result to the onUpdates listener.
-   */
-  public setAutoUpdate(auto: boolean): void {
-    this.dispose();
-    if (!auto) return;
-    this._startup = setTimeout(() => void this._autoUpdate(), STARTUP_DELAY_MS);
-    this._interval = setInterval(
-      () => void this._autoUpdate(),
-      CHECK_INTERVAL_MS,
-    );
-    this._startup.unref?.();
-    this._interval.unref?.();
-  }
-
-  /** Where each automatic pass's result goes. */
-  public onUpdates(listener: (updates: ModUpdates) => void): void {
-    this._onUpdates = listener;
-  }
-
-  /** Stops the automatic updates. */
-  public dispose(): void {
-    clearTimeout(this._startup);
-    clearInterval(this._interval);
-    this._startup = undefined;
-    this._interval = undefined;
-  }
-
-  // A quit waits for the pass, so it can't cut a file swap short.
-  private async _autoUpdate(): Promise<void> {
-    const updates = await track(this.updateAll());
-    this._onUpdates?.(updates);
-  }
-
-  // One task at a time on a game's files, so an update pass and a click
-  // can't swap the same file at once
-  private _lock<T>(game: ModInstallGame, task: () => Promise<T>): Promise<T> {
-    const run = (this._locks.get(game) ?? Promise.resolve())
-      .catch(() => {})
-      .then(task);
-    this._locks.set(game, run);
-    const idle = () => {
-      if (this._locks.get(game) === run) this._locks.delete(game);
-    };
-    run.then(idle, idle);
-    return run;
   }
 }

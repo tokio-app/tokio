@@ -433,40 +433,6 @@ export const GameStepSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
-// Before release, the creeper's hiss was a hazard and other armor sets were
-// helps. Dropping the hiss's steps and making the armor netherite keeps a
-// profile that saved one loading.
-const RemovedHazardSchema = z.object({
-  type: z.literal("hazard"),
-  hazard: z.literal("creeper_hiss"),
-});
-const RemovedArmorSchema = z.object({
-  type: z.literal("help"),
-  help: z.enum([
-    "leather_armor",
-    "chainmail_armor",
-    "copper_armor",
-    "iron_armor",
-    "golden_armor",
-    "diamond_armor",
-  ]),
-});
-
-const GameStepsSchema = z.preprocess(
-  (steps) =>
-    Array.isArray(steps)
-      ? steps
-          .filter((step) => !RemovedHazardSchema.safeParse(step).success)
-          .map((step: unknown) => {
-            const armor = RemovedArmorSchema.safeParse(step);
-            return armor.success
-              ? { ...armor.data, help: "netherite_armor" }
-              : step;
-          })
-      : steps,
-  z.array(GameStepSchema),
-);
-
 // Bedrock connects by itself; Java through the Tokio mod
 export const MINECRAFT_EDITIONS = ["bedrock", "java"] as const;
 
@@ -800,7 +766,7 @@ export const GameActionSchema = z.object({
   // On Like, it runs once every likes_every likes from all viewers, as the
   // countdown timer counts them
   likes_every: z.number().int().min(1).default(100),
-  steps: GameStepsSchema,
+  steps: z.array(GameStepSchema),
   overlay: GameOverlayItemSchema.prefault({}),
 });
 
