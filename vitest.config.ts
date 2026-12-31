@@ -6,6 +6,10 @@ import { inlineScript } from "./electron.vite.config";
 
 const { version } = JSON.parse(readFileSync("package.json", "utf8"));
 
+// CI's Macs run the suite several times slower than any other machine, and
+// now and then a test there outlasted 15 s that takes 1 s here
+const slowMac = !!process.env.CI && process.platform === "darwin";
+
 // Each project has its own aliases: both map "@", and a merged map would keep
 // the main process's "@" ahead of the renderer's "@/ui".
 export default defineConfig({
@@ -13,8 +17,8 @@ export default defineConfig({
     restoreMocks: true,
     unstubGlobals: true,
     // The slowest tests, like the ones that render the whole app, outlast the 5s default on a busy
-    // or slow machine, like GitHub's Intel Macs
-    testTimeout: 15_000,
+    // machine. A test's own limit only makes sense above this one
+    testTimeout: slowMac ? 60_000 : 15_000,
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],

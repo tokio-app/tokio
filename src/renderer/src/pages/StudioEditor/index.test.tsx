@@ -1007,7 +1007,7 @@ describe("StudioEditor", () => {
     expect(width).toHaveValue(150);
     // 150 steps of the whole editor, each rendered twice: past the usual
     // limit when the whole suite shares the machine
-  }, 30_000);
+  }, 60_000);
 
   it("turns a group by its handle as far as the pointer, step after step", async () => {
     const big = elementOf("shape", { x: 100, y: 100, width: 100, height: 100 });

@@ -538,9 +538,12 @@ describe("ServerService", () => {
         },
       });
     }
-    // Its socket connects with the alert's id from its URL.
+    // Its socket connects with the alert's id from its URL. Past waitFor's 1 s
+    // on CI's Macs.
     const connected = () =>
-      vi.waitFor(() => expect(server.sendToClient("abc", {})).toBe(true));
+      vi.waitFor(() => expect(server.sendToClient("abc", {})).toBe(true), {
+        timeout: 10_000,
+      });
     const show = (file: string, kind: string, patch: object = {}) =>
       server.sendToClient("abc", {
         type: "tokio:alert:media",
