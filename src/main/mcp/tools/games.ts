@@ -35,7 +35,12 @@ import {
   ROBLOX_ONLY_STEPS,
   samplePlatform,
 } from "@/common/util";
-import { APP_EVENTS, APP_EVENTS_RESPONSE } from "@/common/types";
+import {
+  APP_EVENTS,
+  APP_EVENTS_RESPONSE,
+  type GameStatus,
+} from "@/common/types";
+import { translate } from "@/common/i18n";
 import { z } from "zod";
 import {
   type CallToolResult,
@@ -262,7 +267,15 @@ const modInfo = async (
 const MOD_NOTES =
   "mod (read only) is the game's Tokio mod on this computer: installed (its version, or null), other_mod (another mod's version.dll is where Tokio's goes), latest (the newest version Tokio offers, null when it can't read the list) and update_available. The streamer installs, updates and removes it on Tokio's Games page; Tokio also updates it by itself unless they turned that off in Settings.";
 
-const modSection = (game: ModGame, name: string) =>
+// A game's connection, Minecraft's with the edition that joined
+const connectionOf = ({ state, edition, error }: GameStatus) => ({
+  state,
+  edition,
+  error,
+});
+
+// A game's switch, with how it's connected and its mod
+const gameSection = (game: ModInstallGame, notes: string) =>
   defineSection({
     schema: z
       .object({ [game]: z.object({ enabled: z.boolean() }).strict() })
@@ -280,90 +293,40 @@ const modSection = (game: ModGame, name: string) =>
         APP_EVENTS_RESPONSE.GAMES,
       );
       const status = data?.data?.status[game];
-      return (
-        error ??
-        ok({ status: status && { state: status.state, error: status.error } })
-      );
+      return error ?? ok({ status: status && connectionOf(status) });
     },
-    info: async (handler) => {
-      const { state, error } = handler.gamesService.status()[game];
-      return { status: { state, error }, mod: await modInfo(handler, game) };
-    },
-    notes: `${game}.enabled makes Tokio listen for ${name} on port 37893 while it's on, the same for every profile. The game joins by itself through the Tokio mod for ${name}, a version.dll in the game's folder. status.state is off, waiting (no game yet), connected or error. ${MOD_NOTES}`,
+    info: async (handler) => ({
+      status: connectionOf(handler.gamesService.status()[game]),
+      mod: await modInfo(handler, game),
+    }),
+    notes,
   });
 
-const modLookSection = (game: ModGame, name: string) =>
-  lookSection(
-    game,
-    `How the games overlay of ${name} looks, for the active profile. Each ${name} game action is a row: the event's pictures or text, an arrow, then the action's picture and name (each action's own \`overlay\` field sets those).`,
-  );
+// Each mod game's switch and look, <game> and <game>_overlay
+const modSections = (game: ModGame): Sections => {
+  const name = translate("en", `mods.games.${game}.name`);
+  return {
+    [game]: gameSection(
+      game,
+      `${game}.enabled makes Tokio listen for ${name} on port 37893 while it's on, the same for every profile. The game joins by itself through the Tokio mod for ${name}, a version.dll in the game's folder. status.state is off, waiting (no game yet), connected or error. ${MOD_NOTES}`,
+    ),
+    [`${game}_overlay`]: lookSection(
+      game,
+      `How the games overlay of ${name} looks, for the active profile. Each ${name} game action is a row: the event's pictures or text, an arrow, then the action's picture and name (each action's own \`overlay\` field sets those).`,
+    ),
+  };
+};
 
 export const sections: Sections = {
   games_overlay: lookSection(
     "minecraft",
     "How the games overlay looks, for the active profile. Each game action is a row: the event's pictures or text, an arrow, then the action's picture and name (each action's own `overlay` field sets those).",
   ),
-  minecraft: defineSection({
-    schema: z
-      .object({
-        minecraft: z.object({ enabled: z.boolean() }).strict(),
-      })
-      .strict(),
-    read: ({ storeManagerService }) => ({
-      minecraft: {
-        enabled: storeManagerService.getSettings().games.minecraft.enabled,
-      },
-    }),
-    write: async (handler, values) => {
-      const { error, data } = await invokeOk(
-        handler,
-        APP_EVENTS.SET_GAMES_SETTINGS,
-        { settings: { minecraft: { enabled: values.minecraft.enabled } } },
-        APP_EVENTS_RESPONSE.GAMES,
-      );
-      const status = data?.data?.status.minecraft;
-      return (
-        error ??
-        ok({
-          status: status && {
-            state: status.state,
-            edition: status.edition,
-            error: status.error,
-          },
-        })
-      );
-    },
-    info: async (handler) => {
-      const { state, edition, error } = handler.gamesService.status().minecraft;
-      return {
-        status: { state, edition, error },
-        mod: await modInfo(handler, "minecraft"),
-      };
-    },
-    notes: `minecraft.enabled makes Tokio listen for Minecraft on port 37892, the same for every profile. Then the player joins from the game's chat: Bedrock with /connect localhost:37892 in a world with cheats on (after Settings → General → Network settings → Enable WebSockets); Java Edition with /tokio connect, from the Tokio mod. status.state is off, waiting (no game yet), connected (with its edition) or error. ${MOD_NOTES} For Java Edition's mod, minecraft and latest_minecraft are the Minecraft versions the installed and the newest jar are for, as Fabric writes them (~26.3).`,
-  }),
-  playrooms: modSection("playrooms", "Playrooms"),
-  playrooms_overlay: modLookSection("playrooms", "Playrooms"),
-  ballpicker: modSection("ballpicker", "Ball Picker"),
-  ballpicker_overlay: modLookSection("ballpicker", "Ball Picker"),
-  peak: modSection("peak", "PEAK"),
-  peak_overlay: modLookSection("peak", "PEAK"),
-  onemillioncoins: modSection("onemillioncoins", "One Million Coins"),
-  onemillioncoins_overlay: modLookSection(
-    "onemillioncoins",
-    "One Million Coins",
+  minecraft: gameSection(
+    "minecraft",
+    `minecraft.enabled makes Tokio listen for Minecraft on port 37892, the same for every profile. Then the player joins from the game's chat: Bedrock with /connect localhost:37892 in a world with cheats on (after Settings → General → Network settings → Enable WebSockets); Java Edition with /tokio connect, from the Tokio mod. status.state is off, waiting (no game yet), connected (with its edition) or error. ${MOD_NOTES} For Java Edition's mod, minecraft and latest_minecraft are the Minecraft versions the installed and the newest jar are for, as Fabric writes them (~26.3).`,
   ),
-  shredabillion: modSection("shredabillion", "Shred a Billion"),
-  shredabillion_overlay: modLookSection("shredabillion", "Shred a Billion"),
-  quadrillioncarrots: modSection("quadrillioncarrots", "Quadrillion Carrots"),
-  quadrillioncarrots_overlay: modLookSection(
-    "quadrillioncarrots",
-    "Quadrillion Carrots",
-  ),
-  drinktheocean: modSection("drinktheocean", "Drink the Ocean"),
-  drinktheocean_overlay: modLookSection("drinktheocean", "Drink the Ocean"),
-  howtofish: modSection("howtofish", "How to Fish"),
-  howtofish_overlay: modLookSection("howtofish", "How to Fish"),
+  ...Object.assign({}, ...MOD_GAMES.map(modSections)),
 };
 
 // What each Playrooms action does, for the kind's notes
@@ -526,8 +489,7 @@ const HOW_TO_FISH_ACTIONS = [
 
 export const kinds: Kinds = {
   game_action: defineKind({
-    // The saved action without its id. Steps as they're saved (the stored
-    // schema migrates old ones first, which describe can't show).
+    // The saved action without its id
     schema: ActionSchema.omit({ id: true })
       .extend({ trigger: ActionTriggerSchema })
       .strict(),
