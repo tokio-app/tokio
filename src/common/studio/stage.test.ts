@@ -3782,6 +3782,18 @@ describe("turns", () => {
     });
   });
 
+  it("drops the late piece of a pop-up it dropped a thousand events ago", () => {
+    draw(view(pop("a", 1, { queue_length: 1 }), pop("b", 1)));
+    const items = { a: 0, b: 6 };
+    for (let i = 0; i < 1000; i++) {
+      stage.react({ element: "a", turn: { id: `${i}`, items, delay: 0 } });
+    }
+    pass(20);
+    const turn = { id: "5", items, delay: 6 };
+    stage.react({ element: "b", text: "Mia", turn });
+    expect(shown("b")).toEqual([null]);
+  });
+
   it("doesn't hold up an event that brings in other elements", () => {
     draw(view(pop("gift", 3), pop("follow", 3)));
     event("Sora", { gift: 0 });

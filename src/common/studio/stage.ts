@@ -187,8 +187,10 @@ export const LIKE_QUEUE = 10;
 // How long past its delay a turn waits for a react: one can fail to come, as
 // when the LIVE ends
 export const LATE_MS = 1000;
-// The turns over or dropped it remembers, whose last reacts may still come
-const PAST_TURNS = 200;
+// The turns over or dropped it remembers, whose last reacts may still come,
+// up to 20 s later (the delays of a group and its element): a flood of likes
+// drops dozens a second
+const PAST_TURNS = 5000;
 // How often it tells main that a pop-up with a message still waits, so main
 // forgets one whose page went
 const WAITS_SECONDS = 60;
