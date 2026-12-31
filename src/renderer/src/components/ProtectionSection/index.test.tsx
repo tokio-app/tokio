@@ -72,6 +72,9 @@ describe("ProtectionSection", () => {
     await user.type(field("Cooldown"), "5");
     await user.clear(field("Max queue length"));
     await user.type(field("Max queue length"), "25");
+    // A LIVE reads them, so not while they're typed
+    expect(current()).toEqual({ cooldown: 5, queue_length: 10 });
+    await user.tab();
 
     expect(current()).toEqual({ cooldown: 5, queue_length: 25 });
   });
@@ -83,10 +86,13 @@ describe("ProtectionSection", () => {
       fireEvent.change(field("Max queue length"), { target: { value } });
     }
     fireEvent.change(field("Cooldown"), { target: { value: "-1" } });
+    fireEvent.blur(field("Max queue length"));
+    fireEvent.blur(field("Cooldown"));
     expect(current()).toEqual({ cooldown: 2, queue_length: 10 });
 
     // The cooldown takes fractions
     fireEvent.change(field("Cooldown"), { target: { value: "0.5" } });
+    fireEvent.blur(field("Cooldown"));
     expect(current().cooldown).toBe(0.5);
   });
 

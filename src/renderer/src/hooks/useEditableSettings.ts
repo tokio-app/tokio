@@ -1,6 +1,7 @@
 import { Profile } from "@/common/schemas";
 import { APP_EVENTS, APP_EVENTS_RESPONSE } from "@/common/types";
 import { defaultProfile } from "@/common/util";
+import { dropHeld, settleHeld } from "@/components/Elements/useHeld";
 import isEqual from "fast-deep-equal";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useImmerState } from "./useImmerState";
@@ -45,9 +46,18 @@ export function flushSettings() {
   flushes.forEach((flush) => flush());
 }
 
+/**
+ * Also reports and sends what a field still holds, as the page or the window
+ * closes. Not flushSettings, which an AI's write calls while someone types.
+ */
+export function closeSettings() {
+  settleHeld();
+  flushSettings();
+}
+
 // Closing the window doesn't unmount the pages. Not beforeunload, which can
 // keep the window open.
-window.addEventListener("pagehide", flushSettings);
+window.addEventListener("pagehide", closeSettings);
 
 /** Runs `flush` with flushSettings, and when the component unmounts. */
 export function useFlush(flush: () => void) {
@@ -106,6 +116,7 @@ export function useEditableSettings<K extends Section>(
     const file = res.file ?? null;
     const switched = file !== shown.current;
     shown.current = file;
+    if (switched) dropHeld();
     onLoad?.(res.profile!, switched);
   });
 

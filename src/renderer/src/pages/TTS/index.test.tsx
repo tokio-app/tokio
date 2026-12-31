@@ -1,4 +1,5 @@
 import { APP_EVENTS, APP_EVENTS_RESPONSE } from "@/common/types";
+import { typeAndLeave } from "@test/dom";
 import {
   engine,
   failure,
@@ -568,18 +569,13 @@ describe("TTS", () => {
   it("changes the protection limits and the banned words", async () => {
     const { user } = await setup();
 
-    fireEvent.change(field("Cooldown").getByRole("spinbutton"), {
-      target: { value: "8" },
-    });
-    fireEvent.change(field("Max queue length").getByRole("spinbutton"), {
-      target: { value: "3" },
-    });
-    fireEvent.change(field("Max message length").getByRole("spinbutton"), {
-      target: { value: "99" },
-    });
+    typeAndLeave(field("Cooldown").getByRole("spinbutton"), "8");
+    typeAndLeave(field("Max queue length").getByRole("spinbutton"), "3");
+    typeAndLeave(field("Max message length").getByRole("spinbutton"), "99");
     const banned = screen.getByPlaceholderText("word1, word2, word3...");
     await user.clear(banned);
     await user.type(banned, "one, two ,, three");
+    await user.tab();
 
     expect((await saved()).protection).toEqual({
       cooldown: 8,
@@ -593,9 +589,7 @@ describe("TTS", () => {
     await setup();
 
     for (const value of ["0", "2.5"]) {
-      fireEvent.change(field("Max message length").getByRole("spinbutton"), {
-        target: { value },
-      });
+      typeAndLeave(field("Max message length").getByRole("spinbutton"), value);
     }
 
     await wait(300);
@@ -616,7 +610,7 @@ describe("TTS", () => {
       screen.getByRole("checkbox", { name: "Minimum fan level" }),
     );
     expect(level).toBeEnabled();
-    fireEvent.change(level, { target: { value: "10" } });
+    typeAndLeave(level, "10");
 
     expect(permissions.queryByText("Allow list")).not.toBeInTheDocument();
     await user.click(
@@ -624,6 +618,7 @@ describe("TTS", () => {
     );
     await user.type(field("Allow list").getByRole("textbox"), "alice, bob");
     await user.type(field("Block list").getByRole("textbox"), "troll");
+    await user.tab();
 
     expect((await saved()).permissions).toEqual({
       all: false,

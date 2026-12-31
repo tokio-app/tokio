@@ -1,5 +1,5 @@
 import { cx } from "@/helper/cx";
-import { ComponentProps, useRef, useState } from "react";
+import { ComponentProps, useEffect, useRef, useState } from "react";
 import styles from "./elements.module.css";
 import { Input } from "./Input";
 import { useHeld } from "./useHeld";
@@ -47,9 +47,12 @@ export function NumberInput({
   ...rest
 }: Props) {
   const [text, setText] = useState(String(value));
-  const [hold, settle] = useHeld((next: number) => {
-    if (next !== value) onChange(next);
-  });
+  const [hold, settle] = useHeld(
+    (next: number) => {
+      if (next !== value) onChange(next);
+    },
+    () => setText(String(value)),
+  );
   const [prevValue, setPrevValue] = useState(value);
   // A press that drags the value: where it went down and the value then, the
   // pointer's last x, the steps moved since and the last value reported
@@ -70,6 +73,8 @@ export function NumberInput({
     setPrevValue(value);
     if (text.trim() === "" || Number(text) !== value) setText(String(value));
   }
+  // What's typed goes with the text it replaces
+  useEffect(() => hold(undefined), [hold, value]);
 
   const valid = (number: number) =>
     Number.isFinite(number) &&

@@ -38,6 +38,7 @@ export function ProtectionSection({
           hint={t("components.protection.cooldownHint")}
         >
           <NumberInput
+            settle
             min={0}
             value={protection.cooldown}
             onChange={(cooldown) =>
@@ -49,6 +50,7 @@ export function ProtectionSection({
         </Field>
         <Field label={t("common.maxQueueLength")}>
           <NumberInput
+            settle
             min={1}
             integer
             value={protection.queue_length}

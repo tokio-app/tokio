@@ -144,6 +144,7 @@ describe("PermissionsSection", () => {
 
     await user.clear(level());
     await user.type(level(), "12");
+    await user.tab();
     expect(current().level.value).toBe(12);
 
     await user.click(box("Minimum fan level"));
@@ -187,6 +188,7 @@ describe("PermissionsSection", () => {
 
     await user.type(field("Allow list"), "alice, bob");
     await user.type(field("Block list"), ", troll");
+    await user.tab();
 
     expect(current().list.white).toEqual(["alice", "bob"]);
     expect(current().list.black).toEqual(["spammer", "troll"]);
@@ -324,6 +326,7 @@ describe("PermissionsSection with other platforms", () => {
     await user.click(tab("YouTube"));
     await user.click(box("Use allow and block lists"));
     await user.type(field("Block list"), "troll");
+    await user.tab();
 
     expect(current().list).toEqual({
       enabled: true,

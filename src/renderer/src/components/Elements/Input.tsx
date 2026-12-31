@@ -42,9 +42,12 @@ export function SettledInput({
 }: SettledInputProps) {
   // What's typed and not reported yet
   const [draft, setDraft] = useState<string>();
-  const [hold, settle] = useHeld((typed: string) => {
-    if (typed !== value) onChange(typed);
-  });
+  const [hold, settle] = useHeld(
+    (typed: string) => {
+      if (typed !== value) onChange(typed);
+    },
+    () => setDraft(undefined),
+  );
   const leave = () => {
     settle();
     setDraft(undefined);

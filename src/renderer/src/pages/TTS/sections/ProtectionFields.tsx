@@ -23,6 +23,7 @@ export function ProtectionFields({ protection, update }: Props) {
           hint={t("tts.protection.characters")}
         >
           <NumberInput
+            settle
             min={1}
             integer
             value={protection.comment_length}

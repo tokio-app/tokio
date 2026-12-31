@@ -1,6 +1,7 @@
 import { APP_EVENTS, APP_EVENTS_RESPONSE } from "@/common/types";
 import { defaultProfile } from "@/common/util";
-import { useState } from "react";
+import { dropHeld } from "@/components/Elements/useHeld";
+import { useRef, useState } from "react";
 import { useIpcListener } from "./useIpcListener";
 import { useIpcRequest } from "./useIpcRequest";
 
@@ -11,10 +12,16 @@ import { useIpcRequest } from "./useIpcRequest";
  */
 export function useProfilePlatforms() {
   const [platforms, setPlatforms] = useState(defaultProfile.platforms);
+  // File of the profile last loaded: a reply also comes for a resync
+  const shown = useRef<string | null>(null);
 
   useIpcRequest(APP_EVENTS.GET_PROFILE);
   useIpcListener(APP_EVENTS_RESPONSE.GET_PROFILE, (res) => {
-    if (res?.success && res.profile) setPlatforms(res.profile.platforms);
+    if (!res?.success || !res.profile) return;
+    setPlatforms(res.profile.platforms);
+    const file = res.file ?? null;
+    if (file !== shown.current) dropHeld();
+    shown.current = file;
   });
 
   return platforms;

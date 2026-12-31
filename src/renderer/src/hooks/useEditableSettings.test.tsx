@@ -4,7 +4,9 @@ import { defaultProfile } from "@/common/util";
 import { failure, profileReply } from "@test/fixtures";
 import { send, sent } from "@test/ipc";
 import { providers } from "@test/render";
-import { act, renderHook } from "@testing-library/react";
+import { ListTextarea } from "@/components";
+import { act, render, renderHook, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSettings, useEditableSettings } from "./useEditableSettings";
 
@@ -22,6 +24,21 @@ function setup(onLoad?: (profile: Profile, switched: boolean) => void) {
       }),
     );
   return { ...hook, setPitch };
+}
+
+// A list of the section, reported once its field is left
+function Banned() {
+  const { settings, update } = useEditableSettings("tts");
+  return (
+    <ListTextarea
+      value={settings.protection.banned}
+      onChange={(banned) =>
+        update((s) => {
+          s.protection.banned = banned;
+        })
+      }
+    />
+  );
 }
 
 const loaded = profileReply((p) => {
@@ -192,6 +209,64 @@ describe("useEditableSettings", () => {
     });
 
     expect(saves().map((s) => s.filters.pitch)).toEqual([2]);
+  });
+
+  describe("with a field still being typed in", () => {
+    const names = () => screen.getByRole("textbox");
+    const typed = async () => {
+      const user = userEvent.setup({
+        advanceTimers: (ms) => vi.advanceTimersByTime(ms),
+      });
+      render(<Banned />);
+      await send(APP_EVENTS_RESPONSE.GET_PROFILE, banning("brb"));
+      await user.type(names(), "2");
+      return user;
+    };
+    const banning = (word: string, file?: string) =>
+      profileReply((p) => {
+        p.tts.protection.banned = [word];
+      }, file);
+
+    it("saves what it holds when the window closes", async () => {
+      await typed();
+
+      act(() => {
+        window.dispatchEvent(new Event("pagehide"));
+      });
+
+      expect(saves().map((s) => s.protection.banned)).toEqual([["brb2"]]);
+    });
+
+    // An AI's write asks for the changes waiting while someone types
+    it("doesn't save it with flushSettings", async () => {
+      await typed();
+
+      act(() => flushSettings());
+      await wait(300);
+
+      expect(saves()).toEqual([]);
+    });
+
+    it("drops it when another profile loads, with the same value too", async () => {
+      const user = await typed();
+
+      await send(APP_EVENTS_RESPONSE.GET_PROFILE, banning("brb", "other.json"));
+      expect(names()).toHaveValue("brb");
+      await user.tab();
+      await wait(300);
+
+      expect(saves()).toEqual([]);
+    });
+
+    it("keeps it when the same profile loads again", async () => {
+      const user = await typed();
+
+      await send(APP_EVENTS_RESPONSE.GET_PROFILE, banning("brb"));
+      await user.tab();
+      await wait(300);
+
+      expect(saves().map((s) => s.protection.banned)).toEqual([["brb2"]]);
+    });
   });
 
   it("doesn't send a change twice when the page closes", async () => {

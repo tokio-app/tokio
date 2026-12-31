@@ -37,15 +37,38 @@ describe("ListTextarea", () => {
     expect(area()).toHaveValue("brb, gg");
   });
 
-  it("keeps the text as typed and reports the list", async () => {
+  it("keeps the text as typed and reports the list once it's left", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     render(<Words initial={[]} onChange={onChange} />);
 
     await user.type(area(), "brb, ");
+    expect(onChange).not.toHaveBeenCalled();
+    await user.tab();
 
     expect(area()).toHaveValue("brb, ");
-    expect(onChange).toHaveBeenLastCalledWith(["brb"]);
+    expect(onChange.mock.calls).toEqual([[["brb"]]]);
+
+    // Left as it was, there's nothing to report
+    await user.type(area(), " ");
+    await user.tab();
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  // A profile sent again brings a new but equal list
+  it("keeps what's being typed when the same list comes again", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <ListTextarea value={["ana"]} onChange={onChange} />,
+    );
+    await user.type(screen.getByRole("textbox"), ", be");
+
+    rerender(<ListTextarea value={["ana"]} onChange={onChange} />);
+    await user.type(screen.getByRole("textbox"), "a");
+    await user.tab();
+
+    expect(onChange.mock.calls).toEqual([[["ana", "bea"]]]);
   });
 
   it("replaces the text when the list changes from outside", async () => {

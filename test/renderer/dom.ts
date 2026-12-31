@@ -1,4 +1,4 @@
-import { act } from "@testing-library/react";
+import { act, fireEvent } from "@testing-library/react";
 
 // jsdom has no layout, these fill the gaps the renderer runs into. They're
 // assigned instead of stubbed, since unstubGlobals would undo vi.stubGlobal.
@@ -98,4 +98,10 @@ export function intersect(isIntersecting = true) {
       if (entries.length > 0) observer.callback(entries, observer);
     }
   });
+}
+
+/** Types `value` in a field that reports it once it's left. */
+export function typeAndLeave(input: HTMLElement, value: string) {
+  fireEvent.change(input, { target: { value } });
+  fireEvent.blur(input);
 }

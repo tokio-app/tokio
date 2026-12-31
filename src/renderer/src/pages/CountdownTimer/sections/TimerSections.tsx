@@ -14,6 +14,7 @@ import {
   Modal,
   NumberInput,
   Section,
+  SettledInput,
 } from "@/components";
 import { cx } from "@/helper";
 import { usePlatforms } from "@/context/platforms";
@@ -82,7 +83,7 @@ function CountdownSection({
   const seconds = Math.round(minutes * 60);
   const canAdjust = seconds > 0;
   const adjust = (sign: 1 | -1) => {
-    // So added time is capped by the cap being typed
+    // So added time is capped by a cap just typed
     flushSettings();
     window.api.emit(APP_EVENTS.ADJUST_TIMER, { seconds: sign * seconds });
   };
@@ -151,6 +152,7 @@ function CountdownSection({
           hint={t("tools.countdown.startingTimeHint")}
         >
           <NumberInput
+            settle
             integer
             min={1}
             value={settings.start}
@@ -251,6 +253,7 @@ function TimerLookSection({ settings, update }: SectionProps) {
           hint={t("tools.look.warningHint")}
         >
           <NumberInput
+            settle
             min={0}
             value={look.warn_at}
             onChange={(warnAt) =>
@@ -382,6 +385,7 @@ function TimeAddedSection({ settings, update }: SectionProps) {
           hint={t("tools.added.multiplierHint")}
         >
           <NumberInput
+            settle
             min={0}
             value={settings.multiplier}
             onChange={(multiplier) =>
@@ -393,6 +397,7 @@ function TimeAddedSection({ settings, update }: SectionProps) {
         </Field>
         <Field label={t("tools.added.cap")} hint={t("tools.added.capHint")}>
           <NumberInput
+            settle
             min={0}
             value={settings.cap}
             onChange={(cap) =>
@@ -415,6 +420,7 @@ function TimeAddedSection({ settings, update }: SectionProps) {
                 {rich(t(rule), {
                   input: (
                     <NumberInput
+                      settle
                       id={`${id}-${key}`}
                       className={styles.seconds}
                       min={0}
@@ -428,6 +434,7 @@ function TimeAddedSection({ settings, update }: SectionProps) {
                   ),
                   likes: (
                     <NumberInput
+                      settle
                       className={styles.seconds}
                       aria-label={t("tools.added.likesPerCycle")}
                       integer
@@ -448,17 +455,16 @@ function TimeAddedSection({ settings, update }: SectionProps) {
                     {rich(t("tools.rules.keyword"), {
                       // Matched like chat alerts' keywords
                       input: (
-                        <Input
+                        <SettledInput
                           className={styles.keyword}
                           aria-label={t("tools.added.keyword")}
                           placeholder={t("common.anyMessage")}
                           value={settings.chat.keyword}
-                          onChange={(e) => {
-                            const keyword = e.target.value;
+                          onChange={(keyword) =>
                             chat((c) => {
                               c.keyword = keyword;
-                            });
-                          }}
+                            })
+                          }
                         />
                       ),
                     })}
@@ -467,6 +473,7 @@ function TimeAddedSection({ settings, update }: SectionProps) {
                     {rich(t("tools.rules.cooldown"), {
                       input: (
                         <NumberInput
+                          settle
                           className={styles.seconds}
                           aria-label={t("tools.added.cooldown")}
                           min={0}
