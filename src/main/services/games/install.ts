@@ -419,9 +419,24 @@ export class ModInstallService extends Service {
     };
   }
 
-  /** Every game's, in MOD_INSTALL_GAMES' order. */
-  public statuses(): Promise<ModInstall[]> {
-    return Promise.all(MOD_INSTALL_GAMES.map((game) => this.status(game)));
+  /**
+   * Every game's, in MOD_INSTALL_GAMES' order, without a game whose files
+   * can't be read (an antivirus, no access, a network share that's off).
+   */
+  public async statuses(): Promise<ModInstall[]> {
+    const statuses = await Promise.all(
+      MOD_INSTALL_GAMES.map((game) =>
+        this.status(game).catch((error: unknown) => {
+          Logger.error(
+            `<Mods> Unable to read the ${game} mod -- ${formatError(error)}`,
+            this._logFile,
+            error,
+          );
+          return null;
+        }),
+      ),
+    );
+    return statuses.filter((status) => status !== null);
   }
 
   // What's on disk, without the catalog: "install" stands for any state the
@@ -585,6 +600,8 @@ export class ModInstallService extends Service {
       waiting: [],
       failed: [],
     };
+    // getCatalog logged why it has none.
+    if (!(await this.getCatalog()).success) return updates;
     for (const game of MOD_INSTALL_GAMES) {
       const status = await this.status(game).catch(() => null);
       if (status?.state === "breaking") updates.breaking.push(status);

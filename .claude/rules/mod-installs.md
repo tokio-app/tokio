@@ -21,6 +21,7 @@ Tokio installs, updates and removes the Tokio game mods itself (`ModInstallServi
 - A mod game's folder is the one the streamer picked (`settings.modFolders[game]`) while it still holds the exe, else Steam's, found through the registry with `reg`, so no native module. Mod games install only on Windows.
 - Minecraft's mods folder is only ever the one the streamer picked; the dialog opens on the launcher's usual one (`suggestedFolder`).
 - `picked` turns Steam's own folder, the one **Browse local files** opens, into the `subfolder` with the exe, which is what's saved.
+- `statuses` leaves out a game whose files can't be read, so one blocked file hides that game's row alone: the page shows its steps by hand.
 - `modFolders` is its own setting, not in `settings.games`: `SET_GAMES_SETTINGS` replaces a game's whole object, so a switch would wipe a folder kept there.
 - Tokio's `version.dll` carries `TokioMod/<game>/<version>`, a contract with the mod repo, which must end it with a NUL byte: `readModMarker` reads `x.y.z` plus a `-` pre-release from the bytes after it, and the linker puts other strings right there. A DLL without this game's marker is another mod's, another game's Tokio DLL included.
 - Tokio's jars are `tokio-*.jar` whose `fabric.mod.json` has id `tokio`; the newest gives the installed version and `depends.minecraft`.
