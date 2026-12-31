@@ -92,7 +92,13 @@ export function shortcutProblem(
   const parts = accelerator.split("+");
   const key = parts.pop() ?? "";
   const mods = new Set(parts);
-  if (mods.size !== parts.length || parts.some((m) => !MODIFIERS.has(m))) {
+  // Two names of one key count once
+  const keys = new Set(
+    parts.map((m) =>
+      m === "Control" ? "Ctrl" : mac && m === "Super" ? "Command" : m,
+    ),
+  );
+  if (keys.size !== parts.length || parts.some((m) => !MODIFIERS.has(m))) {
     return "its modifiers must be Ctrl, Alt, Shift, Super, or on macOS Control and Command, each once";
   }
   if (ALONE.test(key)) return undefined;
