@@ -59,7 +59,8 @@ export function queueAlert(
   const item: EnqueueOptions = {
     ...heard,
     minDuration: place,
-    onScheduled: (delay, duration) =>
+    onScheduled: (delay, duration) => {
+      options.onScheduled?.(delay, duration);
       window.api.emit(APP_EVENTS.SHOW_ALERT_MEDIA, {
         id,
         file: media.file,
@@ -69,7 +70,8 @@ export function queueAlert(
         start: media.start,
         end: media.end,
         test,
-      }),
+      });
+    },
   };
   return sound ? queue.enqueue(sound, item) : queue.wait(place, item);
 }

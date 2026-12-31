@@ -80,6 +80,7 @@ export function useAlertTest() {
       filters?: { speed: number; pitch: number },
     ) => {
       const { id, volume, media } = req;
+      const done = () => finish(request);
       queue.stop();
       void queueAlert(
         queue,
@@ -87,14 +88,17 @@ export function useAlertTest() {
         {
           gain: volume / 100,
           key: id,
-          onEnded: () => finish(request),
-          // Media replaces it, its place isn't the sound's length.
-          onScheduled: (_, seconds) =>
-            setLengths((l) => ({ ...l, [id]: seconds })),
+          // With media, its place says when it's over and isn't the sound's
+          // length: the picture can outlast the sound
+          onEnded: media ? undefined : done,
+          onScheduled: (delay, seconds) => {
+            if (media) setTimeout(done, (delay + seconds) * 1000);
+            else setLengths((l) => ({ ...l, [id]: seconds }));
+          },
           ...("start" in req && { start: req.start, end: req.end }),
           ...filters,
         },
-      ).then((queued) => (queued ? started(request) : finish(request)));
+      ).then((queued) => (queued ? started(request) : done()));
     },
     [queue, finish, started],
   );

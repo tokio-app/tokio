@@ -3,7 +3,7 @@ import { failure } from "@test/fixtures";
 import { listeners, send, sent } from "@test/ipc";
 import { providers } from "@test/render";
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { useAlertTest } from "./useAlertTest";
 
 const { TEST_ALERT } = APP_EVENTS_RESPONSE;
@@ -28,6 +28,10 @@ function setup() {
   const hook = renderHook(() => useAlertTest(), { wrapper });
   return { ...hook, queue: audio.queue("alert-test") };
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("useAlertTest", () => {
   it("loads a test until its sound is queued", async () => {
@@ -271,8 +275,37 @@ describe("useAlertTest", () => {
     ]);
     // The media's place isn't a sound's length.
     expect(result.current.lengths).toEqual({});
+  });
 
-    act(() => options?.onEnded?.());
+  it("ends a test with media once its place is over, not when its sound ends", async () => {
+    vi.useFakeTimers();
+    const { result, queue } = setup();
+    const test = { id: "alert-1", volume: 80, media: party };
+    const play = async () => {
+      await act(async () => result.current.toggle(test));
+      const [, options] = queue.wait.mock.lastCall!;
+      options?.onScheduled?.(0.25, 5);
+      act(() => options?.onEnded?.());
+    };
+    const playing = { id: "alert-1", loading: false };
+
+    await play();
+    expect(result.current.testing).toEqual(playing);
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(result.current.testing).toEqual(playing);
+    await act(() => vi.advanceTimersByTimeAsync(250));
+    expect(result.current.testing).toBeNull();
+
+    // Stopped meanwhile, its picture is hidden, and the test started after
+    // it lasts its own time
+    await play();
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    act(() => result.current.stop());
+    expect(sent(APP_EVENTS.HIDE_ALERT_MEDIA)).toEqual([{ id: "alert-1" }]);
+    await play();
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(result.current.testing).toEqual(playing);
+    await act(() => vi.advanceTimersByTimeAsync(250));
     expect(result.current.testing).toBeNull();
   });
 
