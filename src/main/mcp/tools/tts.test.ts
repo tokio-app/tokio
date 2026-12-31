@@ -42,6 +42,7 @@ const setup = (stubs: Parameters<typeof createHandler>[0] = {}) => {
         getVoiceKey: (engine: string) => (engine === "ElevenLabs" ? "sk" : ""),
       },
       ...stubs,
+      ttsService: { setVolume: () => {}, ...stubs?.ttsService },
     },
     { stack: tts },
   );
@@ -159,7 +160,10 @@ describe("tts MCP tools", () => {
           new JSONManagerService(),
           paths,
         );
-        const h = createHandler({ storeManagerService: store }, { stack: tts });
+        const h = createHandler(
+          { storeManagerService: store, ttsService },
+          { stack: tts },
+        );
         const { call } = await mcpClient(h.handler);
         const before = (await store.getProfileData())!.tts;
         // The fake records channels as strings

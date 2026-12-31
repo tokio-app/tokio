@@ -147,7 +147,14 @@ describe("tts events", () => {
 
     it("saves the TTS section of the profile without a notice, since it's an autosave", async () => {
       const updateProfileData = vi.fn(async () => true);
-      const h = createHandler({ storeManagerService: { updateProfileData } });
+      const setVolume = vi.fn();
+      const h = createHandler({
+        storeManagerService: {
+          updateProfileData,
+          getActiveProfileFile: () => "a.json",
+        },
+        ttsService: { setVolume },
+      });
 
       await h.invoke(tts, APP_EVENTS.UPDATE_TTS_SETTINGS, {
         settings,
@@ -162,6 +169,29 @@ describe("tts events", () => {
         { success: true },
       ]);
       expect(h.notices).toEqual([]);
+      // For the messages already waiting
+      expect(setVolume).toHaveBeenCalledExactlyOnceWith(
+        settings.filters.volume,
+      );
+    });
+
+    it("keeps the volume when another profile is active by then", async () => {
+      const h = createHandler({
+        storeManagerService: {
+          updateProfileData: async () => true,
+          getActiveProfileFile: () => "b.json",
+        },
+        ttsService: {},
+      });
+
+      await h.invoke(tts, APP_EVENTS.UPDATE_TTS_SETTINGS, {
+        settings,
+        file: "a.json",
+      });
+
+      expect(h.replies(APP_EVENTS_RESPONSE.UPDATE_TTS_SETTINGS)).toEqual([
+        { success: true },
+      ]);
     });
 
     it("reports a failed save as the system's, logged by the store alone", async () => {

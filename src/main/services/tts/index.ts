@@ -83,6 +83,11 @@ export class TTSService extends ProviderService<TTSProvider> {
   private _lastId = 0;
   // Messages sent that the window hasn't finished playing
   private _held = new Set<number>();
+  // The last volume given, for every message still waiting: turning a loud
+  // voice down can't wait for them
+  private _volume = 0;
+  // The volume the last message sent gave the window, for all it plays
+  private _sentVolume = 0;
   // Engines paused until then, with the error that paused them
   private _paused = new Map<TTSProvider, { until: number; error?: Error }>();
   // When each engine's failure to list was last logged
@@ -258,6 +263,8 @@ export class TTSService extends ProviderService<TTSProvider> {
     ) {
       return false;
     }
+    // Before the slower checks: a moderators-only voice refuses most chats
+    if (!hasPermission(settings.permissions, chat.user)) return false;
     // Nothing to read, like only the trigger, or only emojis when they're
     // removed
     if (isBlank(this._clean(comment.read, settings))) {
@@ -276,9 +283,7 @@ export class TTSService extends ProviderService<TTSProvider> {
       Math.max(chat.comment.content.length, comment.translation?.length ?? 0) >
       settings.protection.comment_length;
 
-    if (banned || over_length) return false;
-
-    return hasPermission(settings.permissions, chat.user);
+    return !banned && !over_length;
   }
 
   private _hasBanned(text: string, settings: Profile["tts"]) {
@@ -375,6 +380,10 @@ export class TTSService extends ProviderService<TTSProvider> {
     this._held.clear();
   }
 
+  public setVolume(volume: number) {
+    this._volume = volume;
+  }
+
   public talk(
     chat: ChatEvent,
     settings: Profile["tts"],
@@ -391,6 +400,7 @@ export class TTSService extends ProviderService<TTSProvider> {
     // Called when the audio can't be generated
     onError?: (error?: Error) => void,
   ) {
+    this._volume = settings.filters.volume;
     this._queue.setQueueOptions({
       gapTime: settings.protection.cooldown,
       maxQueueLength: settings.protection.queue_length,
@@ -423,6 +433,9 @@ export class TTSService extends ProviderService<TTSProvider> {
         await delay(250);
       }
       if (run !== this._run) return;
+      // Muted, a message isn't heard, and paid engines charge for it. The
+      // first one still goes, to mute what the window plays.
+      if (this._volume === 0 && this._sentVolume === 0) return;
 
       const res = await this.generateBuffer(text, voice, { live: true });
       // Cleared while it was being made
@@ -430,10 +443,11 @@ export class TTSService extends ProviderService<TTSProvider> {
       if (res.success) {
         const id = ++this._lastId;
         this._held.add(id);
+        this._sentVolume = this._volume;
         callback?.({
           id,
           data: res.buffer,
-          filters: settings.filters,
+          filters: { ...settings.filters, volume: this._volume },
           queueOptions: {
             gapTime: settings.protection.cooldown,
             maxQueueLength: settings.protection.queue_length,

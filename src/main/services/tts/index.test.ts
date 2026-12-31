@@ -396,6 +396,58 @@ describe("TTSService", () => {
     });
   });
 
+  it("sends the messages waiting with the last volume, each with its own speed", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const sent: { id: number; volume: number; speed: number }[] = [];
+    const talk = (volume: number, speed: number) =>
+      service.talk(
+        chat("hi"),
+        settings((s) => {
+          s.filters.volume = volume;
+          s.filters.speed = speed;
+        }),
+        ({ id, filters }) => sent.push({ id, ...filters }),
+      );
+    talk(100, 1);
+    talk(100, 1);
+    talk(100, 1.5);
+    talk(100, 1.5);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(sent.map((m) => m.volume)).toEqual([100, 100]);
+
+    // The slider, before another chat comes
+    service.setVolume(20);
+    service.played(sent[0].id);
+    await vi.advanceTimersByTimeAsync(300);
+    talk(40, 2);
+    service.played(sent[1].id);
+    await vi.advanceTimersByTimeAsync(300);
+
+    expect(sent.slice(2)).toMatchObject([
+      { volume: 20, speed: 1.5 },
+      { volume: 40, speed: 1.5 },
+    ]);
+  });
+
+  it("asks the engine for nothing while muted, once the window knows", async () => {
+    const generate = vi.spyOn(service, "generateBuffer");
+    const at = (volume: number) =>
+      settings((s) => {
+        s.filters.volume = volume;
+      });
+    expect(await say("nobody hears this", at(0))).toEqual([]);
+    expect(await say("loud", at(100))).toEqual(["loud"]);
+    generate.mockClear();
+
+    // Mutes what the window still plays
+    expect(await say("quiet", at(0))).toEqual(["quiet"]);
+    expect(await say("nobody hears this", at(0))).toEqual([]);
+    expect(generate).toHaveBeenCalledOnce();
+
+    expect(await say("loud again", at(100))).toEqual(["loud again"]);
+  });
+
   it("reads a special user with their voice, other viewers with the page's", async () => {
     const s = settings((s) => {
       s.user_voices = [
@@ -571,6 +623,20 @@ describe("TTSService", () => {
 
       expect(await say("123456", s)).toEqual([]);
       expect(await say("12345", s)).toHaveLength(1);
+    });
+
+    it("refuses who may not use it before the slower checks", async () => {
+      const s = settings((x) => {
+        x.permissions.all = false;
+        x.permissions.moderators = true;
+      });
+      const read = vi.fn(() => []);
+      Object.defineProperty(s.protection, "banned", { get: read });
+      Object.defineProperty(s, "replacements", { get: read });
+
+      expect(await say("hello", s)).toEqual([]);
+
+      expect(read).not.toHaveBeenCalled();
     });
 
     it("checks the chat user's permissions", async () => {
