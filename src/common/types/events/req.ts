@@ -328,12 +328,9 @@ export interface AppEventsMap {
     file: string;
   };
 
-  [APP_EVENTS.IMPORT_ENTITY]: {
-    type: "profile";
-  };
+  [APP_EVENTS.IMPORT_ENTITY]: void;
 
   [APP_EVENTS.EXPORT_ENTITY]: {
-    type: "profile";
     file: string;
   };
 

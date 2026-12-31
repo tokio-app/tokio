@@ -1312,7 +1312,6 @@ describe("settings events", () => {
       });
 
       await h.invoke(settings, APP_EVENTS.EXPORT_ENTITY, {
-        type: "profile",
         file: "stream.json",
       });
 
@@ -1324,7 +1323,6 @@ describe("settings events", () => {
         }),
       );
       expect(exportProfile).not.toHaveBeenCalled();
-      expect(h.replies(APP_EVENTS_RESPONSE.EXPORT_ENTITY)).toEqual([]);
       expect(h.notices).toEqual([]);
     });
 
@@ -1337,7 +1335,6 @@ describe("settings events", () => {
       });
 
       await h.invoke(settings, APP_EVENTS.EXPORT_ENTITY, {
-        type: "profile",
         file: "stream.json",
       });
 
@@ -1357,14 +1354,10 @@ describe("settings events", () => {
       });
 
       await h.invoke(settings, APP_EVENTS.EXPORT_ENTITY, {
-        type: "profile",
         file: "stream.json",
       });
 
       expect(exportProfile).toHaveBeenCalledWith("stream.json", filePath);
-      expect(h.replies(APP_EVENTS_RESPONSE.EXPORT_ENTITY)).toEqual([
-        { success: true, type: "profile" },
-      ]);
       expect(h.notices).toEqual([
         expect.objectContaining({
           level: "success",
@@ -1374,14 +1367,13 @@ describe("settings events", () => {
       ]);
     });
 
-    it("replies the type with the failure", async () => {
+    it("notifies when it fails", async () => {
       dialog.showSaveDialog.mockResolvedValue({ canceled: false, filePath });
       const h = createHandler({
         storeManagerService: { exportProfile: async () => false, getProfiles },
       });
 
       await h.invoke(settings, APP_EVENTS.EXPORT_ENTITY, {
-        type: "profile",
         file: "stream.json",
       });
 
@@ -1389,9 +1381,6 @@ describe("settings events", () => {
         code: FEEDBACK_CODES.PROFILE_EXPORT_FAILED,
         message: "Unable to export the profile.",
       };
-      expect(h.replies(APP_EVENTS_RESPONSE.EXPORT_ENTITY)).toEqual([
-        { success: false, type: "profile", error: failure },
-      ]);
       expect(h.notices).toEqual([expect.objectContaining(failure)]);
     });
   });
@@ -1403,11 +1392,10 @@ describe("settings events", () => {
       const importProfile = vi.fn(async () => streamProfile);
       const h = createHandler({ storeManagerService: { importProfile } });
 
-      await h.invoke(settings, APP_EVENTS.IMPORT_ENTITY, { type: "profile" });
+      await h.invoke(settings, APP_EVENTS.IMPORT_ENTITY);
 
       expect(dialog.showOpenDialog).toHaveBeenCalledOnce();
       expect(importProfile).not.toHaveBeenCalled();
-      expect(h.replies(APP_EVENTS_RESPONSE.IMPORT_ENTITY)).toEqual([]);
       expect(h.notices).toEqual([]);
     });
 
@@ -1421,14 +1409,11 @@ describe("settings events", () => {
         storeManagerService: { ...profileStore(), importProfile },
       });
 
-      await h.invoke(settings, APP_EVENTS.IMPORT_ENTITY, { type: "profile" });
+      await h.invoke(settings, APP_EVENTS.IMPORT_ENTITY);
 
       expect(importProfile).toHaveBeenCalledWith(filePath);
       expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toEqual([
         expect.objectContaining({ success: true }),
-      ]);
-      expect(h.replies(APP_EVENTS_RESPONSE.IMPORT_ENTITY)).toEqual([
-        { success: true, type: "profile" },
       ]);
       expect(h.notices).toEqual([
         expect.objectContaining({
@@ -1439,7 +1424,7 @@ describe("settings events", () => {
       ]);
     });
 
-    it("replies the type with the failure", async () => {
+    it("notifies when it fails", async () => {
       dialog.showOpenDialog.mockResolvedValue({
         canceled: false,
         filePaths: [filePath],
@@ -1448,16 +1433,13 @@ describe("settings events", () => {
         storeManagerService: { importProfile: async () => null },
       });
 
-      await h.invoke(settings, APP_EVENTS.IMPORT_ENTITY, { type: "profile" });
+      await h.invoke(settings, APP_EVENTS.IMPORT_ENTITY);
 
       const failure = {
         code: FEEDBACK_CODES.PROFILE_IMPORT_FAILED,
         message:
           "Unable to import the profile. Check that it's a Tokio profile.",
       };
-      expect(h.replies(APP_EVENTS_RESPONSE.IMPORT_ENTITY)).toEqual([
-        { success: false, type: "profile", error: failure },
-      ]);
       expect(h.notices).toEqual([expect.objectContaining(failure)]);
     });
 
@@ -1473,13 +1455,10 @@ describe("settings events", () => {
         },
       });
 
-      await h.invoke(settings, APP_EVENTS.IMPORT_ENTITY, { type: "profile" });
+      await h.invoke(settings, APP_EVENTS.IMPORT_ENTITY);
 
       expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toEqual([
         expect.objectContaining({ success: true }),
-      ]);
-      expect(h.replies(APP_EVENTS_RESPONSE.IMPORT_ENTITY)).toEqual([
-        expect.objectContaining({ success: false, type: "profile" }),
       ]);
       expect(h.notices).toEqual([
         expect.objectContaining({ code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED }),
@@ -1825,9 +1804,6 @@ describe("settings events", () => {
       expect(toggleServer).toHaveBeenCalledWith(true);
       expect(updateServerSettings).toHaveBeenCalledWith(true);
       expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
-      expect(h.replies(APP_EVENTS_RESPONSE.SET_SERVER)).toEqual([
-        { success: true },
-      ]);
       expect(h.notices).toEqual([
         expect.objectContaining({
           level: "success",
@@ -1846,9 +1822,6 @@ describe("settings events", () => {
       expect(toggleServer).toHaveBeenCalledWith(false);
       expect(updateServerSettings).toHaveBeenCalledWith(false);
       expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
-      expect(h.replies(APP_EVENTS_RESPONSE.SET_SERVER)).toEqual([
-        { success: true },
-      ]);
       expect(h.notices).toEqual([
         expect.objectContaining({
           level: "info",
@@ -1872,9 +1845,6 @@ describe("settings events", () => {
         await h.invoke(settings, APP_EVENTS.SET_SERVER, { enabled: true });
 
         expect(updateServerSettings).toHaveBeenCalledWith(true);
-        expect(h.replies(APP_EVENTS_RESPONSE.SET_SERVER)).toEqual([
-          { success: true },
-        ]);
       } finally {
         serverService.stop();
       }
@@ -1891,9 +1861,6 @@ describe("settings events", () => {
       };
       expect(updateServerSettings).toHaveBeenCalledWith(false);
       expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
-      expect(h.replies(APP_EVENTS_RESPONSE.SET_SERVER)).toEqual([
-        { success: false, error: failure },
-      ]);
       expect(h.notices).toEqual([
         expect.objectContaining({
           level: "error",
@@ -1938,14 +1905,11 @@ describe("settings events", () => {
         expect(updateUpdatesSettings).toHaveBeenCalledWith(enabled);
         expect(setAuto).toHaveBeenCalledWith(enabled);
         expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
-        expect(h.replies(APP_EVENTS_RESPONSE.SET_AUTO_UPDATES)).toEqual([
-          { success: true },
-        ]);
         expect(h.notices).toEqual([expect.objectContaining(expected)]);
       },
     );
 
-    it("replies and notifies when the setting can't be saved", async () => {
+    it("notifies when the setting can't be saved", async () => {
       const setAuto = vi.fn();
       const h = createHandler({
         storeManagerService: {
@@ -1963,9 +1927,6 @@ describe("settings events", () => {
         message: "Unable to save the update setting.",
       };
       expect(setAuto).not.toHaveBeenCalled();
-      expect(h.replies(APP_EVENTS_RESPONSE.SET_AUTO_UPDATES)).toEqual([
-        { success: false, error: failure },
-      ]);
       expect(h.notices).toEqual([expect.objectContaining(failure)]);
     });
 
@@ -2002,9 +1963,6 @@ describe("settings events", () => {
           message:
             "Tokio couldn't save the change. To report it, export the logs in Settings → Logs.",
         };
-        expect(h.replies(APP_EVENTS_RESPONSE.SET_AUTO_UPDATES)).toEqual([
-          { success: false, error: failure },
-        ]);
         expect(h.notices).toEqual([
           expect.objectContaining({ level: "error", ...failure }),
         ]);
@@ -2043,9 +2001,6 @@ describe("settings events", () => {
 
         expect(updateModUpdatesSettings).toHaveBeenCalledWith(enabled);
         expect(setAutoUpdate).toHaveBeenCalledWith(enabled);
-        expect(h.replies(APP_EVENTS_RESPONSE.SET_MOD_UPDATES)).toEqual([
-          { success: true },
-        ]);
         expect(h.notices).toEqual([
           expect.objectContaining({ source: "games", ...expected }),
         ]);
@@ -2063,14 +2018,6 @@ describe("settings events", () => {
 
       await h.invoke(settings, APP_EVENTS.SET_MOD_UPDATES, { enabled: false });
 
-      expect(h.replies(APP_EVENTS_RESPONSE.SET_MOD_UPDATES)).toEqual([
-        {
-          success: false,
-          error: expect.objectContaining({
-            code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
-          }),
-        },
-      ]);
       expect(h.notices).toEqual([
         expect.objectContaining({ code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED }),
       ]);
@@ -2115,16 +2062,13 @@ describe("settings events", () => {
         expect(updateOverlayUpdatesSettings).toHaveBeenCalledWith(enabled);
         expect(setAutoUpdate).toHaveBeenCalledWith(enabled);
         expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
-        expect(h.replies(APP_EVENTS_RESPONSE.SET_OVERLAY_UPDATES)).toEqual([
-          { success: true },
-        ]);
         expect(h.notices).toEqual([
           expect.objectContaining({ source: "overlays", ...expected }),
         ]);
       },
     );
 
-    it("replies and notifies when the setting can't be saved", async () => {
+    it("notifies when the setting can't be saved", async () => {
       const setAutoUpdate = vi.fn();
       const h = createHandler({
         storeManagerService: {
@@ -2144,9 +2088,6 @@ describe("settings events", () => {
         message: "Unable to save the overlay update setting.",
       };
       expect(setAutoUpdate).not.toHaveBeenCalled();
-      expect(h.replies(APP_EVENTS_RESPONSE.SET_OVERLAY_UPDATES)).toEqual([
-        { success: false, error: failure },
-      ]);
       expect(h.notices).toEqual([
         expect.objectContaining({ source: "overlays", ...failure }),
       ]);
@@ -2174,9 +2115,6 @@ describe("settings events", () => {
       // It runs as saved in memory until the next start
       expect(setAutoUpdate).toHaveBeenCalledWith(false);
       expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
-      expect(h.replies(APP_EVENTS_RESPONSE.SET_OVERLAY_UPDATES)).toEqual([
-        { success: false, error: failure },
-      ]);
       expect(h.notices).toEqual([
         expect.objectContaining({ level: "error", ...failure }),
       ]);
@@ -2217,9 +2155,6 @@ describe("settings events", () => {
         expect(updateTraySettings).toHaveBeenCalledWith(enabled);
         expect(setEnabled).toHaveBeenCalledWith(enabled);
         expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
-        expect(h.replies(APP_EVENTS_RESPONSE.SET_TRAY)).toEqual([
-          { success: true },
-        ]);
         expect(h.notices).toEqual([expect.objectContaining(expected)]);
       },
     );
@@ -2242,7 +2177,7 @@ describe("settings events", () => {
       expect(h.win.show).not.toHaveBeenCalled();
     });
 
-    it("replies and notifies when the setting can't be saved", async () => {
+    it("notifies when the setting can't be saved", async () => {
       const setEnabled = vi.fn();
       const h = createHandler({
         storeManagerService: {
@@ -2260,9 +2195,6 @@ describe("settings events", () => {
         message: "Unable to save the tray setting.",
       };
       expect(setEnabled).not.toHaveBeenCalled();
-      expect(h.replies(APP_EVENTS_RESPONSE.SET_TRAY)).toEqual([
-        { success: false, error: failure },
-      ]);
       expect(h.notices).toEqual([expect.objectContaining(failure)]);
     });
 
@@ -2280,14 +2212,6 @@ describe("settings events", () => {
 
       // Main holds it, so the icon follows it
       expect(setEnabled).toHaveBeenCalledWith(false);
-      expect(h.replies(APP_EVENTS_RESPONSE.SET_TRAY)).toEqual([
-        {
-          success: false,
-          error: expect.objectContaining({
-            code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
-          }),
-        },
-      ]);
       expect(h.notices).toEqual([
         expect.objectContaining({
           level: "error",
@@ -2325,9 +2249,6 @@ describe("settings events", () => {
         expect(updateLogsSettings).toHaveBeenCalledWith(enabled);
         expect(setDebug).toHaveBeenCalledWith(enabled);
         expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
-        expect(h.replies(APP_EVENTS_RESPONSE.SET_LOGS)).toEqual([
-          { success: true },
-        ]);
         expect(h.notices).toEqual([expect.objectContaining(expected)]);
       },
     );
@@ -2349,14 +2270,6 @@ describe("settings events", () => {
         {
           success: true,
           data: { settings: appSettings, profiles: expect.any(Array) },
-        },
-      ]);
-      expect(h.replies(APP_EVENTS_RESPONSE.SET_LOGS)).toEqual([
-        {
-          success: false,
-          error: expect.objectContaining({
-            code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
-          }),
         },
       ]);
       expect(h.notices).toEqual([
@@ -2702,9 +2615,6 @@ describe("settings events", () => {
       ]);
       expect(toggleServer).toHaveBeenCalledWith(true);
       expect(updateServerSettings).toHaveBeenCalledWith(true);
-      expect(h.pushed(APP_EVENTS_RESPONSE.SET_SERVER)).toEqual([
-        { success: true },
-      ]);
       expect(h.notices).toEqual([
         expect.objectContaining({ code: FEEDBACK_CODES.SERVER_STARTED }),
       ]);

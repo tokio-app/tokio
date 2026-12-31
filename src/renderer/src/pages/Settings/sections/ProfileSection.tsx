@@ -88,9 +88,7 @@ export function ProfileSection({
           <Btn
             aria-label={t("common.import")}
             title={t("common.import")}
-            onClick={() =>
-              window.api.emit(APP_EVENTS.IMPORT_ENTITY, { type: "profile" })
-            }
+            onClick={() => window.api.emit(APP_EVENTS.IMPORT_ENTITY)}
           >
             <FiDownload aria-hidden />
           </Btn>
@@ -99,7 +97,6 @@ export function ProfileSection({
             title={t("common.export")}
             onClick={() =>
               window.api.emit(APP_EVENTS.EXPORT_ENTITY, {
-                type: "profile",
                 file: active.file,
               })
             }

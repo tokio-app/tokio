@@ -28,9 +28,6 @@ const events = createStack("system");
 
 const MIN_NAME = ProfileSchema.shape.name.minLength ?? 1;
 
-// What the file dialogs call each kind of entity
-const ENTITY_NAMES = { profile: "main.settings.entity.profile" } as const;
-
 // The name trimmed, for a new profile or the one in `own`'s file. A shorter
 // name would make the profile fail to load, and two profiles can't share one,
 // whatever its case and surrounding spaces.
@@ -420,8 +417,8 @@ events.push(
 
 events.push(
   APP_EVENTS.EXPORT_ENTITY,
-  async ({ storeManagerService, win, notifier }, e, { type, file }) => {
-    const name = t(ENTITY_NAMES[type]);
+  async ({ storeManagerService, win, notifier }, _, { file }) => {
+    const name = t("main.settings.entity.profile");
     // A renamed profile keeps its file's name, so the dialog proposes its own
     const listed = storeManagerService
       .getProfiles()
@@ -438,15 +435,9 @@ events.push(
     });
     if (diagRes.canceled) return;
 
-    const res =
-      type === "profile" &&
-      (await storeManagerService.exportProfile(file, diagRes.filePath));
-    if (!res) throw new Error(`The ${type} was not exported.`);
+    const res = await storeManagerService.exportProfile(file, diagRes.filePath);
+    if (!res) throw new Error("The profile was not exported.");
 
-    e.reply(APP_EVENTS_RESPONSE.EXPORT_ENTITY, {
-      success: true,
-      type,
-    });
     notifier.success(
       "system",
       FEEDBACK_CODES.PROFILE_EXPORTED,
@@ -458,12 +449,6 @@ events.push(
       code: FEEDBACK_CODES.PROFILE_EXPORT_FAILED,
       message: "main.failure.exportEntity",
     },
-    onError: (e, error, { type }) =>
-      e.reply(APP_EVENTS_RESPONSE.EXPORT_ENTITY, {
-        success: false,
-        type,
-        error,
-      }),
   },
 );
 
@@ -496,8 +481,8 @@ events.push(
 
 events.push(
   APP_EVENTS.IMPORT_ENTITY,
-  async ({ storeManagerService, win, notifier }, e, { type }) => {
-    const name = t(ENTITY_NAMES[type]);
+  async ({ storeManagerService, win, notifier }, e) => {
+    const name = t("main.settings.entity.profile");
     const diagRes = await showOpenDialog(win, {
       title: t("main.dialog.import", { type: name }),
       properties: ["openFile"],
@@ -510,17 +495,10 @@ events.push(
     });
     if (diagRes.canceled) return;
 
-    const res =
-      type === "profile"
-        ? await storeManagerService.importProfile(diagRes.filePaths[0])
-        : null;
-    assertListed(e, storeManagerService, res, `Importing the ${type}`);
+    const res = await storeManagerService.importProfile(diagRes.filePaths[0]);
+    assertListed(e, storeManagerService, res, "Importing the profile");
 
     replySettings(e, storeManagerService);
-    e.reply(APP_EVENTS_RESPONSE.IMPORT_ENTITY, {
-      success: true,
-      type,
-    });
     notifier.success(
       "system",
       FEEDBACK_CODES.PROFILE_IMPORTED,
@@ -532,12 +510,6 @@ events.push(
       code: FEEDBACK_CODES.PROFILE_IMPORT_FAILED,
       message: "main.failure.importEntity",
     },
-    onError: (e, error, { type }) =>
-      e.reply(APP_EVENTS_RESPONSE.IMPORT_ENTITY, {
-        success: false,
-        type,
-        error,
-      }),
   },
 );
 
@@ -655,9 +627,6 @@ events.push(
       );
     }
     if (!saved) throw saveFailure();
-    e.reply(APP_EVENTS_RESPONSE.SET_SERVER, {
-      success: true,
-    });
     if (enabled) {
       notifier.success(
         "server",
@@ -678,7 +647,6 @@ events.push(
       code: FEEDBACK_CODES.SERVER_START_FAILED,
       message: "main.failure.setServer",
     },
-    onError: replyFailure(APP_EVENTS_RESPONSE.SET_SERVER),
   },
 );
 
@@ -689,9 +657,6 @@ events.push(
     updaterService.setAuto(enabled);
     replySettings(e, storeManagerService);
     if (!saved) throw saveFailure();
-    e.reply(APP_EVENTS_RESPONSE.SET_AUTO_UPDATES, {
-      success: true,
-    });
     if (enabled) {
       notifier.success(
         "system",
@@ -711,7 +676,6 @@ events.push(
       code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
       message: "main.failure.setAutoUpdates",
     },
-    onError: replyFailure(APP_EVENTS_RESPONSE.SET_AUTO_UPDATES),
   },
 );
 
@@ -723,9 +687,6 @@ events.push(
     overlayService.setAutoUpdate(enabled);
     replySettings(e, storeManagerService);
     if (!saved) throw saveFailure();
-    e.reply(APP_EVENTS_RESPONSE.SET_OVERLAY_UPDATES, {
-      success: true,
-    });
     if (enabled) {
       notifier.success(
         "overlays",
@@ -748,7 +709,6 @@ events.push(
       code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
       message: "main.failure.setOverlayUpdates",
     },
-    onError: replyFailure(APP_EVENTS_RESPONSE.SET_OVERLAY_UPDATES),
   },
 );
 
@@ -763,7 +723,6 @@ events.push(
     modInstallService.setAutoUpdate(enabled);
     replySettings(e, storeManagerService);
     if (!saved) throw saveFailure();
-    e.reply(APP_EVENTS_RESPONSE.SET_MOD_UPDATES, { success: true });
     if (enabled) {
       notifier.success(
         "games",
@@ -784,7 +743,6 @@ events.push(
       code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
       message: "main.failure.setModUpdates",
     },
-    onError: replyFailure(APP_EVENTS_RESPONSE.SET_MOD_UPDATES),
   },
 );
 
@@ -801,9 +759,6 @@ events.push(
     if (!enabled && !win.isVisible()) win.show();
     replySettings(e, storeManagerService);
     if (!saved) throw saveFailure();
-    e.reply(APP_EVENTS_RESPONSE.SET_TRAY, {
-      success: true,
-    });
     if (enabled) {
       notifier.success(
         "system",
@@ -823,7 +778,6 @@ events.push(
       code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
       message: "main.failure.setTray",
     },
-    onError: replyFailure(APP_EVENTS_RESPONSE.SET_TRAY),
   },
 );
 
@@ -834,9 +788,6 @@ events.push(
     Logger.setDebug(enabled);
     replySettings(e, storeManagerService);
     if (!saved) throw saveFailure();
-    e.reply(APP_EVENTS_RESPONSE.SET_LOGS, {
-      success: true,
-    });
     if (enabled) {
       notifier.success(
         "system",
@@ -856,7 +807,6 @@ events.push(
       code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
       message: "main.failure.setLogs",
     },
-    onError: replyFailure(APP_EVENTS_RESPONSE.SET_LOGS),
   },
 );
 

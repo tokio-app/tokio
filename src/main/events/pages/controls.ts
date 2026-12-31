@@ -5,7 +5,7 @@ import {
   ControlAction,
   FEEDBACK_CODES,
 } from "@/common/types";
-import { createStack, replyFailure } from "@/helper/events";
+import { createStack } from "@/helper/events";
 import { saveFailure } from "@/helper/feedback";
 import { t } from "@/helper/i18n";
 import { applyStoredShortcuts, warnTaken } from "@/helper/shortcuts";
@@ -164,7 +164,6 @@ events.push(
     });
     replySettings(e, store);
     if (!saved) throw saveFailure();
-    e.reply(APP_EVENTS_RESPONSE.SET_REMOTE, { success: true });
     if (enabled) {
       notifier.success(
         "system",
@@ -188,7 +187,6 @@ events.push(
       code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
       message: "main.failure.setRemote",
     },
-    onError: replyFailure(APP_EVENTS_RESPONSE.SET_REMOTE),
   },
 );
 
@@ -199,7 +197,6 @@ events.push(
     const saved = await store.updateRemote({ enabled, key: newRemoteKey() });
     replySettings(e, store);
     if (!saved) throw saveFailure();
-    e.reply(APP_EVENTS_RESPONSE.NEW_REMOTE_KEY, { success: true });
     notifier.success(
       "system",
       FEEDBACK_CODES.REMOTE_KEY_RENEWED,
@@ -211,7 +208,6 @@ events.push(
       code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
       message: "main.failure.newRemoteKey",
     },
-    onError: replyFailure(APP_EVENTS_RESPONSE.NEW_REMOTE_KEY),
   },
 );
 
