@@ -1,8 +1,6 @@
 import { ActivityFeed } from "@/common/schemas";
 import { Platform } from "@/common/types";
-import { PLATFORM_LABELS } from "@/common/util";
-import { Modal, Tabs, tabPanel, Toggle } from "@/components";
-import { PLATFORM_ICONS } from "@/helper";
+import { Modal, platformTab, Tabs, tabPanel, Toggle } from "@/components";
 import { useT } from "@/ui/i18n";
 import { useId, useState } from "react";
 import styles from "../home.module.css";
@@ -42,14 +40,7 @@ export function FeedModal({ feed, platforms, onClose, onSave }: Props) {
       {several && (
         <Tabs
           label={t("home.dashboard.platforms")}
-          tabs={platforms.map((value) => {
-            const Icon = PLATFORM_ICONS[value];
-            return {
-              value,
-              label: PLATFORM_LABELS[value],
-              icon: <Icon aria-hidden />,
-            };
-          })}
+          tabs={platforms.map(platformTab)}
           value={platform}
           onChange={setPicked}
           panelId={panelId}

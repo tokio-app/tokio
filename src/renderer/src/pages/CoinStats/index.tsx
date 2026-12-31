@@ -11,7 +11,6 @@ import {
   bySubs,
   DateRange,
   inRange,
-  PLATFORM_LABELS,
   platformOf,
   platformParts,
 } from "@/common/util";
@@ -21,17 +20,13 @@ import {
   ClearHistoryModal,
   DeleteLiveModal,
   Page,
+  platformTab,
   Section,
   Spinner,
   tabPanel,
   Tabs,
 } from "@/components";
-import {
-  capitalize,
-  formatDate,
-  formatDuration,
-  PLATFORM_ICONS,
-} from "@/helper";
+import { capitalize, formatDate, formatDuration } from "@/helper";
 import { useIpcListener, useIpcRequest } from "@/hooks";
 import { useLanguage, useT } from "@/ui/i18n";
 import { ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -308,15 +303,11 @@ export function CoinStats() {
           <Tabs
             className={styles.tabs}
             label={t("coinStats.platform")}
-            tabs={tabs.map((value) => {
-              if (value === "all") return { value, label: t("coinStats.all") };
-              const Icon = PLATFORM_ICONS[value];
-              return {
-                value,
-                icon: <Icon aria-hidden />,
-                label: PLATFORM_LABELS[value],
-              };
-            })}
+            tabs={tabs.map((value) =>
+              value === "all"
+                ? { value, label: t("coinStats.all") }
+                : platformTab(value),
+            )}
             value={tab}
             onChange={(next) => {
               setPicked(next);

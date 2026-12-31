@@ -2,7 +2,6 @@ import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
   Fan,
-  Platform,
   PLATFORMS,
 } from "@/common/types";
 import { PLATFORM_LABELS, platformOf, viewerMatcher } from "@/common/util";
@@ -10,6 +9,7 @@ import {
   BackButton,
   EmptyState,
   Page,
+  platformTab,
   SearchToggle,
   Section,
   Spinner,
@@ -22,9 +22,8 @@ import { cx, formatDate, PLATFORM_ICONS } from "@/helper";
 import { useIpcListener, useProfilePlatforms } from "@/hooks";
 import { useLanguage, useT } from "@/ui/i18n";
 import { useId, useState } from "react";
+import { StatsTab, statsTabs } from "../CoinStats/helper";
 import styles from "./fans.module.css";
-
-type FansTab = Platform | "all";
 
 const fanKey = (fan: Fan) => `${platformOf(fan)}:${fan.userId}`;
 
@@ -36,7 +35,7 @@ export function Fans() {
   // months, then the most recently seen
   const [fans, setFans] = useState<Fan[]>();
   const platforms = useProfilePlatforms();
-  const [picked, setPicked] = useState<FansTab>();
+  const [picked, setPicked] = useState<StatsTab>();
   const [search, setSearch] = useState("");
   const [superfansOnly, setSuperfansOnly] = useState(false);
   // Badges that didn't load. A few files serve every fan, so one is enough.
@@ -58,8 +57,7 @@ export function Fans() {
   const tabPlatforms = PLATFORMS.filter(
     (p) => platforms.includes(p) || fans?.some((fan) => platformOf(fan) === p),
   );
-  const tabs: FansTab[] =
-    tabPlatforms.length > 1 ? [...tabPlatforms, "all"] : tabPlatforms;
+  const tabs = statsTabs(tabPlatforms);
   const tab = picked && tabs.includes(picked) ? picked : tabs[0];
   const tiktok = tab === "tiktok";
 
@@ -225,15 +223,11 @@ export function Fans() {
               <Tabs
                 className={styles.tabs}
                 label={t("fans.platform")}
-                tabs={tabs.map((value) => {
-                  if (value === "all") return { value, label: t("fans.all") };
-                  const Icon = PLATFORM_ICONS[value];
-                  return {
-                    value,
-                    icon: <Icon aria-hidden />,
-                    label: PLATFORM_LABELS[value],
-                  };
-                })}
+                tabs={tabs.map((value) =>
+                  value === "all"
+                    ? { value, label: t("fans.all") }
+                    : platformTab(value),
+                )}
                 value={tab}
                 onChange={setPicked}
                 panelId={panelId}
