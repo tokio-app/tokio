@@ -43,6 +43,7 @@ import { t } from "@/helper/i18n";
 import { isInside } from "@/helper/path";
 import { track } from "@/helper/quit";
 import Logger from "@/logger";
+import { hidePath } from "@/logger/redact";
 import { ConnectorService } from "@/services/connector";
 import { isCleared } from "@/services/history";
 import { JSONManagerService } from "@/services/json";
@@ -1181,7 +1182,7 @@ export class StoreManagerService extends Service {
     );
     if (!data) {
       Logger.error(
-        `<System> ${what} failed: Reference profile ${ref} not found.`,
+        `<System> ${what} failed: the profile couldn't be read.`,
         this._logFile,
       );
     }
@@ -1190,10 +1191,11 @@ export class StoreManagerService extends Service {
 
   public async exportProfile(ref: string, path: string): Promise<boolean> {
     if (!ref || !path) return false;
+    hidePath(path);
     // The save dialog can start there, and this write skips updateFile's lock
     if (isInside(this._pathManagerService.folders.profilesFolder, path)) {
       Logger.error(
-        `<System> Export refused: ${path} is in the profiles folder.`,
+        "<System> Export refused: the file is in the profiles folder.",
         this._logFile,
       );
       return false;
@@ -1209,7 +1211,7 @@ export class StoreManagerService extends Service {
     );
     if (!saved) {
       Logger.error(
-        `<System> Failed to write the exported profile ${path}`,
+        "<System> Failed to write the exported profile.",
         this._logFile,
       );
       return false;
@@ -1226,13 +1228,14 @@ export class StoreManagerService extends Service {
   ): Promise<EntityMetadata | "unsaved" | null> {
     this._ensureInitialized();
     if (!ref) return null;
+    hidePath(ref);
     const data = await this._jsonManagerService.loadFile(
       resolve(ref),
       ProfileSchema,
     );
     if (!data) {
       Logger.error(
-        `<System> Import failed: Reference profile ${ref} not found.`,
+        "<System> Import failed: the profile couldn't be read.",
         this._logFile,
       );
       return null;
@@ -1266,7 +1269,7 @@ export class StoreManagerService extends Service {
         !(await this._jsonManagerService.saveFile(path, ProfileSchema, data))
       ) {
         Logger.error(
-          `<System> Failed to write the new profile file ${file}`,
+          "<System> Failed to write the new profile's file.",
           this._logFile,
         );
         return null;
@@ -1366,7 +1369,7 @@ export class StoreManagerService extends Service {
     const entry = this._storeData!.profiles.find((p) => p.file === file);
     if (!entry) {
       Logger.error(
-        `<System> Refused to rename the profile ${file}, it isn't listed.`,
+        "<System> Refused to rename a profile that isn't listed.",
         this._logFile,
       );
       return null;
@@ -1406,7 +1409,7 @@ export class StoreManagerService extends Service {
     const index = profiles.findIndex((p) => p.file === file);
     if (index < 0 || file === this._activeProfileFile()) {
       Logger.error(
-        `<System> Refused to delete the profile ${file}, it isn't listed or it's the active one.`,
+        "<System> Refused to delete a profile that isn't listed or is the active one.",
         this._logFile,
       );
       return null;

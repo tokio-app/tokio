@@ -35,24 +35,25 @@ const ANSWER_MS = 10_000;
 const characters = new Intl.Segmenter();
 
 // On one line in plain letters, for a game's font (𝓐𝓷𝓪 is Ana), trimmed and
-// cut by characters, left out when empty. Without the marks that turn text
+// cut by characters, undefined when empty. Without the marks that turn text
 // around: they'd turn the rest of the notice too
-const capped = (
-  key: "who" | "cause",
-  text: string | undefined,
-  max: number,
-) => {
+const capped = (text: string | undefined, max: number) => {
   const plain = (text ?? "")
     .normalize("NFKC")
     .replace(/\p{Bidi_Control}/gu, "")
     .replace(/[\p{Cc}\s]+/gu, " ")
     .trim();
-  const value = Array.from(characters.segment(plain), ({ segment }) => segment)
-    .slice(0, max)
-    .join("")
-    .trim();
-  return value ? { [key]: value } : {};
+  return (
+    Array.from(characters.segment(plain), ({ segment }) => segment)
+      .slice(0, max)
+      .join("")
+      .trim() || undefined
+  );
 };
+
+// Playrooms starts what it couldn't do with who sent it
+const withoutName = (text: string, who?: string) =>
+  who ? text.replaceAll(who, "…") : text;
 
 /**
  * A step's result, with the mod's English detail of a failure, for the log.
@@ -62,6 +63,7 @@ export type ModResult = CommandResult & { detail?: string; busy?: true };
 
 type Pending = {
   command: string;
+  who?: string;
   resolve: (result: ModResult) => void;
   timer: NodeJS.Timeout;
 };
@@ -205,7 +207,8 @@ export class ModConnection {
         current.pending.delete(id);
         resolve(failed(command, "main.mods.noAnswer"));
       }, ANSWER_MS);
-      current.pending.set(id, { command, resolve, timer });
+      const who = capped(viewer.who, 50);
+      current.pending.set(id, { command, who, resolve, timer });
       const known = modAction(game, request.action);
       current.socket.send(
         JSON.stringify({
@@ -216,8 +219,8 @@ export class ModConnection {
             waiting: request.waiting,
           }),
           ...(known?.counts && { counts: t(known.counts) }),
-          ...capped("who", viewer.who, 50),
-          ...capped("cause", viewer.cause, 60),
+          who,
+          cause: capped(viewer.cause, 60),
           // For the game to show, in the app's language
           ...(known && { name: t(known.name), text: command }),
         }),
@@ -375,9 +378,9 @@ export class ModConnection {
     pending.resolve({
       ...failed(pending.command, key),
       ...(key === CODES.busy && { busy: true }),
-      // A game's exception can be long
+      // For the log. A game's exception can be long
       ...(typeof reply.detail === "string" && {
-        detail: reply.detail.slice(0, 1000),
+        detail: withoutName(reply.detail, pending.who).slice(0, 1000),
       }),
     });
   }

@@ -2,7 +2,14 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { hideName, redact, redactOld, viewerTag } from "./redact";
+import {
+  hideName,
+  hidePath,
+  redact,
+  redactOld,
+  unquoted,
+  viewerTag,
+} from "./redact";
 
 describe("redact", () => {
   it("hides the home folder, however a path is written", () => {
@@ -34,6 +41,20 @@ describe("redact", () => {
     );
   });
 
+  it.each([
+    ["/@%E6%9D%B1%E4%BA%AC/live failed", "/@…/live failed"],
+    ["/c/MiaCatLive/live failed", "/c/…/live failed"],
+    ["/user/miacat99/live failed", "/user/…/live failed"],
+    [
+      "https://youtube.com/channel/UCq-Fj5jk_A",
+      "https://youtube.com/channel/…",
+    ],
+    ["Kick refused channel_27900211 (103)", "Kick refused channel_… (103)"],
+    ["refused chatrooms.123456.v2 (103)", "refused chatrooms.….v2 (103)"],
+  ])("hides the channel in %s", (line, hidden) => {
+    expect(redact(line)).toBe(hidden);
+  });
+
   it("hides a profile's name in its files", () => {
     expect(redact("~\\.tokio\\profiles\\Mia live.json: bad")).toBe(
       "~\\.tokio\\profiles\\….json: bad",
@@ -41,6 +62,24 @@ describe("redact", () => {
     expect(redact("~/.tokio/history/mia/123.json")).toBe(
       "~/.tokio/history/…/123.json",
     );
+    // A folder at the end of a path
+    expect(redact("left in ~\\.tokio\\history\\mia-live")).toBe(
+      "left in ~\\.tokio\\history\\…",
+    );
+    expect(
+      redact(
+        "EPERM, rename '~/history/mia-live' -> '~/history/mia-live.cleared-17'",
+      ),
+    ).toBe("EPERM, rename '~/history/…' -> '~/history/….cleared-17'");
+  });
+
+  it("hides a file picked for a profile, its name never elsewhere", () => {
+    const path = join(homedir(), "Desktop", "default.json");
+    hidePath(path);
+    for (const text of [path, JSON.stringify(path), pathToFileURL(path).href]) {
+      expect(redact(`open ${text}.tmp`)).not.toMatch(/Desktop|default/);
+    }
+    expect(redact("the default camera")).toBe("the default camera");
   });
 
   it("keeps what a bug report needs", () => {
@@ -72,8 +111,19 @@ describe("redact", () => {
           "<Connector> Unable to connect to didi.g on Twitch -- Not signed in",
           "<Connector> tokio:event:chat from @someone",
           "<YouTube> Connected to @didi's LIVE dQw4w9WgXcQ.",
+          "<YouTube> Reconnected to @Mi Canal.",
+          "<Connector> tokio:event:gift Rose x1 from @Ana Maria",
           "<System> Tokio · en · America/Bogota (GMT-05:00)",
           "<Connector> Connected to TikTok.",
+          "<Music> Unable to play track [for Rosa [call me]] -- offline",
+          `<Studio> Unable to capture "Lucia's iPhone Camera" (busy)`,
+          `Error: Writing the profile "Mia Live" failed.`,
+          "<System> Export failed: Reference profile mia-live.json not found.",
+          "Error: Importing the profile ~\\Desktop\\Mia Live.json failed.",
+          "Error: Unable to load mia-live.json.",
+          `<Games> A command of the Follow action failed -- Syntax error: Unexpected "Cat": at "give Mia >>Cat<<"`,
+          "<Games> A step of the Follow action failed in Playrooms -- The game can't do that right now. (Mia Cat: no robots)",
+          "<Games> A step of the Follow action failed in PEAK -- You're not in a game yet. (No character)",
         ].join("\n"),
       ).split("\n"),
     ).toEqual([
@@ -81,10 +131,36 @@ describe("redact", () => {
       "<Connector> Connected to ….",
       "<Connector> Unable to connect to … on Twitch -- Not signed in",
       "<Connector> tokio:event:chat from @…",
-      "<YouTube> Connected to @…'s LIVE ….",
+      "<YouTube> Connected to ….",
+      "<YouTube> Reconnected to ….",
+      "<Connector> tokio:event:gift Rose x1 from @…",
       "<System> Tokio · en · GMT-05:00",
       "<Connector> Connected to TikTok.",
+      "<Music> Unable to play track […] -- offline",
+      "<Studio> Unable to capture … (busy)",
+      "Error: Writing the profile … failed.",
+      "<System> Export failed: Reference profile … not found.",
+      "Error: Importing the profile … failed.",
+      "Error: Unable to load ….",
+      "<Games> A command of the Follow action failed -- Syntax error: Unexpected …",
+      "<Games> A step of the Follow action failed in Playrooms -- The game can't do that right now. (…: no robots)",
+      "<Games> A step of the Follow action failed in PEAK -- You're not in a game yet. (No character)",
     ]);
+  });
+});
+
+describe("unquoted", () => {
+  it.each([
+    [
+      `Syntax error: Unexpected "Cat": at "Mia >>Cat<<"`,
+      "Syntax error: Unexpected …",
+    ],
+    [`Can't find element 'Mia' of type 'team'`, "Can't find element …"],
+    ["Élément « Mia » inconnu", "Élément …"],
+    ["不明なチーム'Mia'です", "不明なチーム…"],
+    ["No targets matched selector", "No targets matched selector"],
+  ])("cuts %s where it quotes the command", (reply, cut) => {
+    expect(unquoted(reply)).toBe(cut);
   });
 });
 

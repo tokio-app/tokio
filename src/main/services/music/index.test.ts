@@ -1105,7 +1105,7 @@ describe("MusicService", () => {
   describe("errors", () => {
     const listen = () => {
       const { service, ...rest } = setup();
-      const onPlaybackError = vi.fn<(id: string, error: unknown) => void>();
+      const onPlaybackError = vi.fn<(error: unknown) => void>();
       service.onPlaybackError(onPlaybackError);
       return { service, onPlaybackError, ...rest };
     };
@@ -1121,7 +1121,7 @@ describe("MusicService", () => {
       await request("!play B");
       await vi.advanceTimersByTimeAsync(10_000);
 
-      expect(onPlaybackError).toHaveBeenCalledExactlyOnceWith("A", error);
+      expect(onPlaybackError).toHaveBeenCalledExactlyOnceWith(error);
       expect(played()).toEqual(["A", "B"]);
     });
 
@@ -1134,7 +1134,7 @@ describe("MusicService", () => {
 
       await request("!play Song");
 
-      expect(onPlaybackError).toHaveBeenCalledWith("Song", error);
+      expect(onPlaybackError).toHaveBeenCalledWith(error);
     });
 
     it("reports a failed search", async () => {
@@ -1144,7 +1144,7 @@ describe("MusicService", () => {
 
       await request("!play Song");
 
-      expect(onPlaybackError).toHaveBeenCalledWith("Song", error);
+      expect(onPlaybackError).toHaveBeenCalledWith(error);
     });
 
     it("doesn't report a search that fails after clearHandler", async () => {
@@ -1169,7 +1169,7 @@ describe("MusicService", () => {
 
       await request("!play Song");
 
-      expect(onPlaybackError).toHaveBeenCalledWith("Song", error);
+      expect(onPlaybackError).toHaveBeenCalledWith(error);
     });
   });
 

@@ -125,7 +125,7 @@ const addProfile = async (
   write: (name: string) => ReturnType<StoreManagerService["createNewProfile"]>,
 ) => {
   const name = checkName(store, input);
-  assertListed(e, store, await write(name), `Writing the profile "${name}"`);
+  assertListed(e, store, await write(name), "Writing the profile");
 
   e.reply(response, {
     success: true,
@@ -209,7 +209,7 @@ events.push(
         replySettings(e, store);
         throw saveFailure();
       }
-      if (!res) throw new Error(`Renaming the profile ${file} failed.`);
+      if (!res) throw new Error("Renaming the profile failed.");
     }
 
     e.reply(APP_EVENTS_RESPONSE.RENAME_PROFILE, { success: true, file });
@@ -271,7 +271,7 @@ const switchProfile = async (
     );
   }
   const profile = await storeManagerService.getProfileData();
-  if (!profile) throw new Error(`Unable to load ${file}.`);
+  if (!profile) throw new Error("Unable to load the profile.");
   timerService.load(profile.timer, file, profile.platforms);
   // A poll, a giveaway or a wheel that runs ends with its profile
   services.pollsService.load(profile.polls);
@@ -353,7 +353,7 @@ const deleteProfile = async (
   file: string,
 ) => {
   const listed = store.getProfiles().find((p) => p.file === file);
-  if (!listed) throw new Error(`The profile ${file} isn't listed.`);
+  if (!listed) throw new Error("The profile isn't listed.");
   // The only profile is always the active one
   if (file === store.getSettings().activeProfile.file) {
     throw new AppFailure(
@@ -367,7 +367,7 @@ const deleteProfile = async (
     replySettings(e, store);
     throw saveFailure();
   }
-  if (!res) throw new Error(`Deleting the profile ${file} failed.`);
+  if (!res) throw new Error("Deleting the profile failed.");
   // Not thrown: it's unlisted, so the delete happened
   const leftovers = res === "leftovers";
 
@@ -441,7 +441,7 @@ events.push(
     const res =
       type === "profile" &&
       (await storeManagerService.exportProfile(file, diagRes.filePath));
-    if (!res) throw new Error(`The ${type} ${file} was not exported.`);
+    if (!res) throw new Error(`The ${type} was not exported.`);
 
     e.reply(APP_EVENTS_RESPONSE.EXPORT_ENTITY, {
       success: true,
@@ -514,12 +514,7 @@ events.push(
       type === "profile"
         ? await storeManagerService.importProfile(diagRes.filePaths[0])
         : null;
-    assertListed(
-      e,
-      storeManagerService,
-      res,
-      `Importing the ${type} ${diagRes.filePaths[0]}`,
-    );
+    assertListed(e, storeManagerService, res, `Importing the ${type}`);
 
     replySettings(e, storeManagerService);
     e.reply(APP_EVENTS_RESPONSE.IMPORT_ENTITY, {

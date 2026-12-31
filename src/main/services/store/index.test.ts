@@ -2085,7 +2085,7 @@ describe("StoreManagerService", () => {
         await store.exportProfile("missing.json", join(elsewhere, "x.json")),
       ).toBe(false);
       expect(error).toHaveBeenCalledWith(
-        "<System> Export failed: Reference profile missing.json not found.",
+        "<System> Export failed: the profile couldn't be read.",
         undefined,
       );
     });
@@ -2127,6 +2127,21 @@ describe("StoreManagerService", () => {
         await store.importProfile(await shared("notes.json", { hello: "x" })),
       ).toBeNull();
       expect(store.getProfiles()).toHaveLength(1);
+    });
+
+    it("logs what failed without the profile's name or its file's", async () => {
+      const store = await init();
+      const file = "mia-live.json";
+
+      await store.exportProfile(file, join(elsewhere, "x.json"));
+      await store.exportProfile("default.json", join(elsewhere, "no", file));
+      await store.importProfile(await shared(file, { hello: "x" }));
+      await store.renameProfile(file, "Mia");
+      await store.deleteProfile(file);
+
+      const logged = vi.mocked(console.error).mock.calls.flat().join("\n");
+      expect(logged.match(/<System>/g)).toHaveLength(7);
+      expect(logged).not.toMatch(/mia/i);
     });
 
     it("imports under a free file and a free name instead of overwriting", async () => {

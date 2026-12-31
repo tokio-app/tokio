@@ -323,6 +323,26 @@ describe("ModConnection", () => {
     });
   });
 
+  it("leaves the viewer out of a failure's detail", async () => {
+    const { connection } = await listen();
+    const fake = await mod(connection.port);
+    await connected(connection);
+    fake.reply = ({ id, who }) => ({
+      id,
+      ok: false,
+      code: "not_now",
+      detail: `${who}: no robots`,
+    });
+
+    expect(
+      await connection.send(
+        "playrooms",
+        { action: "robot_strike", amount: 1 },
+        { who: "Mia Cat" },
+      ),
+    ).toMatchObject({ detail: "…: no robots" });
+  });
+
   it("ignores malformed and unknown frames", async () => {
     const { connection } = await listen();
     const fake = await mod(connection.port);

@@ -922,7 +922,7 @@ describe("studio events", () => {
       ]);
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn).toHaveBeenCalledWith(
-        `<Studio> Unable to capture "HD Webcam" (busy)`,
+        "<Studio> Unable to capture a camera (busy)",
         "overlays.log",
       );
 
