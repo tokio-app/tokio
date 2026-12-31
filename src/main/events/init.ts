@@ -333,9 +333,10 @@ const registerDispatch = ({
         win.webContents.send(APP_EVENTS_RESPONSE.ALERT_AUDIO, audio);
       },
       (alert, error, row) => {
-        // The row that fired: an Or row can differ from the alert's first
-        const label = t(ALERT_TRIGGER_LABELS[row.type]);
-        // Logs stay English
+        const index = profile.alerts.items.findIndex((a) => a.id === alert.id);
+        const name = alertName(alert.name, index);
+        // Logs stay English, and name the row that fired, not the alert,
+        // whose name can be someone's
         const logged = translate(
           DEFAULT_LANGUAGE,
           ALERT_TRIGGER_LABELS[row.type],
@@ -351,7 +352,7 @@ const registerDispatch = ({
             notifier.warn(
               "alerts",
               FEEDBACK_CODES.ALERT_TTS_FAILED,
-              t("main.init.alertTtsFailed", { label, alerts: t("nav.alerts") }),
+              t("main.init.alertTtsFailed", { name, alerts: t("nav.alerts") }),
               options,
             )
           ) {
@@ -364,10 +365,7 @@ const registerDispatch = ({
           notifier.warn(
             "alerts",
             FEEDBACK_CODES.ALERT_SOUND_MISSING,
-            t("main.init.alertSoundMissing", {
-              label,
-              alerts: t("nav.alerts"),
-            }),
+            t("main.init.alertSoundMissing", { name, alerts: t("nav.alerts") }),
             options,
           )
         ) {

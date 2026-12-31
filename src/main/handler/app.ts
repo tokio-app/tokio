@@ -3,6 +3,7 @@ import config from "@/config";
 import { Notifier } from "@/helper/feedback";
 import { t } from "@/helper/i18n";
 import {
+  blockOverlaySockets,
   framePermitted,
   isOverlayURL,
   logPageErrors,
@@ -10,6 +11,7 @@ import {
   reloadWhenGone,
   stayOnPage,
 } from "@/helper/network";
+import { hostWebPages } from "@/helper/webPage";
 import { windowShown } from "@/helper/window";
 import { AlertsService } from "@/services/alerts";
 import { ConnectorService } from "@/services/connector";
@@ -143,6 +145,7 @@ export class AppHandler implements AppHandlerDeps {
   private initWindow() {
     stayOnPage(this.win.webContents);
     openLinksOutside(this.win.webContents);
+    hostWebPages(this.win.webContents);
     // It plays every sound, so a crash would silence the LIVE
     reloadWhenGone(
       this.win.webContents,
@@ -246,7 +249,7 @@ export class AppHandler implements AppHandlerDeps {
   private initSession() {
     const csp = this.app.isPackaged ? config.CSP.prod : config.CSP.dev;
     const { defaultSession } = this.session;
-    // Web pages Overlay Studio frames get no camera, microphone or the rest
+    // A page an overlay frames gets no camera, microphone or the rest
     defaultSession.setPermissionRequestHandler(
       (_contents, _permission, callback, details) =>
         callback(framePermitted(details)),
@@ -254,24 +257,14 @@ export class AppHandler implements AppHandlerDeps {
     defaultSession.setPermissionCheckHandler(
       (_contents, _permission, _origin, details) => framePermitted(details),
     );
-    this.session.defaultSession.webRequest.onBeforeRequest(
-      config.URL_FILTER,
-      (details, callback) => {
-        if (details.resourceType === "webSocket") {
-          callback({ cancel: true });
-          return;
-        }
-        callback({ cancel: false });
-      },
-    );
+    blockOverlaySockets(defaultSession);
 
     this.session.defaultSession.webRequest.onHeadersReceived(
       (details, callback) => {
         // Overlays run without a CSP, as in OBS, so they can use inline
         // scripts and load scripts, styles and fonts from the network. The
         // CSP is for the app's own pages, its main frames: Tokio has no
-        // frames but overlays and the web pages Overlay Studio shows, whose
-        // documents and workers keep their own.
+        // frames but overlays, whose documents and workers keep their own.
         if (details.resourceType !== "mainFrame" || isOverlayURL(details.url)) {
           callback({ responseHeaders: details.responseHeaders });
           return;

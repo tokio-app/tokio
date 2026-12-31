@@ -15,6 +15,7 @@ import {
   readFile,
   rm,
 } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
@@ -462,11 +463,12 @@ function closeCode(url: string) {
   });
 }
 
-test("streams a camera element's frames to its overlay", async () => {
+// Adds an Overlay Studio overlay holding one element, as the editor saves it
+async function studioWith(name: string, element: object) {
   const id = crypto.randomUUID();
   // A save is refused until main holds the overlay
   await page.evaluate(
-    (id) =>
+    ({ id, name }) =>
       new Promise<void>((done) => {
         const api = Reflect.get(globalThis, "api");
         const off = api.on(
@@ -477,31 +479,31 @@ test("streams a camera element's frames to its overlay", async () => {
             done();
           },
         );
-        api.emit("app:studio:add", { id, name: "Camera" });
+        api.emit("app:studio:add", { id, name });
       }),
-    id,
+    { id, name },
   );
-  await page.evaluate((id) => {
-    Reflect.get(globalThis, "api").emit("app:studio:save", {
-      overlay: {
-        id,
-        name: "Camera",
-        size: "landscape",
-        rulers: false,
-        guides: { x: [], y: [], locked: false },
-        items: [
-          {
-            kind: "camera",
-            id: crypto.randomUUID(),
-            x: 0,
-            y: 0,
-            width: 1920,
-            height: 1080,
-          },
-        ],
-      },
-    });
-  }, id);
+  await page.evaluate(
+    ({ id, name, element }) => {
+      const box = { x: 0, y: 0, width: 1920, height: 1080 };
+      Reflect.get(globalThis, "api").emit("app:studio:save", {
+        overlay: {
+          id,
+          name,
+          size: "landscape",
+          rulers: false,
+          guides: { x: [], y: [], locked: false },
+          items: [{ id: crypto.randomUUID(), ...box, ...element }],
+        },
+      });
+    },
+    { id, name, element },
+  );
+  return id;
+}
+
+test("streams a camera element's frames to its overlay", async () => {
+  const id = await studioWith("Camera", { kind: "camera" });
 
   const src = await cameraSrc(id);
   // The default camera, behind this run's key
@@ -517,6 +519,43 @@ test("streams a camera element's frames to its overlay", async () => {
   // Another run's key gets nothing
   const wrong = src.replace(/camera\/[^/?]+/, `camera/${crypto.randomUUID()}`);
   expect(await closeCode(`ws://127.0.0.1:37891${wrong}`)).toBe(1008);
+});
+
+// Here because jsdom has no <webview>
+test("keeps a web page muted in the editor until Canvas sound is on", async () => {
+  const site = createServer((_request, response) => {
+    response.setHeader("Content-Type", "text/html");
+    response.end("<p>A widget</p>");
+  });
+  await new Promise<void>((done) => site.listen(0, "127.0.0.1", done));
+  const address = site.address();
+  if (!address || typeof address === "string") throw new Error("No port");
+  const url = `http://127.0.0.1:${address.port}/`;
+  await studioWith("Widget", { kind: "overlay", source: { type: "url", url } });
+  const sidebar = page.getByRole("navigation");
+  await sidebar
+    .getByRole("link", { name: "Overlay Studio", exact: true })
+    .click();
+  await page.getByRole("link", { name: "Widget" }).click();
+
+  // The page on the canvas and whether it's muted, once it's loaded
+  const pages = () =>
+    app.evaluate(({ webContents }) =>
+      webContents
+        .getAllWebContents()
+        .filter((contents) => contents.getType() === "webview")
+        .map((contents) => [contents.getURL(), contents.isAudioMuted()]),
+    );
+  await expect.poll(pages).toEqual([[url, true]]);
+  const sound = page.getByRole("button", { name: "Canvas sound" });
+  await sound.click();
+  await expect.poll(pages).toEqual([[url, false]]);
+  await sound.click();
+  await expect.poll(pages).toEqual([[url, true]]);
+
+  await sidebar.getByRole("link", { name: "Home", exact: true }).click();
+  await expect.poll(pages).toEqual([]);
+  site.close();
 });
 
 // Whether each of the app's windows is on screen

@@ -19,7 +19,7 @@ Profile sections save through `useEditableSettings`, single fields through `useA
 - Components are folders re-exported from `components/index.tsx`. Use the primitives in `components/Elements` before creating new ones; they take colors from the tokens, not props.
 - `Modal` is the only modal shell. A search in a header is a `SearchToggle`, a media library to pick from a `LibraryPicker`, a value to copy a `CopyField` (its `title` says what it copies) or a row's `CopyButton`.
 - An overlay's font is a `FontSelect`: its rows use `content-visibility`, so opening it doesn't load every font.
-- Fonts, cameras and the microphone need `framePermitted` (`src/main/helper/network.ts`): Tokio's own pages and overlays get every permission, a web page Overlay Studio shows gets none.
+- Fonts, cameras and the microphone need `framePermitted` (`src/main/helper/network.ts`): Tokio's own pages and overlays get every permission, a page an overlay frames none. Overlay Studio's web pages have a session of their own, which grants nothing (`hostWebPages`).
 - Deleting or removing something asks with its modal in `components/DeleteModals`, which sends the request itself. Not `DeleteAlertModal` and `DeleteActionModal`: their `onDelete` takes the row out, and the page's autosave deletes it.
 - A viewer's picture is an `Avatar`: their initial when there's none or the link fails, as TikTok's do after a couple of days.
 - Loaders use `Spinner`, announced as a `status` named "Loading". A button showing it is named by it, so one named only by its `title` also needs an `aria-label`, as `PlayButton` has.
@@ -33,7 +33,7 @@ Profile sections save through `useEditableSettings`, single fields through `useA
 ## CSP
 
 - The CSP is `config.CSP` (`src/main/config/csp.ts`, which has no imports so `electron.vite.config.ts` can read it).
-- In dev, pages get it as a header from `initSession`, on the app's own main-frame documents only, so overlays and the web pages Overlay Studio shows run as on stream. Built pages load from `file://`, which headers don't reach, so the `tokio:csp` build plugin adds the production policy as a meta tag.
+- In dev, pages get it as a header from `initSession`, on the app's own main-frame documents only, so overlays run as on stream. Built pages load from `file://`, which headers don't reach, so the `tokio:csp` build plugin adds the production policy as a meta tag.
 - That policy loads scripts only from `'self'` and has no `connect-src`: pages can't fetch, and audio reaches `AudioQueue` as bytes over IPC. Media loads from `tokio-media:`, which main serves (see `.claude/rules/alerts.md`). Anything new the renderer loads must fit it.
 - Both builds set `assetsInlineLimit: 0`, because the CSP blocks fonts inlined as `data:` URLs.
 

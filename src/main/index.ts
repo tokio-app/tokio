@@ -196,7 +196,12 @@ function createWindows(): void {
     icon: APP_ICON,
     // It plays every sound, so Chromium never treats it as a background page,
     // minimized or in the tray
-    webPreferences: { preload: APP_PRELOAD, backgroundThrottling: false },
+    webPreferences: {
+      preload: APP_PRELOAD,
+      backgroundThrottling: false,
+      // Overlay Studio's web pages, which hostWebPages keeps in check
+      webviewTag: true,
+    },
   });
 
   // Notices go to the main window only.

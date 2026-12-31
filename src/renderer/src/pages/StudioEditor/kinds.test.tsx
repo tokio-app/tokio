@@ -914,6 +914,7 @@ describe("StudioEditor", () => {
 
   describe("web pages", () => {
     const urlField = () => field("Page URL").getByRole("textbox");
+    const sound = () => page().getByRole("button", { name: "Canvas sound" });
     const checks = () => sent(APP_EVENTS.CHECK_WEB_PAGE);
 
     it("saves a typed URL once it's a web page's, in the browser's form", async () => {
@@ -972,41 +973,43 @@ describe("StudioEditor", () => {
       expect(urlField()).toHaveAccessibleDescription(refused);
     });
 
-    it("previews the page live, sandboxed, delegated nothing, without cookies", async () => {
+    it("previews the page live, heard only while Canvas sound is on", async () => {
       const url = "https://example.com/";
       const element = elementOf("overlay", { source: { type: "url", url } });
-      await open(scene(element));
+      const { user } = await open(scene(element));
 
-      const frame = await waitFor(() => {
-        const found = drawn(element.id).querySelector("iframe");
+      const view = await waitFor(() => {
+        const found = drawn(element.id).querySelector("webview");
         expect(found).not.toBeNull();
         return found!;
       });
-      expect(frame).toHaveAttribute("src", url);
-      expect(frame).toHaveAttribute(
-        "sandbox",
-        "allow-scripts allow-same-origin",
-      );
-      expect(frame).toHaveAttribute("allow", "");
-      expect(frame).toHaveAttribute("credentialless", "");
-      expect(frame).toHaveAttribute("scrolling", "no");
-      expect(frame).toHaveAttribute("tabindex", "-1");
-      expect(frame).toHaveAttribute("aria-hidden", "true");
+      expect(view).toHaveAttribute("src", url);
+      expect(view).toHaveAttribute("tabindex", "-1");
+      expect(view).toHaveAttribute("aria-hidden", "true");
+
+      // Electron's, which takes no calls until its page is there
+      const setAudioMuted = vi.fn();
+      Object.assign(view, { setAudioMuted });
+      fireEvent(view, new Event("dom-ready"));
+      expect(setAudioMuted.mock.calls).toEqual([[true]]);
+      await user.click(sound());
+      expect(setAudioMuted).toHaveBeenLastCalledWith(false);
+      // Hidden and shown again, it opens another page, which starts muted
+      setAudioMuted.mockClear();
+      fireEvent(view, new Event("dom-ready"));
+      expect(setAudioMuted.mock.calls).toEqual([[false]]);
+      await user.click(sound());
+      expect(setAudioMuted).toHaveBeenLastCalledWith(true);
     });
 
-    it("never frames a page on the editor's own origin, as yarn dev's would be", async () => {
-      const url = `${window.location.origin}/widget/`;
-      const element = elementOf("overlay", { source: { type: "url", url } });
-      await open(scene(element));
+    it("has Canvas sound once it has a page", async () => {
+      const page = (url: string) =>
+        elementOf("overlay", { id: "web", source: { type: "url", url } });
+      await open(scene(page("")));
+      expect(sound()).toBeDisabled();
 
-      await waitFor(() =>
-        expect(
-          within(drawn(element.id)).getByText(
-            "Use an http or https URL that isn't Tokio's own.",
-          ),
-        ).toBeInTheDocument(),
-      );
-      expect(drawn(element.id).querySelector("iframe")).toBeNull();
+      await studio(scene(page("https://example.com/")));
+      expect(sound()).toBeEnabled();
     });
   });
 });

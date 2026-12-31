@@ -1,6 +1,5 @@
 import { createPollsBoard } from "@/common/polls/board";
 import "@/common/polls/overlay.css";
-import { WEB_FRAME_SANDBOX } from "@/common/studio/stage";
 import { AlertMedia, Profile } from "@/common/schemas";
 import {
   GameOverlayRow,
@@ -176,38 +175,37 @@ function PollsPreview({ view }: { view: PollsBoardView }) {
   );
 }
 
-// React has no credentialless prop, so it goes in as a plain attribute
-const CREDENTIALLESS = { credentialless: "" };
-
-// A page on the editor's own origin could lift its frame's sandbox and reach
-// the app: in yarn dev that's Vite's server; a packaged editor is a file:
-// page, which no web page shares
-const sameOrigin = (url: string) => {
-  try {
-    return new URL(url).origin === window.location.origin;
-  } catch {
-    return true;
-  }
-};
-
 /**
- * A web page, live, sandboxed as on stream, delegated nothing, in a storage
- * of its own that forgets it (credentialless: no cookies). Another site, so
- * it runs in its own process, which no preload reaches. It plays its sound
- * whatever Canvas sound says: the app's autoplay-policy switch skips a
- * frame's autoplay policy, and Chromium mutes only a whole window.
+ * A web page, live, heard only while Canvas sound is on. Chromium mutes only
+ * whole pages, so it's a <webview>, a page of its own, which main starts
+ * muted and holds to what its frame may do on stream (hostWebPages).
  */
-function WebPagePreview({ url }: { url: string }) {
+function WebPagePreview({ url, sound }: { url: string; sound: boolean }) {
+  const page = useRef<
+    HTMLElement & { setAudioMuted: (muted: boolean) => void }
+  >(null);
+
+  useEffect(() => {
+    const view = page.current!;
+    const follow = () => {
+      try {
+        view.setAudioMuted(!sound);
+      } catch {
+        // It throws until its page is there, whose dom-ready comes back here
+      }
+    };
+    follow();
+    view.addEventListener("dom-ready", follow);
+    return () => view.removeEventListener("dom-ready", follow);
+  }, [sound]);
+
   return (
-    <iframe
-      className="studio-embed"
+    <webview
+      ref={page}
+      className={styles.web_page}
       src={url}
-      sandbox={WEB_FRAME_SANDBOX}
-      allow=""
-      scrolling="no"
       tabIndex={-1}
       aria-hidden
-      {...CREDENTIALLESS}
     />
   );
 }
@@ -234,7 +232,8 @@ type Props = {
   noAlert?: boolean;
   // The action of a game's overlay a Test lit last; a new object each time
   run?: { id: string } | null;
-  // An embedded alert's media while a Test shows it, and Canvas sound
+  // An embedded alert's media while a Test shows it, and Canvas sound, which
+  // a web page follows too
   test?: AlertTest | null;
   sound?: boolean;
   onTestEnd?: (key: number) => void;
@@ -292,10 +291,8 @@ export function Embed({
   } else if (source.type === "url") {
     content = !element.src ? (
       <Placeholder text={t("studio.embed.webNone")} />
-    ) : sameOrigin(element.src) ? (
-      <Placeholder text={t("studio.fields.pageUrlInvalid")} />
     ) : (
-      <WebPagePreview url={element.src} />
+      <WebPagePreview url={element.src} sound={sound} />
     );
   } else if (source.type === "polls") {
     content = polls && <PollsPreview view={polls} />;
