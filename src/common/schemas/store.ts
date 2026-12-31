@@ -1,7 +1,12 @@
 import { z } from "zod";
 import { type Platform, PLATFORMS } from "../types/connector";
 import type { ControlAction } from "../types/controls";
-import { AlertSoundSchema, knownPlatforms } from "./profile";
+import {
+  AlertSoundSchema,
+  knownPlatforms,
+  MOD_GAMES,
+  type ModGame,
+} from "./profile";
 import { StoredStudioOverlaysSchema } from "./studio";
 
 const ProviderSchema = z.object({
@@ -82,6 +87,14 @@ export const perPlatform = <T extends z.ZodType>(schema: T) =>
     kick: schema,
   }) satisfies Record<Platform, T>;
 
+/** What `make` gives each mod game, by game, none left out. */
+export const perModGame = <T>(make: (game: ModGame) => T) =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- MOD_GAMES has every one
+  Object.fromEntries(MOD_GAMES.map((game) => [game, make(game)])) as Record<
+    ModGame,
+    T
+  >;
+
 // Each platform's kinds (the user's call). A feed saved before they had their
 // own applies to every platform. A platform a newer Tokio saved that this one
 // doesn't know is dropped, and one missing shows everything.
@@ -118,34 +131,23 @@ const RobloxAccountSchema = z
   })
   .prefault({});
 
+const GameSwitchSchema = z
+  .object({ enabled: z.boolean().default(false) })
+  .prefault({});
+
 // Game connections, the same for every profile. Keyed by game, each off
 // until turned on, so stores saved before games load.
 export const GamesSettingsSchema = z
   .object({
     // Tokio listens for Minecraft on MINECRAFT_PORT, the game joins with
     // /connect from its chat
-    minecraft: z.object({ enabled: z.boolean().default(false) }).prefault({}),
+    minecraft: GameSwitchSchema,
     // Tokio's Roblox games, all of them at once, through Tokio's relay
     // (ROBLOX_API_URL) once paired (accounts.roblox)
-    roblox: z.object({ enabled: z.boolean().default(false) }).prefault({}),
-    // A key per mod game (MOD_GAMES): Tokio listens on MODS_PORT while any
-    // is on, and the game's Tokio mod joins by itself
-    playrooms: z.object({ enabled: z.boolean().default(false) }).prefault({}),
-    ballpicker: z.object({ enabled: z.boolean().default(false) }).prefault({}),
-    peak: z.object({ enabled: z.boolean().default(false) }).prefault({}),
-    onemillioncoins: z
-      .object({ enabled: z.boolean().default(false) })
-      .prefault({}),
-    shredabillion: z
-      .object({ enabled: z.boolean().default(false) })
-      .prefault({}),
-    quadrillioncarrots: z
-      .object({ enabled: z.boolean().default(false) })
-      .prefault({}),
-    drinktheocean: z
-      .object({ enabled: z.boolean().default(false) })
-      .prefault({}),
-    howtofish: z.object({ enabled: z.boolean().default(false) }).prefault({}),
+    roblox: GameSwitchSchema,
+    // Tokio listens on MODS_PORT while any mod game is on, and the game's
+    // Tokio mod joins by itself
+    ...perModGame(() => GameSwitchSchema),
   })
   .prefault({});
 

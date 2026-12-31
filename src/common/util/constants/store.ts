@@ -1,4 +1,4 @@
-import { FeedKinds, StoreSchema } from "@/common/schemas";
+import { FeedKinds, GamesSettingsSchema, StoreSchema } from "@/common/schemas";
 
 const defaultEntity = {
   file: "default.json",
@@ -77,18 +77,7 @@ export const defaultStoreData: StoreSchema = {
       twitch: { id: "", login: "", key: "" },
       roblox: { id: "", name: "", key: "" },
     },
-    games: {
-      minecraft: { enabled: false },
-      roblox: { enabled: false },
-      playrooms: { enabled: false },
-      ballpicker: { enabled: false },
-      peak: { enabled: false },
-      onemillioncoins: { enabled: false },
-      shredabillion: { enabled: false },
-      quadrillioncarrots: { enabled: false },
-      drinktheocean: { enabled: false },
-      howtofish: { enabled: false },
-    },
+    games: GamesSettingsSchema.parse({}),
     shortcuts: {
       skipSong: "",
       stopTts: "",

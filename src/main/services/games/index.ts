@@ -7,6 +7,7 @@ import {
   MinecraftEdition,
   MOD_GAMES,
   ModGame,
+  perModGame,
   Profile,
   RobloxGame,
 } from "@/common/schemas";
@@ -360,15 +361,7 @@ export class GamesService extends Service {
     return {
       minecraft: this._minecraft.status,
       roblox: this._roblox.status,
-      // One key per mod game: tsc asks for a new one's
-      playrooms: this._mods.status("playrooms"),
-      ballpicker: this._mods.status("ballpicker"),
-      peak: this._mods.status("peak"),
-      onemillioncoins: this._mods.status("onemillioncoins"),
-      shredabillion: this._mods.status("shredabillion"),
-      quadrillioncarrots: this._mods.status("quadrillioncarrots"),
-      drinktheocean: this._mods.status("drinktheocean"),
-      howtofish: this._mods.status("howtofish"),
+      ...perModGame((game) => this._mods.status(game)),
     };
   }
 
