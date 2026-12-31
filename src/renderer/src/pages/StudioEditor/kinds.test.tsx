@@ -1004,7 +1004,12 @@ describe("StudioEditor", () => {
       // Another URL opens in a new one: main frames only what it opens with
       const other = "https://other.example/";
       await studio(
-        scene({ ...element, source: { type: "url", url: other } } as never),
+        scene(
+          elementOf("overlay", {
+            id: element.id,
+            source: { type: "url", url: other },
+          }),
+        ),
       );
       const next = drawn(element.id).querySelector("webview");
       expect(next).toHaveAttribute("src", other);
