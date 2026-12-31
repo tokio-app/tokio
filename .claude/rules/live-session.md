@@ -43,7 +43,7 @@ paths:
 ## Super Chats in US dollars
 
 - `LiveService` keeps each Super Chat's amount by currency (`parseAmount`, which reads YouTube's en-US text), and `getSession()` adds them up in US dollars through `RatesService.toUsd` (the user's calls: always USD, no setting). So a Super Chat that came before the rates loaded isn't lost: `usd` is null until they do, and Home's tile shows a dash (`NO_MONEY`). Code that only asks whether it's LIVE, like the uptime tick, reads the `startedAt` getter instead of that copy, and code that reads the numbers often reads `getNumbers()`, which gives the live totals themselves: never change them.
-- `RatesService` reads Frankfurter's rates (free, no key, listed in the notices). A failed load gives a warning in the log, no notice. A currency the rates lack is left out of the total.
+- `RatesService` reads Frankfurter's rates (free, no key, listed in the notices). A failed load gives a warning in the log, no notice, and is tried again on a timer, so the next Super Chat finds the rates. A currency the rates lack is left out of the total.
 - **Each Super Chat's own dollars:**
   - `ConnectorService` puts `usd` on each `SUPER_CHAT` as it forwards it (`setRates`, `RatesService.usdOf`), so alerts, Studio, games, history and overlays all get the same value.
   - It's null when the amount can't be read, before the rates load, or for a currency they lack, never a made-up 0.

@@ -26,6 +26,7 @@ export class RatesService extends Service {
   private _pending: Promise<void> | null = null;
   private _retryAt = 0;
   private _retryMs = RETRY_MS;
+  private _retry?: NodeJS.Timeout;
   // Currencies already warned about, once each
   private _missing = new Set<string>();
   private _listeners: (() => void)[] = [];
@@ -91,6 +92,7 @@ export class RatesService extends Service {
   }
 
   private async _load(now: number): Promise<void> {
+    clearTimeout(this._retry);
     try {
       const res = await fetch(RATES_URL, {
         headers: { "User-Agent": `Tokio/${app.getVersion()}` },
@@ -108,6 +110,11 @@ export class RatesService extends Service {
         `<Rates> Couldn't load the exchange rates, trying again in ${this._retryMs / 60_000} min: ${formatError(e)}`,
         this._logFile,
       );
+      // So the next Super Chat finds the rates loaded
+      this._retry = setTimeout(() => {
+        this._retryAt = 0;
+        void this.refresh();
+      }, this._retryMs).unref();
       this._retryMs = Math.min(this._retryMs * 2, MAX_RETRY_MS);
       return;
     }
