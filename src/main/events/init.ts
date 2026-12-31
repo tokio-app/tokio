@@ -13,6 +13,7 @@ import {
   AppEvents,
   ChatEvent,
   EMOTE_TRIGGER,
+  Emotes,
   FEEDBACK_CODES,
   GiftEvent,
   MINECRAFT_CONNECT_COMMANDS,
@@ -113,6 +114,9 @@ const FANS_SAVE_MS = 30_000;
 const GIFTERS_PUSH_MS = 1000;
 // And the LIVE in progress is saved this often while it changes
 const HISTORY_SAVE_MS = 30_000;
+
+// New emotes are saved at most this often: each save rewrites the profile
+const EMOTES_SAVE_MS = 10_000;
 
 // Update notices repeat on every check, once a day is enough.
 const UPDATE_NOTICE_MS = 24 * 60 * 60 * 1000;
@@ -823,8 +827,8 @@ const registerEmotes = (handler: AppHandlerVariables) => {
   } = handler;
   // TikTok can't list a LIVE's emotes, so the profile keeps the ones viewers
   // use, whatever features are on.
-  const recordEmotes = async (d: ChatEvent) => {
-    const res = await store.recordEmotes(d.comment.emotes);
+  const recordEmotes = async (emotes: Emotes[], file: string) => {
+    const res = await store.recordEmotes(emotes, file);
     if (!res.success) {
       // Saving logged it. The emote is tried again on its next chat.
       notifier.warn(
@@ -841,11 +845,27 @@ const registerEmotes = (handler: AppHandlerVariables) => {
       await sendGamesOverlay(handler);
     }
   };
-  conn.on(TOKIO_EVENTS.CHAT, (d) => {
-    if (d.comment.emotes.length === 0) return;
-    recordEmotes(d).catch((error) => {
+  // By id, so an emote used again meanwhile waits once
+  const waiting = new Map<string, Emotes>();
+  // The profile they came on
+  let file = "";
+  const save = () => {
+    const emotes = [...waiting.values()];
+    waiting.clear();
+    recordEmotes(emotes, file).catch((error) => {
       notifier.report({ source: "alerts", error, context: TOKIO_EVENTS.CHAT });
     });
+  };
+  const saveSoon = throttle(save, EMOTES_SAVE_MS);
+  conn.on(TOKIO_EVENTS.CHAT, (d) => {
+    if (d.comment.emotes.length === 0) return;
+    file = store.getActiveProfileFile();
+    for (const emote of d.comment.emotes) waiting.set(emote.emoteID, emote);
+    saveSoon();
+  });
+  conn.on(TOKIO_EVENTS.DISCONNECTED, () => {
+    saveSoon.cancel();
+    if (waiting.size > 0) save();
   });
 };
 

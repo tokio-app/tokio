@@ -4278,7 +4278,7 @@ describe("init events", () => {
 
       expect(
         s.storeManagerService.recordEmotes,
-      ).toHaveBeenCalledExactlyOnceWith(emotes);
+      ).toHaveBeenCalledExactlyOnceWith(emotes, "stream.json");
       await vi.waitFor(() => {
         expect(s.h.pushed(APP_EVENTS_RESPONSE.EMOTES)).toEqual([
           { data: saved },
@@ -4295,13 +4295,56 @@ describe("init events", () => {
       s.serverService.sendToClient.mockClear();
 
       s.conn.emit(TOKIO_EVENTS.CHAT, chat("hi", [emote("wave")]));
-      s.conn.emit(TOKIO_EVENTS.CHAT, chat("hi again", [emote("wave")]));
 
-      expect(s.storeManagerService.recordEmotes).toHaveBeenCalledTimes(2);
+      expect(s.storeManagerService.recordEmotes).toHaveBeenCalledOnce();
       await flushPromises();
       expect(s.h.pushed(APP_EVENTS_RESPONSE.EMOTES)).toEqual([]);
       expect(gamesSent(s, "tokio:games")).toEqual([]);
       expect(s.h.notices).toEqual([]);
+    });
+
+    it("saves a busy chat's emotes every 10 seconds, each once", async () => {
+      const s = await live({ alerts: false });
+      vi.useFakeTimers();
+      const { recordEmotes } = s.storeManagerService;
+      const say = (...ids: string[]) =>
+        s.conn.emit(TOKIO_EVENTS.CHAT, chat("hi", ids.map(emote)));
+      say("wave");
+      say("heart", "fire");
+      say("heart");
+      await vi.advanceTimersByTimeAsync(9999);
+      expect(recordEmotes).toHaveBeenCalledOnce();
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(recordEmotes).toHaveBeenCalledTimes(2);
+      expect(recordEmotes).toHaveBeenLastCalledWith(
+        [emote("heart"), emote("fire")],
+        "stream.json",
+      );
+      // Nothing came since
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(recordEmotes).toHaveBeenCalledTimes(2);
+    });
+
+    it("saves the emotes left when the LIVE ends, to the profile they came on", async () => {
+      const s = await live({ alerts: false });
+      vi.useFakeTimers();
+      const { recordEmotes } = s.storeManagerService;
+      s.conn.emit(TOKIO_EVENTS.CHAT, chat("hi", [emote("wave")]));
+      s.conn.emit(TOKIO_EVENTS.CHAT, chat("hi", [emote("heart")]));
+      vi.spyOn(s.storeManagerService, "getActiveProfileFile").mockReturnValue(
+        "other.json",
+      );
+
+      s.conn.emit(TOKIO_EVENTS.DISCONNECTED, undefined);
+      expect(recordEmotes).toHaveBeenCalledTimes(2);
+      expect(recordEmotes).toHaveBeenLastCalledWith(
+        [emote("heart")],
+        "stream.json",
+      );
+      s.conn.emit(TOKIO_EVENTS.DISCONNECTED, undefined);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(recordEmotes).toHaveBeenCalledTimes(2);
     });
 
     it("warns when the emotes can't be saved, at most once every 30 seconds", async () => {
@@ -4311,6 +4354,8 @@ describe("init events", () => {
 
       s.conn.emit(TOKIO_EVENTS.CHAT, chat("hi", [emote("wave")]));
       s.conn.emit(TOKIO_EVENTS.CHAT, chat("hi", [emote("heart")]));
+      // The LIVE's end saves the second
+      s.conn.emit(TOKIO_EVENTS.DISCONNECTED, undefined);
 
       await vi.waitFor(() => {
         expect(warn).toHaveBeenCalledTimes(2);
@@ -4321,7 +4366,7 @@ describe("init events", () => {
         "Unable to save the LIVE's new emotes.",
         { key: "emotes", windowMs: 30_000 },
       );
-      expect(s.h.notices).toEqual([
+      expect(noticesFor(s, FEEDBACK_CODES.EMOTES_SAVE_FAILED)).toEqual([
         expect.objectContaining({
           level: "warning",
           code: FEEDBACK_CODES.EMOTES_SAVE_FAILED,

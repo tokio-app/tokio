@@ -888,21 +888,31 @@ export class StoreManagerService extends Service {
   }
 
   /**
-   * Adds a chat's new emotes to the active profile. data is the new list,
-   * only set when it changed.
+   * Adds chats' new emotes to the profile they came on, the active one unless
+   * given its file. data is the active profile's new list, only set when it
+   * changed.
    */
   public recordEmotes(
     emotes: Emotes[],
+    file = this._activeProfileFile(),
   ): Promise<{ success: boolean; data?: SavedEmote[] }> {
-    const save = this._emoteSave.then(() => this._recordEmotes(emotes));
+    const save = this._emoteSave.then(() => this._recordEmotes(emotes, file));
     this._emoteSave = save.catch(() => {});
     return save;
   }
 
   private async _recordEmotes(
     emotes: Emotes[],
+    file: string,
   ): Promise<{ success: boolean; data?: SavedEmote[] }> {
-    const profile = await this.getProfileData();
+    let profile = await this.getProfileData();
+    // Another profile was picked since
+    if (file !== this._activeProfileFile()) {
+      profile = await this._jsonManagerService.loadFile(
+        join(this._pathManagerService.folders.profilesFolder, file),
+        ProfileSchema,
+      );
+    }
     if (!profile) return { success: false };
 
     let saved = [...profile.emotes];
@@ -936,7 +946,6 @@ export class StoreManagerService extends Service {
       return { success: true };
     }
     if (added) saved = this._capEmotes(saved, profile);
-    const file = this._activeProfileFile();
     const failed = this._failedEmotes;
     if (
       failed?.file === file &&
@@ -950,6 +959,7 @@ export class StoreManagerService extends Service {
     }
     this._failedEmotes = null;
     markChecked();
+    if (file !== this._activeProfileFile()) return { success: true };
     return { success: true, data: saved };
   }
 
