@@ -247,8 +247,8 @@ export class AlertsService extends Service {
   private _soundsFolder = "";
   private _mediaFolder = "";
   private _server: Server | null = null;
-  // Media waiting for its turn, see showMedia
-  private _shows = new Set<NodeJS.Timeout>();
+  // Media waiting for its turn, see showMedia, with its alert
+  private _shows = new Map<NodeJS.Timeout, { id: string; test: boolean }>();
   // Alerts whose overlay showed media since the last clear
   private _shown = new Set<string>();
   private _onMedia?: (alertId: string, media: AlertMediaShow) => void;
@@ -544,13 +544,23 @@ export class AlertsService extends Service {
       },
       clamp(delay, MAX_SECONDS) * 1000,
     );
-    this._shows.add(timer);
+    this._shows.set(timer, { id, test });
   }
 
-  /** Hides an alert's media, as a Test is stopped. */
+  /** Hides an alert's media, and a Test's still to come, as it's stopped. */
   public hideMedia(id: string) {
+    this._unshow(id, true);
     if (!this._shown.delete(id)) return;
     this._server?.sendToClient(id, { type: CLEAR_MEDIA });
+  }
+
+  // Drops an alert's media waiting for its turn, a Test's or the LIVE's
+  private _unshow(id: string, test: boolean) {
+    for (const [timer, show] of this._shows) {
+      if (show.id !== id || show.test !== test) continue;
+      clearTimeout(timer);
+      this._shows.delete(timer);
+    }
   }
 
   /**
@@ -565,7 +575,7 @@ export class AlertsService extends Service {
     for (const speech of this._speech.values()) speech.stop();
     this._speech.clear();
     if (streaks) this._streaks.clear();
-    for (const timer of this._shows) clearTimeout(timer);
+    for (const timer of this._shows.keys()) clearTimeout(timer);
     this._shows.clear();
     for (const id of this._shown) {
       this._server?.sendToClient(id, { type: CLEAR_MEDIA });

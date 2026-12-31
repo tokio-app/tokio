@@ -1865,6 +1865,24 @@ describe("AlertsService", () => {
       ]);
     });
 
+    it("never shows what a Test stopped before its turn had waiting", () => {
+      service.showMedia({ ...show, delay: 0.1, test: true });
+      service.showMedia({ ...show, id: "alert-2", delay: 0.1, test: true });
+      // The LIVE's go on
+      service.showMedia({ ...show, file: "live.png" });
+      vi.advanceTimersByTime(50);
+
+      service.hideMedia("alert-1");
+      vi.runAllTimers();
+
+      expect(
+        sendToClient.mock.calls.map(([id, p]) => [id, p.data?.src]),
+      ).toEqual([
+        ["alert-2", "/alerts/media/a.png"],
+        ["alert-1", "/alerts/media/live.png"],
+      ]);
+    });
+
     it("tells Overlay Studio when the media shows, for its embeds", () => {
       const shown = vi.fn();
       service.onMediaShow(shown);
