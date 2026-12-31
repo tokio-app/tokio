@@ -8,6 +8,7 @@ import {
 import { APP_EVENTS, type PollsViewer } from "@/common/types";
 import { POLLS_PATH, viewerMatcher } from "@/common/util";
 import { allGifts } from "@/services/overlay/common";
+import { WHEEL_MAX_WAITING } from "@/services/polls/wheel";
 import { z } from "zod";
 import { fail, guardProfile, invokeOk, ok } from "../common";
 import {
@@ -212,6 +213,8 @@ const doesNothing = (
     if (action === "cancel" && !giveaway) return "No giveaway is on.";
   } else if ((action === "spin" || action === "hide") && !wheel) {
     return "The wheel isn't shown: show it first.";
+  } else if (action === "spin" && wheel!.waiting >= WHEEL_MAX_WAITING) {
+    return `${WHEEL_MAX_WAITING} spins wait already, the most it keeps: spin once some have turned.`;
   }
   return null;
 };
@@ -237,7 +240,7 @@ export const tools: ToolDef<any>[] = [
     name: "polls",
     title: "Polls and giveaways",
     description:
-      "Runs the active profile's polls, giveaways and wheel, set up in the polls section. activity poll (the default): start runs the poll, replacing one that runs; end ends it now and shows the result on the overlay for the setup's result_seconds (until cancel with 0); cancel takes it off at once. activity giveaway: open takes entries (viewers type the keyword in chat, free), replacing one that runs; close stops them; draw picks the winners at random and plays the draw on the overlay (entries close); redraw, once drawn, replaces the winner at place (from 1) with an entrant who hasn't won it; cancel takes it off. activity wheel: show puts it on the overlay (spins count only then); spin spins it once (spins wait their turn); hide takes it off with the spins waiting. Returns what runs: poll (its question, each platform's mode and tiktok's counts, its options with their gifts and counts, maybe fractions, seconds left, whether it ended), giveaway (prize, keyword, draw, phase: open, closed, drawing or drawn, entrants, winners by place, seconds of entries left), wheel (title, segments, the spin turning or showing its result: its segment, who spun it and how, and the spins waiting) and results (the wheel's last results, newest first), each null or empty when nothing runs. An action that would do nothing now (ending what isn't running, a redraw before the draw ends) fails and changes nothing. Names are viewers' own text.",
+      "Runs the active profile's polls, giveaways and wheel, set up in the polls section. activity poll (the default): start runs the poll, replacing one that runs; end ends it now and shows the result on the overlay for the setup's result_seconds (until cancel with 0); cancel takes it off at once. activity giveaway: open takes entries (viewers type the keyword in chat, free), replacing one that runs; close stops them; draw picks the winners at random and plays the draw on the overlay (entries close); redraw, once drawn, replaces the winner at place (from 1) with an entrant who hasn't won it; cancel takes it off. activity wheel: show puts it on the overlay (spins count only then); spin spins it once (spins wait their turn, 50 at most); hide takes it off with the spins waiting. Returns what runs: poll (its question, each platform's mode and tiktok's counts, its options with their gifts and counts, maybe fractions, seconds left, whether it ended), giveaway (prize, keyword, draw, phase: open, closed, drawing or drawn, entrants, winners by place, seconds of entries left), wheel (title, segments, the spin turning or showing its result: its segment, who spun it and how, and the spins waiting) and results (the wheel's last results, newest first), each null or empty when nothing runs. An action that would do nothing now (ending what isn't running, a redraw before the draw ends) fails and changes nothing. Names are viewers' own text.",
     input: PollsInput,
     annotations: WRITE,
     run: async (handler, { activity = "poll", action, place }) => {

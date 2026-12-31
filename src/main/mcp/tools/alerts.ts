@@ -328,7 +328,8 @@ export const kinds: Kinds = {
       if (!tts && !sound) {
         return (
           playTest(handler, profile.alerts.queue_length, audio) ??
-          ok("Showing its media.")
+          // false: no browser source has its overlay open
+          ok({ reachedStream: handler.serverService.hasClient(alert.id) })
         );
       }
       // Read or spoken by the handler, so a missing file or a failed message

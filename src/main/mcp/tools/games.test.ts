@@ -93,7 +93,7 @@ const setup = () => {
         getGifts: async () => [],
         getCustomGifts: async () => [],
       },
-      serverService: { sendToClient },
+      serverService: { sendToClient, hasClient: () => false },
       modInstallService: { status: modStatus },
     },
     { stack: games },
@@ -930,8 +930,8 @@ describe("games MCP tools", () => {
     const { call } = await mcpClient(h.handler);
 
     expect(
-      (await call("test", { kind: "games_overlay_row", id: "a1" })).isError,
-    ).toBe(false);
+      (await call("test", { kind: "games_overlay_row", id: "a1" })).value,
+    ).toEqual({ reachedStream: false });
     expect(sendToClient).toHaveBeenCalledWith("games", {
       type: "tokio:games:run",
       data: { id: "a1" },

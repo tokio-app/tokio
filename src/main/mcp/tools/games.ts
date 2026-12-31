@@ -20,6 +20,7 @@ import {
   createAction,
   newRowTrigger,
   gameIdOf,
+  GAMES_PATH,
   gameLook,
   gameStepsText,
   getGameOverlayURL,
@@ -662,7 +663,7 @@ export const kinds: Kinds = {
   }),
   games_overlay_row: defineKind({
     notes:
-      "test lights a game action's row on the games overlay as a run does, without running anything in the game. The id is the action's.",
+      "test lights a game action's row on the games overlay as a run does, without running anything in the game. The id is the action's. reachedStream false: no browser source has the overlay open.",
     test: async (handler, id) => {
       if (id === undefined) return fail("Give the game action's id.");
       if (!findAction((await profileOf(handler)).games, id)) {
@@ -671,7 +672,11 @@ export const kinds: Kinds = {
       const { error } = await invokeOk(handler, APP_EVENTS.TEST_GAMES_OVERLAY, {
         id,
       });
-      return error ?? ok("Lit up.");
+      return (
+        error ??
+        // Every game's overlay connects with one id
+        ok({ reachedStream: handler.serverService.hasClient(GAMES_PATH) })
+      );
     },
   }),
   minecraft_pictures: defineKind({

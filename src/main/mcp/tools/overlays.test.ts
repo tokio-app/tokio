@@ -411,6 +411,7 @@ describe("overlays MCP tools", () => {
         }),
       };
       const studioTest = vi.fn();
+      const hasClient = vi.fn((_id: string) => true);
       const h = createHandler(
         {
           storeManagerService: store,
@@ -435,13 +436,14 @@ describe("overlays MCP tools", () => {
           },
           serverService: {
             sendToClient: vi.fn(() => true),
-            hasClient: () => true,
+            hasClient,
+            running: true,
             cameraKey: "k",
           },
         },
         { stack: studio },
       );
-      return { h, held, store, studioTest };
+      return { h, held, store, studioTest, hasClient };
     };
 
     const text = {
@@ -836,6 +838,17 @@ describe("overlays MCP tools", () => {
         expect(s.studioTest.mock.calls[0][3]).toBe("jar");
         expect((await test("peak")).isError).toBe(true);
         expect(s.studioTest).toHaveBeenCalledOnce();
+      });
+
+      it.each([true, false])("says whether a page got it: %s", async (open) => {
+        const s = seeded();
+        s.hasClient.mockReturnValue(open);
+        const { call } = await mcpClient(s.h.handler);
+
+        const res = await call("test", { kind: "studio_overlay", id: ID });
+
+        expect(res.value).toEqual({ reachedStream: open });
+        expect(s.hasClient).toHaveBeenLastCalledWith(`studio:${ID}`);
       });
 
       it("plays an item a two-view overlay shows in one view only", async () => {

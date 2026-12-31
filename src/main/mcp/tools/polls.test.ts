@@ -2,6 +2,7 @@ import { PollsSettingsSchema } from "@/common/schemas";
 import { APP_EVENTS, type CustomGift } from "@/common/types";
 import polls from "@/events/pages/polls";
 import { PollsService } from "@/services/polls";
+import { WHEEL_MAX_WAITING } from "@/services/polls/wheel";
 import { createHandler } from "@test/handler";
 import { mcpClient } from "@test/mcp";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -436,6 +437,22 @@ describe("polls MCP tools", () => {
     expect(
       (await call("polls", { activity: "wheel", action: "hide" })).value,
     ).toMatchObject({ wheel: null });
+  });
+
+  it("refuses a spin past the most that wait", async () => {
+    const { h, pollsService } = setup();
+    pollsService.showWheel();
+    onTestFinished(() => pollsService.hideWheel());
+    // One turns, the rest wait
+    for (let i = 0; i <= WHEEL_MAX_WAITING; i++) pollsService.spinWheel();
+    const { call } = await mcpClient(h.handler);
+
+    const res = await call("polls", { activity: "wheel", action: "spin" });
+
+    expect(res).toMatchObject({
+      isError: true,
+      text: "50 spins wait already, the most it keeps: spin once some have turned.",
+    });
   });
 
   it("sets every annotation", () => {

@@ -30,6 +30,7 @@ import {
   settleViews,
   STUDIO_NUMBERS,
   studioElements,
+  studioSocketId,
   testable,
 } from "@/common/util";
 import { language, t } from "@/helper/i18n";
@@ -332,7 +333,7 @@ export const kinds: Kinds = {
       "when: always (on screen), event (hidden until its trigger, then shows for seconds with its entrance and exit; on stream, an event while it shows or leaves waits its turn, in order, at most queue_length waiting (1 to 100, newer ones dropped; 0 is no limit, but Like reactions stop at 10)), animate (on screen, plays its animation on each trigger) or loop (on screen, plays idle forever). A group reacts as one, its elements keep their own when. On Like it reacts every likes_every likes from all viewers. An embedded alert (an overlay element with an alert's source) has no trigger of its own: event shows it as its alert's image or video shows, for as long, any other when on screen, and its triggers, delay and seconds do nothing. Alerts belong to a profile and these overlays to all of them, so an alert's source has profiles, each profile's own alert by the profile's id (list profiles); a profile not in it shows id's, if it has that alert. To change what one profile shows, set its entry in profiles and leave id.",
       `It also reacts to each of also_triggers (up to 4 more), and waits delay seconds (0 to 10) before it plays. A trigger of type ${GOAL_TRIGGER} reacts once per LIVE when number (a LIVE number but uptime, or a counter's name) reaches goal. counters (up to 10) count a trigger during the LIVE, a gift by its gifts and a Like by its likes, and texts show each as {name}: a name of word characters, not empty, taken or a LIVE number's.`,
       `Texts can say ${STUDIO_NUMBERS.map((n) => `{${n}}`).join(" ")} (the LIVE's numbers; each currency is its platform's, never added up: {coins} TikTok's coins, {kicks} Kick's Kicks, {bits} Twitch's Bits, {superchats} YouTube's Super Chats in US dollars, a dash until the exchange rates load; {giftsubs} counts the subs gifted on Twitch, YouTube and Kick) and, while they react, their trigger's variables: ${TRIGGER_VARIABLES}. Trigger values and fields are the alert kind's (describe alert), min_coins's units included, but reactions take no roles, and counters neither roles nor min_coins: the editor has no field for them.`,
-      "test plays every reacting element and group once on stream, with samples, and shows each embedded alert's image or video in it, without the alert's sound; args.item (an element's or group's id, shown in either view) plays only it, a group with its elements that react, a sound, an embedded alert or an installed overlay whatever its when. The whole overlay's test leaves installed overlays out, since they keep the samples on stream for hours. A game's overlay isn't tested here: test games_overlay_row.",
+      "test plays every reacting element and group once on stream, with samples (reachedStream false: no browser source has the overlay open), and shows each embedded alert's image or video in it, without the alert's sound; args.item (an element's or group's id, shown in either view) plays only it, a group with its elements that react, a sound, an embedded alert or an installed overlay whatever its when. The whole overlay's test leaves installed overlays out, since they keep the samples on stream for hours. A game's overlay isn't tested here: test games_overlay_row.",
       "To change single items, use edit_studio_overlay instead of resending items; its view edits the other canvas's boxes. save_item has no view: its items carry both views' boxes.",
       "preview_studio_overlay returns a picture of the overlay, of either view with view.",
       "To duplicate one: get it, then save_item without id, sending its fields minus id, url and urls.",
@@ -481,7 +482,12 @@ export const kinds: Kinds = {
         APP_EVENTS.TEST_STUDIO_OVERLAY,
         { id, item },
       );
-      return error ?? ok("Played on its browser sources.");
+      return (
+        error ??
+        ok({
+          reachedStream: handler.serverService.hasClient(studioSocketId(id)),
+        })
+      );
     },
   }),
 

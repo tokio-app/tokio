@@ -165,6 +165,7 @@ function setup(items: Alert[] = [alert()]) {
       alertsService,
       gamesService,
       overlayService,
+      serverService: { hasClient: () => false },
     },
     { stack: alerts },
   );
@@ -642,8 +643,10 @@ describe("alerts MCP tools", () => {
       const s = setup([alert({ sound: null, media })]);
       const { call } = await mcpClient(s.h.handler);
 
-      await call("test", { kind: "alert", id: "a1" });
+      const res = await call("test", { kind: "alert", id: "a1" });
 
+      // No browser source has its overlay open
+      expect(res.value).toEqual({ reachedStream: false });
       expect(s.alertsService.readSound).not.toHaveBeenCalled();
       expect(s.h.pushed(APP_EVENTS_RESPONSE.ALERT_AUDIO)).toEqual([
         {
