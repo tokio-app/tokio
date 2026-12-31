@@ -603,7 +603,9 @@ export class GamesService extends Service {
     }
     const counted = likesOf(payload);
     if (trigger.type === TOKIO_EVENTS.LIKE && counted !== null) {
-      const likes = (this._likes.get(action.id) ?? 0) + counted;
+      // Lowering likes_every mid-LIVE must not turn the kept likes into a burst
+      const kept = Math.min(this._likes.get(action.id) ?? 0, likes_every - 1);
+      const likes = kept + counted;
       this._likes.set(action.id, likes % likes_every);
       return Math.floor(likes / likes_every);
     }

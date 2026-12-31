@@ -25,7 +25,7 @@ The **Games** page connects games to Tokio: Minecraft Bedrock Edition by itself,
 ## Runs
 
 - `registerDispatch` (`src/main/events/init.ts`) calls `GamesService.handle` next to the alerts, whatever features are on. Matching is in `.claude/rules/triggers.md`.
-- **Every gift** runs once per gift added. A Like action counts the likes from all viewers toward its `likes_every`, the rest carried over, as the timer does.
+- **Every gift** runs once per gift added. A Like action counts the likes from all viewers toward its `likes_every`, the rest carried over, as the timer does. A lowered `likes_every` keeps less than one run of them, so the next like sets off no burst.
 - Gifts and likes are never capped (the user's call: every gift and like count runs). An action on any other trigger takes no new runs while its backlog holds `MAX_BACKLOG`, the one being sent included.
 - Each action has a FIFO backlog of batches (one run's filled commands, `times` left). `_pump` serves it one run at a time, `RUN_GAP_MS` after the answers, and actions pump side by side.
 - Before each run `_pump` checks the latest `games` and the game; its comments say when the rest drop. Filled commands stay as accepted.
