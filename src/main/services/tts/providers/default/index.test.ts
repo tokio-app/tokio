@@ -151,7 +151,6 @@ describe("TikTokTTS", () => {
 
         expect(res.success).toBe(false);
         expect(res.error?.message).toContain(message);
-        expect(res.error).toMatchObject({ statusCode: status });
       },
     );
 
@@ -164,7 +163,6 @@ describe("TikTokTTS", () => {
 
         expect(res.success).toBe(false);
         expect(res.error?.message).toContain(message);
-        expect(res.error).toMatchObject({ statusCode: status });
       },
     );
 

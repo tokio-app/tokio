@@ -1,7 +1,7 @@
 import { formatError } from "@/common/util";
 import { Buffer } from "node:buffer";
 import { GenerationResponse, ProviderVoice, TTSProvider } from "../../common";
-import { handleStatusError, prepareText, Voices, VoicesData } from "./common";
+import { prepareText, statusError, Voices, VoicesData } from "./common";
 import config from "./config";
 import { TTSResponse, TTSResponseALT } from "./types";
 
@@ -67,7 +67,7 @@ export class TikTokTTS extends TTSProvider {
       throw new Error(`TikTok TTS request failed: ${formatError(error)}`);
     }
 
-    if (data?.status_code) handleStatusError(data.status_code);
+    if (data?.status_code) throw statusError(data.status_code);
     if (!res.ok || !data?.data) {
       throw new Error(`TikTok TTS request failed: HTTP ${res.status}`);
     }

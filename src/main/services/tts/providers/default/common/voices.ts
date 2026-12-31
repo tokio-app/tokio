@@ -1,7 +1,6 @@
 import { ProviderVoice } from "../../../common";
-import { EnglishVoiceName, SpanishVoiceName } from "../types";
 
-const EnglishVoicesData: Record<EnglishVoiceName, string> = {
+const EnglishVoicesData: Record<string, string> = {
   Default: "en_us_001",
   "Game On": "en_male_jomboy",
   Jessie: "en_us_002",
@@ -52,14 +51,14 @@ const EnglishVoicesData: Record<EnglishVoiceName, string> = {
   Scientist: "en_us_009",
   Confidence: "en_us_010",
   Smooth: "en_au_002",
-} as const;
+};
 
-const SpanishVoicesData: Record<SpanishVoiceName, string> = {
+const SpanishVoicesData: Record<string, string> = {
   Pedro: "es_002",
   Juan: "es_mx_002",
-} as const;
+};
 
-export const VoicesData: Record<EnglishVoiceName | SpanishVoiceName, string> = {
+export const VoicesData: Record<string, string> = {
   ...EnglishVoicesData,
   ...SpanishVoicesData,
 };

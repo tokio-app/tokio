@@ -1,44 +1,18 @@
 import { SupportedLanguage } from "../types";
 
-class TikTokTTSError extends Error {
-  constructor(
-    message: string,
-    public statusCode: number,
-  ) {
-    super(message);
-    this.name = "TikTokTTSError";
-  }
-}
+// What the API's own status codes mean
+const STATUS_ERRORS: Record<number, string> = {
+  1: "Authentication failed: The provided TikTok session ID is invalid or has expired. Please extract a fresh session cookie.",
+  2: "Payload too large: The requested text exceeds the maximum allowed character limit for the TTS engine.",
+  4: "Invalid configuration: The specified voice speaker ID is not recognized. Please verify you are using a supported voice code.",
+  5: "Missing credentials: A TikTok session ID is required to use this endpoint, but none was provided.",
+};
 
-export function handleStatusError(statusCode: number): never {
-  switch (statusCode) {
-    case 1:
-      throw new TikTokTTSError(
-        "Authentication failed: The provided TikTok session ID is invalid or has expired. Please extract a fresh session cookie.",
-        statusCode,
-      );
-    case 2:
-      throw new TikTokTTSError(
-        "Payload too large: The requested text exceeds the maximum allowed character limit for the TTS engine.",
-        statusCode,
-      );
-    case 4:
-      throw new TikTokTTSError(
-        "Invalid configuration: The specified voice speaker ID is not recognized. Please verify you are using a supported voice code.",
-        statusCode,
-      );
-    case 5:
-      throw new TikTokTTSError(
-        "Missing credentials: A TikTok session ID is required to use this endpoint, but none was provided.",
-        statusCode,
-      );
-    default:
-      throw new TikTokTTSError(
-        `An unexpected API error occurred while processing the TTS request.`,
-        statusCode,
-      );
-  }
-}
+export const statusError = (statusCode: number) =>
+  new Error(
+    STATUS_ERRORS[statusCode] ??
+      "An unexpected API error occurred while processing the TTS request.",
+  );
 
 const textReplacements: Record<
   SupportedLanguage,
