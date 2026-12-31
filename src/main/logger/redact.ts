@@ -71,8 +71,10 @@ export function hideName(name: string) {
  * Hides a file the user picked from now on: its name can be the profile's.
  * Whole, as a name like "default" is also an ordinary word.
  */
-export const hidePath = (path: string) =>
-  names.set(path, pathPattern(redact(path)));
+export function hidePath(path: string) {
+  // One picked again is hidden already: redact would leave none of it to find
+  if (!names.has(path)) names.set(path, pathPattern(redact(path)));
+}
 
 export function redact(text: string): string {
   for (const [pattern, to] of RULES) text = text.replace(pattern, to);
@@ -107,9 +109,11 @@ export const redactOld = (text: string) =>
         /(\bprofile (?:file )?|Unable to load )(?:".*?"|[\w-]+\.json|(?:~|\w:)?[\\/].*?\.json)/g,
         "$1…",
       )
-      // A game's words, and who a mod's detail starts with
-      .replace(/<Games> A (?:command|step) of the .+/g, (line) =>
-        unquoted(line).replace(/\([^:)]+: /, "(…: "),
+      // Minecraft's words, and who Playrooms' notice starts with
+      .replace(/<Games> A command of the .+/g, (line) => unquoted(line))
+      .replace(
+        /(<Games> A step of the .+ failed in Playrooms -- .+?\()[^:)]+: /g,
+        "$1…: ",
       )
       // The time zone's city
       .replace(/· [\w+-]+(?:\/[\w+-]+)+ \((GMT[^)]*)\)/g, "· $1"),

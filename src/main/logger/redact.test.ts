@@ -79,6 +79,9 @@ describe("redact", () => {
     for (const text of [path, JSON.stringify(path), pathToFileURL(path).href]) {
       expect(redact(`open ${text}.tmp`)).not.toMatch(/Desktop|default/);
     }
+    // Picked again, as after an import that failed
+    hidePath(path);
+    expect(redact(`open ${path}`)).not.toMatch(/Desktop|default/);
     expect(redact("the default camera")).toBe("the default camera");
   });
 
@@ -124,6 +127,7 @@ describe("redact", () => {
           `<Games> A command of the Follow action failed -- Syntax error: Unexpected "Cat": at "give Mia >>Cat<<"`,
           "<Games> A step of the Follow action failed in Playrooms -- The game can't do that right now. (Mia Cat: no robots)",
           "<Games> A step of the Follow action failed in PEAK -- You're not in a game yet. (No character)",
+          `<Games> A step of the Follow action failed in PEAK -- The game couldn't do it. (Items.Drop: NullReferenceException: no "Rope")`,
         ].join("\n"),
       ).split("\n"),
     ).toEqual([
@@ -145,6 +149,7 @@ describe("redact", () => {
       "<Games> A command of the Follow action failed -- Syntax error: Unexpected …",
       "<Games> A step of the Follow action failed in Playrooms -- The game can't do that right now. (…: no robots)",
       "<Games> A step of the Follow action failed in PEAK -- You're not in a game yet. (No character)",
+      `<Games> A step of the Follow action failed in PEAK -- The game couldn't do it. (Items.Drop: NullReferenceException: no "Rope")`,
     ]);
   });
 });
