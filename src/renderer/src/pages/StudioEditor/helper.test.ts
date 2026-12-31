@@ -1118,7 +1118,7 @@ describe("the canvas's geometry", () => {
   };
   const deps = {
     gifts: [],
-    served: () => true,
+    installed: [],
     mediaURL: (file: string) => file,
     soundURL: (file: string) => file,
     embedPath: () => "",

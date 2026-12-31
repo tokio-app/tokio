@@ -418,7 +418,9 @@ describe("overlays MCP tools", () => {
           overlayService: {
             getGifts: async () => [],
             getCustomGifts: async () => [],
-            getOverlays: () => [],
+            getOverlays: () => [
+              { id: "mine", size: { width: 500, height: 100 } },
+            ],
           },
           liveService: {
             getNumbers: () => ({
@@ -1126,6 +1128,26 @@ describe("overlays MCP tools", () => {
         const box = (id: string) => held[0].items.find((i) => i.id === id);
         expect(box("own")).toMatchObject({ width: 440, height: 340, source });
         expect(box("sent")).toMatchObject({ width: 900, height: 340 });
+      });
+
+      it("gives an installed overlay the size its info.yaml says", async () => {
+        const { h, held } = seeded();
+        const { call } = await mcpClient(h.handler);
+        const source = { type: "installed", id: "mine" };
+        const edit = (op: object) =>
+          call("edit_studio_overlay", { id: ID, ops: [op] });
+        const embed = (id: string) => held[0].items.find((i) => i.id === id);
+
+        await edit({ op: "add", item: { kind: "overlay", id: "own", source } });
+        expect(embed("own")).toMatchObject({ width: 500, height: 100 });
+
+        const cut = { kind: "overlay", id: "cut", source, width: 200 };
+        await edit({ op: "add", item: cut });
+        await edit({ op: "change", id: "cut", set: { width: 100 } });
+        expect(embed("cut")).toMatchObject({
+          width: 100,
+          viewport: { width: 500, height: 100 },
+        });
       });
 
       it("zooms an embed whose size changes, as the editor does, unless it sends its viewport", async () => {

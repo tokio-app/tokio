@@ -14,6 +14,13 @@ const EntityMetadataSchema = z.object({
   name: z.string(),
 });
 
+// A 4K page at most
+const OverlaySideSchema = z.number().int().min(1).max(3840);
+const OverlaySizeSchema = z.union([
+  z.literal("fill"),
+  z.object({ width: OverlaySideSchema, height: OverlaySideSchema }),
+]);
+
 const OverlayMeta = {
   name: z.string(),
   version: z.string(),
@@ -33,6 +40,10 @@ const OverlayMeta = {
       z.preprocess(knownPlatforms(), z.array(z.enum(PLATFORMS))),
     ])
     .optional(),
+  // The room its page needs in Overlay Studio, in px, or "fill" for one that
+  // adapts to any box. One Tokio can't use is left out, so the overlay still
+  // loads.
+  size: OverlaySizeSchema.optional().catch(undefined),
 };
 
 export const OverlayMetaSchema = z.object(OverlayMeta);
@@ -259,6 +270,7 @@ export const StoreZodSchema = z.object({
 export type AppProvider = z.infer<typeof ProviderSchema>;
 export type EntityMetadata = z.infer<typeof EntityMetadataSchema>;
 export type OverlayMetadata = z.infer<typeof OverlayMetaSchema>;
+export type OverlaySize = z.infer<typeof OverlaySizeSchema>;
 export type TestOverlay = z.infer<typeof TestOverlaySchema>;
 export type FeedKinds = z.infer<typeof FeedKindsSchema>;
 export type ActivityFeed = z.infer<typeof ActivityFeedSchema>;

@@ -19,6 +19,7 @@ import {
   StudioSource,
   StudioWhen,
 } from "../schemas/studio";
+import type { OverlaySize } from "../schemas/store";
 import { embedSize, extent, unionBox } from "../studio/stage";
 import {
   EMOTE_TRIGGER,
@@ -155,36 +156,55 @@ export const whenOf = (item: StudioItem): StudioWhen =>
 
 type Size = { width: number; height: number };
 
-// The room each official overlay needs with its own settings and a long name
-// in it. null for one that fills any page, on a canvas a zoom would blur.
-// shortcut: by id, so an imported overlay has none; info.yaml could say it
-const OFFICIAL_SIZES = new Map<string, Size | null>([
+// The installed overlays, with the size each one's info.yaml gives
+export type InstalledSizes = readonly { id: string; size?: OverlaySize }[];
+
+// The official overlays released before info.yaml had a size, for the
+// versions without one. Don't add to it: a new overlay's info.yaml has its
+// own.
+const OFFICIAL_SIZES = new Map<string, OverlaySize>([
   ["last-gift", { width: 440, height: 340 }],
   ["biggest-gift", { width: 440, height: 340 }],
   ["top-likes", { width: 480, height: 410 }],
   ["social-links", { width: 440, height: 90 }],
   ["now-playing", { width: 440, height: 260 }],
   ["fan-level", { width: 520, height: 90 }],
-  ["gift-jar", null],
-  ["glow-jar", null],
-  ["magic-jar", null],
-  ["like-fountain", null],
+  ["gift-jar", "fill"],
+  ["glow-jar", "fill"],
+  ["magic-jar", "fill"],
+  ["like-fountain", "fill"],
 ]);
 
-const officialSize = (source: StudioSource | null) =>
-  source?.type === "installed" ? OFFICIAL_SIZES.get(source.id) : undefined;
+// The room an installed overlay needs with its own settings and a long name
+// in it, "fill" for one that fills any page, on a canvas a zoom would blur
+const installedSize = (
+  source: StudioSource | null,
+  installed: InstalledSizes,
+) =>
+  source?.type === "installed"
+    ? (installed.find((o) => o.id === source.id)?.size ??
+      OFFICIAL_SIZES.get(source.id))
+    : undefined;
 
 // Whether a box zooms what the embed shows. The countdown, the polls, a
 // game's overlay and an alert's image fill their page too.
-export const zoomsEmbed = (source: StudioSource | null) =>
+export const zoomsEmbed = (
+  source: StudioSource | null,
+  installed: InstalledSizes,
+) =>
   source?.type === "url" ||
-  (source?.type === "installed" && officialSize(source) !== null);
+  (source?.type === "installed" && installedSize(source, installed) !== "fill");
 
-// The room an official overlay needs where `size` cuts it off, null for one
-// that has it and for the rest
-const roomier = (source: StudioSource | null, { width, height }: Size) => {
-  const least = officialSize(source);
-  if (!least || (width >= least.width && height >= least.height)) return null;
+// The room an overlay with a size needs where the box cuts it off, null for
+// one that has it and for the rest
+const roomier = (
+  source: StudioSource | null,
+  { width, height }: Size,
+  installed: InstalledSizes,
+) => {
+  const least = installedSize(source, installed);
+  if (!least || least === "fill") return null;
+  if (width >= least.width && height >= least.height) return null;
   return {
     width: Math.max(width, least.width),
     height: Math.max(height, least.height),
@@ -194,18 +214,19 @@ const roomier = (source: StudioSource | null, { width, height }: Size) => {
 /**
  * The element in another box. An embed's page keeps the room it had, so
  * another size zooms it, as it does a picture, and cuts nothing off. An
- * official overlay its box was cutting off gets the room it needs.
+ * overlay with a size its box was cutting off gets the room it needs.
  */
 export function resized(
   element: StudioElement,
   box: Partial<Pick<StudioElement, "x" | "y" | "width" | "height">>,
+  installed: InstalledSizes,
 ): StudioElement {
   const next = { ...element, ...box };
   const same = next.width === element.width && next.height === element.height;
   if (element.kind !== "overlay" || element.viewport || same) return next;
   // Its own crop, not `next`'s: MCP changes both at once
   const had = embedSize(element, element.crop);
-  const viewport = roomier(element.source, had) ?? had;
+  const viewport = roomier(element.source, had, installed) ?? had;
   return { ...element, ...box, viewport };
 }
 
@@ -213,14 +234,15 @@ export function resized(
 export const withSource = (
   element: StudioElementOf<"overlay">,
   source: StudioSource,
+  installed: InstalledSizes,
 ): StudioElementOf<"overlay"> => ({
   ...element,
   source,
   crop: { left: 0, top: 0, right: 0, bottom: 0 },
-  viewport: roomier(source, element),
+  viewport: roomier(source, element, installed),
   other: element.other && {
     ...element.other,
-    viewport: roomier(source, element.other),
+    viewport: roomier(source, element.other, installed),
   },
 });
 
@@ -412,8 +434,8 @@ export function fillStudioText(
 export type StudioViewDeps = {
   // TikTok's gifts then the custom ones: the first match wins
   gifts: CustomGift[];
-  // Whether the overlay server serves an installed overlay's id
-  served: (id: string) => boolean;
+  // The installed overlays, which the overlay server serves
+  installed: InstalledSizes;
   // Where a media library file loads from; the editor gives each element
   // its own player URL
   mediaURL: (file: string, elementId: string) => string;
@@ -633,7 +655,8 @@ function elementView(
       const { source } = element;
       const loads =
         source !== null &&
-        (source.type !== "installed" || deps.served(source.id)) &&
+        (source.type !== "installed" ||
+          deps.installed.some((o) => o.id === source.id)) &&
         (source.type !== "url" || source.url !== "");
       return {
         ...base,
@@ -646,7 +669,7 @@ function elementView(
             (sound || !isAlertEmbed(element) ? "" : "?muted")
           : null,
         label: source ? deps.label(source) : "",
-        viewport: zoomsEmbed(source) ? element.viewport : null,
+        viewport: zoomsEmbed(source, deps.installed) ? element.viewport : null,
       };
     }
   }
@@ -771,12 +794,17 @@ const layoutUnit = (
   );
   return elements.map((e) =>
     boxOf(
-      resized(e, {
-        x: whole(x + (e.x - frame.x) * scale),
-        y: whole(y + (e.y - frame.y) * scale),
-        width: Math.max(1, whole(e.width * scale)),
-        height: Math.max(1, whole(e.height * scale)),
-      }),
+      resized(
+        e,
+        {
+          x: whole(x + (e.x - frame.x) * scale),
+          y: whole(y + (e.y - frame.y) * scale),
+          width: Math.max(1, whole(e.width * scale)),
+          height: Math.max(1, whole(e.height * scale)),
+        },
+        // Main and the editor must lay it out alike, whatever each has loaded
+        [],
+      ),
     ),
   );
 };
@@ -899,7 +927,8 @@ const NEW_BOXES: Record<StudioElementKind, { width: number; height: number }> =
  * A new element of the kind, centered on the canvas, with the defaults. A
  * viewer's picture shows on an event, since it needs one, a gift or an
  * emote shows the one a viewer sends, and a sound plays on an event. An
- * embed's source gives it its size, if it has one.
+ * installed overlay with a size starts in it, zoomed to fit on a smaller
+ * canvas.
  */
 export function newStudioElement(
   kind: StudioElementKind,
@@ -908,9 +937,20 @@ export function newStudioElement(
   // on one of them
   platforms: readonly Platform[] = ["tiktok"],
   source: StudioSource | null = null,
+  installed: InstalledSizes = [],
 ): StudioElement {
-  const box = officialSize(source) ?? NEW_BOXES[kind];
+  const own = installedSize(source, installed);
+  const room = own && own !== "fill" ? own : NEW_BOXES[kind];
   const canvas = STUDIO_SIZES[size];
+  const scale = Math.min(
+    1,
+    canvas.width / room.width,
+    canvas.height / room.height,
+  );
+  const box = {
+    width: Math.max(1, whole(room.width * scale)),
+    height: Math.max(1, whole(room.height * scale)),
+  };
   return StudioElementSchema.parse({
     id: crypto.randomUUID(),
     kind,
@@ -918,7 +958,7 @@ export function newStudioElement(
     x: Math.round((canvas.width - box.width) / 2),
     y: Math.round((canvas.height - box.height) / 2),
     trigger: { type: newRowTrigger(platforms), gifts: [] },
-    ...(kind === "overlay" && { source }),
+    ...(kind === "overlay" && { source, viewport: scale < 1 ? room : null }),
     ...(kind === "list" && {
       platform: platforms[0] ?? "tiktok",
     }),

@@ -530,7 +530,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     () =>
       studioView(overlay, {
         gifts: giftChoices,
-        served: (id) => installed.some((o) => o.id === id),
+        installed,
         // Each video its own player URL: Chromium fails players sharing one
         mediaURL: (file, elementId) =>
           mediaKind(file) === "video"
@@ -750,7 +750,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
   const add = (kind: StudioElementKind, source: StudioSource | null = null) => {
     if (elements.length >= STUDIO_MAX_ELEMENTS) return;
     const added = onEventOf(
-      newStudioElement(kind, overlay.size, platforms, source),
+      newStudioElement(kind, overlay.size, platforms, source, installed),
       target,
     );
     // In front in its group, which unfolds to show it, else in front of all
@@ -787,7 +787,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     changeElement(id, (e) => {
       if (e.kind !== "overlay") return e;
       if (source.type !== "alert" || e.source?.type !== "alert" || !profile) {
-        return withSource(e, source);
+        return withSource(e, source, installed);
       }
       const profiles = { ...e.source.profiles, [profile.file]: source.id };
       return { ...e, source: { ...e.source, profiles } };
@@ -933,7 +933,9 @@ function Editor({ saved }: { saved: StudioOverlay }) {
       return {
         ...g,
         rotation: to.rotation,
-        elements: reframe(began, from, to).map((e, i) => resized(began[i], e)),
+        elements: reframe(began, from, to).map((e, i) =>
+          resized(began[i], e, installed),
+        ),
       };
     });
 
@@ -947,7 +949,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     });
 
   const setBox = (id: string, box: Box) =>
-    changeElement(id, (e) => resized(e, box));
+    changeElement(id, (e) => resized(e, box, installed));
 
   // A text grown to its words as drawn, in both views: the other view's box
   // measured at its own width, so its words don't spill out there
@@ -1400,6 +1402,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
                 emotes={emoteChoices}
                 counters={overlay.counters}
                 games={games}
+                installed={installed}
                 sourceLabel={label}
                 onPickOverlay={() => setOverlayFor({ id: element.id })}
                 typeURL={typeURL === element.id}
