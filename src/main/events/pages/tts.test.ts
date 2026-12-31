@@ -319,10 +319,13 @@ describe("tts events", () => {
         ]);
       });
 
-      it("warns without speaking when the settings leave nothing to read", async () => {
+      it.each([
+        ["leave nothing to read", ""],
+        ["block it", null],
+      ])("warns without speaking when the settings %s", async (_, spoken) => {
         const generateBuffer = vi.fn();
         const h = createHandler({
-          ttsService: { prepareText: () => null, generateBuffer },
+          ttsService: { prepareText: () => spoken, generateBuffer },
         });
 
         await h.invoke(tts, APP_EVENTS.GET_TTS_TEST, tester);

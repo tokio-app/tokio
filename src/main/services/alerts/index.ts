@@ -744,7 +744,8 @@ export class AlertsService extends Service {
   }
 
   // The message filled with the event, null when the TTS settings block it.
-  // Empty when it only has what the alert's other triggers send.
+  // Empty when it has nothing to say, or only what the alert's other triggers
+  // send.
   private _message(
     tts: AlertTts,
     payload: TokioEventMap[AppEvents],

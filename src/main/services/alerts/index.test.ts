@@ -1322,6 +1322,47 @@ describe("AlertsService", () => {
         expect(onError).toHaveBeenCalledOnce();
       });
 
+      it("shows the picture alone for a chat with nothing to read, and nothing for a banned word", async () => {
+        const real = new TTSService();
+        service.setSpeaker({
+          prepareText: real.prepareText.bind(real),
+          generateBuffer,
+        });
+        const alerts = withTts(
+          [
+            {
+              ...speaking("{comment}"),
+              trigger: trigger(TOKIO_EVENTS.CHAT),
+              media: picture,
+            },
+          ],
+          (p) => {
+            p.banned = ["spoiler"];
+          },
+        );
+        const says = async (content: string) => {
+          sent.length = 0;
+          await service.handle(
+            TOKIO_EVENTS.CHAT,
+            chat(content),
+            alerts,
+            (audio) => sent.push(audio),
+            onError,
+          );
+          await vi.advanceTimersByTimeAsync(0);
+          return sent.map(({ media, data }) => [media, !!data]);
+        };
+
+        expect(await says("!!!")).toEqual([[picture, false]]);
+        expect(await says("hi")).toEqual([[picture, true]]);
+        expect(await says("big spoiler")).toEqual([]);
+
+        expect(await says("🎉🎉")).toEqual([[picture, true]]);
+        alerts.tts.format.remove_emojis = true;
+        expect(await says("🎉🎉")).toEqual([[picture, false]]);
+        expect(onError).not.toHaveBeenCalled();
+      });
+
       it("leaves out what its other triggers send, and reads the rest as written", async () => {
         const alerts = withTts([
           {

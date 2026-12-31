@@ -119,7 +119,7 @@ events.push(
   async ({ ttsService }, e, { id, text, voice, settings }) => {
     // The tester's message is read like chat, previews say their line as is.
     const spoken = settings ? ttsService.prepareText(text, settings) : text;
-    if (spoken === null) {
+    if (!spoken) {
       throw new AppFailure(
         FEEDBACK_CODES.TTS_TEST_BLOCKED,
         t("main.tts.testBlocked"),

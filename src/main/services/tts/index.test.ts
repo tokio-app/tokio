@@ -661,20 +661,20 @@ describe("TTSService", () => {
       expect(service.prepareText("Thanks lol", s)).toBe("Thanks laughing");
     });
 
-    it("refuses empty text and text with banned words", () => {
+    it("gives nothing for empty text, and refuses text with banned words", () => {
       const s = settings((s) => {
         s.protection.banned = ["Spoiler"];
       });
 
-      expect(service.prepareText("  ", s)).toBeNull();
-      expect(service.prepareText("\u3164\u200B", s)).toBeNull();
+      expect(service.prepareText("  ", s)).toBe("");
+      expect(service.prepareText("\u3164\u200B", s)).toBe("");
       expect(service.prepareText("Thanks SPOILER fan", s)).toBeNull();
       expect(service.prepareText("Thanks SPOI\u3164LER fan", s)).toBeNull();
       expect(service.prepareText("Thanks fan", s)).toBe("Thanks fan");
     });
 
-    it("refuses text of only punctuation", () => {
-      expect(service.prepareText("?!...", settings())).toBeNull();
+    it("gives nothing for text of only punctuation", () => {
+      expect(service.prepareText("?!...", settings())).toBe("");
       expect(service.prepareText("1?", settings())).toBe("1?");
     });
 
@@ -691,13 +691,13 @@ describe("TTSService", () => {
       ).toBeNull();
     });
 
-    it("removes the emojis when set, refusing text with nothing else", () => {
+    it("removes the emojis when set, giving nothing for text with nothing else", () => {
       const s = settings((s) => {
         s.format.remove_emojis = true;
       });
 
       expect(service.prepareText("Thanks 🌸 fan 🎉", s)).toBe("Thanks fan");
-      expect(service.prepareText("🎉🎉", s)).toBeNull();
+      expect(service.prepareText("🎉🎉", s)).toBe("");
       expect(service.prepareText("🎉🎉", settings())).toBe("🎉🎉");
     });
   });
