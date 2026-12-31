@@ -190,7 +190,7 @@ describe("games overlay", () => {
         timeout: 2500,
       });
       expect(shown()).toHaveLength(1);
-    }, 6000);
+    });
 
     it("shows the count on the picture's corner, none for one", async () => {
       send([row("a", { count: "5" }), row("b")]);
@@ -614,7 +614,7 @@ describe("games overlay", () => {
 
       await vi.waitFor(() => expect(current()).toBe("B"), { timeout: 3500 });
       await vi.waitFor(() => expect(current()).toBe("A"), { timeout: 3500 });
-    }, 10_000);
+    });
 
     it("waits for a row's gifts to take their turns before the next row", async () => {
       const gifts = ["https://cdn/rose.png", "https://cdn/lion.png"];
@@ -633,7 +633,7 @@ describe("games overlay", () => {
       await sleep(1000);
       expect(current()).toBe("A");
       await vi.waitFor(() => expect(current()).toBe("B"), { timeout: 1500 });
-    }, 10_000);
+    });
 
     it("turns to a row that runs, and holds it while it's lit", async () => {
       send([row("a"), row("b"), row("c")], { layout: "carousel" });
@@ -651,7 +651,7 @@ describe("games overlay", () => {
 
       // Once out, it turns again
       await vi.waitFor(() => expect(current()).toBe("A"), { timeout: 3500 });
-    }, 12_000);
+    });
 
     it("keeps the lit row it shows when another row runs in the same burst", async () => {
       send([row("a"), row("b"), row("c")], { layout: "carousel" });
@@ -669,6 +669,6 @@ describe("games overlay", () => {
         expect(current()).toBe("B");
       }
       expect(lit()).toEqual(["B", "C"]);
-    }, 10_000);
+    });
   });
 });
