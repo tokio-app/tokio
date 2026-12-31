@@ -55,7 +55,7 @@ Paths to import (`add_to_library`) go through `checkPath`: absolute, a file, and
 
 - The SDK and the tools load with the first request past the checks (`createMcpRoutes`), not at startup, where they held 8 MB of main's heap. Code that runs at startup imports only `@/mcp` and `@/mcp/common`, which takes only types from the SDK (`lazy.test.ts` checks it).
 - `set_key` refuses a key with whitespace or a control character inside, and trims only the ends. Node's fetch rejects such a header value with the whole value in its error message, which the engines and the connector library log. Settings' key fields are single-line, so MCP is the only way one gets in.
-- `music`'s `connect` returns at once and lets `CONNECT_MUSIC` finish on its own: Spotify waits for the streamer to log in, which would stall every other write.
+- `music`'s `connect` does nothing while a player is connected, since `CONNECT_MUSIC` ends its session and drops the queue. Else it returns at once and lets `CONNECT_MUSIC` finish on its own: Spotify waits for the streamer to log in, which would stall every other write.
 - `unknownKeys` checks a union's value against the option its `kind` or `type` names, and without one, as in a partial change, against the option that knows the most keys.
 - An alert's save fills `gifts: []` into each of its `also_triggers`, since arrays replace on merge and `gifts` has no default.
 - `save_item` refuses a studio counter with an empty, repeated or taken name (a `STUDIO_NUMBERS` name or an event variable), which the schema takes for the editor's sake. `save_item` and `edit_studio_overlay` both refuse a new web page element with no URL (`blankPage`) for the same reason; one already saved empty doesn't block a save.

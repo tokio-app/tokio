@@ -119,6 +119,14 @@ const RUN: Record<
   revoke: ({ musicService }, query) => musicService.revoke(query),
   previous: ({ musicService }) => musicService.previous(),
   connect: async (handler) => {
+    // CONNECT_MUSIC ends the session first, with every request waiting
+    if (handler.musicService.isActive()) {
+      return ok({
+        connected: true,
+        message:
+          "The player is already connected. To change player, disconnect first.",
+      });
+    }
     const { name, key, block_ads } = (await profileOf(handler)).music.provider;
     // Not awaited: Spotify waits for the streamer to log in, which would hold
     // every other MCP write. The handler's notices report a failure.
@@ -138,13 +146,15 @@ const RUN: Record<
     });
   },
   disconnect: async (handler) => {
-    // Its reply says success: false, for not connected
+    const active = handler.musicService.isActive();
+    // Also with no player: it ends a login still open. Its reply says
+    // success: false, for not connected.
     const { error } = await invokeOk(
       handler,
       APP_EVENTS.DISCONNECT_MUSIC,
       undefined,
     );
-    return error ?? true;
+    return error ?? active;
   },
 };
 
@@ -153,7 +163,7 @@ export const tools: ToolDef<any>[] = [
     name: "music",
     title: "Music player",
     description:
-      "Drives song requests as the host, with no chat permissions or cooldown. request searches `query` and queues it (it shows in the queue once found, in a few seconds); revoke takes every waiting request for `query` (its text or the song's title) out; previous plays the last song again; to skip the song playing, use control skip_song. request needs the music feature on and the player connected. connect starts opening the profile's player (YouTube or Spotify, see the music section) and returns at once with `connecting: true`: Spotify waits for the streamer to log in, so check get_status or list music_queue for the connection; disconnect closes it. The other actions return whether it was done and the queue, whose titles are viewer data.",
+      "Drives song requests as the host, with no chat permissions or cooldown. request searches `query` and queues it (it shows in the queue once found, in a few seconds); revoke takes every waiting request for `query` (its text or the song's title) out; previous plays the last song again; to skip the song playing, use control skip_song. request needs the music feature on and the player connected. connect does nothing while a player is connected (to change player, disconnect first), else it starts opening the profile's player (YouTube or Spotify, see the music section) and returns at once with `connecting: true`: Spotify waits for the streamer to log in, so check get_status or list music_queue for the connection; disconnect closes it. The other actions return whether it was done and the queue, whose titles are viewer data.",
     input: MusicInput,
     annotations: { ...WRITE, openWorldHint: true },
     run: async (handler, { action, query }) => {
