@@ -495,7 +495,7 @@ describe("games events", () => {
         ),
       };
       const storeManagerService = {
-        addMinecraftPictures: vi.fn(async (pictures: MediaFile[]) => {
+        addFiles: vi.fn(async (_library: string, pictures: MediaFile[]) => {
           library.push(...pictures);
           return true;
         }),
@@ -571,9 +571,10 @@ describe("games events", () => {
         { success: true, data: [creeper, tnt] },
       ]);
       // One save for the batch
-      expect(
-        storeManagerService.addMinecraftPictures,
-      ).toHaveBeenCalledExactlyOnceWith([creeper, tnt]);
+      expect(storeManagerService.addFiles).toHaveBeenCalledExactlyOnceWith(
+        "minecraftPictures",
+        [creeper, tnt],
+      );
       expect(h.notices).toEqual([
         expect.objectContaining({ message: "2 pictures added." }),
       ]);
@@ -626,15 +627,15 @@ describe("games events", () => {
           },
         ],
       ]);
-      expect(storeManagerService.addMinecraftPictures).not.toHaveBeenCalled();
+      expect(storeManagerService.addFiles).not.toHaveBeenCalled();
       // The service logged it
       expect(logError).not.toHaveBeenCalled();
     });
 
     it("gives the action nothing when the library can't be saved", async () => {
       const { h, storeManagerService, library } = setup();
-      storeManagerService.addMinecraftPictures.mockImplementation(
-        async (pictures) => {
+      storeManagerService.addFiles.mockImplementation(
+        async (_library, pictures) => {
           library.push(...pictures);
           return false;
         },
@@ -678,7 +679,7 @@ describe("games events", () => {
       };
       const storeManagerService = {
         ...services.storeManagerService,
-        removeMinecraftPicture: vi.fn(async (_file: string) => true),
+        removeFile: vi.fn(async (_library: string, _file: string) => true),
         removeFromGames: vi.fn(async (_file: string) => cleared),
         getMinecraftPictures: () => [creeper],
       };
@@ -697,9 +698,10 @@ describe("games events", () => {
         file: tnt.file,
       });
 
-      expect(
-        storeManagerService.removeMinecraftPicture,
-      ).toHaveBeenCalledExactlyOnceWith(tnt.file);
+      expect(storeManagerService.removeFile).toHaveBeenCalledExactlyOnceWith(
+        "minecraftPictures",
+        tnt.file,
+      );
       expect(storeManagerService.removeFromGames).toHaveBeenCalledWith(
         tnt.file,
       );
@@ -771,7 +773,7 @@ describe("games events", () => {
 
     it("changes nothing when the library can't be saved", async () => {
       const { h, gamesService, storeManagerService } = setup();
-      storeManagerService.removeMinecraftPicture.mockResolvedValue(false);
+      storeManagerService.removeFile.mockResolvedValue(false);
 
       await h.invoke(games, APP_EVENTS.REMOVE_MINECRAFT_PICTURE, {
         file: tnt.file,

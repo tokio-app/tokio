@@ -557,9 +557,7 @@ async function addPath(
       {
         list,
         add: (files) =>
-          sound
-            ? storeManagerService.addSounds(files)
-            : storeManagerService.addMediaFiles(files),
+          storeManagerService.addFiles(sound ? "sounds" : "media", files),
       },
     );
   } catch (error) {

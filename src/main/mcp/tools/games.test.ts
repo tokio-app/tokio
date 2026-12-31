@@ -76,7 +76,7 @@ const setup = () => {
         updateProfileData,
         updateGamesSettings,
         getMinecraftPictures: () => state.pictures,
-        removeMinecraftPicture: async (file: string) => {
+        removeFile: async (_library: string, file: string) => {
           state.pictures = state.pictures.filter((p) => p.file !== file);
           return true;
         },

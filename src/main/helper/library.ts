@@ -142,6 +142,9 @@ export async function importPictures(
   }
   if (pictures.length === 0) throw new LoggedError(error);
 
-  const saved = await storeManagerService.addMinecraftPictures(pictures);
+  const saved = await storeManagerService.addFiles(
+    "minecraftPictures",
+    pictures,
+  );
   return { pictures, failed, saved };
 }

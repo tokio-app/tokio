@@ -48,13 +48,7 @@ function setup(items: Alert[] = [alert()]) {
     Object.assign(profile, data);
     return true;
   });
-  const addFiles = (list: typeof sounds) =>
-    vi.fn(async (files: typeof sounds) => {
-      for (const f of files) {
-        if (!list.some((s) => s.file === f.file)) list.push(f);
-      }
-      return true;
-    });
+  const libraries = { sounds, media, minecraftPictures: pictures };
   const storeManagerService = {
     getActiveProfileFile: () => settings.activeProfile.file,
     getSettings: () => settings,
@@ -64,19 +58,17 @@ function setup(items: Alert[] = [alert()]) {
     getSounds: () => sounds,
     getMedia: () => media,
     getMinecraftPictures: () => pictures,
-    addSounds: addFiles(sounds),
-    addMediaFiles: addFiles(media),
-    addSound: async (s: (typeof sounds)[number]) => {
-      sounds.push(s);
+    addFiles: async (name: keyof typeof libraries, files: typeof sounds) => {
+      const list = libraries[name];
+      for (const f of files) {
+        if (!list.some((s) => s.file === f.file)) list.push(f);
+      }
       return true;
     },
-    addMinecraftPictures: async (added: typeof pictures) => {
-      pictures.push(...added);
-      return true;
-    },
-    removeSound: vi.fn(async (file: string) => {
-      sounds.splice(
-        sounds.findIndex((s) => s.file === file),
+    removeFile: vi.fn(async (name: keyof typeof libraries, file: string) => {
+      const list = libraries[name];
+      list.splice(
+        list.findIndex((s) => s.file === file),
         1,
       );
       return true;

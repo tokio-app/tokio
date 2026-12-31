@@ -140,7 +140,7 @@ const addPickedSound = async (
   res: ServiceResult<AlertSound>,
 ) => {
   if (!res.success || !res.data) throw new LoggedError(res.error);
-  const saved = await storeManagerService.addSound(res.data);
+  const saved = await storeManagerService.addFiles("sounds", [res.data]);
   // Main holds it even when the store file wasn't written.
   e.reply(APP_EVENTS_RESPONSE.SET_ALERT_SOUND, {
     success: true,
@@ -226,7 +226,7 @@ events.push(
 
     const res = await alertsService.importMedia(diagRes.filePaths[0]);
     if (!res.success || !res.data) throw new LoggedError(res.error);
-    const saved = await storeManagerService.addMedia(res.data);
+    const saved = await storeManagerService.addFiles("media", [res.data]);
     // Main holds it even when the store file wasn't written.
     e.reply(APP_EVENTS_RESPONSE.SET_ALERT_MEDIA, {
       success: true,
@@ -481,12 +481,12 @@ type Store = AppHandlerVariables["storeManagerService"];
 
 // What the sound and the media library's handlers differ in
 interface Library {
+  // The store's, and the field of an alert that names its file
+  name: "sounds" | "media";
   field: "sound" | "media";
   // Replies the library as main holds it
   reply: (e: ReplyEvent, store: Store, error?: AppError) => void;
   list: (store: Store) => MediaFile[];
-  add: (store: Store, files: MediaFile[]) => Promise<boolean>;
-  remove: (store: Store, file: string) => Promise<boolean>;
   importFile: (
     services: AppHandlerVariables,
     path: string,
@@ -513,6 +513,7 @@ interface Library {
 }
 
 const SOUNDS: Library = {
+  name: "sounds",
   field: "sound",
   reply: (e, store, error) =>
     e.reply(APP_EVENTS_RESPONSE.GET_SOUNDS, {
@@ -521,8 +522,6 @@ const SOUNDS: Library = {
       error,
     }),
   list: (store) => store.getSounds(),
-  add: (store, files) => store.addSounds(files),
-  remove: (store, file) => store.removeSound(file),
   importFile: ({ alertsService }, path) => alertsService.importSound(path),
   deleteFile: ({ alertsService }, file) => alertsService.deleteSound(file),
   dialog: {
@@ -547,6 +546,7 @@ const SOUNDS: Library = {
 };
 
 const MEDIA: Library = {
+  name: "media",
   field: "media",
   reply: (e, store, error) =>
     e.reply(APP_EVENTS_RESPONSE.GET_MEDIA, {
@@ -555,8 +555,6 @@ const MEDIA: Library = {
       error,
     }),
   list: (store) => store.getMedia(),
-  add: (store, files) => store.addMediaFiles(files),
-  remove: (store, file) => store.removeMedia(file),
   importFile: ({ alertsService }, path) => alertsService.importMedia(path),
   deleteFile: ({ alertsService }, file) => alertsService.deleteMedia(file),
   dialog: {
@@ -602,7 +600,7 @@ function pushUpload(
         (path) => library.importFile(services, path),
         {
           list: () => library.list(store),
-          add: (files) => library.add(store, files),
+          add: (files) => store.addFiles(library.name, files),
         },
       );
       const error =
@@ -646,7 +644,7 @@ function pushRemove(
     event,
     async (services, e, { file }) => {
       const { storeManagerService: store, notifier } = services;
-      if (!(await library.remove(store, file))) throw saveFailure();
+      if (!(await store.removeFile(library.name, file))) throw saveFailure();
       const cleared = await store.removeFromAlerts(field, file);
       const swept = await store.removeFromStudio(field, file);
       await sendStudioOverlays(services);
@@ -702,7 +700,7 @@ events.push(
     try {
       added = await addToLibrary([media], {
         list: () => MEDIA.list(store),
-        add: (files) => MEDIA.add(store, files),
+        add: (files) => store.addFiles("media", files),
       });
     } finally {
       // Main holds it even when the store file wasn't written.

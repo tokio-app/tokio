@@ -294,7 +294,7 @@ describe("alerts events", () => {
         downloadSound: vi.fn(async (_url: string, _name: string) => res),
       };
       const storeManagerService = {
-        addSound: vi.fn(async (_sound: AlertSound) => true),
+        addFiles: vi.fn(async (_library: string, _files: AlertSound[]) => true),
       };
       const h = createHandler({ alertsService, storeManagerService });
       return { h, alertsService, storeManagerService };
@@ -312,8 +312,9 @@ describe("alerts events", () => {
         airhornUrl,
         "Airhorn",
       );
-      expect(storeManagerService.addSound).toHaveBeenCalledExactlyOnceWith(
-        airhorn,
+      expect(storeManagerService.addFiles).toHaveBeenCalledExactlyOnceWith(
+        "sounds",
+        [airhorn],
       );
       expect(h.replies(APP_EVENTS_RESPONSE.SET_ALERT_SOUND)).toEqual([
         { success: true, id: "alert-1", request: 3, sound: airhorn },
@@ -333,7 +334,7 @@ describe("alerts events", () => {
         success: true,
         data: airhorn,
       });
-      storeManagerService.addSound.mockResolvedValue(false);
+      storeManagerService.addFiles.mockResolvedValue(false);
 
       await h.invoke(alerts, APP_EVENTS.DOWNLOAD_SOUND, request);
 
@@ -370,7 +371,7 @@ describe("alerts events", () => {
             },
           },
         ]);
-        expect(storeManagerService.addSound).not.toHaveBeenCalled();
+        expect(storeManagerService.addFiles).not.toHaveBeenCalled();
         expect(h.notices).toEqual([]);
         expect(logError).not.toHaveBeenCalled();
       },
@@ -385,7 +386,7 @@ describe("alerts events", () => {
         importSound: vi.fn(async (_path: string) => res),
       };
       const storeManagerService = {
-        addSound: vi.fn(async (_sound: AlertSound) => true),
+        addFiles: vi.fn(async (_library: string, _files: AlertSound[]) => true),
       };
       const h = createHandler({ alertsService, storeManagerService });
       return { h, alertsService, storeManagerService };
@@ -425,8 +426,9 @@ describe("alerts events", () => {
       expect(alertsService.importSound).toHaveBeenCalledExactlyOnceWith(
         "/music/ding.wav",
       );
-      expect(storeManagerService.addSound).toHaveBeenCalledExactlyOnceWith(
-        ding,
+      expect(storeManagerService.addFiles).toHaveBeenCalledExactlyOnceWith(
+        "sounds",
+        [ding],
       );
       expect(h.replies(APP_EVENTS_RESPONSE.SET_ALERT_SOUND)).toEqual([
         { success: true, id: "alert-1", request: 3, sound: ding },
@@ -442,7 +444,7 @@ describe("alerts events", () => {
 
     it("gives the alert the sound it holds, then says the library can't be saved", async () => {
       const { h, storeManagerService } = setup();
-      storeManagerService.addSound.mockResolvedValue(false);
+      storeManagerService.addFiles.mockResolvedValue(false);
       pickFiles("/music/ding.wav");
 
       await h.invoke(alerts, APP_EVENTS.IMPORT_SOUND, {
@@ -488,7 +490,7 @@ describe("alerts events", () => {
           },
         },
       ]);
-      expect(storeManagerService.addSound).not.toHaveBeenCalled();
+      expect(storeManagerService.addFiles).not.toHaveBeenCalled();
       expect(h.notices).toEqual([]);
       expect(logError).not.toHaveBeenCalled();
     });
@@ -886,7 +888,7 @@ describe("alerts events", () => {
         ),
       };
       const storeManagerService = {
-        addSounds: vi.fn(async (_sounds: AlertSound[]) => true),
+        addFiles: vi.fn(async (_library: string, _files: AlertSound[]) => true),
         getSounds: () => library,
       };
       const h = createHandler({ alertsService, storeManagerService });
@@ -916,7 +918,8 @@ describe("alerts events", () => {
 
       await h.invoke(alerts, APP_EVENTS.UPLOAD_SOUNDS);
 
-      expect(storeManagerService.addSounds).toHaveBeenCalledExactlyOnceWith(
+      expect(storeManagerService.addFiles).toHaveBeenCalledExactlyOnceWith(
+        "sounds",
         paths.map((path) => ({ name: path, file: `${path}.hash` })),
       );
       expect(h.replies(APP_EVENTS_RESPONSE.GET_SOUNDS)).toEqual([
@@ -939,9 +942,10 @@ describe("alerts events", () => {
       await h.invoke(alerts, APP_EVENTS.UPLOAD_SOUNDS);
 
       expect(alertsService.importSound).toHaveBeenCalledTimes(3);
-      expect(storeManagerService.addSounds).toHaveBeenCalledExactlyOnceWith([
-        { name: "b.mp3", file: "b.mp3.hash" },
-      ]);
+      expect(storeManagerService.addFiles).toHaveBeenCalledExactlyOnceWith(
+        "sounds",
+        [{ name: "b.mp3", file: "b.mp3.hash" }],
+      );
       expect(h.replies(APP_EVENTS_RESPONSE.GET_SOUNDS)).toEqual([
         {
           success: false,
@@ -972,11 +976,14 @@ describe("alerts events", () => {
 
       // One call with all of them: a failed save may have left a listed one
       // out of the store file.
-      expect(storeManagerService.addSounds).toHaveBeenCalledExactlyOnceWith([
-        { name: "old.mp3", file: "old.mp3.hash" },
-        { name: "a.mp3", file: "a.mp3.hash" },
-        { name: "a.mp3", file: "a.mp3.hash" },
-      ]);
+      expect(storeManagerService.addFiles).toHaveBeenCalledExactlyOnceWith(
+        "sounds",
+        [
+          { name: "old.mp3", file: "old.mp3.hash" },
+          { name: "a.mp3", file: "a.mp3.hash" },
+          { name: "a.mp3", file: "a.mp3.hash" },
+        ],
+      );
       expect(h.notices).toEqual([
         expect.objectContaining({ message: "1 sound added to the library." }),
       ]);
@@ -991,18 +998,18 @@ describe("alerts events", () => {
 
       await h.invoke(alerts, APP_EVENTS.UPLOAD_SOUNDS);
 
-      expect(storeManagerService.addSounds).toHaveBeenCalledOnce();
+      expect(storeManagerService.addFiles).toHaveBeenCalledOnce();
       expect(h.notices).toEqual([]);
     });
 
     it("says when the sounds could not be saved", async () => {
       const { h, storeManagerService } = setup();
-      storeManagerService.addSounds.mockResolvedValue(false);
+      storeManagerService.addFiles.mockResolvedValue(false);
       pickFiles("a.mp3", "b.mp3");
 
       await h.invoke(alerts, APP_EVENTS.UPLOAD_SOUNDS);
 
-      expect(storeManagerService.addSounds).toHaveBeenCalledOnce();
+      expect(storeManagerService.addFiles).toHaveBeenCalledOnce();
       expect(h.replies(APP_EVENTS_RESPONSE.GET_SOUNDS)).toEqual([
         {
           success: false,
@@ -1021,7 +1028,7 @@ describe("alerts events", () => {
 
       await h.invoke(alerts, APP_EVENTS.UPLOAD_SOUNDS);
 
-      expect(storeManagerService.addSounds).not.toHaveBeenCalled();
+      expect(storeManagerService.addFiles).not.toHaveBeenCalled();
       expect(h.replies(APP_EVENTS_RESPONSE.GET_SOUNDS)).toEqual([
         expect.objectContaining({
           success: false,
@@ -1066,8 +1073,7 @@ describe("alerts events", () => {
       const remove = vi.fn(async (_file: string) => deleted);
       const alertsService = { deleteSound: remove, deleteMedia: remove };
       const storeManagerService = {
-        removeSound: vi.fn(async (_file: string) => true),
-        removeMedia: vi.fn(async (_file: string) => true),
+        removeFile: vi.fn(async (_library: string, _file: string) => true),
         removeFromAlerts: vi.fn(
           async (_field: "sound" | "media", _file: string) => cleared,
         ),
@@ -1083,15 +1089,14 @@ describe("alerts events", () => {
     };
     const left = (s: ReturnType<typeof setup>["storeManagerService"]) =>
       c.field === "sound" ? s.getSounds() : s.getMedia();
-    const library = (s: ReturnType<typeof setup>["storeManagerService"]) =>
-      c.field === "sound" ? s.removeSound : s.removeMedia;
 
     it("takes the file off every alert, then deletes it", async () => {
       const { h, remove, storeManagerService } = setup();
 
       await h.invoke(alerts, c.event, { file: c.file });
 
-      expect(library(storeManagerService)).toHaveBeenCalledExactlyOnceWith(
+      expect(storeManagerService.removeFile).toHaveBeenCalledExactlyOnceWith(
+        c.field === "sound" ? "sounds" : "media",
         c.file,
       );
       expect(
@@ -1150,7 +1155,7 @@ describe("alerts events", () => {
 
     it("changes nothing when the library can't be saved", async () => {
       const { h, remove, storeManagerService } = setup();
-      library(storeManagerService).mockResolvedValue(false);
+      storeManagerService.removeFile.mockResolvedValue(false);
 
       await h.invoke(alerts, c.event, { file: c.file });
 
@@ -1194,8 +1199,7 @@ describe("alerts events", () => {
       const deleteMedia = vi.fn(async (_file: string) => ({ success: true }));
       const sendToClient = vi.fn((_id: string, _data: unknown) => true);
       const storeManagerService = {
-        removeSound: vi.fn(async (_file: string) => true),
-        removeMedia: vi.fn(async (_file: string) => true),
+        removeFile: vi.fn(async (_library: string, _file: string) => true),
         removeFromAlerts: vi.fn(
           async (_field: "sound" | "media", _file: string) => true,
         ),
@@ -1274,7 +1278,7 @@ describe("alerts events", () => {
         hevcOf: vi.fn(async (_files: MediaFile[]): Promise<MediaFile[]> => []),
       };
       const storeManagerService = {
-        addMedia: vi.fn(async (_media: MediaFile) => true),
+        addFiles: vi.fn(async (_library: string, _files: MediaFile[]) => true),
         getMedia: () => [party],
       };
       const h = createHandler({ alertsService, storeManagerService });
@@ -1313,8 +1317,9 @@ describe("alerts events", () => {
       expect(alertsService.importMedia).toHaveBeenCalledExactlyOnceWith(
         "/pictures/party.gif",
       );
-      expect(storeManagerService.addMedia).toHaveBeenCalledExactlyOnceWith(
-        party,
+      expect(storeManagerService.addFiles).toHaveBeenCalledExactlyOnceWith(
+        "media",
+        [party],
       );
       expect(h.replies(APP_EVENTS_RESPONSE.SET_ALERT_MEDIA)).toEqual([
         { success: true, id: "alert-1", request: 3, media: party },
@@ -1356,14 +1361,14 @@ describe("alerts events", () => {
           },
         },
       ]);
-      expect(storeManagerService.addMedia).not.toHaveBeenCalled();
+      expect(storeManagerService.addFiles).not.toHaveBeenCalled();
       expect(h.notices).toEqual([]);
       expect(logError).not.toHaveBeenCalled();
     });
 
     it("gives the alert the file it holds, then says the library can't be saved", async () => {
       const { h, storeManagerService } = setup();
-      storeManagerService.addMedia.mockResolvedValue(false);
+      storeManagerService.addFiles.mockResolvedValue(false);
       pickFiles("/pictures/party.gif");
 
       await h.invoke(alerts, APP_EVENTS.IMPORT_MEDIA, {
@@ -1396,7 +1401,7 @@ describe("alerts events", () => {
         importMedia: async () => ({ success: true, data: phone }),
         hevcOf: async (files: MediaFile[]) => files,
       },
-      storeManagerService: { addMedia: async () => true, getMedia: () => [] },
+      storeManagerService: { addFiles: async () => true, getMedia: () => [] },
     });
     pickFiles("/videos/My phone.mp4");
 
@@ -1558,7 +1563,7 @@ describe("alerts events", () => {
         hevcOf: vi.fn(async (_files: MediaFile[]): Promise<MediaFile[]> => []),
       };
       const storeManagerService = {
-        addMediaFiles: vi.fn(async (files: MediaFile[]) => {
+        addFiles: vi.fn(async (_library: string, files: MediaFile[]) => {
           for (const file of files) {
             if (!media.some((m) => m.file === file.file)) media.push(file);
           }
@@ -1591,7 +1596,8 @@ describe("alerts events", () => {
 
       await h.invoke(alerts, APP_EVENTS.UPLOAD_MEDIA);
 
-      expect(storeManagerService.addMediaFiles).toHaveBeenCalledExactlyOnceWith(
+      expect(storeManagerService.addFiles).toHaveBeenCalledExactlyOnceWith(
+        "media",
         [
           { name: "old.png", file: "old.png.hash" },
           { name: "a.png", file: "a.png.hash" },
@@ -1627,13 +1633,13 @@ describe("alerts events", () => {
 
       await h.invoke(alerts, APP_EVENTS.UPLOAD_MEDIA);
 
-      expect(storeManagerService.addMediaFiles).toHaveBeenCalledOnce();
+      expect(storeManagerService.addFiles).toHaveBeenCalledOnce();
       expect(h.notices).toEqual([]);
     });
 
     it("says when the library couldn't be saved", async () => {
       const { h, storeManagerService } = setup();
-      storeManagerService.addMediaFiles.mockResolvedValue(false);
+      storeManagerService.addFiles.mockResolvedValue(false);
       pickFiles("a.png");
 
       await h.invoke(alerts, APP_EVENTS.UPLOAD_MEDIA);
@@ -1664,7 +1670,7 @@ describe("alerts events", () => {
         hevcOf: vi.fn(async (_files: MediaFile[]): Promise<MediaFile[]> => []),
       };
       const storeManagerService = {
-        addMediaFiles: vi.fn(async (files: MediaFile[]) => {
+        addFiles: vi.fn(async (_library: string, files: MediaFile[]) => {
           for (const file of files) {
             if (!media.some((m) => m.file === file.file)) media.push(file);
           }
@@ -1682,7 +1688,8 @@ describe("alerts events", () => {
       await h.invoke(alerts, APP_EVENTS.ADD_MEDIA_URL, { url });
 
       expect(alertsService.downloadMedia).toHaveBeenCalledExactlyOnceWith(url);
-      expect(storeManagerService.addMediaFiles).toHaveBeenCalledExactlyOnceWith(
+      expect(storeManagerService.addFiles).toHaveBeenCalledExactlyOnceWith(
+        "media",
         [party],
       );
       expect(h.replies(APP_EVENTS_RESPONSE.GET_MEDIA)).toEqual([
@@ -1705,7 +1712,7 @@ describe("alerts events", () => {
 
       await h.invoke(alerts, APP_EVENTS.ADD_MEDIA_URL, { url });
 
-      expect(storeManagerService.addMediaFiles).toHaveBeenCalledOnce();
+      expect(storeManagerService.addFiles).toHaveBeenCalledOnce();
       expect(h.replies(APP_EVENTS_RESPONSE.ADD_MEDIA_URL)).toEqual([
         { success: true, url, media: party },
       ]);
@@ -1734,7 +1741,7 @@ describe("alerts events", () => {
         ]);
         // The modal shows it: a second notice within DEDUPE_MS would drop
         expect(h.notices).toEqual([]);
-        expect(storeManagerService.addMediaFiles).not.toHaveBeenCalled();
+        expect(storeManagerService.addFiles).not.toHaveBeenCalled();
         expect(h.replies(APP_EVENTS_RESPONSE.GET_MEDIA)).toEqual([]);
         expect(logError).not.toHaveBeenCalled();
         expect(logWarn).not.toHaveBeenCalled();
@@ -1761,7 +1768,7 @@ describe("alerts events", () => {
 
     it("lists the file main holds, then says the library can't be saved", async () => {
       const { h, storeManagerService } = setup();
-      storeManagerService.addMediaFiles.mockResolvedValue(false);
+      storeManagerService.addFiles.mockResolvedValue(false);
 
       await h.invoke(alerts, APP_EVENTS.ADD_MEDIA_URL, { url });
 
