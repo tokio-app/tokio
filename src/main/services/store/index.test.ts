@@ -182,7 +182,7 @@ describe("StoreManagerService", () => {
     });
 
     it("doesn't start, and leaves a valid store it couldn't read once", async () => {
-      await (await init()).updateTraySettings(false);
+      await (await init()).updateSettings({ tray: { enabled: false } });
       const saved = await readFile(storeFile, "utf-8");
       busy.add(storeFile);
 
@@ -678,8 +678,8 @@ describe("StoreManagerService", () => {
       });
 
       await Promise.all([
-        store.updateServerSettings(true),
-        store.updateUpdatesSettings(false),
+        store.updateSettings({ server: { enabled: true } }),
+        store.updateSettings({ updates: { auto: false } }),
       ]);
 
       expect(most).toBe(1);
@@ -693,7 +693,9 @@ describe("StoreManagerService", () => {
       // A folder where the store writes its temporary file
       await mkdir(`${storeFile}.tmp`);
 
-      expect(await store.updateServerSettings(true)).toBe(false);
+      expect(await store.updateSettings({ server: { enabled: true } })).toBe(
+        false,
+      );
       expect(await store.createNewProfile("Stream")).toBe("unsaved");
       expect(await store.cloneProfile("default.json", "Copy")).toBe("unsaved");
       expect(store.getProfiles()).toEqual(defaultStoreData.profiles);
@@ -707,8 +709,8 @@ describe("StoreManagerService", () => {
       const store = await init();
       await settle(1000);
 
-      const first = store.updateServerSettings(true);
-      const second = store.updateUpdatesSettings(false);
+      const first = store.updateSettings({ server: { enabled: true } });
+      const second = store.updateSettings({ updates: { auto: false } });
       expect(hasPending()).toBe(true);
 
       await Promise.all([first, second]);
@@ -946,7 +948,7 @@ describe("StoreManagerService", () => {
     it("saves the setting", async () => {
       const store = await init();
 
-      await store.updateUpdatesSettings(false);
+      await store.updateSettings({ updates: { auto: false } });
 
       expect((await readJSON(storeFile)).settings.updates).toEqual({
         auto: false,
@@ -970,7 +972,7 @@ describe("StoreManagerService", () => {
     it("saves the official overlays setting", async () => {
       const store = await init();
 
-      await store.updateOverlayUpdatesSettings(false);
+      await store.updateSettings({ overlayUpdates: { auto: false } });
 
       expect((await readJSON(storeFile)).settings.overlayUpdates).toEqual({
         auto: false,
@@ -1000,7 +1002,7 @@ describe("StoreManagerService", () => {
     it("saves the game mods setting and each game's mod folder", async () => {
       const store = await init();
 
-      await store.updateModUpdatesSettings(false);
+      await store.updateSettings({ modUpdates: { auto: false } });
       await store.setModFolder("playrooms", "D:\\Games\\Playrooms");
       await store.setModFolder("minecraft", "C:\\mods");
 
@@ -1029,7 +1031,9 @@ describe("StoreManagerService", () => {
     it("saves the version being installed", async () => {
       const store = await init();
 
-      expect(await store.updateInstallingVersion("2.0.0")).toBe(true);
+      expect(await store.updateSettings({ installingVersion: "2.0.0" })).toBe(
+        true,
+      );
 
       expect((await readJSON(storeFile)).settings.installingVersion).toBe(
         "2.0.0",
@@ -1054,7 +1058,7 @@ describe("StoreManagerService", () => {
     it("saves the setting", async () => {
       const store = await init();
 
-      await store.updateTraySettings(false);
+      await store.updateSettings({ tray: { enabled: false } });
 
       expect((await readJSON(storeFile)).settings.tray).toEqual({
         enabled: false,
@@ -1079,7 +1083,7 @@ describe("StoreManagerService", () => {
     it("saves the setting", async () => {
       const store = await init();
 
-      await store.updateLogsSettings(true);
+      await store.updateSettings({ logs: { debug: true } });
 
       expect((await readJSON(storeFile)).settings.logs).toEqual({
         debug: true,
@@ -1104,7 +1108,7 @@ describe("StoreManagerService", () => {
     it("saves the setting", async () => {
       const store = await init();
 
-      await store.updateLanguage("es-419");
+      await store.updateSettings({ language: "es-419" });
 
       expect((await readJSON(storeFile)).settings.language).toBe("es-419");
       expect((await init()).getSettings().language).toBe("es-419");
@@ -1131,7 +1135,7 @@ describe("StoreManagerService", () => {
       const feed = structuredClone(defaultStoreData.settings.activityFeed);
       feed.kick.chat = false;
 
-      await store.updateActivityFeed(feed);
+      await store.updateSettings({ activityFeed: feed });
 
       expect((await readJSON(storeFile)).settings.activityFeed).toEqual(feed);
       expect((await init()).getSettings().activityFeed).toEqual(feed);
@@ -1281,7 +1285,9 @@ describe("StoreManagerService", () => {
         howtofish: { enabled: false },
       });
       // Later saves still pass the store's schema
-      expect(await store.updateTraySettings(false)).toBe(true);
+      expect(await store.updateSettings({ tray: { enabled: false } })).toBe(
+        true,
+      );
     });
   });
 
@@ -1318,7 +1324,9 @@ describe("StoreManagerService", () => {
 
       expect(store.getSettings().shortcuts).toEqual(none);
       // Later saves still pass the store's schema
-      expect(await store.updateTraySettings(false)).toBe(true);
+      expect(await store.updateSettings({ tray: { enabled: false } })).toBe(
+        true,
+      );
     });
   });
 
@@ -1366,7 +1374,9 @@ describe("StoreManagerService", () => {
       await expect(store.updateRemote({ enabled: "yes" })).rejects.toThrow();
 
       expect(store.getSettings().remote).toEqual(off);
-      expect(await store.updateTraySettings(false)).toBe(true);
+      expect(await store.updateSettings({ tray: { enabled: false } })).toBe(
+        true,
+      );
     });
   });
 
@@ -1984,7 +1994,7 @@ describe("StoreManagerService", () => {
       const store = await init();
       await store.createNewProfile("Stream");
       const release = holdStoreSave();
-      const earlier = store.updateServerSettings(true);
+      const earlier = store.updateSettings({ server: { enabled: true } });
       vi.spyOn(json, "saveFile").mockResolvedValueOnce(false);
 
       const switching = store.updateActiveProfile("stream.json");
@@ -2004,7 +2014,7 @@ describe("StoreManagerService", () => {
     it("saves the undone listing over an earlier save that wrote it", async () => {
       const store = await init();
       const release = holdStoreSave();
-      const earlier = store.updateServerSettings(true);
+      const earlier = store.updateSettings({ server: { enabled: true } });
       vi.spyOn(json, "saveFile").mockResolvedValueOnce(false);
 
       const adding = store.addProfile({ file: "stream.json", name: "Stream" });
@@ -2021,7 +2031,7 @@ describe("StoreManagerService", () => {
     it("saves the undone rename over an earlier save that wrote it", async () => {
       const store = await init();
       const release = holdStoreSave();
-      const earlier = store.updateServerSettings(true);
+      const earlier = store.updateSettings({ server: { enabled: true } });
       vi.spyOn(json, "saveFile").mockResolvedValueOnce(false);
 
       const renaming = store.renameProfile("default.json", "Main");
@@ -2041,7 +2051,7 @@ describe("StoreManagerService", () => {
       await store.createNewProfile("Stream");
       const listed = store.getProfiles().map((p) => p.file);
       const release = holdStoreSave();
-      const earlier = store.updateServerSettings(true);
+      const earlier = store.updateSettings({ server: { enabled: true } });
       vi.spyOn(json, "saveFile").mockResolvedValueOnce(false);
 
       const deleting = store.deleteProfile("stream.json");
@@ -3136,7 +3146,9 @@ describe("StoreManagerService", () => {
 
       expect(store.getStudio()[0].items).toEqual([]);
       // Later saves still pass the store's schema
-      expect(await store.updateTraySettings(false)).toBe(true);
+      expect(await store.updateSettings({ tray: { enabled: false } })).toBe(
+        true,
+      );
     });
 
     it("says when the store file wasn't written, keeping the change", async () => {

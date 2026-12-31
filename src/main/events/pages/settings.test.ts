@@ -1788,21 +1788,23 @@ describe("settings events", () => {
     // toggleServer answers whether the server ended up as asked
     const setup = (result: boolean) => {
       const toggleServer = vi.fn(async () => result);
-      const updateServerSettings = vi.fn(async () => true);
+      const updateSettings = vi.fn(async () => true);
       const h = createHandler({
         serverService: { toggleServer },
-        storeManagerService: { ...profileStore(), updateServerSettings },
+        storeManagerService: { ...profileStore(), updateSettings },
       });
-      return { h, toggleServer, updateServerSettings };
+      return { h, toggleServer, updateSettings };
     };
 
     it("turns the server on, saves it and notifies", async () => {
-      const { h, toggleServer, updateServerSettings } = setup(true);
+      const { h, toggleServer, updateSettings } = setup(true);
 
       await h.invoke(settings, APP_EVENTS.SET_SERVER, { enabled: true });
 
       expect(toggleServer).toHaveBeenCalledWith(true);
-      expect(updateServerSettings).toHaveBeenCalledWith(true);
+      expect(updateSettings).toHaveBeenCalledWith({
+        server: { enabled: true },
+      });
       expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
       expect(h.notices).toEqual([
         expect.objectContaining({
@@ -1815,12 +1817,14 @@ describe("settings events", () => {
     });
 
     it("turns the server off, saves it and tells the user", async () => {
-      const { h, toggleServer, updateServerSettings } = setup(true);
+      const { h, toggleServer, updateSettings } = setup(true);
 
       await h.invoke(settings, APP_EVENTS.SET_SERVER, { enabled: false });
 
       expect(toggleServer).toHaveBeenCalledWith(false);
-      expect(updateServerSettings).toHaveBeenCalledWith(false);
+      expect(updateSettings).toHaveBeenCalledWith({
+        server: { enabled: false },
+      });
       expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
       expect(h.notices).toEqual([
         expect.objectContaining({
@@ -1834,24 +1838,26 @@ describe("settings events", () => {
 
     it("keeps a running server on and saves it on", async () => {
       const serverService = new ServerService(0);
-      const updateServerSettings = vi.fn(async () => true);
+      const updateSettings = vi.fn(async () => true);
       const h = createHandler({
         serverService,
-        storeManagerService: { ...profileStore(), updateServerSettings },
+        storeManagerService: { ...profileStore(), updateSettings },
       });
       try {
         await serverService.start();
 
         await h.invoke(settings, APP_EVENTS.SET_SERVER, { enabled: true });
 
-        expect(updateServerSettings).toHaveBeenCalledWith(true);
+        expect(updateSettings).toHaveBeenCalledWith({
+          server: { enabled: true },
+        });
       } finally {
         serverService.stop();
       }
     });
 
     it("saves it off and reports it when a start fails", async () => {
-      const { h, updateServerSettings } = setup(false);
+      const { h, updateSettings } = setup(false);
 
       await h.invoke(settings, APP_EVENTS.SET_SERVER, { enabled: true });
 
@@ -1859,7 +1865,9 @@ describe("settings events", () => {
         code: FEEDBACK_CODES.SERVER_START_FAILED,
         message: `The overlay server couldn't start. Port ${SERVER_PORT} may be in use.`,
       };
-      expect(updateServerSettings).toHaveBeenCalledWith(false);
+      expect(updateSettings).toHaveBeenCalledWith({
+        server: { enabled: false },
+      });
       expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
       expect(h.notices).toEqual([
         expect.objectContaining({
@@ -1873,13 +1881,13 @@ describe("settings events", () => {
 
   describe("SET_AUTO_UPDATES", () => {
     const setup = () => {
-      const updateUpdatesSettings = vi.fn(async () => true);
+      const updateSettings = vi.fn(async () => true);
       const setAuto = vi.fn();
       const h = createHandler({
-        storeManagerService: { ...profileStore(), updateUpdatesSettings },
+        storeManagerService: { ...profileStore(), updateSettings },
         updaterService: { setAuto },
       });
-      return { h, updateUpdatesSettings, setAuto };
+      return { h, updateSettings, setAuto };
     };
 
     it.each([
@@ -1898,11 +1906,13 @@ describe("settings events", () => {
     ])(
       "saves enabled: $enabled, tells the updater and notifies",
       async ({ enabled, ...expected }) => {
-        const { h, updateUpdatesSettings, setAuto } = setup();
+        const { h, updateSettings, setAuto } = setup();
 
         await h.invoke(settings, APP_EVENTS.SET_AUTO_UPDATES, { enabled });
 
-        expect(updateUpdatesSettings).toHaveBeenCalledWith(enabled);
+        expect(updateSettings).toHaveBeenCalledWith({
+          updates: { auto: enabled },
+        });
         expect(setAuto).toHaveBeenCalledWith(enabled);
         expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
         expect(h.notices).toEqual([expect.objectContaining(expected)]);
@@ -1913,7 +1923,7 @@ describe("settings events", () => {
       const setAuto = vi.fn();
       const h = createHandler({
         storeManagerService: {
-          updateUpdatesSettings: async () => {
+          updateSettings: async () => {
             throw new Error("disk full");
           },
         },
@@ -1990,16 +2000,18 @@ describe("settings events", () => {
     ])(
       "saves enabled: $enabled, tells the mod installer and notifies",
       async ({ enabled, ...expected }) => {
-        const updateModUpdatesSettings = vi.fn(async () => true);
+        const updateSettings = vi.fn(async () => true);
         const setAutoUpdate = vi.fn();
         const h = createHandler({
-          storeManagerService: { ...profileStore(), updateModUpdatesSettings },
+          storeManagerService: { ...profileStore(), updateSettings },
           modInstallService: { setAutoUpdate },
         });
 
         await h.invoke(settings, APP_EVENTS.SET_MOD_UPDATES, { enabled });
 
-        expect(updateModUpdatesSettings).toHaveBeenCalledWith(enabled);
+        expect(updateSettings).toHaveBeenCalledWith({
+          modUpdates: { auto: enabled },
+        });
         expect(setAutoUpdate).toHaveBeenCalledWith(enabled);
         expect(h.notices).toEqual([
           expect.objectContaining({ source: "games", ...expected }),
@@ -2011,7 +2023,7 @@ describe("settings events", () => {
       const h = createHandler({
         storeManagerService: {
           ...profileStore(),
-          updateModUpdatesSettings: async () => false,
+          updateSettings: async () => false,
         },
         modInstallService: { setAutoUpdate: vi.fn() },
       });
@@ -2026,16 +2038,16 @@ describe("settings events", () => {
 
   describe("SET_OVERLAY_UPDATES", () => {
     const setup = () => {
-      const updateOverlayUpdatesSettings = vi.fn(async () => true);
+      const updateSettings = vi.fn(async () => true);
       const setAutoUpdate = vi.fn();
       const h = createHandler({
         storeManagerService: {
           ...profileStore(),
-          updateOverlayUpdatesSettings,
+          updateSettings,
         },
         overlayService: { setAutoUpdate },
       });
-      return { h, updateOverlayUpdatesSettings, setAutoUpdate };
+      return { h, updateSettings, setAutoUpdate };
     };
 
     it.each([
@@ -2055,11 +2067,13 @@ describe("settings events", () => {
     ])(
       "saves enabled: $enabled, tells the overlay service and notifies",
       async ({ enabled, ...expected }) => {
-        const { h, updateOverlayUpdatesSettings, setAutoUpdate } = setup();
+        const { h, updateSettings, setAutoUpdate } = setup();
 
         await h.invoke(settings, APP_EVENTS.SET_OVERLAY_UPDATES, { enabled });
 
-        expect(updateOverlayUpdatesSettings).toHaveBeenCalledWith(enabled);
+        expect(updateSettings).toHaveBeenCalledWith({
+          overlayUpdates: { auto: enabled },
+        });
         expect(setAutoUpdate).toHaveBeenCalledWith(enabled);
         expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
         expect(h.notices).toEqual([
@@ -2072,7 +2086,7 @@ describe("settings events", () => {
       const setAutoUpdate = vi.fn();
       const h = createHandler({
         storeManagerService: {
-          updateOverlayUpdatesSettings: async () => {
+          updateSettings: async () => {
             throw new Error("disk full");
           },
         },
@@ -2098,7 +2112,7 @@ describe("settings events", () => {
       const h = createHandler({
         storeManagerService: {
           ...profileStore(),
-          updateOverlayUpdatesSettings: async () => false,
+          updateSettings: async () => false,
         },
         overlayService: { setAutoUpdate },
       });
@@ -2123,13 +2137,13 @@ describe("settings events", () => {
 
   describe("SET_TRAY", () => {
     const setup = () => {
-      const updateTraySettings = vi.fn(async () => true);
+      const updateSettings = vi.fn(async () => true);
       const setEnabled = vi.fn();
       const h = createHandler({
-        storeManagerService: { ...profileStore(), updateTraySettings },
+        storeManagerService: { ...profileStore(), updateSettings },
         trayService: { setEnabled },
       });
-      return { h, updateTraySettings, setEnabled };
+      return { h, updateSettings, setEnabled };
     };
 
     it.each([
@@ -2148,11 +2162,11 @@ describe("settings events", () => {
     ])(
       "saves enabled: $enabled, shows or hides the icon and notifies",
       async ({ enabled, ...expected }) => {
-        const { h, updateTraySettings, setEnabled } = setup();
+        const { h, updateSettings, setEnabled } = setup();
 
         await h.invoke(settings, APP_EVENTS.SET_TRAY, { enabled });
 
-        expect(updateTraySettings).toHaveBeenCalledWith(enabled);
+        expect(updateSettings).toHaveBeenCalledWith({ tray: { enabled } });
         expect(setEnabled).toHaveBeenCalledWith(enabled);
         expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
         expect(h.notices).toEqual([expect.objectContaining(expected)]);
@@ -2181,7 +2195,7 @@ describe("settings events", () => {
       const setEnabled = vi.fn();
       const h = createHandler({
         storeManagerService: {
-          updateTraySettings: async () => {
+          updateSettings: async () => {
             throw new Error("disk full");
           },
         },
@@ -2203,7 +2217,7 @@ describe("settings events", () => {
       const h = createHandler({
         storeManagerService: {
           ...profileStore(),
-          updateTraySettings: async () => false,
+          updateSettings: async () => false,
         },
         trayService: { setEnabled },
       });
@@ -2239,14 +2253,16 @@ describe("settings events", () => {
       "saves enabled: $enabled, applies it to the logger and notifies",
       async ({ enabled, ...expected }) => {
         const setDebug = vi.spyOn(Logger, "setDebug");
-        const updateLogsSettings = vi.fn(async () => true);
+        const updateSettings = vi.fn(async () => true);
         const h = createHandler({
-          storeManagerService: { ...profileStore(), updateLogsSettings },
+          storeManagerService: { ...profileStore(), updateSettings },
         });
 
         await h.invoke(settings, APP_EVENTS.SET_LOGS, { enabled });
 
-        expect(updateLogsSettings).toHaveBeenCalledWith(enabled);
+        expect(updateSettings).toHaveBeenCalledWith({
+          logs: { debug: enabled },
+        });
         expect(setDebug).toHaveBeenCalledWith(enabled);
         expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
         expect(h.notices).toEqual([expect.objectContaining(expected)]);
@@ -2258,7 +2274,7 @@ describe("settings events", () => {
       const h = createHandler({
         storeManagerService: {
           ...profileStore(),
-          updateLogsSettings: async () => false,
+          updateSettings: async () => false,
         },
       });
 
@@ -2375,21 +2391,21 @@ describe("settings events", () => {
 
   describe("SET_LANGUAGE", () => {
     const setup = (saved = true) => {
-      const updateLanguage = vi.fn(async () => saved);
+      const updateSettings = vi.fn(async () => saved);
       const h = createHandler({
-        storeManagerService: { ...profileStore(), updateLanguage },
+        storeManagerService: { ...profileStore(), updateSettings },
       });
-      return { h, updateLanguage };
+      return { h, updateSettings };
     };
 
     it("saves the language and shows it in the window, with no notice", async () => {
-      const { h, updateLanguage } = setup();
+      const { h, updateSettings } = setup();
 
       const sent = await run(h, APP_EVENTS.SET_LANGUAGE, {
         language: "es-419",
       });
 
-      expect(updateLanguage).toHaveBeenCalledWith("es-419");
+      expect(updateSettings).toHaveBeenCalledWith({ language: "es-419" });
       expect(language()).toBe("es-419");
       expect(sent).toEqual([
         [APP_EVENTS_RESPONSE.LANGUAGE, "es-419"],
@@ -2399,20 +2415,20 @@ describe("settings events", () => {
 
     it("follows the system's language for system", async () => {
       app.getPreferredSystemLanguages.mockReturnValue(["es-PE"]);
-      const { h, updateLanguage } = setup();
+      const { h, updateSettings } = setup();
 
       await h.invoke(settings, APP_EVENTS.SET_LANGUAGE, { language: "system" });
 
-      expect(updateLanguage).toHaveBeenCalledWith("system");
+      expect(updateSettings).toHaveBeenCalledWith({ language: "system" });
       expect(h.replies(APP_EVENTS_RESPONSE.LANGUAGE)).toEqual(["es-419"]);
     });
 
     it("refuses a language Tokio doesn't have", async () => {
-      const { h, updateLanguage } = setup();
+      const { h, updateSettings } = setup();
 
       await h.invoke(settings, APP_EVENTS.SET_LANGUAGE, { language: "fr" });
 
-      expect(updateLanguage).not.toHaveBeenCalled();
+      expect(updateSettings).not.toHaveBeenCalled();
       expect(language()).toBe("en");
       expect(h.replies(APP_EVENTS_RESPONSE.LANGUAGE)).toEqual([]);
       // What main holds, for the page's copy
@@ -2591,22 +2607,22 @@ describe("settings events", () => {
     // SET_SERVER's handler runs through invoke, its replies pushed
     const setup = (started: boolean) => {
       const toggleServer = vi.fn(async () => started);
-      const updateServerSettings = vi.fn(async () => true);
+      const updateSettings = vi.fn(async () => true);
       const h = createHandler(
         {
           urlManagerService: { installAppFQDN: async () => true },
           serverService: { toggleServer },
-          storeManagerService: { ...profileStore(), updateServerSettings },
+          storeManagerService: { ...profileStore(), updateSettings },
         },
         { stack: settings },
       );
-      return { h, toggleServer, updateServerSettings };
+      return { h, toggleServer, updateSettings };
     };
 
     // The page that asked may be gone: on a Mac or Linux the prompt doesn't
     // block the window
     it("starts the server once the overlay address is set up", async () => {
-      const { h, toggleServer, updateServerSettings } = setup(true);
+      const { h, toggleServer, updateSettings } = setup(true);
 
       await h.invoke(settings, APP_EVENTS.REQ_FQDN);
 
@@ -2614,14 +2630,16 @@ describe("settings events", () => {
         { success: true },
       ]);
       expect(toggleServer).toHaveBeenCalledWith(true);
-      expect(updateServerSettings).toHaveBeenCalledWith(true);
+      expect(updateSettings).toHaveBeenCalledWith({
+        server: { enabled: true },
+      });
       expect(h.notices).toEqual([
         expect.objectContaining({ code: FEEDBACK_CODES.SERVER_STARTED }),
       ]);
     });
 
     it("leaves a failed start to SET_SERVER's own notice", async () => {
-      const { h, updateServerSettings } = setup(false);
+      const { h, updateSettings } = setup(false);
 
       await h.invoke(settings, APP_EVENTS.REQ_FQDN);
 
@@ -2629,7 +2647,9 @@ describe("settings events", () => {
         { success: true },
       ]);
       // The settings it pushes turn the switch back off
-      expect(updateServerSettings).toHaveBeenCalledWith(false);
+      expect(updateSettings).toHaveBeenCalledWith({
+        server: { enabled: false },
+      });
       expect(h.pushed(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
       expect(h.notices).toEqual([
         expect.objectContaining({

@@ -49,7 +49,9 @@ events.push(
     // a failed one was logged by the store.
     const status = updaterService.getStatus();
     if (status.state === "ready")
-      void storeManagerService.updateInstallingVersion(status.version);
+      void storeManagerService.updateSettings({
+        installingVersion: status.version,
+      });
     const res = updaterService.install();
     if (!res.success) {
       throw new AppFailure(

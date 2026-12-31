@@ -615,9 +615,9 @@ events.push(
   async ({ storeManagerService, serverService, notifier }, e, { enabled }) => {
     // Save the state the server ended up in, so a taken port turns the toggle off.
     const res = await serverService.toggleServer(enabled);
-    const saved = await storeManagerService.updateServerSettings(
-      enabled && res,
-    );
+    const saved = await storeManagerService.updateSettings({
+      server: { enabled: enabled && res },
+    });
     replySettings(e, storeManagerService);
 
     // Only a start fails: stopping always works
@@ -697,7 +697,7 @@ const pushSwitch = (
   );
 
 pushSwitch(APP_EVENTS.SET_AUTO_UPDATES, {
-  save: (store, auto) => store.updateUpdatesSettings(auto),
+  save: (store, auto) => store.updateSettings({ updates: { auto } }),
   apply: ({ updaterService }, auto) => updaterService.setAuto(auto),
   on: [FEEDBACK_CODES.UPDATES_ENABLED, () => t("main.settings.updatesOn")],
   off: [
@@ -709,7 +709,7 @@ pushSwitch(APP_EVENTS.SET_AUTO_UPDATES, {
 
 pushSwitch(APP_EVENTS.SET_OVERLAY_UPDATES, {
   source: "overlays",
-  save: (store, auto) => store.updateOverlayUpdatesSettings(auto),
+  save: (store, auto) => store.updateSettings({ overlayUpdates: { auto } }),
   apply: ({ overlayService }, auto) => overlayService.setAutoUpdate(auto),
   on: [
     FEEDBACK_CODES.OVERLAY_UPDATES_ENABLED,
@@ -727,7 +727,7 @@ pushSwitch(APP_EVENTS.SET_OVERLAY_UPDATES, {
 
 pushSwitch(APP_EVENTS.SET_MOD_UPDATES, {
   source: "games",
-  save: (store, auto) => store.updateModUpdatesSettings(auto),
+  save: (store, auto) => store.updateSettings({ modUpdates: { auto } }),
   apply: ({ modInstallService }, auto) => modInstallService.setAutoUpdate(auto),
   on: [
     FEEDBACK_CODES.MOD_UPDATES_ENABLED,
@@ -741,7 +741,7 @@ pushSwitch(APP_EVENTS.SET_MOD_UPDATES, {
 });
 
 pushSwitch(APP_EVENTS.SET_TRAY, {
-  save: (store, enabled) => store.updateTraySettings(enabled),
+  save: (store, enabled) => store.updateSettings({ tray: { enabled } }),
   apply: ({ trayService, win }, enabled) => {
     trayService.setEnabled(enabled);
     // Hidden in the tray (an AI can turn it off), it would have no way back
@@ -753,7 +753,7 @@ pushSwitch(APP_EVENTS.SET_TRAY, {
 });
 
 pushSwitch(APP_EVENTS.SET_LOGS, {
-  save: (store, debug) => store.updateLogsSettings(debug),
+  save: (store, debug) => store.updateSettings({ logs: { debug } }),
   apply: (_, debug) => Logger.setDebug(debug),
   on: [FEEDBACK_CODES.DEBUG_LOGS_ENABLED, () => t("main.settings.debugLogsOn")],
   off: [
@@ -775,7 +775,9 @@ events.push(
       replySettings(e, storeManagerService);
       throw new Error(`Tokio has no language "${setting}".`);
     }
-    const saved = await storeManagerService.updateLanguage(setting);
+    const saved = await storeManagerService.updateSettings({
+      language: setting,
+    });
     setLanguage(setting);
     e.reply(APP_EVENTS_RESPONSE.LANGUAGE, language());
     replySettings(e, storeManagerService);

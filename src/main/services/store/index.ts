@@ -1,5 +1,4 @@
 import {
-  ActivityFeed,
   AlertSound,
   AppProvider,
   AppSettings,
@@ -67,6 +66,19 @@ type Providers = {
 // The accounts Tokio signs in to, each with its token in `key`
 type Accounts = AppSettings["accounts"];
 type AccountKind = keyof Accounts;
+
+// The settings updateSettings saves as they come
+type PlainSettings =
+  | "server"
+  | "updates"
+  | "overlayUpdates"
+  | "modUpdates"
+  | "tray"
+  | "logs"
+  | "language"
+  | "lastVersion"
+  | "installingVersion"
+  | "activityFeed";
 
 // safeStorage output starts with "v" and two digits: v10 and v11 so far, and a
 // newer key provider adds its own. Anything else was saved while encryption
@@ -589,27 +601,12 @@ export class StoreManagerService extends Service {
     return this._storeData!.profiles;
   }
 
-  public async updateServerSettings(enabled: boolean): Promise<boolean> {
+  /** Saves settings that are only a value: what needs more has its own. */
+  public async updateSettings<K extends PlainSettings>(
+    patch: Pick<AppSettings, K>,
+  ): Promise<boolean> {
     this._ensureInitialized();
-    this._storeData!.settings.server = { enabled };
-    return this._queueSave();
-  }
-
-  public async updateUpdatesSettings(auto: boolean): Promise<boolean> {
-    this._ensureInitialized();
-    this._storeData!.settings.updates = { auto };
-    return this._queueSave();
-  }
-
-  public async updateOverlayUpdatesSettings(auto: boolean): Promise<boolean> {
-    this._ensureInitialized();
-    this._storeData!.settings.overlayUpdates = { auto };
-    return this._queueSave();
-  }
-
-  public async updateModUpdatesSettings(auto: boolean): Promise<boolean> {
-    this._ensureInitialized();
-    this._storeData!.settings.modUpdates = { auto };
+    Object.assign(this._storeData!.settings, patch);
     return this._queueSave();
   }
 
@@ -620,24 +617,6 @@ export class StoreManagerService extends Service {
       ...this._storeData!.settings.modFolders,
       [game]: folder,
     };
-    return this._queueSave();
-  }
-
-  public async updateTraySettings(enabled: boolean): Promise<boolean> {
-    this._ensureInitialized();
-    this._storeData!.settings.tray = { enabled };
-    return this._queueSave();
-  }
-
-  public async updateLogsSettings(debug: boolean): Promise<boolean> {
-    this._ensureInitialized();
-    this._storeData!.settings.logs = { debug };
-    return this._queueSave();
-  }
-
-  public async updateLanguage(language: string): Promise<boolean> {
-    this._ensureInitialized();
-    this._storeData!.settings.language = language;
     return this._queueSave();
   }
 
@@ -652,24 +631,6 @@ export class StoreManagerService extends Service {
   // The saved language, at startup
   private _applyTranslation(settings: AppSettings) {
     this._providers.translation.setLanguage(settings.translation.language);
-  }
-
-  public async updateLastVersion(version: string): Promise<boolean> {
-    this._ensureInitialized();
-    this._storeData!.settings.lastVersion = version;
-    return this._queueSave();
-  }
-
-  public async updateInstallingVersion(version: string): Promise<boolean> {
-    this._ensureInitialized();
-    this._storeData!.settings.installingVersion = version;
-    return this._queueSave();
-  }
-
-  public async updateActivityFeed(feed: ActivityFeed): Promise<boolean> {
-    this._ensureInitialized();
-    this._storeData!.settings.activityFeed = { ...feed };
-    return this._queueSave();
   }
 
   // Throws on settings the schema refuses, before they reach the store: one

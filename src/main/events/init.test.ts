@@ -367,9 +367,7 @@ function setup() {
         ..._args: Parameters<StoreManagerService["updateTwitchAccount"]>
       ) => true,
     ),
-    updateServerSettings: vi.fn(async (_enabled: boolean) => true),
-    updateLastVersion: vi.fn(async (_version: string) => true),
-    updateInstallingVersion: vi.fn(async (_version: string) => true),
+    updateSettings: vi.fn(async (_patch: object) => true),
     wasRebuilt: vi.fn(() => false),
     corruptedBackup: vi.fn((): string | null => null),
     recordEmotes: vi.fn(
@@ -4841,8 +4839,8 @@ describe("init events", () => {
         { success: true, updatedFrom: "0.9.0" },
         { success: true },
       ]);
-      expect(s.storeManagerService.updateLastVersion.mock.calls).toEqual([
-        ["1.0.0"],
+      expect(s.storeManagerService.updateSettings.mock.calls).toEqual([
+        [{ lastVersion: "1.0.0" }],
       ]);
     });
 
@@ -4870,8 +4868,8 @@ describe("init events", () => {
         { success: true, newStore: true, welcome: true },
         { success: true },
       ]);
-      expect(s.storeManagerService.updateLastVersion.mock.calls).toEqual([
-        ["1.0.0"],
+      expect(s.storeManagerService.updateSettings.mock.calls).toEqual([
+        [{ lastVersion: "1.0.0" }],
       ]);
     });
 
@@ -4928,7 +4926,7 @@ describe("init events", () => {
       expect(s.h.replies(APP_EVENTS_RESPONSE.LOAD_APP)).toEqual([
         { success: true },
       ]);
-      expect(s.storeManagerService.updateLastVersion).not.toHaveBeenCalled();
+      expect(s.storeManagerService.updateSettings).not.toHaveBeenCalled();
     });
 
     it("says once when the update Tokio restarted for didn't install", async () => {
@@ -4957,8 +4955,8 @@ describe("init events", () => {
         "2.0.0",
       );
       expect(
-        s.storeManagerService.updateInstallingVersion,
-      ).toHaveBeenCalledExactlyOnceWith("");
+        s.storeManagerService.updateSettings,
+      ).toHaveBeenCalledExactlyOnceWith({ installingVersion: "" });
     });
 
     it.each(["1.0.0", "1.0.0-beta.2"])(
@@ -4972,8 +4970,8 @@ describe("init events", () => {
         expect(noticesFor(s, FEEDBACK_CODES.UPDATE_NOT_INSTALLED)).toEqual([]);
         expect(s.updaterService.markManual).not.toHaveBeenCalled();
         expect(
-          s.storeManagerService.updateInstallingVersion,
-        ).toHaveBeenCalledExactlyOnceWith("");
+          s.storeManagerService.updateSettings,
+        ).toHaveBeenCalledExactlyOnceWith({ installingVersion: "" });
       },
     );
 
@@ -5235,7 +5233,7 @@ describe("init events", () => {
       expect(s.serverService.toggleServer).toHaveBeenCalledExactlyOnceWith(
         true,
       );
-      expect(s.storeManagerService.updateServerSettings).not.toHaveBeenCalled();
+      expect(s.storeManagerService.updateSettings).not.toHaveBeenCalled();
       expect(noticesFor(s, FEEDBACK_CODES.SERVER_START_FAILED)).toEqual([]);
     });
 
@@ -5325,7 +5323,7 @@ describe("init events", () => {
         expect.stringContaining(message),
         "server.log",
       );
-      expect(s.storeManagerService.updateServerSettings).not.toHaveBeenCalled();
+      expect(s.storeManagerService.updateSettings).not.toHaveBeenCalled();
       expect(s.h.replies(APP_EVENTS_RESPONSE.LOAD_APP)).toEqual([
         { success: true },
       ]);

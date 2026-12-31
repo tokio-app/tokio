@@ -1945,7 +1945,7 @@ function versionChange({ app, storeManagerService }: AppHandlerVariables) {
   const last = storeManagerService.getSettings().lastVersion;
   if (last === version) return undefined;
   // A failed save was logged, and What's new shows again on the next start
-  void storeManagerService.updateLastVersion(version);
+  void storeManagerService.updateSettings({ lastVersion: version });
   return storeManagerService.wasRebuilt() ? undefined : last;
 }
 
@@ -1962,7 +1962,7 @@ function installCheck({
   const installing = storeManagerService.getSettings().installingVersion;
   if (!installing) return;
   // A failed save was logged, and the check repeats on the next start
-  void storeManagerService.updateInstallingVersion("");
+  void storeManagerService.updateSettings({ installingVersion: "" });
   const version = app.getVersion();
   // That version, or a newer one the streamer installed by hand
   if (compareVersions(version, installing) >= 0) return;
