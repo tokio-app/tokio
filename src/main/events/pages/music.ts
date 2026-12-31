@@ -86,6 +86,7 @@ events.push(
     connected = true;
     e.reply(APP_EVENTS_RESPONSE.MUSIC_CONNECTED, {
       success: true,
+      provider: name,
     });
     notifier.success(
       "music",
@@ -117,6 +118,7 @@ events.push(
   ({ musicService }, e) => {
     e.reply(APP_EVENTS_RESPONSE.MUSIC_CONNECTED, {
       success: musicService.isActive(),
+      provider: musicService.player(),
     });
   },
   {

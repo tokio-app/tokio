@@ -180,7 +180,7 @@ describe("music MCP tools", () => {
       // The Music page sees it connected
       await vi.waitFor(() =>
         expect(h.pushed(APP_EVENTS_RESPONSE.MUSIC_CONNECTED)).toEqual([
-          { success: true },
+          { success: true, provider: "Spotify" },
         ]),
       );
       expect(res.text).not.toContain("client-id");

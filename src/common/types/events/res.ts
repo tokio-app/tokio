@@ -264,7 +264,9 @@ export interface AppEventsResponseMap {
   //MUSIC PAGE
   [APP_EVENTS_RESPONSE.UPDATE_MUSIC_SETTINGS]: Reply;
 
-  [APP_EVENTS_RESPONSE.MUSIC_CONNECTED]: Reply;
+  // provider is the connected player: a profile switch leaves it playing, so
+  // the profile's can be another one
+  [APP_EVENTS_RESPONSE.MUSIC_CONNECTED]: Reply<{ provider?: string }>;
 
   // SETTINGS
   [APP_EVENTS_RESPONSE.GET_SETTINGS]: Reply<{

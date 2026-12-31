@@ -100,6 +100,11 @@ export class MusicService extends ProviderService<MusicProvider> {
     return this._current.provider.isActive();
   }
 
+  /** The connected player's name. */
+  public player() {
+    return this.isActive() ? this._current.name : undefined;
+  }
+
   public on<K extends TOKIO_EVENTS>(
     event: K,
     listener: (data: TokioEventMap[K]) => void,

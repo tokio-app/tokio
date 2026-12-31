@@ -245,6 +245,25 @@ describe("Music", () => {
     expect(connect).not.toHaveAttribute("aria-busy");
   });
 
+  // A profile switch leaves the music session on
+  it("shows the player that's connected, not the profile's", async () => {
+    const { user } = await setup(youtube);
+    await send(APP_EVENTS_RESPONSE.MUSIC_CONNECTED, {
+      success: true,
+      provider: "Spotify",
+    });
+
+    expect(tab("Spotify")).toHaveAttribute("aria-selected", "true");
+    // With no Client ID on this profile
+    const disconnect = screen.getByRole("button", { name: "Disconnect" });
+    expect(disconnect).toBeEnabled();
+    await user.click(disconnect);
+    await musicConnected(false);
+
+    expect(tab("YouTube")).toHaveAttribute("aria-selected", "true");
+    expect(sent(APP_EVENTS.UPDATE_MUSIC_SETTINGS)).toEqual([]);
+  });
+
   it("stops loading when the connection fails", async () => {
     const { user } = await setup();
     const connect = connectButton();
