@@ -58,12 +58,7 @@ function ModPanel({ game, games, onToggle }: Props & { games: GamesData }) {
   const canInstall = !!install && install.state !== "unsupported";
   const next = canInstall ? nextStep(install, enabled) : null;
   const link = (text: ReactNode) => (
-    <a
-      className={styles.link}
-      href={MOD_DOCS_URLS[game]}
-      target="_blank"
-      rel="noreferrer"
-    >
+    <a href={MOD_DOCS_URLS[game]} target="_blank" rel="noreferrer">
       {text}
     </a>
   );

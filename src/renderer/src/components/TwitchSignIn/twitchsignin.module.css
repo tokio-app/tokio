@@ -34,7 +34,3 @@
   color: var(--font-secondary);
   font-size: var(--font-sm);
 }
-
-.link {
-  color: var(--accent-primary);
-}

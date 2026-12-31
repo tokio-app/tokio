@@ -56,48 +56,13 @@
   font-size: var(--font-md);
 }
 
-/* The Add menu, under its button */
-.menu_anchor {
-  position: relative;
-}
-
 .menu {
-  position: absolute;
-  top: calc(100% + var(--space-1));
-  right: 0;
-  z-index: var(--z-popover);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
   width: 220px;
-  padding: var(--space-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background-color: var(--background-secondary);
-  box-shadow: var(--shadow-popover);
 }
 
 /* Every kind and New group fit the panel in the smallest window */
-.menu_item {
+.menu button {
   padding: calc(var(--space-2) - 2px) var(--space-3);
-  border: none;
-  border-radius: var(--radius-md);
-  background: none;
-  color: var(--font-primary);
-  font: inherit;
-  font-size: var(--font-md);
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-}
-
-.menu_item:hover:not(:disabled) {
-  background-color: var(--background-secondary-hover);
-}
-
-.menu_item:disabled {
-  color: var(--font-muted);
-  cursor: default;
 }
 
 .panel_actions {
@@ -356,16 +321,6 @@
   color: var(--font-secondary);
   font-size: var(--font-xs);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* For screen readers only */
-.sr_only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
   white-space: nowrap;
 }
 
@@ -759,16 +714,6 @@
 .canvas_bar .view_switch [role="tab"] {
   padding: var(--space-1) var(--space-3);
   font-size: var(--font-sm);
-}
-
-/* A view tab's name: read out and shown as its title, not drawn */
-.hidden_name {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 /* Wide enough for 400 %, so the buttons stay put */

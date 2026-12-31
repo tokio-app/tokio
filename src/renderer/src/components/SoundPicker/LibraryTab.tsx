@@ -2,7 +2,7 @@ import { AlertSound } from "@/common/schemas";
 import { cx } from "@/helper/cx";
 import { AlertTestRequest } from "@/hooks/useAlertTest";
 import { useT } from "@/ui/i18n";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FiTrash2 } from "react-icons/fi";
 import { Btn, Input } from "../Elements";
 import {
@@ -34,6 +34,7 @@ export function LibraryTab({
   onRemove,
 }: Props) {
   const t = useT();
+  const listRef = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState("");
 
   const needle = filter.trim().toLowerCase();
@@ -49,10 +50,14 @@ export function LibraryTab({
       <Input
         placeholder={t("components.soundPicker.filterPlaceholder")}
         value={filter}
-        onChange={(e) => setFilter(e.target.value)}
+        onChange={(e) => {
+          setFilter(e.target.value);
+          // The matches start at the top, wherever the list was scrolled to
+          listRef.current?.scrollTo({ top: 0 });
+        }}
       />
 
-      <div className={styles.list}>
+      <div ref={listRef} className={styles.list}>
         {sounds.map((sound) => {
           const test = {
             id: sound.file,

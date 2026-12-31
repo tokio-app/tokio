@@ -2,7 +2,6 @@ import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
   Fan,
-  Platform,
   PLATFORMS,
 } from "@/common/types";
 import { PLATFORM_LABELS, platformOf, viewerMatcher } from "@/common/util";
@@ -10,79 +9,24 @@ import {
   BackButton,
   EmptyState,
   Page,
+  platformTab,
   SearchToggle,
   Section,
   Spinner,
   tabPanel,
   Tabs,
   Toggle,
+  VirtualList,
 } from "@/components";
+import elements from "@/components/Elements/elements.module.css";
 import { cx, formatDate, PLATFORM_ICONS } from "@/helper";
 import { useIpcListener, useProfilePlatforms } from "@/hooks";
 import { useLanguage, useT } from "@/ui/i18n";
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { ReactNode, useCallback, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
+import { StatsTab, statsTabs } from "../CoinStats/helper";
 import styles from "./fans.module.css";
 
-type FansTab = Platform | "all";
-
-// A row's height, until it's measured: the scrollbar goes by it
-const ROW_HEIGHT = 57.5;
-
-// Its half pixel too, which the virtualizer's own measure rounds away. jsdom
-// gives an offsetHeight alone.
-const rowHeight = (row: Element) =>
-  row.getBoundingClientRect().height ||
-  (row instanceof HTMLElement ? row.offsetHeight : 0);
-
-// Draws the rows in view alone: a profile keeps thousands of fans. Apart from
-// the page, so a scroll doesn't filter and sort them all again.
-function FanList({
-  fans,
-  className,
-  row,
-}: {
-  fans: Fan[];
-  className: string;
-  row: (fan: Fan) => ReactNode;
-}) {
-  const t = useT();
-  const listRef = useRef<HTMLUListElement>(null);
-  // Measured heights follow their fan through a new list
-  const getItemKey = useCallback(
-    (index: number) => `${platformOf(fans[index])}:${fans[index].userId}`,
-    [fans],
-  );
-  const virtualizer = useVirtualizer({
-    count: fans.length,
-    getScrollElement: () => listRef.current,
-    estimateSize: () => ROW_HEIGHT,
-    measureElement: rowHeight,
-    getItemKey,
-    overscan: 5,
-  });
-
-  return (
-    <ul ref={listRef} className={className} aria-label={t("fans.title")}>
-      {/* As tall as every row, which the drawn ones don't make it */}
-      <li aria-hidden style={{ height: virtualizer.getTotalSize() }} />
-      {virtualizer.getVirtualItems().map((item) => (
-        <li
-          key={item.key}
-          ref={virtualizer.measureElement}
-          data-index={item.index}
-          className={styles.fan}
-          // Not a transform, which blurs the text at half a pixel
-          style={{ top: item.start }}
-          aria-setsize={fans.length}
-          aria-posinset={item.index + 1}
-        >
-          {row(fans[item.index])}
-        </li>
-      ))}
-    </ul>
-  );
-}
+const fanKey = (fan: Fan) => `${platformOf(fan)}:${fan.userId}`;
 
 export function Fans() {
   const t = useT();
@@ -92,7 +36,7 @@ export function Fans() {
   // months, then the most recently seen
   const [fans, setFans] = useState<Fan[]>();
   const platforms = useProfilePlatforms();
-  const [picked, setPicked] = useState<FansTab>();
+  const [picked, setPicked] = useState<StatsTab>();
   const [search, setSearch] = useState("");
   const [superfansOnly, setSuperfansOnly] = useState(false);
   // Badges that didn't load. A few files serve every fan, so one is enough.
@@ -114,8 +58,7 @@ export function Fans() {
   const tabPlatforms = PLATFORMS.filter(
     (p) => platforms.includes(p) || fans?.some((fan) => platformOf(fan) === p),
   );
-  const tabs: FansTab[] =
-    tabPlatforms.length > 1 ? [...tabPlatforms, "all"] : tabPlatforms;
+  const tabs = statsTabs(tabPlatforms);
   const tab = picked && tabs.includes(picked) ? picked : tabs[0];
   const tiktok = tab === "tiktok";
 
@@ -155,7 +98,7 @@ export function Fans() {
       <span className={styles.number} aria-hidden>
         {fan.fanLevel}
       </span>
-      <span className={styles.hidden}>
+      <span className={elements.sr_only}>
         {t("fans.level", { level: String(fan.fanLevel) })}
       </span>
     </>
@@ -231,13 +174,15 @@ export function Fans() {
     content = <EmptyState>{empty()}</EmptyState>;
   } else {
     content = (
-      <FanList
-        fans={shown}
-        className={cx(
-          styles.list,
-          tab === "all" ? styles.all : !tiktok && styles.wide,
-        )}
+      <VirtualList
+        // Another list starts at its first fan, wherever this one was scrolled
+        key={`${tab}:${superfansOnly}:${query}`}
+        items={shown}
+        itemKey={fanKey}
         row={row}
+        label={t("fans.title")}
+        className={cx(tab === "all" ? styles.all : !tiktok && styles.wide)}
+        rowClassName={styles.fan}
       />
     );
   }
@@ -279,15 +224,11 @@ export function Fans() {
               <Tabs
                 className={styles.tabs}
                 label={t("fans.platform")}
-                tabs={tabs.map((value) => {
-                  if (value === "all") return { value, label: t("fans.all") };
-                  const Icon = PLATFORM_ICONS[value];
-                  return {
-                    value,
-                    icon: <Icon aria-hidden />,
-                    label: PLATFORM_LABELS[value],
-                  };
-                })}
+                tabs={tabs.map((value) =>
+                  value === "all"
+                    ? { value, label: t("fans.all") }
+                    : platformTab(value),
+                )}
                 value={tab}
                 onChange={setPicked}
                 panelId={panelId}

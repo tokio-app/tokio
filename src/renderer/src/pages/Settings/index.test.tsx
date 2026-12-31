@@ -628,6 +628,23 @@ describe("Settings", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
+    it("renames the profile it opened for, though an AI switches to another", async () => {
+      const { user, field } = await rename();
+      await user.type(field, " nights");
+      await send(APP_EVENTS_RESPONSE.GET_SETTINGS, settingsReply());
+
+      await user.click(renameButton());
+
+      expect(sent(APP_EVENTS.RENAME_PROFILE)).toEqual([
+        { file: "horror.json", name: "Horror nights" },
+      ]);
+      await send(APP_EVENTS_RESPONSE.RENAME_PROFILE, {
+        success: true,
+        file: "horror.json",
+      });
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
     it("keeps a refused name to fix", async () => {
       const { user, field } = await rename();
       await user.clear(field);

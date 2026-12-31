@@ -40,12 +40,7 @@ function SignInModal({
             </Btn>
           </div>
           <p className={styles.note}>{t("settings.twitch.codeNote")}</p>
-          <a
-            className={styles.link}
-            href={code.uri}
-            target="_blank"
-            rel="noreferrer"
-          >
+          <a href={code.uri} target="_blank" rel="noreferrer">
             {t("settings.twitch.openAgain")}
           </a>
         </div>

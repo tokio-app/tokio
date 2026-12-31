@@ -6,6 +6,7 @@ import { renderWithProviders } from "@test/render";
 import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { VoiceSelect } from ".";
+import styles from "./voiceselect.module.css";
 
 const ENGINES = [
   engine("edge", "Edge"),
@@ -193,6 +194,24 @@ describe("VoiceSelect", () => {
     await user.click(option("English"));
 
     expect(listed()).toEqual(["Amy", "Aria", "Bob"]);
+  });
+
+  it("shows the first matches, wherever the list was scrolled to", async () => {
+    const { user } = await openPicker();
+    const list = row("Ana").getByTitle("Ana").closest(`.${styles.list}`);
+    const scroll = vi.spyOn(Element.prototype, "scrollTo");
+    const top = () => {
+      expect(scroll).toHaveBeenLastCalledWith({ top: 0 });
+      expect(scroll.mock.contexts.at(-1)).toBe(list);
+      scroll.mockClear();
+    };
+
+    await user.type(picker().getByPlaceholderText("Search voices..."), "a");
+    top();
+    await user.click(picker().getByRole("combobox", { name: "Engine" }));
+    scroll.mockClear();
+    await user.click(option("Windows"));
+    top();
   });
 
   it("says when there are no voices", async () => {

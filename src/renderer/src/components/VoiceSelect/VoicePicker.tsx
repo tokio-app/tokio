@@ -68,6 +68,12 @@ export function VoicePicker({
     list.scrollTop = row.offsetTop - (list.clientHeight - row.clientHeight) / 2;
   }, [entries]);
 
+  // The matches start at the top, wherever the list was scrolled to
+  const change = (patch: Partial<VoiceFilter>) => {
+    setFilter({ ...filter, ...patch });
+    listRef.current?.scrollTo({ top: 0 });
+  };
+
   return (
     <Modal
       title={t("components.voicePicker.title")}
@@ -81,14 +87,14 @@ export function VoicePicker({
           autoFocus
           placeholder={t("components.voicePicker.searchPlaceholder")}
           value={filter.search}
-          onChange={(e) => setFilter({ ...filter, search: e.target.value })}
+          onChange={(e) => change({ search: e.target.value })}
         />
         <Select
           className={styles.filter}
           aria-label={t("components.voicePicker.engine")}
           options={engineChoices}
           value={filter.engine}
-          onChange={(engine) => setFilter({ ...filter, engine })}
+          onChange={(engine) => change({ engine })}
         />
         <Select
           searchable
@@ -96,7 +102,7 @@ export function VoicePicker({
           aria-label={t("components.voicePicker.language")}
           options={languageChoices}
           value={filter.language}
-          onChange={(language) => setFilter({ ...filter, language })}
+          onChange={(language) => change({ language })}
         />
       </div>
 

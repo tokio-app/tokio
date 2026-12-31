@@ -1,4 +1,4 @@
-import { useServerEnabled } from "@/hooks/useServerEnabled";
+import { useSetting } from "@/hooks/useSetting";
 import { rich, useT } from "@/ui/i18n";
 import { Link } from "@tanstack/react-router";
 import styles from "./serveroffnotice.module.css";
@@ -17,7 +17,8 @@ interface Props {
 /** Says above a page that needs the overlay server that it's off. */
 export function ServerOffNotice({ message }: Props) {
   const t = useT();
-  const serverEnabled = useServerEnabled();
+  // On until the settings say, so it doesn't flash
+  const serverEnabled = useSetting((s) => s.server.enabled, true);
   if (serverEnabled) return null;
   return (
     <p className={styles.notice}>

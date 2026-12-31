@@ -100,19 +100,17 @@ const toUsername = (input: string) => {
   }
 };
 
-// Saves the profile's names as CONNECT and SET_CHANNELS both do: TikTok's
+// The profile's names as CONNECT and SET_CHANNELS both save them: TikTok's
 // @username as given, the channels as typed. Only those sent: the store
 // merges them over the saved ones, so an older read can't write old ones
 // back (MCP sends only the channel it was given).
-const saveNames = (
-  store: StoreManagerService,
+const names = (
   username: string | undefined,
   channels: Partial<Record<Platform, string>> | undefined,
-) =>
-  store.updateProfileData({
-    ...(username !== undefined && { connector: { username } }),
-    ...(channels && { channels }),
-  });
+) => ({
+  ...(username !== undefined && { connector: { username } }),
+  ...(channels && { channels }),
+});
 
 events.push(
   APP_EVENTS.CONNECT,
@@ -160,10 +158,8 @@ events.push(
       // yarn dev:live's made-up LIVE needs no name
       if (FAKE_LIVE) targets[platform] ||= "tokio.demo";
     }
-    const saved = await saveNames(
-      storeManagerService,
-      platforms.includes("tiktok") ? name : undefined,
-      channels,
+    const saved = await storeManagerService.updateProfileData(
+      names(platforms.includes("tiktok") ? name : undefined, channels),
     );
     // The LIVE matters more than remembering the username: connect anyway.
     if (!saved) {
@@ -337,8 +333,11 @@ const replyNames = async (
 events.push(
   APP_EVENTS.SET_CHANNELS,
   async ({ storeManagerService, connectorService }, e, data) => {
-    // A platform that's on keeps the name it's on: MCP can write while live
-    const on = connectorService.status();
+    const { file } = data;
+    // A platform that's on keeps the name it's on: MCP can write while live.
+    // Only the active profile's are.
+    const active = !file || file === storeManagerService.getActiveProfileFile();
+    const on = active ? connectorService.status() : {};
     const typed = data.channels;
     const channels =
       typed &&
@@ -351,9 +350,11 @@ events.push(
       data.username === undefined || on.tiktok
         ? undefined
         : toUsername(data.username);
-    if (!(await saveNames(storeManagerService, username, channels))) {
-      throw saveFailure();
-    }
+    const saved = await storeManagerService.updateProfileData(
+      names(username, channels),
+      file,
+    );
+    if (!saved) throw saveFailure();
     await replyNames(e, storeManagerService);
   },
   {

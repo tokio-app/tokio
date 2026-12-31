@@ -4,11 +4,12 @@ import {
   FEEDBACK_CODES,
   Gifter,
   LiveSummary,
+  Platform,
 } from "@/common/types";
 import { gifter, liveSummary, profileReply } from "@test/fixtures";
 import { send, sent } from "@test/ipc";
 import { renderApp, renderWithProviders } from "@test/render";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CoinStats } from ".";
 
@@ -42,7 +43,7 @@ const record = (live: LiveSummary, gifters: Gifter[]) =>
   send(APP_EVENTS_RESPONSE.LIVE, {
     success: true,
     startedAt: live.startedAt,
-    data: { ...live, gifters, minutes: [] },
+    data: { ...live, gifters },
   });
 
 const list = () => screen.getByRole("listbox", { name: "Your LIVEs" });
@@ -393,6 +394,39 @@ describe("LIVE history", () => {
     expect(option(/^Saturday/)).toHaveFocus();
   });
 
+  it("asks for the LIVE an arrow key held down rests on", async () => {
+    const list = Array.from({ length: 10 }, (_, i) =>
+      liveSummary(new Date(2026, 9, 20 - i, 20).getTime()),
+    );
+    renderWithProviders(<CoinStats />);
+    await lives(list);
+    const down = (repeat: boolean) =>
+      fireEvent.keyDown(document.activeElement!, { key: "ArrowDown", repeat });
+    option(/October 20, 2026/).focus();
+
+    // A single press asks at once
+    down(false);
+    const asked = [list[0], list[1]].map(({ startedAt }) => ({ startedAt }));
+    expect(sent(APP_EVENTS.GET_LIVE)).toEqual(asked);
+
+    // Past the end of the list, too
+    for (let i = 0; i < 12; i++) down(true);
+    expect(selected()).toMatch(/October 11, 2026/);
+    expect(sent(APP_EVENTS.GET_LIVE)).toEqual(asked);
+    await waitFor(() =>
+      expect(sent(APP_EVENTS.GET_LIVE)).toEqual([
+        ...asked,
+        { startedAt: list[9].startedAt },
+      ]),
+    );
+
+    // A click after it asks at once again
+    fireEvent.click(option(/October 15, 2026/));
+    expect(sent(APP_EVENTS.GET_LIVE).at(-1)).toEqual({
+      startedAt: list[5].startedAt,
+    });
+  });
+
   it("lists the LIVE's gifters, and ignores a late reply for another LIVE", async () => {
     const { user } = renderWithProviders(<CoinStats />);
     await lives([saturday, friday]);
@@ -408,6 +442,24 @@ describe("LIVE history", () => {
       "1AAna@ana5,200 coins52 gifts",
       "2KKai@kai1 coin1 gift",
     ]);
+  });
+
+  it("draws only the rows in view of a LIVE with thousands of gifters", async () => {
+    renderWithProviders(<CoinStats />);
+    await lives([saturday]);
+
+    await record(
+      saturday,
+      Array.from({ length: 5000 }, (_, i) => gifter(`Viewer ${i}`, 5000 - i)),
+    );
+
+    const rows = within(
+      screen.getByRole("list", { name: "Top gifters" }),
+    ).getAllByRole("listitem");
+    expect(rows.length).toBeLessThan(40);
+    expect(rows[0]).toHaveTextContent(/^1VViewer 0/);
+    expect(rows[1]).toHaveAttribute("aria-posinset", "2");
+    expect(rows[1]).toHaveAttribute("aria-setsize", "5000");
   });
 
   it("says when a LIVE's gifters couldn't load", async () => {
@@ -511,6 +563,88 @@ describe("LIVE history", () => {
     await lives([friday]);
     expect(selected()).toMatch(/^Friday/);
     expect(sent(APP_EVENTS.GET_LIVE).at(-1)).toEqual({ startedAt: FRIDAY });
+  });
+
+  describe("a delete on a platform's tab", () => {
+    const at = (day: number) => new Date(2026, 9, day, 20).getTime();
+    const part = { amount: 100, gifts: 0, giftSubs: 1 };
+    const live = (day: number, ...on: Platform[]) =>
+      liveSummary(at(day), {
+        platforms: Object.fromEntries(on.map((p) => [p, part])),
+      });
+    const remove = async (
+      user: ReturnType<typeof renderWithProviders>["user"],
+    ) => {
+      await user.click(screen.getByRole("button", { name: "Delete LIVE" }));
+      await user.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: "Delete",
+        }),
+      );
+    };
+
+    it("selects the tab's next LIVE, the focus still on a LIVE's delete button", async () => {
+      const list = [
+        live(5, "tiktok", "twitch"),
+        live(4, "tiktok"),
+        live(3, "tiktok", "twitch"),
+        live(2, "tiktok"),
+        live(1, "tiktok", "twitch"),
+      ];
+      const { user } = renderWithProviders(<CoinStats />);
+      await lives(list);
+      await user.click(screen.getByRole("tab", { name: "Twitch" }));
+      await user.click(option(/October 3, 2026/));
+
+      await remove(user);
+      await lives(list.filter((l) => l.startedAt !== at(3)));
+
+      expect(selected()).toMatch(/October 1, 2026/);
+      expect(sent(APP_EVENTS.GET_LIVE).at(-1)).toEqual({ startedAt: at(1) });
+      expect(screen.getByRole("button", { name: "Delete LIVE" })).toHaveFocus();
+
+      // The tab's last one goes back to the one before it
+      await remove(user);
+      await lives([list[0], list[1], list[3]]);
+      expect(selected()).toMatch(/October 5, 2026/);
+    });
+
+    it("opens the next tab on its newest LIVE when its own goes", async () => {
+      const list = [
+        live(5, "tiktok"),
+        live(4, "twitch"),
+        live(3, "kick"),
+        live(2, "tiktok"),
+      ];
+      const { user } = renderWithProviders(<CoinStats />);
+      await lives(list);
+      await user.click(screen.getByRole("tab", { name: "Kick" }));
+      await user.click(option(/October 3, 2026/));
+
+      await remove(user);
+      await lives(list.filter((l) => l.startedAt !== at(3)));
+
+      expect(screen.getByRole("tab", { name: "TikTok" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      expect(selected()).toMatch(/October 5, 2026/);
+    });
+
+    it("keeps the LIVE picked on another tab", async () => {
+      const { user } = renderWithProviders(<CoinStats />);
+      const list = [live(5, "tiktok"), live(4, "twitch"), live(3, "tiktok")];
+      await lives(list);
+      await user.click(option(/October 3, 2026/));
+      await user.click(screen.getByRole("tab", { name: "Twitch" }));
+      expect(selected()).toMatch(/^All time/);
+
+      await lives([live(6, "twitch"), ...list]);
+
+      expect(selected()).toMatch(/^All time/);
+      await user.click(screen.getByRole("tab", { name: "TikTok" }));
+      expect(selected()).toMatch(/October 3, 2026/);
+    });
   });
 
   it("clears the history through its modal", async () => {

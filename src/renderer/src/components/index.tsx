@@ -33,6 +33,7 @@ export * from "./Tour";
 export * from "./TwitchSignIn";
 export * from "./UpdateButton";
 export * from "./VariableList";
+export * from "./VirtualList";
 export * from "./VoiceSelect";
 export * from "./Welcome";
 export * from "./WhatsNew";

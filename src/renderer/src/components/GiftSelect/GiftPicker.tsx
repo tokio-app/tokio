@@ -10,7 +10,7 @@ import {
   giftsLabel,
 } from "@/helper/gifts";
 import { useLanguage, useOptions, useT } from "@/ui/i18n";
-import { FocusEvent, useMemo, useState } from "react";
+import { FocusEvent, Ref, useMemo, useRef, useState } from "react";
 import { Btn, Input, NumberInput, Select } from "../Elements";
 import { Modal } from "../Modal";
 import styles from "./giftselect.module.css";
@@ -46,6 +46,7 @@ export function GiftPicker({
   });
   // What Done applies: the gifts picked first, then the ones checked here
   const [picked, setPicked] = useState(selected);
+  const listRef = useRef<HTMLDivElement>(null);
   // The gifts picked when it opened are listed first. Checking doesn't move
   // them, so rows stay under the pointer.
   const [first] = useState(() => new Set(selected));
@@ -53,6 +54,12 @@ export function GiftPicker({
     () => filterGifts(gifts, filter, first),
     [gifts, filter, first],
   );
+
+  // The matches start at the top, wherever the list was scrolled to
+  const change = (next: GiftFilter) => {
+    setFilter(next);
+    listRef.current?.scrollTo({ top: 0 });
+  };
 
   return (
     <Modal
@@ -80,17 +87,17 @@ export function GiftPicker({
           autoFocus
           placeholder={t("components.gifts.searchPlaceholder")}
           value={filter.search}
-          onChange={(e) => setFilter({ ...filter, search: e.target.value })}
+          onChange={(e) => change({ ...filter, search: e.target.value })}
         />
         <Select
           className={styles.sort}
           options={sorts}
           value={filter.sort}
-          onChange={(sort) => setFilter({ ...filter, sort })}
+          onChange={(sort) => change({ ...filter, sort })}
         />
       </div>
 
-      <CoinFilter filter={filter} onChange={setFilter} />
+      <CoinFilter filter={filter} onChange={change} />
 
       {multiple && (
         <SelectionBar
@@ -110,6 +117,7 @@ export function GiftPicker({
       )}
 
       <GiftList
+        ref={listRef}
         shown={shown}
         empty={
           gifts.length === 0
@@ -184,6 +192,7 @@ function CoinFilter({ filter, onChange }: FilterProps) {
 }
 
 type ListProps = {
+  ref: Ref<HTMLDivElement>;
   shown: CustomGift[];
   // Said when no gift is shown
   empty: string;
@@ -193,12 +202,19 @@ type ListProps = {
   onChange: (picked: number[]) => void;
 };
 
-function GiftList({ shown, empty, multiple, picked, onChange }: ListProps) {
+function GiftList({
+  ref,
+  shown,
+  empty,
+  multiple,
+  picked,
+  onChange,
+}: ListProps) {
   const checked = new Set(picked);
   const current = multiple ? undefined : picked[0];
 
   return (
-    <div className={styles.list}>
+    <div ref={ref} className={styles.list}>
       {shown.map((gift) =>
         multiple ? (
           <CheckRow

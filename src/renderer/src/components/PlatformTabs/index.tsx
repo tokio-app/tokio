@@ -5,6 +5,12 @@ import { PLATFORM_ICONS } from "@/helper";
 import { ReactNode, useId, useState } from "react";
 import { tabPanel, Tabs } from "../Elements";
 
+/** A platform's tab, by its icon and name, for `Tabs`. */
+export const platformTab = (value: Platform) => {
+  const Icon = PLATFORM_ICONS[value];
+  return { value, icon: <Icon aria-hidden />, label: PLATFORM_LABELS[value] };
+};
+
 /**
  * A tab per platform of the profile's, in PLATFORMS' order, then what
  * `panel` draws for the one picked, in a box with `className`. One platform
@@ -35,14 +41,7 @@ export function PlatformTabs({
         <Tabs
           className={tabsClassName}
           label={label}
-          tabs={tabs.map((value) => {
-            const Icon = PLATFORM_ICONS[value];
-            return {
-              value,
-              icon: <Icon aria-hidden />,
-              label: PLATFORM_LABELS[value],
-            };
-          })}
+          tabs={tabs.map(platformTab)}
           value={tab}
           onChange={setPicked}
           panelId={id}

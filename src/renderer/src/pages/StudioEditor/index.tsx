@@ -66,6 +66,7 @@ import {
   Spinner,
   Tabs,
 } from "@/components";
+import elementStyles from "@/components/Elements/elements.module.css";
 import {
   useAlertTest,
   useAutosave,
@@ -639,7 +640,7 @@ function Editor({ saved }: { saved: StudioOverlay }) {
       tabs={VIEW_TABS.map(({ value, label, Icon }) => ({
         value,
         icon: <Icon size={16} aria-hidden />,
-        label: <span className={styles.hidden_name}>{t(label)}</span>,
+        label: <span className={elementStyles.sr_only}>{t(label)}</span>,
         title: t(label),
       }))}
     />

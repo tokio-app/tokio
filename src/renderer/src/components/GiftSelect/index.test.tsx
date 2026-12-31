@@ -4,6 +4,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { GiftMultiSelect, GiftSelect } from ".";
+import styles from "./giftselect.module.css";
 
 // The fixture's gifts cost their id in coins
 const ROSE = gift(1, "Rose");
@@ -158,6 +159,21 @@ describe("GiftMultiSelect", () => {
     await user.type(search, "zzz");
     expect(listed()).toEqual([]);
     expect(picker().getByText("No gifts match.")).toBeInTheDocument();
+  });
+
+  it("shows the first matches, wherever the list was scrolled to", async () => {
+    const { user } = await openPicker();
+    const list = row("Rose").closest(`.${styles.list}`);
+    const scroll = vi.spyOn(Element.prototype, "scrollTo");
+
+    await user.type(picker().getByPlaceholderText("Search gifts..."), "o");
+
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({ top: 0 });
+    expect(scroll.mock.contexts[0]).toBe(list);
+
+    // Checking a gift moves nothing
+    await user.click(row("Rose"));
+    expect(scroll).toHaveBeenCalledOnce();
   });
 
   it("filters by coins", async () => {

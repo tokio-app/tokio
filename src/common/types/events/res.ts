@@ -403,7 +403,7 @@ export interface AppEventsResponseMap {
   // The startedAt it was asked for, failures included
   [APP_EVENTS_RESPONSE.LIVE]: Reply<{
     startedAt: number;
-    data?: LiveRecord;
+    data?: Omit<LiveRecord, "minutes">;
   }>;
   // The range and query it was asked for, failures included. Dates without a
   // query get their totals first, then again with the gifters: by amount in

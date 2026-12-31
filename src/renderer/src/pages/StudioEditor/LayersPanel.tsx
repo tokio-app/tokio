@@ -11,6 +11,7 @@ import {
 import { CustomGift, TOKIO_EVENTS } from "@/common/types";
 import { triggersFor } from "@/common/util";
 import { AddMenuButton, Btn } from "@/components";
+import elementStyles from "@/components/Elements/elements.module.css";
 import { usePlatforms } from "@/context/platforms";
 import { cx } from "@/helper/cx";
 import { useMenu } from "@/hooks";
@@ -503,7 +504,7 @@ export function LayersPanel({
             <span className={styles.layer_name}>{name}</span>
             {/* Read as two phrases, not one run-on word */}{" "}
             {/* The picture says the kind, so its words are for screen readers */}
-            <span className={styles.sr_only}>{meta}</span>
+            <span className={elementStyles.sr_only}>{meta}</span>
             {when && (
               <span className={styles.layer_when} aria-hidden>
                 {when}
@@ -583,7 +584,9 @@ export function LayersPanel({
                 </>
               )}
               {/* Shown while its elements aren't under it */}
-              <span className={shown ? styles.sr_only : styles.layer_count}>
+              <span
+                className={shown ? elementStyles.sr_only : styles.layer_count}
+              >
                 {t("studio.editor.elements", { count: group.elements.length })}
               </span>
             </span>
@@ -610,8 +613,7 @@ export function LayersPanel({
           <AddMenuButton
             label={add}
             menu={menu}
-            className={styles.menu_anchor}
-            menuClassName={styles.menu}
+            menuProps={{ className: styles.menu }}
           >
             <div
               role="group"
@@ -627,7 +629,6 @@ export function LayersPanel({
                 <button
                   key={kind}
                   type="button"
-                  className={styles.menu_item}
                   disabled={elementsFull}
                   onClick={() => {
                     menu.close();
@@ -641,7 +642,6 @@ export function LayersPanel({
             {/* Last: a first overlay needs an element before a group */}
             <button
               type="button"
-              className={styles.menu_item}
               disabled={groupsFull}
               onClick={() => {
                 menu.close();

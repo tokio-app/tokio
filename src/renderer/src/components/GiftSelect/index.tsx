@@ -11,10 +11,7 @@ import { GiftPicker } from "./GiftPicker";
 import styles from "./giftselect.module.css";
 import { samePicks } from "./Selection";
 
-type CommonProps = {
-  gifts: CustomGift[];
-  placeholder?: string;
-};
+type CommonProps = { gifts: CustomGift[] };
 
 /**
  * Shows the gift, and opens a picker to search the gifts, filter them by
@@ -24,7 +21,6 @@ type CommonProps = {
 export function GiftSelect({
   value,
   onChange,
-  placeholder,
   ...common
 }: CommonProps & {
   value: number | undefined;
@@ -34,7 +30,7 @@ export function GiftSelect({
   return (
     <GiftField
       {...common}
-      placeholder={placeholder ?? t("components.gifts.placeholder")}
+      placeholder={t("components.gifts.placeholder")}
       selected={value === undefined ? [] : [value]}
       onApply={(gifts) => onChange(gifts[0])}
     />
@@ -50,6 +46,7 @@ export function GiftMultiSelect({
 }: CommonProps & {
   value: number[];
   onChange: (value: number[]) => void;
+  placeholder?: string;
 }) {
   const t = useT();
   return (

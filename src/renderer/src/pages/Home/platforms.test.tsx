@@ -5,6 +5,7 @@ import {
   PlatformStatus,
 } from "@/common/types";
 import { defaultStoreData } from "@/common/util";
+import { flushSettings } from "@/hooks";
 import {
   gifter,
   liveSession,
@@ -250,6 +251,126 @@ describe("Home's platforms", () => {
     expect(channel).toHaveValue("@typed");
     await user.click(tab("TikTok"));
     expect(page().getByPlaceholderText("@username")).toHaveValue("@other");
+  });
+
+  describe("the names typed, on leaving Home", () => {
+    const open = async () => {
+      const app = await renderApp();
+      await usingPlatforms(["tiktok", "youtube", "kick"], { kick: "saved" });
+      return app;
+    };
+    const username = () => page().getByPlaceholderText("@username");
+    const type = async (
+      user: Awaited<ReturnType<typeof renderApp>>["user"],
+      field: HTMLElement,
+      name: string,
+    ) => {
+      await user.clear(field);
+      await user.type(field, name);
+    };
+    const leave = async (
+      user: Awaited<ReturnType<typeof renderApp>>["user"],
+    ) => {
+      await user.click(screen.getByRole("link", { name: "Settings" }));
+      expect(
+        await screen.findByRole("heading", { name: "Profiles" }),
+      ).toBeInTheDocument();
+    };
+    // Another profile, as an AI's switch sends it
+    const other = () =>
+      send(
+        APP_EVENTS_RESPONSE.GET_PROFILE,
+        profileReply((p) => {
+          p.platforms = ["tiktok", "youtube", "kick"];
+          p.connector.username = "@other";
+        }, "other.json"),
+      );
+
+    it("saves the ones that changed, in the profile they were typed on", async () => {
+      const { user } = await open();
+      await type(user, username(), "@sora.live");
+      await user.click(tab("YouTube"));
+      await user.type(
+        page().getByPlaceholderText("@channel or LIVE link"),
+        "@sora",
+      );
+      expect(sent(APP_EVENTS.SET_CHANNELS)).toEqual([]);
+
+      await leave(user);
+
+      expect(sent(APP_EVENTS.SET_CHANNELS)).toEqual([
+        {
+          file: "default.json",
+          username: "@sora.live",
+          channels: { youtube: "@sora" },
+        },
+      ]);
+      expect(sent(APP_EVENTS.CONNECT)).toEqual([]);
+    });
+
+    it("saves nothing when none changed, or a Connect saved them", async () => {
+      const { user } = await open();
+      await type(user, username(), "@other");
+      await type(user, username(), "@streamer");
+      await user.click(tab("YouTube"));
+      await user.type(
+        page().getByPlaceholderText("@channel or LIVE link"),
+        "@sora",
+      );
+      await user.click(page().getByRole("button", { name: "Connect YouTube" }));
+
+      await leave(user);
+
+      expect(sent(APP_EVENTS.CONNECT)).toHaveLength(1);
+      expect(sent(APP_EVENTS.SET_CHANNELS)).toEqual([]);
+    });
+
+    it("saves nothing before a profile has loaded", async () => {
+      const { user } = await renderApp();
+      await type(user, username(), "@sora.live");
+
+      await leave(user);
+
+      expect(sent(APP_EVENTS.SET_CHANNELS)).toEqual([]);
+    });
+
+    it("saves them before the profile is switched", async () => {
+      const { user } = await open();
+      await type(user, username(), "@sora.live");
+
+      flushSettings();
+
+      expect(sent(APP_EVENTS.SET_CHANNELS)).toEqual([
+        { file: "default.json", username: "@sora.live" },
+      ]);
+      await other();
+      await leave(user);
+      expect(sent(APP_EVENTS.SET_CHANNELS)).toHaveLength(1);
+    });
+
+    it("never saves a name in the profile that loaded while it was typed", async () => {
+      const { user } = await open();
+      await type(user, username(), "@sora");
+      await other();
+      expect(username()).toHaveValue("@sora");
+      await user.type(username(), ".live");
+
+      await leave(user);
+
+      expect(sent(APP_EVENTS.SET_CHANNELS)).toEqual([]);
+    });
+
+    it("saves the names typed after a switch in the new profile", async () => {
+      const { user } = await open();
+      await other();
+      await type(user, username(), "@sora.live");
+
+      await leave(user);
+
+      expect(sent(APP_EVENTS.SET_CHANNELS)).toEqual([
+        { file: "other.json", username: "@sora.live" },
+      ]);
+    });
   });
 
   it("connects the ready ones and opens the first that needs something", async () => {

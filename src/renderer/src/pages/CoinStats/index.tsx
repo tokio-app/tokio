@@ -11,7 +11,6 @@ import {
   bySubs,
   DateRange,
   inRange,
-  PLATFORM_LABELS,
   platformOf,
   platformParts,
 } from "@/common/util";
@@ -21,17 +20,13 @@ import {
   ClearHistoryModal,
   DeleteLiveModal,
   Page,
+  platformTab,
   Section,
   Spinner,
   tabPanel,
   Tabs,
 } from "@/components";
-import {
-  capitalize,
-  formatDate,
-  formatDuration,
-  PLATFORM_ICONS,
-} from "@/helper";
+import { capitalize, formatDate, formatDuration } from "@/helper";
 import { useIpcListener, useIpcRequest } from "@/hooks";
 import { useLanguage, useT } from "@/ui/i18n";
 import { ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -60,18 +55,12 @@ import { SummarySection } from "./sections/SummarySection";
 type LiveReply = AppEventsResponseMap[APP_EVENTS_RESPONSE.LIVE];
 type GiftersReply = AppEventsResponseMap[APP_EVENTS_RESPONSE.GIFTERS];
 
-// A search goes this long after the last key, since a wide range of dates
-// reads many LIVEs' files
+// How long after the last key a search goes, since a wide range of dates
+// reads many LIVEs' files, and the LIVE an arrow key held down stops on
 const SEARCH_DELAY_MS = 250;
 
 // The header row, with the dashboard or the spinner under it
-function Frame({
-  actions,
-  children,
-}: {
-  actions?: ReactNode;
-  children: ReactNode;
-}) {
+function Frame({ children }: { children: ReactNode }) {
   const t = useT();
   return (
     <Page width="wide">
@@ -79,7 +68,6 @@ function Frame({
         <Section
           icon={<BackButton to="/tools" title={t("tools.back")} />}
           title={t("coinStats.title")}
-          actions={actions}
         >
           {children}
         </Section>
@@ -118,6 +106,8 @@ export function CoinStats() {
   // MCP write) or after a rename, which aren't switches. The first one counts,
   // since a switch may have come before it.
   const profile = useRef<string | null>(null);
+  // The selection came from an arrow key held down
+  const held = useRef(false);
 
   const range = dateRange(filter, now);
   const visible = (lives: LiveSummary[]) =>
@@ -127,11 +117,14 @@ export function CoinStats() {
   // is picked. Each platform's counts in its own currency, never added up.
   const platforms = historyPlatforms(history?.lives ?? []);
   const tabs = statsTabs(platforms);
-  const tab = picked && tabs.includes(picked) ? picked : tabs[0];
+  const tabIn = (all: StatsTab[]) =>
+    picked && all.includes(picked) ? picked : all[0];
+  const tab = tabIn(tabs);
   const by = ranked?.tab === tab ? ranked.by : "amount";
   // A platform's tab lists the LIVEs that were on it
-  const tabLives =
-    tab === "all" ? shown : shown.filter((l) => platformParts(l)[tab]);
+  const livesOn = (on: StatsTab, lives: LiveSummary[]) =>
+    on === "all" ? lives : lives.filter((l) => platformParts(l)[on]);
+  const tabLives = livesOn(tab, shown);
   // One on another platform's tab alone shows the totals
   const live = tabLives.find((l) => l.startedAt === selected);
   // The LIVEs the gifters come from: all of the selected one, or the filter's
@@ -155,14 +148,15 @@ export function CoinStats() {
   // Pushed again when a LIVE ends
   useIpcListener(APP_EVENTS_RESPONSE.LIVES, (res) => {
     if (!res) return;
-    const fresh = switched.current;
+    const kept = switched.current ? undefined : selected;
     switched.current = false;
+    const next = visible(res.data.lives);
+    const gone = kept != null && !next.some((l) => l.startedAt === kept);
+    // A deleted one's place is in its tab's list, or in the tab that opens
+    // when it was the last one there
+    const nextTab = tabIn(statsTabs(historyPlatforms(res.data.lives)));
     setSelected(
-      keepSelection(
-        fresh ? undefined : selected,
-        fresh ? [] : visible(history?.lives ?? []),
-        visible(res.data.lives),
-      ),
+      keepSelection(kept, tabLives, gone ? livesOn(nextTab, next) : next),
     );
     setHistory(res.data);
     setNow(Date.now());
@@ -208,9 +202,17 @@ export function CoinStats() {
   });
 
   useEffect(() => {
-    if (selected != null) {
+    const passing = held.current;
+    held.current = false;
+    if (selected == null) return undefined;
+    const ask = () =>
       window.api.emit(APP_EVENTS.GET_LIVE, { startedAt: selected });
+    if (!passing) {
+      ask();
+      return undefined;
     }
+    const timer = setTimeout(ask, SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
   }, [selected]);
 
   // A late reply for a LIVE no longer selected is dropped
@@ -301,15 +303,11 @@ export function CoinStats() {
           <Tabs
             className={styles.tabs}
             label={t("coinStats.platform")}
-            tabs={tabs.map((value) => {
-              if (value === "all") return { value, label: t("coinStats.all") };
-              const Icon = PLATFORM_ICONS[value];
-              return {
-                value,
-                icon: <Icon aria-hidden />,
-                label: PLATFORM_LABELS[value],
-              };
-            })}
+            tabs={tabs.map((value) =>
+              value === "all"
+                ? { value, label: t("coinStats.all") }
+                : platformTab(value),
+            )}
             value={tab}
             onChange={(next) => {
               setPicked(next);
@@ -410,7 +408,11 @@ export function CoinStats() {
             filter={filter}
             filtered={!!range}
             selected={live ? live.startedAt : null}
-            onSelect={setSelected}
+            onSelect={(next, repeat) => {
+              // The same one runs no effect, which would leave it set
+              held.current = repeat && next !== selected;
+              setSelected(next);
+            }}
             onFilter={(next) => {
               setFilter(next);
               setNow(Date.now());

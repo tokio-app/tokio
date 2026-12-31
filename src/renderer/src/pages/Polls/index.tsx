@@ -12,6 +12,7 @@ import {
   tabPanel,
   Tabs,
 } from "@/components";
+import elements from "@/components/Elements/elements.module.css";
 import { PlatformsContext } from "@/context/platforms";
 import { cx } from "@/helper";
 import { Updater, useAutosave, useProfilePlatforms } from "@/hooks";
@@ -142,7 +143,7 @@ function Running() {
   return (
     <>
       <span className={cx(homeStyles.dot, homeStyles.dot_live)} />
-      <span className={styles.hidden}>{t("polls.page.tabRunning")}</span>
+      <span className={elements.sr_only}>{t("polls.page.tabRunning")}</span>
     </>
   );
 }

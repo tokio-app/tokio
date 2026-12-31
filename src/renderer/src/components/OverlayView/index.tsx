@@ -19,8 +19,7 @@ import styles from "./overlayview.module.css";
 interface Props {
   onTest: (id: string) => void;
   onCustomize: (id: string) => void;
-  // Shows a Remove button, official overlays included
-  onRemove?: (overlay: OverlayApp) => void;
+  onRemove: (overlay: OverlayApp) => void;
   overlay: OverlayApp;
 }
 
@@ -93,15 +92,13 @@ export function OverlayView({ onTest, onCustomize, onRemove, overlay }: Props) {
               {t("components.overlayView.customize")}
             </Btn>
           )}
-          {onRemove && (
-            <Btn
-              variant="icon"
-              title={t("common.remove")}
-              onClick={() => onRemove(overlay)}
-            >
-              <FiTrash2 size={20} />
-            </Btn>
-          )}
+          <Btn
+            variant="icon"
+            title={t("common.remove")}
+            onClick={() => onRemove(overlay)}
+          >
+            <FiTrash2 size={20} />
+          </Btn>
         </div>
       </div>
 

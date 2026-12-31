@@ -32,12 +32,7 @@ const SETUP: Record<MinecraftEdition, MessageKey[]> = {
 
 // Java's install step links to the mod's docs
 const docsLink = (text: ReactNode) => (
-  <a
-    className={styles.link}
-    href={MINECRAFT_MOD_DOCS_URL}
-    target="_blank"
-    rel="noreferrer"
-  >
+  <a href={MINECRAFT_MOD_DOCS_URL} target="_blank" rel="noreferrer">
     {text}
   </a>
 );

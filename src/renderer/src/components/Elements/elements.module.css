@@ -1,3 +1,14 @@
+/* Only screen readers get it. A 1px box, so tests and Playwright still find
+   it visible. */
+.sr_only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* BTN START */
 
 .btn {

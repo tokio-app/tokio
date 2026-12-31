@@ -323,6 +323,22 @@ describe("SoundPicker", () => {
       expect(listed()).toEqual(["Bell", "Big Bell"]);
     });
 
+    it("shows the first matches, wherever the list was scrolled to", async () => {
+      const { user } = setup();
+      await sounds(LIBRARY);
+      const scroll = vi.spyOn(Element.prototype, "scrollTo");
+
+      await user.type(
+        screen.getByPlaceholderText("Filter your sounds..."),
+        "b",
+      );
+
+      expect(scroll).toHaveBeenCalledExactlyOnceWith({ top: 0 });
+      expect(scroll.mock.contexts[0]).toContainElement(
+        screen.getByRole("button", { name: "Big Bell" }),
+      );
+    });
+
     it("says when there are none, or none match", async () => {
       const { user } = setup();
       await sounds([]);
@@ -396,7 +412,7 @@ describe("SoundPicker", () => {
       await user.click(row("Bell").getByRole("button", { name: "Delete" }));
       const confirm = screen.getByRole("dialog", { name: "Delete sound?" });
       expect(confirm).toHaveTextContent(
-        '"Bell" will be deleted from your computer and from every alert that plays it, in all your profiles.',
+        '"Bell" will be deleted from your computer and from every alert and Overlay Studio element that plays it, in all your profiles.',
       );
       expect(sent(APP_EVENTS.REMOVE_SOUND)).toEqual([]);
 

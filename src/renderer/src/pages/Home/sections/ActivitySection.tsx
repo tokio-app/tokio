@@ -8,6 +8,7 @@ import {
 import { GIFT_CURRENCY, PLATFORM_LABELS, platformOf } from "@/common/util";
 import { languageName } from "@/helper/voices";
 import { Avatar, Btn } from "@/components";
+import elements from "@/components/Elements/elements.module.css";
 import { cx, PLATFORM_ICONS } from "@/helper";
 import { useSlowMotion } from "@/hooks";
 import { amountLabel } from "@/helper/gifts";
@@ -75,7 +76,7 @@ function Translation({ translation }: { translation: ChatTranslation }) {
         size={14}
         aria-hidden="true"
       />
-      <span className={styles.sr_only}>
+      <span className={elements.sr_only}>
         {t("home.activity.translatedFrom", {
           language: languageName(translation.from, language),
         })}
