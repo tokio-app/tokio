@@ -58,7 +58,6 @@ import {
   studioElements,
   studioView,
   testable,
-  findStudioItem,
   testedItems,
   testPlays,
   withSource,
@@ -1085,9 +1084,9 @@ function Editor({ saved }: { saved: StudioOverlay }) {
 
   // Plays every element and group that reacts, or one item (testedItems; a
   // sound whatever its When, testPlays), each after its delay as on stream,
-  // here and on stream. A sound this view hides plays nothing here: main
-  // plays it on the view that shows it, and makes the messages this one
-  // doesn't (spoken).
+  // here and on stream. What this view hides plays nothing here, where
+  // nothing would end it: main plays it on the view that shows it, and makes
+  // the messages this one doesn't (spoken).
   const test = (id?: string) => {
     flushSettings();
     // The header's Test makes new samples; one item's keeps the canvas's
@@ -1097,12 +1096,8 @@ function Editor({ saved }: { saved: StudioOverlay }) {
     for (const item of testedItems(overlay, id)) {
       lightNext(item, id !== undefined);
       if (!testPlays(item, id)) continue;
-      if (item.kind === "sound") {
-        if (item.hidden || findStudioItem(overlay, item.id)?.group?.hidden) {
-          continue;
-        }
-        if (item.tts) spoken.push(item.id);
-      }
+      if (item.hidden || holderOf(item.id)?.hidden) continue;
+      if (item.kind === "sound" && item.tts) spoken.push(item.id);
       playTest(item, used);
     }
     window.api.emit(APP_EVENTS.TEST_STUDIO_OVERLAY, {
