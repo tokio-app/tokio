@@ -10,6 +10,7 @@ import {
 import { defaultStoreData } from "@/common/util";
 import Logger from "@/logger";
 import { connectFailure, ConnectorFailure } from "@/services/connector/common";
+import { PollsService } from "@/services/polls";
 import { createHandler, eventSource } from "@test/handler";
 import { describe, expect, it, vi } from "vitest";
 import home from "./home";
@@ -729,6 +730,7 @@ describe("home events", () => {
         getProfileData: async () => profile,
       };
       const timerService = { setPlatforms: vi.fn((_p: Platform[]) => {}) };
+      const pollsService = new PollsService();
       // TikTok out of reach: nothing to refresh, and no notice
       const connectorService = {
         status: () => on,
@@ -736,10 +738,17 @@ describe("home events", () => {
       };
       const h = createHandler({
         connectorService,
+        pollsService,
         storeManagerService,
         timerService,
       });
-      return { h, storeManagerService, timerService, connectorService };
+      return {
+        h,
+        storeManagerService,
+        timerService,
+        connectorService,
+        pollsService,
+      };
     };
 
     it("asks TikTok for its gifts once TikTok is added, never without it", async () => {
@@ -782,6 +791,19 @@ describe("home events", () => {
         "tiktok",
       ]);
       expect(h.notices).toEqual([]);
+    });
+
+    // Its instructions name what the platforms send, such as Bits
+    it("sends the polls overlay again, its settings as they were", async () => {
+      const { h, pollsService } = setup();
+      const settings = pollsService.settings();
+      const sent = vi.fn();
+      pollsService.onChange(sent);
+
+      await h.invoke(home, APP_EVENTS.SET_PLATFORMS, { platforms: ["twitch"] });
+
+      expect(sent).toHaveBeenCalledOnce();
+      expect(pollsService.settings()).toEqual(settings);
     });
 
     it("adds a platform while live, and keeps one that's on after them", async () => {
