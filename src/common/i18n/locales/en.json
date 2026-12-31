@@ -947,7 +947,7 @@
   "about.update.checkedAt": "Last checked {time}",
   "about.app.tour": "Take the tour",
   "settings.logs.title": "Logs",
-  "settings.logs.description": "Send them when you report a bug.",
+  "settings.logs.description": "Send them when you report a bug. Tokio leaves names out of them.",
   "settings.logs.debug": "Detailed logs",
   "settings.logs.export": "Export logs",
   "settings.logs.confirmTitle": "Turn on detailed logs?",

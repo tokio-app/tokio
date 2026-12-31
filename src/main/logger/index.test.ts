@@ -219,9 +219,59 @@ describe("Logger", () => {
 
       const files = unzipSync(await Logger.zip(dir));
 
-      expect(Object.keys(files).sort()).toEqual(["test.log", "test.old.log"]);
+      expect(Object.keys(files).sort()).toEqual([
+        "report.txt",
+        "test.log",
+        "test.old.log",
+      ]);
       expect(strFromU8(files["test.log"])).toMatch(/\[info\] last line\n$/);
       expect(strFromU8(files["test.old.log"])).toBe("older\n");
+    });
+
+    it("puts the newest entries of every log in one file, in order", async () => {
+      const at = (second: string) => `2026-12-31 10:00:${second}.000`;
+      const header = `${at("00")} [info] <System> Tokio\n`;
+      await writeFile(
+        join(dir, "a.log"),
+        `2026-01-01T10:00:00.000Z -- [INFO]: old format\n${header}${at("02")} [error] broke\n    at x\n    at y\n`,
+      );
+      await writeFile(
+        join(dir, "b.log"),
+        `${header}${at("01")} [info] first\n`,
+      );
+
+      const report = async () =>
+        strFromU8(unzipSync(await Logger.zip(dir))["report.txt"]);
+
+      expect(await report()).toBe(
+        `${header}${at("01")} [info] first\n${at("02")} [error] broke\n    at x\n    at y`,
+      );
+
+      // Never more than an issue holds: the oldest go
+      const many = Array.from(
+        { length: 2000 },
+        (_, i) =>
+          `2026-12-31 11:00:00.${String(i % 1000).padStart(3, "0")} [info] line ${i}`,
+      );
+      await writeFile(join(dir, "a.log"), many.join("\n"));
+      const long = await report();
+      expect(long.length).toBeLessThanOrEqual(40_000);
+      expect(long).not.toContain("first");
+      expect(long).toContain("line 1999");
+    });
+
+    it("leaves out names, in new lines and in ones from before", async () => {
+      await writeFile(join(dir, "test.old.log"), "chat from @someone\n");
+      Logger.error("Failed for @mia", file, new Error("mail a@b.com"));
+
+      const files = unzipSync(await Logger.zip(dir));
+
+      expect(strFromU8(files["test.old.log"])).toBe("chat from @…\n");
+      const text = strFromU8(files["test.log"]);
+      expect(text).toContain("Failed for @…");
+      expect(text).not.toMatch(/mia|a@b/);
+      // Never in the file either, not only in the export
+      expect(await readFile(file, "utf-8")).not.toMatch(/mia|a@b/);
     });
   });
 });

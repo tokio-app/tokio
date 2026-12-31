@@ -21,6 +21,7 @@ import {
 } from "@tokioapp/connector";
 import { formatError } from "@/common/util";
 import Logger from "@/logger";
+import { viewerTag } from "@/logger/redact";
 import { app } from "electron";
 import {
   ConnectErrorKind,
@@ -267,7 +268,7 @@ export class TikTokLiveConnector extends ConnectorProvider {
     const waiting: { timer?: NodeJS.Timeout } = {};
     this._waiting = waiting;
     Logger.info(
-      `<Connector> Looking for @${username}'s LIVE for ${Math.round((until - now) / 1000)} s.`,
+      `<Connector> Looking for the LIVE for ${Math.round((until - now) / 1000)} s.`,
       this._logFile,
     );
     const next = () => {
@@ -288,7 +289,7 @@ export class TikTokLiveConnector extends ConnectorProvider {
         ) {
           this._waiting = null;
           Logger.info(
-            `<Connector> Stopped looking for @${username}'s LIVE -- ${formatError(res.error)}`,
+            `<Connector> Stopped looking for the LIVE -- ${formatError(res.error)}`,
             this._logFile,
           );
           this._onReconnect?.("stopped");
@@ -494,7 +495,7 @@ export class TikTokLiveConnector extends ConnectorProvider {
     connection.on(WebcastEvent.MEMBER, (tdata) => {
       // Detailed logs only: what kind of entrance it was, since a Super
       // Fan's may come as one now (see the banners below). The join's own
-      // line names the viewer.
+      // line has the viewer's tag.
       Logger.debug(
         `<Connector> Member ${tdata.actionId}: ${tdata.common?.displayText?.key || "no key"}`,
         this._logFile,
@@ -525,15 +526,15 @@ export class TikTokLiveConnector extends ConnectorProvider {
       });
     }
 
-    // Detailed logs only: each banner's text keys and handle, as every
-    // event's line names it. The library tells a Super Fan's join by its
+    // Detailed logs only: each banner's text keys and viewer's tag, as
+    // every event's line has it. The library tells a Super Fan's join by its
     // key, so one TikTok renames shows here, and its viewer can be matched
     // to their chat's Super Fan flag.
     connection.on(WebcastEvent.BARRAGE, (tdata) => {
       const keys = [tdata.content?.key, tdata.commonBarrageContent?.key];
       const { handle } = getUserData(tdata.user);
       Logger.debug(
-        `<Connector> Banner ${tdata.msgType}: ${keys.filter(Boolean).join(", ") || "no key"}${handle ? ` from @${handle}` : ""}`,
+        `<Connector> Banner ${tdata.msgType}: ${keys.filter(Boolean).join(", ") || "no key"}${handle ? ` from ${viewerTag(handle)}` : ""}`,
         this._logFile,
       );
     });

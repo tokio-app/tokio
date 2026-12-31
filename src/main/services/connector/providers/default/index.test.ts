@@ -12,6 +12,7 @@ import {
   WebSocketError,
 } from "@tokioapp/connector";
 import Logger from "@/logger";
+import { viewerTag } from "@/logger/redact";
 import { app } from "@test/electron";
 import {
   afterEach,
@@ -1114,8 +1115,8 @@ describe("TikTokLiveConnector", () => {
         .map(([message]) => message)
         .filter((message) => message.startsWith("<Connector> Banner"));
       expect(logged).toEqual([
-        "<Connector> Banner 11: ttlive_superfan_commentnotif_superfanjoined, pm_mt_superfan from @viewer",
-        "<Connector> Banner 9: no key from @viewer",
+        `<Connector> Banner 11: ttlive_superfan_commentnotif_superfanjoined, pm_mt_superfan from ${viewerTag("viewer")}`,
+        `<Connector> Banner 9: no key from ${viewerTag("viewer")}`,
       ]);
     });
 

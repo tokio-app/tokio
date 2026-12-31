@@ -4767,7 +4767,7 @@ describe("init events", () => {
       const [text, logFiles] = run.mock.calls[0];
       expect(text).toMatch(
         new RegExp(
-          `^<System> Tokio 1\\.0\\.0 \\(dev\\) · ${process.platform} .+ ${process.arch} · Electron .+ · en · .+ \\(GMT.*\\)$`,
+          `^<System> Tokio 1\\.0\\.0 \\(dev\\) · ${process.platform} .+ ${process.arch} · Electron .+ · en · GMT.*$`,
         ),
       );
       expect(logFiles).toEqual(Object.values(files.logs));

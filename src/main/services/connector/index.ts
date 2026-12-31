@@ -10,6 +10,7 @@ import {
 import { FAKE_LIVE, formatError, PLATFORM_LABELS } from "@/common/util";
 import { parseAmount } from "@/helper/amount";
 import Logger from "@/logger";
+import { hideName } from "@/logger/redact";
 import type { RatesService } from "../rates";
 import { ProviderService } from "../shared";
 import { TokioEmitter } from "../shared/emitter";
@@ -334,19 +335,14 @@ export class ConnectorService extends ProviderService<ConnectorProvider> {
     return provider;
   }
 
-  // TikTok's log lines stay as they were before other platforms
-  private _named(platform: Platform, channel: string) {
-    return platform === "tiktok"
-      ? channel
-      : `${channel} on ${PLATFORM_LABELS[platform]}`;
-  }
-
   private async _connect(
     platform: Platform,
     channel: string,
   ): Promise<ConnectorResponse> {
     const provider = this._provider(platform);
-    const named = this._named(platform, channel);
+    // Logs never name the channel (.claude/rules/logging.md)
+    const named = PLATFORM_LABELS[platform];
+    hideName(channel);
     if (!provider) {
       const error = connectFailure(
         "unknown",
@@ -375,6 +371,7 @@ export class ConnectorService extends ProviderService<ConnectorProvider> {
         res.error?.kind === "unknown" ? res.error : undefined,
       );
     } else {
+      hideName(provider.channel());
       Logger.info(`<Connector> Connected to ${named}.`, this._logFile);
     }
     return res;

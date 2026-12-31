@@ -8,6 +8,7 @@ import {
 } from "@/common/types";
 import { formatError } from "@/common/util";
 import Logger from "@/logger";
+import { viewerTag } from "@/logger/redact";
 import type WebSocket from "ws";
 import { TokioEmitter } from "../../shared/emitter";
 
@@ -213,7 +214,7 @@ export abstract class ConnectorProvider extends TokioEmitter {
       const who =
         payload && "user" in payload
           ? payload.user.handle
-            ? ` from @${payload.user.handle}`
+            ? ` from ${viewerTag(payload.user.handle)}`
             : " from an anonymous viewer"
           : "";
       Logger.debug(`<Connector> ${event}${what}${who}`, this._logFile);

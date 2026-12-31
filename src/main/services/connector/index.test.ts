@@ -7,6 +7,7 @@ import {
 } from "@/common/types";
 import { generateEventSample } from "@/common/util";
 import Logger from "@/logger";
+import { viewerTag } from "@/logger/redact";
 import { describe, expect, it, vi } from "vitest";
 import {
   AccountProvider,
@@ -90,11 +91,11 @@ describe("ConnectorService", () => {
     expect(res).toEqual({ success: true });
     expect(provider.connect).toHaveBeenCalledWith("streamer");
     expect(debug).toHaveBeenCalledWith(
-      "<Connector> Connecting to: streamer",
+      "<Connector> Connecting to: TikTok",
       "connector.log",
     );
     expect(info).toHaveBeenCalledWith(
-      "<Connector> Connected to streamer.",
+      "<Connector> Connected to TikTok.",
       "connector.log",
     );
   });
@@ -125,7 +126,7 @@ describe("ConnectorService", () => {
 
     expect(res).toEqual({ success: false, error: cause });
     expect(error).toHaveBeenCalledWith(
-      "<Connector> Unable to connect to streamer -- User is offline",
+      "<Connector> Unable to connect to TikTok -- User is offline",
       "connector.log",
       undefined,
     );
@@ -159,7 +160,7 @@ describe("ConnectorService", () => {
     });
     expect(error).not.toHaveBeenCalled();
     expect(info).toHaveBeenCalledWith(
-      "<Connector> Stopped connecting to streamer: the user disconnected.",
+      "<Connector> Stopped connecting to TikTok: the user disconnected.",
       "connector.log",
     );
   });
@@ -301,10 +302,13 @@ describe("ConnectorService", () => {
     expect(received).toHaveBeenCalledOnce();
     expect(debug.mock.calls).toEqual([
       [
-        "<Connector> tokio:event:gift Rose x5 (end) from @handle",
+        `<Connector> tokio:event:gift Rose x5 (end) from ${viewerTag("handle")}`,
         "connector.log",
       ],
-      ["<Connector> tokio:event:chat from @handle", "connector.log"],
+      [
+        `<Connector> tokio:event:chat from ${viewerTag("handle")}`,
+        "connector.log",
+      ],
       [`<Connector> ${TOKIO_EVENTS.CONNECTED}`, "connector.log"],
     ]);
   });
@@ -675,7 +679,7 @@ describe("ConnectorService", () => {
         error: failure,
       });
       expect(error).toHaveBeenCalledWith(
-        "<Connector> Unable to connect to mia on Twitch -- Not signed in",
+        "<Connector> Unable to connect to Twitch -- Not signed in",
         "connector.log",
         undefined,
       );
