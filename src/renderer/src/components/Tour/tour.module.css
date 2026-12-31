@@ -24,10 +24,6 @@
     0 0 0 100vmax var(--modal-background);
 }
 
-.text a {
-  color: var(--accent-primary);
-}
-
 .count {
   align-self: center;
   margin-right: auto;

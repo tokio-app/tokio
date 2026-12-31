@@ -14,7 +14,6 @@ export * from "./useNotifications";
 export * from "./usePointed";
 export * from "./usePopover";
 export * from "./useProfilePlatforms";
-export * from "./useServerEnabled";
 export * from "./useServerSwitch";
 export * from "./useSlowMotion";
 export * from "./useTranslationLanguage";

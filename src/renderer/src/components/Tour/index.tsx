@@ -68,9 +68,7 @@ export function Tour({ onClose }: Props) {
         title={t(step.title)}
         description={
           // Read out as each step comes
-          <span className={styles.text} aria-live="polite">
-            {t(step.text)}
-          </span>
+          <span aria-live="polite">{t(step.text)}</span>
         }
         onClose={onClose}
         closeButton

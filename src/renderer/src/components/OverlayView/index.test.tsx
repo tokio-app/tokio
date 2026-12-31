@@ -10,10 +10,8 @@ import { FiCheck } from "react-icons/fi";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OverlayView } from ".";
 
-function setup(
-  overlay: OverlayApp = overlayApp("gift-jar"),
-  onRemove?: (overlay: OverlayApp) => void,
-) {
+function setup(overlay: OverlayApp = overlayApp("gift-jar")) {
+  const onRemove = vi.fn();
   const onTest = vi.fn();
   const onCustomize = vi.fn();
   const view = render(
@@ -27,7 +25,7 @@ function setup(
   const user = userEvent.setup({
     advanceTimers: (ms) => vi.advanceTimersByTime(ms),
   });
-  return { ...view, onTest, onCustomize, user };
+  return { ...view, onTest, onCustomize, onRemove, user };
 }
 
 // What an icon draws, to tell which one a button shows
@@ -200,16 +198,9 @@ describe("OverlayView", () => {
     expect(fullPosted).not.toHaveBeenCalled();
   });
 
-  it("offers Remove only when it can remove", async () => {
-    const { unmount } = setup();
-    expect(
-      screen.queryByRole("button", { name: "Remove" }),
-    ).not.toBeInTheDocument();
-    unmount();
-
-    const onRemove = vi.fn();
+  it("asks to remove the overlay", async () => {
     const overlay = overlayApp("gift-jar");
-    const { user } = setup(overlay, onRemove);
+    const { user, onRemove } = setup(overlay);
     await user.click(screen.getByRole("button", { name: "Remove" }));
 
     expect(onRemove).toHaveBeenCalledWith(overlay);
@@ -226,6 +217,7 @@ describe("OverlayView", () => {
             overlay={overlayApp("chat", { platforms })}
             onTest={vi.fn()}
             onCustomize={vi.fn()}
+            onRemove={vi.fn()}
           />
         </PlatformsContext>,
       );

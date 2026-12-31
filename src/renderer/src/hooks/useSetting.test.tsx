@@ -3,12 +3,12 @@ import { failure, settingsReply } from "@test/fixtures";
 import { send, sent } from "@test/ipc";
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { useServerEnabled } from "./useServerEnabled";
+import { useSetting } from "./useSetting";
 import { useTranslationLanguage } from "./useTranslationLanguage";
 
 describe("useSetting", () => {
   it("gives its starting value until the settings say, then the setting", async () => {
-    const server = renderHook(() => useServerEnabled());
+    const server = renderHook(() => useSetting((s) => s.server.enabled, true));
     const language = renderHook(() => useTranslationLanguage());
     expect(sent(APP_EVENTS.GET_SETTINGS)).toHaveLength(2);
     expect(server.result.current).toBe(true);

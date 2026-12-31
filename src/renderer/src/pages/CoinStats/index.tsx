@@ -60,18 +60,12 @@ import { SummarySection } from "./sections/SummarySection";
 type LiveReply = AppEventsResponseMap[APP_EVENTS_RESPONSE.LIVE];
 type GiftersReply = AppEventsResponseMap[APP_EVENTS_RESPONSE.GIFTERS];
 
-// A search goes this long after the last key, since a wide range of dates
-// reads many LIVEs' files, and so does a LIVE an arrow key held down passes
+// How long after the last key a search goes, since a wide range of dates
+// reads many LIVEs' files, and the LIVE an arrow key held down stops on
 const SEARCH_DELAY_MS = 250;
 
 // The header row, with the dashboard or the spinner under it
-function Frame({
-  actions,
-  children,
-}: {
-  actions?: ReactNode;
-  children: ReactNode;
-}) {
+function Frame({ children }: { children: ReactNode }) {
   const t = useT();
   return (
     <Page width="wide">
@@ -79,7 +73,6 @@ function Frame({
         <Section
           icon={<BackButton to="/tools" title={t("tools.back")} />}
           title={t("coinStats.title")}
-          actions={actions}
         >
           {children}
         </Section>

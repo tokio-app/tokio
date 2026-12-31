@@ -53,7 +53,6 @@ type Props = {
   withTime?: boolean;
   // Names the field, which shows no label
   "aria-label": string;
-  className?: string;
 };
 
 /**
@@ -65,7 +64,6 @@ export function DateTimePicker({
   onChange,
   withTime,
   "aria-label": label,
-  className,
 }: Props) {
   const t = useT();
   const language = useLanguage();
@@ -81,7 +79,7 @@ export function DateTimePicker({
   };
 
   return (
-    <div ref={anchorRef} className={className}>
+    <div ref={anchorRef}>
       <button
         ref={triggerRef}
         type="button"
