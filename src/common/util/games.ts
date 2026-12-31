@@ -16,7 +16,6 @@ import {
   type RobloxGame,
   type SavedEmote,
 } from "@/common/schemas";
-import { gameOverlayPath } from "./constants/server";
 import {
   ALERT_TRIGGER_LABELS,
   AlertTrigger,
@@ -57,35 +56,29 @@ export type GameEntry = {
   // Locale keys of its name and its one line on the Games page
   name: MessageKey;
   line: MessageKey;
-  // Where its overlay is served, see gameOverlayPath
-  overlayPath: string;
 };
 
 // Every game Tokio drives, in the Games page's order. A new Roblox game is a
 // new ROBLOX_GAMES value with its locale keys; a new mod game a MOD_GAMES
-// value with its settings key, MOD_ACTIONS and locale keys. The renderer
-// maps their art.
+// value with its MOD_ACTIONS and locale keys. The renderer maps their art.
 export const GAMES: readonly GameEntry[] = [
   {
     id: "minecraft",
     kind: "minecraft",
     name: "minecraft.game.name",
     line: "minecraft.game.line",
-    overlayPath: gameOverlayPath("minecraft"),
   },
   ...ROBLOX_GAMES.map((game): GameEntry => ({
     id: game,
     kind: "roblox",
     name: `roblox.games.${game}.name`,
     line: `roblox.games.${game}.line`,
-    overlayPath: gameOverlayPath(game),
   })),
   ...MOD_GAMES.map((game): GameEntry => ({
     id: game,
     kind: "mod",
     name: `mods.games.${game}.name`,
     line: `mods.games.${game}.line`,
-    overlayPath: gameOverlayPath(game),
   })),
 ];
 
@@ -94,10 +87,6 @@ export const isRobloxGame = (edition: string): edition is RobloxGame =>
 
 export const isModGame = (edition: string): edition is ModGame =>
   (MOD_GAMES as readonly string[]).includes(edition);
-
-// The kind of game an action's edition runs in
-export const gameOf = (edition: GameEdition): GameKind =>
-  isRobloxGame(edition) ? "roblox" : isModGame(edition) ? "mod" : "minecraft";
 
 // The game whose page and overlay an action's edition belongs to
 export const gameIdOf = (edition: GameEdition): GameId =>
@@ -116,11 +105,8 @@ const MOD_UNIT_TEXTS: Record<ModUnit, MessageKey> = {
 };
 
 // An amount in its unit: "60 s", "500 €", "$500", "50 %"
-export const modAmountText = (
-  language: string,
-  unit: ModUnit,
-  amount: number,
-) => translate(language, MOD_UNIT_TEXTS[unit], { seconds: amount, amount });
+const modAmountText = (language: string, unit: ModUnit, amount: number) =>
+  translate(language, MOD_UNIT_TEXTS[unit], { seconds: amount, amount });
 
 // Its name beside its amount, whose percent sign says what "(%)" does
 const besideAmount = (language: string, { name }: ModAction) =>
