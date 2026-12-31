@@ -47,6 +47,7 @@ describe("home events", () => {
         status: vi.fn((): Partial<Record<Platform, PlatformStatus>> => ({})),
         viewers: () => ({ tiktok: 2 }),
         channel: vi.fn((_platform: Platform) => ""),
+        disconnect: vi.fn(async (_platform?: Platform) => {}),
         username: "",
       };
       const profile = {
@@ -144,6 +145,36 @@ describe("home events", () => {
         tiktok: "first",
       });
       expect(h.notices[0].message).toBe("Connected to @first.");
+    });
+
+    it("leaves a look for a stopped LIVE for the other account asked for", async () => {
+      const { h, connectorService, storeManagerService } = setup({
+        success: true,
+      });
+      connectorService.status.mockReturnValue({ tiktok: "waiting" });
+      connectorService.channel.mockReturnValue("first");
+      connectorService.disconnect.mockImplementation(async () => {
+        connectorService.status.mockReturnValue({});
+      });
+
+      // The same account keeps the look for its own connect to end
+      await h.invoke(home, APP_EVENTS.CONNECT, { username: "@first" });
+      expect(connectorService.disconnect).not.toHaveBeenCalled();
+      expect(connectorService.connect).toHaveBeenLastCalledWith({
+        tiktok: "first",
+      });
+
+      await h.invoke(home, APP_EVENTS.CONNECT, { username: "@second" });
+      expect(connectorService.disconnect).toHaveBeenCalledExactlyOnceWith(
+        "tiktok",
+      );
+      expect(storeManagerService.updateProfileData).toHaveBeenLastCalledWith({
+        connector: { username: "second" },
+      });
+      expect(connectorService.connect).toHaveBeenLastCalledWith({
+        tiktok: "second",
+      });
+      expect(h.notices.at(-1)?.message).toBe("Connected to @second.");
     });
 
     it("connects but warns when the username can't be saved", async () => {
