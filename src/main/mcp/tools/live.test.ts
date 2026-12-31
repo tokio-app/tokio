@@ -84,10 +84,13 @@ describe("live MCP tools", () => {
       expect(res).toMatchObject({ isError: false, text: "Saved." });
       expect(events()).toContain(APP_EVENTS.SET_CHANNELS);
       expect(events()).not.toContain(APP_EVENTS.SET_PLATFORMS);
-      expect(updateProfileData).toHaveBeenCalledExactlyOnceWith({
-        connector: { username: "streamer" },
-        channels: { ...defaultProfile.channels, kick: "kick.com/me" },
-      });
+      expect(updateProfileData).toHaveBeenCalledExactlyOnceWith(
+        {
+          connector: { username: "streamer" },
+          channels: { ...defaultProfile.channels, kick: "kick.com/me" },
+        },
+        undefined,
+      );
       expect(setPlatforms).not.toHaveBeenCalled();
       expect(h.pushed(APP_EVENTS_RESPONSE.GET_PROFILE)).toHaveLength(1);
     });
@@ -109,7 +112,10 @@ describe("live MCP tools", () => {
       ).toEqual([APP_EVENTS.SET_PLATFORMS, APP_EVENTS.SET_CHANNELS]);
       expect(updateProfileData.mock.calls).toEqual([
         [{ platforms: ["youtube"] }],
-        [{ channels: { ...defaultProfile.channels, youtube: "@me" } }],
+        [
+          { channels: { ...defaultProfile.channels, youtube: "@me" } },
+          undefined,
+        ],
       ]);
     });
 
@@ -145,9 +151,10 @@ describe("live MCP tools", () => {
         isError: true,
         text: "Kick keeps the name it's connected to until it's disconnected; the rest was saved.",
       });
-      expect(updateProfileData).toHaveBeenCalledExactlyOnceWith({
-        channels: { ...defaultProfile.channels, youtube: "@me" },
-      });
+      expect(updateProfileData).toHaveBeenCalledExactlyOnceWith(
+        { channels: { ...defaultProfile.channels, youtube: "@me" } },
+        undefined,
+      );
     });
 
     it("saves them in their order through SET_PLATFORMS, then sends the profile", async () => {

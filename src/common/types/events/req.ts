@@ -432,8 +432,9 @@ export interface AppEventsMap {
   [APP_EVENTS.SET_PLATFORMS]: { platforms: Platform[] };
   // Saves the profile's names as CONNECT would, without connecting: username
   // is TikTok's, channels the others' that take one. A platform that's on
-  // keeps its own.
+  // keeps its own. `file`: the profile they were typed on, else the active one.
   [APP_EVENTS.SET_CHANNELS]: {
+    file?: string;
     username?: string;
     channels?: Partial<Record<Platform, string>>;
   };

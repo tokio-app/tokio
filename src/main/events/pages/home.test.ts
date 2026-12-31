@@ -851,16 +851,19 @@ describe("home events", () => {
       };
       const storeManagerService = {
         // Merges the channels, as the store does
-        updateProfileData: vi.fn(async (updates: Partial<typeof profile>) => {
-          if (saved) {
-            Object.assign(profile, {
-              ...updates,
-              channels: { ...profile.channels, ...updates.channels },
-            });
-          }
-          return saved;
-        }),
+        updateProfileData: vi.fn(
+          async (updates: Partial<typeof profile>, _file?: string) => {
+            if (saved) {
+              Object.assign(profile, {
+                ...updates,
+                channels: { ...profile.channels, ...updates.channels },
+              });
+            }
+            return saved;
+          },
+        ),
         getProfileData: async () => profile,
+        getActiveProfileFile: () => "active.json",
       };
       const h = createHandler({
         connectorService: { status: () => on },
@@ -877,10 +880,13 @@ describe("home events", () => {
         channels: { youtube: " youtube.com/@me " },
       });
 
-      expect(storeManagerService.updateProfileData).toHaveBeenCalledWith({
-        connector: { username: "streamer" },
-        channels: { youtube: " youtube.com/@me " },
-      });
+      expect(storeManagerService.updateProfileData).toHaveBeenCalledWith(
+        {
+          connector: { username: "streamer" },
+          channels: { youtube: " youtube.com/@me " },
+        },
+        undefined,
+      );
       expect(h.replies(APP_EVENTS_RESPONSE.SET_CHANNELS)).toEqual([
         {
           success: true,
@@ -898,9 +904,12 @@ describe("home events", () => {
         channels: { kick: "newkick" },
       });
 
-      expect(storeManagerService.updateProfileData).toHaveBeenCalledWith({
-        channels: { kick: "newkick" },
-      });
+      expect(storeManagerService.updateProfileData).toHaveBeenCalledWith(
+        {
+          channels: { kick: "newkick" },
+        },
+        undefined,
+      );
       expect(h.replies(APP_EVENTS_RESPONSE.SET_CHANNELS)).toEqual([
         expect.objectContaining({ username: "old" }),
       ]);
@@ -917,15 +926,36 @@ describe("home events", () => {
         channels: { youtube: "@new", kick: "otherkick" },
       });
 
-      expect(storeManagerService.updateProfileData).toHaveBeenCalledWith({
-        channels: { youtube: "@new" },
-      });
+      expect(storeManagerService.updateProfileData).toHaveBeenCalledWith(
+        {
+          channels: { youtube: "@new" },
+        },
+        undefined,
+      );
       expect(h.replies(APP_EVENTS_RESPONSE.SET_CHANNELS)).toEqual([
         {
           success: true,
           username: "old",
           channels: { youtube: "@new", kick: "savedkick" },
         },
+      ]);
+    });
+
+    it("saves them in the profile they were typed on, whatever is on in the active one", async () => {
+      const { h, storeManagerService } = setup({ tiktok: "connected" });
+
+      await h.invoke(home, APP_EVENTS.SET_CHANNELS, {
+        username: "me",
+        file: "last.json",
+      });
+      await h.invoke(home, APP_EVENTS.SET_CHANNELS, {
+        username: "me",
+        file: "active.json",
+      });
+
+      expect(storeManagerService.updateProfileData.mock.calls).toEqual([
+        [{ connector: { username: "me" } }, "last.json"],
+        [{}, "active.json"],
       ]);
     });
 

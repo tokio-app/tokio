@@ -4,6 +4,7 @@ import {
   MusicInfo,
   Platform,
   PlatformStatus,
+  PLATFORMS,
 } from "@/common/types";
 import {
   defaultProfile,
@@ -13,6 +14,7 @@ import {
 } from "@/common/util";
 import { Modal } from "@/components";
 import {
+  useFlush,
   useImmerState,
   useIpcListener,
   useIpcRequest,
@@ -20,7 +22,7 @@ import {
 } from "@/hooks";
 import { Profile } from "@/common/schemas";
 import { useT } from "@/ui/i18n";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import styles from "./home.module.css";
 import {
   feedKinds,
@@ -42,6 +44,16 @@ export function Home() {
   const [username, setUsername] = useState(defaultProfile.connector.username);
   const usernameField = useRef<HTMLInputElement>(null);
   const [channels, setChannels] = useState(defaultProfile.channels);
+  // The names the profile's file holds, null until one loads
+  const saved = useRef<{
+    file?: string;
+    username: string;
+    channels: Profile["channels"];
+  } | null>(null);
+  // The field being typed in when another profile loaded, which keeps a name
+  // meant for the last one
+  const foreign = useRef<Platform | null>(null);
+  const typed = useRef({ username, channels });
   const [profile, setProfile] = useState(defaultProfile);
   const [features, updateFeatures, setFeatures] = useImmerState(
     defaultStoreData.settings.activeFeatures,
@@ -96,21 +108,64 @@ export function Home() {
   });
 
   // Names pushed while the streamer types one keep what they typed
-  const takeNames = (name: string, saved: Profile["channels"]) => {
-    if (document.activeElement !== usernameField.current) setUsername(name);
+  const typing = () => {
     const focused = document.activeElement;
-    const typing =
+    if (focused === usernameField.current) return "tiktok";
+    const channel =
       focused instanceof HTMLElement ? focused.dataset.channel : undefined;
-    setChannels((now) =>
-      isPlatform(typing) ? { ...saved, [typing]: now[typing] ?? "" } : saved,
-    );
+    return isPlatform(channel) ? channel : null;
   };
+  const takeNames = (name: string, held: Profile["channels"]) => {
+    const field = typing();
+    if (field !== "tiktok") setUsername(name);
+    setChannels((now) =>
+      field && field !== "tiktok"
+        ? { ...held, [field]: now[field] ?? "" }
+        : held,
+    );
+    if (field !== foreign.current) foreign.current = null;
+    if (saved.current) {
+      saved.current = { ...saved.current, username: name, channels: held };
+    }
+  };
+
+  useEffect(() => {
+    typed.current = { username, channels };
+  });
+
+  // Leaving Home, or the profile, saves the names typed without a Connect
+  const saveTyped = useCallback(() => {
+    if (!saved.current) return;
+    const { file, ...held } = saved.current;
+    const { username, channels } = typed.current;
+    const changed = (platform: Platform, now = "", before = "") =>
+      platform !== foreign.current && now !== before;
+    const renamed = changed("tiktok", username, held.username);
+    const others = PLATFORMS.filter((p) =>
+      changed(p, channels[p], held.channels[p]),
+    );
+    if (!renamed && others.length === 0) return;
+    saved.current = { file, username, channels };
+    window.api.emit(APP_EVENTS.SET_CHANNELS, {
+      file,
+      ...(renamed && { username }),
+      ...(others.length > 0 && {
+        channels: Object.fromEntries(others.map((p) => [p, channels[p]])),
+      }),
+    });
+  }, []);
+  useFlush(saveTyped);
 
   useIpcListener(APP_EVENTS_RESPONSE.GET_PROFILE, (res) => {
     if (!res?.success) return;
+    const { connector, channels, platforms } = res.profile!;
     setProfile(res.profile!);
-    setPlatforms(res.profile!.platforms);
-    takeNames(res.profile!.connector.username, res.profile!.channels);
+    setPlatforms(platforms);
+    if (saved.current && saved.current.file !== res.file) {
+      foreign.current = typing();
+    }
+    saved.current = { file: res.file, username: connector.username, channels };
+    takeNames(connector.username, channels);
   });
 
   // Names saved without connecting, as the first-start dialog saves them:
@@ -277,6 +332,14 @@ export function Home() {
               onConnect={(only) => {
                 // A row's Connect shows its own spinner
                 if (!only) setLoading(true);
+                // Main saves these, so leaving Home doesn't
+                if (saved.current) {
+                  saved.current = {
+                    ...saved.current,
+                    channels,
+                    ...((only ?? platforms).includes("tiktok") && { username }),
+                  };
+                }
                 window.api.emit(APP_EVENTS.CONNECT, {
                   username,
                   channels,
