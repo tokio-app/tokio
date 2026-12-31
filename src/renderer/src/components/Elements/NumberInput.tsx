@@ -165,8 +165,9 @@ export function NumberInput({
         const next = e.target.value;
         // What's typed after a value drops it
         hold(undefined);
-        setText(next);
         if (next.trim() !== "" && valid(Number(next))) report(Number(next));
+        // Last, over the number report shows: 0.0 is on its way to 0.05
+        setText(next);
       }}
       onBlur={(e) => {
         setText(String(value));

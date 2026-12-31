@@ -156,6 +156,23 @@ describe("NumberInput", () => {
     expect(onChange).toHaveBeenCalledTimes(2);
   });
 
+  // Not user-event, which types into its own copy of the text
+  it.each([
+    ["0.05", ["0", "0.0", "0.05"]],
+    ["200, from 100 with its first digit deleted", ["00", "200"]],
+  ])("keeps a settled field's text as it's typed: %s", (_, steps) => {
+    const onChange = vi.fn();
+    render(<Field initial={100} onChange={onChange} settle min={0} />);
+
+    for (const value of steps) {
+      fireEvent.change(field(), { target: { value } });
+      expect(field()).toHaveDisplayValue(value);
+    }
+    fireEvent.blur(field());
+
+    expect(onChange.mock.calls).toEqual([[Number(steps.at(-1))]]);
+  });
+
   it("forgets what a settled field holds when its value changes from outside", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
