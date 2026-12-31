@@ -253,16 +253,6 @@ export const studioItems = (overlay: StudioOverlay): StudioItem[] =>
     item.kind === "group" ? [item, ...item.elements] : [item],
   );
 
-/** The group each element is in, by the element's id, none for the others. */
-export const studioGroups = (overlay: Pick<StudioOverlay, "items">) =>
-  new Map<string, StudioGroup>(
-    overlay.items.flatMap((item) =>
-      item.kind === "group"
-        ? item.elements.map((e) => [e.id, item] as const)
-        : [],
-    ),
-  );
-
 /**
  * Every trigger of the overlay's, its counters' too, but the goals, which
  * name no gifts or emotes.

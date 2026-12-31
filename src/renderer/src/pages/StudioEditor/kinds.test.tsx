@@ -1000,6 +1000,20 @@ describe("StudioEditor", () => {
       expect(setAudioMuted.mock.calls).toEqual([[false]]);
       await user.click(sound());
       expect(setAudioMuted).toHaveBeenLastCalledWith(true);
+
+      // Another URL opens in a new one: main frames only what it opens with
+      const other = "https://other.example/";
+      await studio(
+        scene(
+          elementOf("overlay", {
+            id: element.id,
+            source: { type: "url", url: other },
+          }),
+        ),
+      );
+      const next = drawn(element.id).querySelector("webview");
+      expect(next).toHaveAttribute("src", other);
+      expect(next).not.toBe(view);
     });
 
     it("has Canvas sound once it has a page", async () => {

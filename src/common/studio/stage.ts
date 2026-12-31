@@ -26,8 +26,8 @@ export type StageOptions = {
   // returned function stops it, in place of playing its stream. The window
   // that edits captures the cameras itself.
   camera?: (video: HTMLVideoElement, src: string) => () => void;
-  // The stream's: tells main whether it takes a pop-up's turn, before main
-  // makes the pop-up's message
+  // The stream's: tells main whether it plays a pop-up's message, once the
+  // pop-up is next in line, before main makes it
   answer?: (answer: StudioTurnAnswer) => void;
 };
 
@@ -107,6 +107,8 @@ type Turn = {
   came: Set<string>;
   // The reacts that came before it started
   waiting: StudioReact[];
+  // The sounds whose message main makes once it's next in line
+  asks: Set<string>;
   timers: Set<ReturnType<typeof setTimeout>>;
 };
 
@@ -185,8 +187,13 @@ export const LIKE_QUEUE = 10;
 // How long past its delay a turn waits for a react: one can fail to come, as
 // when the LIVE ends
 export const LATE_MS = 1000;
-// The turns over or dropped it remembers, whose last reacts may still come
-const PAST_TURNS = 200;
+// The turns over or dropped it remembers, whose last reacts may still come,
+// up to 20 s later (the delays of a group and its element): a flood of likes
+// drops dozens a second
+const PAST_TURNS = 5000;
+// How often it tells main that a pop-up with a message still waits, so main
+// forgets one whose page went
+const WAITS_SECONDS = 60;
 
 // A video that plays once keeps its element on screen past its seconds
 // only while its clock moves, checked this often
@@ -1011,15 +1018,24 @@ export const embedZoom = (
  * that part and clipped to it, its corners rounded by a share of what shows.
  * A plain one keeps the stylesheet's contain. An embed passes its own size
  * (embedSize), since there's none to read, and its zoom (embedZoom): it's
- * laid out in its page's px, which a transform scales to that size.
+ * laid out in its page's px, which a transform scales to that size. With
+ * cover, a viewer's, the part it keeps covers the circle, which clips it, and
+ * a plain one keeps the stylesheet's cover.
  */
 const layoutPicture = (
   media: HTMLElement,
   box: { width: number; height: number },
   crop: Crop | null,
   rounding: number,
-  size?: { width: number; height: number },
-  zoom = 1,
+  {
+    size,
+    zoom = 1,
+    cover = false,
+  }: {
+    size?: { width: number; height: number };
+    zoom?: number;
+    cover?: boolean;
+  } = {},
 ) => {
   const cut = crop !== null || rounding > 0 || zoom !== 1;
   media.classList.toggle("studio-cut", cut);
@@ -1038,7 +1054,8 @@ const layoutPicture = (
     width: (1 - left - right) * own.width,
     height: (1 - top - bottom) * own.height,
   };
-  const scale = Math.min(box.width / kept.width, box.height / kept.height);
+  const fit = cover ? Math.max : Math.min;
+  const scale = fit(box.width / kept.width, box.height / kept.height);
   const width = own.width * scale;
   const height = own.height * scale;
   // The part it keeps, centered in the box
@@ -1053,38 +1070,8 @@ const layoutPicture = (
   media.style.width = inPage(width);
   media.style.height = inPage(height);
   media.style.transform = zoom === 1 ? "" : `scale(${zoom})`;
+  if (cover) return;
   media.style.clipPath = `inset(${inPage(top * height)} ${inPage(right * width)} ${inPage(bottom * height)} ${inPage(left * width)} round ${inPage(round)})`;
-};
-
-/**
- * A viewer's cropped picture: the part it keeps covers the circle as cover
- * fits a whole one, which the circle clips. An uncropped one keeps the
- * stylesheet's cover.
- */
-const layoutAvatar = (
-  img: HTMLImageElement,
-  side: number,
-  crop: Crop | null,
-) => {
-  img.classList.toggle("studio-cut", crop !== null);
-  if (!crop) {
-    img.removeAttribute("style");
-    return;
-  }
-  const own = sized(img);
-  if (!own) return;
-  const kept = {
-    width: (1 - crop.left - crop.right) * own.width,
-    height: (1 - crop.top - crop.bottom) * own.height,
-  };
-  const scale = Math.max(side / kept.width, side / kept.height);
-  const width = own.width * scale;
-  const height = own.height * scale;
-  img.style.visibility = "";
-  img.style.left = `${(side - kept.width * scale) / 2 - crop.left * width}px`;
-  img.style.top = `${(side - kept.height * scale) / 2 - crop.top * height}px`;
-  img.style.width = `${width}px`;
-  img.style.height = `${height}px`;
 };
 
 /**
@@ -1471,24 +1458,17 @@ export function createStage(
         const { shape, color, gradient, border } = element;
         const painted = shape === "rectangle" || shape === "ellipse";
         el.classList.toggle("studio-gradient", painted && !!gradient);
-        if (gradient) {
-          el.style.setProperty("--studio-angle", `${gradient.angle}deg`);
-          el.style.setProperty("--studio-color-2", gradient.color);
-        }
-        el.style.setProperty(
-          "--studio-color",
-          painted && color ? color : "transparent",
-        );
-        el.style.setProperty(
-          "--studio-radius",
-          shape === "ellipse" ? "50%" : `${element.radius}px`,
-        );
-        el.style.setProperty(
-          "--studio-border",
-          painted && border
-            ? `${border.width}px solid ${border.color}`
-            : "none",
-        );
+        setVariables(el, {
+          "--studio-angle": gradient && `${gradient.angle}deg`,
+          "--studio-color-2": gradient?.color,
+          "--studio-color": painted && color ? color : "transparent",
+          "--studio-radius":
+            shape === "ellipse" ? "50%" : `${element.radius}px`,
+          "--studio-border":
+            painted && border
+              ? `${border.width}px solid ${border.color}`
+              : "none",
+        });
         if (shape === "rectangle" || shape === "ellipse") {
           body.firstElementChild?.remove();
           break;
@@ -1521,7 +1501,13 @@ export function createStage(
         // Half its side at 50: a circle
         avatar.style.borderRadius = `${(element.rounding / 100) * side}px`;
         setViewer(avatar, element.src, element.name);
-        layoutAvatar(avatar.querySelector("img")!, side, element.crop);
+        layoutPicture(
+          avatar.querySelector("img")!,
+          { width: side, height: side },
+          element.crop,
+          0,
+          { cover: true },
+        );
         break;
       }
       case "bar":
@@ -1557,14 +1543,10 @@ export function createStage(
         if (node) {
           const { crop, rounding, viewport } = element;
           const whole = embedSize(element, crop);
-          layoutPicture(
-            node,
-            element,
-            crop,
-            rounding,
-            whole,
-            embedZoom(whole, viewport),
-          );
+          layoutPicture(node, element, crop, rounding, {
+            size: whole,
+            zoom: embedZoom(whole, viewport),
+          });
         }
         break;
       }
@@ -1709,8 +1691,11 @@ export function createStage(
   // What a react plays: an entrance or an animation. A loop has no trigger.
   const move = (mover: Mover, seconds?: number) => {
     const { motion } = mover;
-    if (motion?.when === "event") enter(mover, motion, seconds);
-    else if (motion?.when === "animate") {
+    if (motion?.when === "event") {
+      // An embedded alert's page takes its media away after those seconds, so
+      // its exit plays on the last of them
+      enter(mover, motion, seconds && seconds - EXIT_MS / 1000);
+    } else if (motion?.when === "animate") {
       restart(mover.node, `studio-play-${motion.animation}`);
     }
   };
@@ -2005,10 +1990,20 @@ export function createStage(
     begin();
   };
 
+  // Whether it plays the sound's message: main makes it once a page does
+  const reply = (element: string, turn: string, plays = true) =>
+    answer?.({
+      element,
+      turn,
+      taken: plays && !silent && entries.has(element),
+    });
+
   // Starts every turn whose items are free: none is on screen, nor waits for
-  // a turn before it
+  // a turn before it. One next in line has its message made meanwhile.
   const begin = () => {
     const taken = new Set<string>();
+    // What the turns that wait bring in
+    const queued = new Set<string>();
     for (const turn of turns) {
       const items = Array.from(turn.items);
       // The group that showed them has left, or never came: nobody sees them,
@@ -2031,7 +2026,14 @@ export function createStage(
       ) {
         start(turn);
       }
-      for (const id of items) taken.add(id);
+      if (turn.asks.size && !items.some((id) => queued.has(id))) {
+        for (const element of turn.asks) reply(element, turn.id);
+        turn.asks.clear();
+      }
+      for (const id of items) {
+        taken.add(id);
+        if (!turn.started) queued.add(id);
+      }
     }
   };
 
@@ -2117,6 +2119,8 @@ export function createStage(
       return !group || group.id in items;
     });
     if (!comes.length) return undefined;
+    // A message made for a page before this one, whose pop-up it never had
+    if (r.speech !== undefined) return null;
 
     const shared = turns.filter((t) => comes.some((c) => t.items.has(c)));
     if (test) {
@@ -2146,6 +2150,7 @@ export function createStage(
       items: new Set(comes),
       came: new Set(),
       waiting: [],
+      asks: new Set(),
       timers: new Set(),
     };
     turns.push(turn);
@@ -2177,6 +2182,18 @@ export function createStage(
     }
   };
 
+  // Has main wait to make a sound's message until its pop-up is next in line
+  const ask = (turn: Turn, element: string) => {
+    turn.asks.add(element);
+    begin();
+    const wait = () => {
+      if (!turn.asks.has(element)) return;
+      answer?.({ element, turn: turn.id, taken: "waits" });
+      after(turn, WAITS_SECONDS, wait);
+    };
+    wait();
+  };
+
   /**
    * Plays a react. On stream, what one event sets off together takes a turn:
    * it comes in once what it brings in has left the one before (the user's
@@ -2187,8 +2204,9 @@ export function createStage(
   const react = (r: StudioReact) => {
     const turn = editing ? undefined : turnOf(r);
     if (r.message) {
-      const { element, turn: { id } = { id: "" } } = r;
-      answer?.({ element, turn: id, taken: turn !== null });
+      const { element } = r;
+      if (turn && !turn.started && turns.includes(turn)) ask(turn, element);
+      else reply(element, r.turn?.id ?? "", turn !== null);
       return;
     }
     if (turn === null) return;

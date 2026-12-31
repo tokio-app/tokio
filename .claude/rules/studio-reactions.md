@@ -35,13 +35,15 @@ Builds on `.claude/rules/studio.md` (the data). How `StudioService` (`src/main/s
 - A message plays only on the element's own event trigger (the user's call): never on a goal or its group's entrance, which have no values to fill. A sound's When is only always or event, a message's event alone: the editor offers no other, and MCP refuses it. Pause, Stop TTS and the Alerts switch don't touch it (the user's call).
 - None is made while no page of the overlay is connected (`setSpeaker`'s `connected`; the user's call), or while the sound or its group is hidden in every view that plays sound (`unheard`): a paid engine would bill what nobody hears.
 - One is made at a time per overlay and element (`_saying`): a match meanwhile waits, each pop-up's own, else the newest replacing it. `clear()` and `forget()` drop one being made.
-- A pop-up's is made only once a page takes its turn (`_ask`, answered with `tokio:studio:turn`): the page drops the pop-ups past their queue, and a paid engine would bill what nobody hears. A page from before an update never answers, and gets it `ANSWER_MS` later.
+- A pop-up's is made once the pop-up is next in line on a page that plays it (`_ask`, answered with `tokio:studio:turn`): one that's dropped, or that waits when the LIVE ends or the source closes, would bill what nobody hears. A voice slower than the pop-up before it starts a moment late.
+  - A page whose pop-up waits says so every minute, and main forgets a message none has said that of for 3: its page was closed or loaded again. With several pages, the first to get there has it made, for all.
+  - A page from before an update never answers, and gets it `ANSWER_MS` later.
 - A viewer on the TTS block list, or banned words, make none (skipped, no react). A failure warns `main.init.studioSpeechFailed` per element once in `REPEAT_NOTICE_MS`.
 
 ## Embedded alerts
 
 - An embedded alert shows its alert's image or video whenever the alert plays, whether or not the streamer uses the alert's own overlay: main sends its media to every page connected with its id.
-- It has no trigger of its own (the user's call): its When is always or event, which shows it as its alert's media shows. `AlertsService.showMedia` tells `init.ts` (`onMediaShow`), and `alertPlayed` reacts each embed that shows that alert in the active profile (`pickedAlert`) and is set to event with `{ element, seconds }`, the media's `duration`; its saved triggers and delay are ignored. One saved moving or looping before shows always (`whenOf`, in the view and the editor), with nothing rewritten.
+- It has no trigger of its own (the user's call): its When is always or event, which shows it as its alert's media shows. `AlertsService.showMedia` tells `init.ts` (`onMediaShow`), and `alertPlayed` reacts each embed that shows that alert in the active profile (`pickedAlert`) and is set to event with `{ element, seconds }`, the media's `duration`, whose last `EXIT_MS` are its exit, as the media goes at their end; its saved triggers and delay are ignored. One saved moving or looping before shows always (`whenOf`, in the view and the editor), with nothing rewritten.
 - A Studio Test, the whole overlay's or the embed's own, whatever its When, shows the media at once in that Studio overlay alone, without the alert's sound, which plays only when the alert itself fires (the user's call: Studio sounds are Sound elements). Main builds it with `mediaShow` (the checks an alert's turn uses) from the active profile's alert and sends it in the react's `media`.
 
 ## Test

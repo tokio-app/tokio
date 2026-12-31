@@ -1596,6 +1596,22 @@ describe("StudioEditor", () => {
       expect(drawn(embed.id).querySelector("video")!.muted).toBe(false);
     });
 
+    it("plays nothing in a hidden box, nor later once it's shown", async () => {
+      const { user, embed } = await opened(party(), { hidden: true });
+
+      await user.click(
+        page().getByRole("button", {
+          name: "Test the elements and groups that react to events",
+        }),
+      );
+      await user.click(
+        rowOf(/^Alert: Party/).getByRole("button", { name: "Hide element" }),
+      );
+
+      expect(shown(embed.id)).toBeNull();
+      expect(drawn(embed.id)).toHaveTextContent("Alert: Party");
+    });
+
     it("shows nothing for an alert without media", async () => {
       const { user, embed } = await opened(party(null));
 

@@ -1,3 +1,4 @@
+import { WEB_FRAME_ALLOW, WEB_FRAME_SANDBOX } from "@/common/studio/stage";
 import config from "@/config";
 import {
   cancelableEvent,
@@ -122,8 +123,9 @@ describe("hostWebPages", () => {
   const attach = (win: FakeWebContents, src: string, asked = {}) => {
     const event = cancelableEvent({});
     const preferences = { ...asked };
-    win.emit("will-attach-webview", event, preferences, { src });
-    return { refused: event.defaultPrevented, preferences };
+    const params = { src };
+    win.emit("will-attach-webview", event, preferences, params);
+    return { refused: event.defaultPrevented, preferences, src: params.src };
   };
 
   beforeEach(() => {
@@ -144,6 +146,8 @@ describe("hostWebPages", () => {
       }),
     ).toEqual({
       refused: false,
+      // Never the page itself, outside its frame
+      src: "",
       preferences: {
         partition: "studio-web",
         nodeIntegration: false,
@@ -163,20 +167,24 @@ describe("hostWebPages", () => {
     },
   );
 
-  it("starts a page muted, with no popups or scrollbars", () => {
+  it("opens a page muted, with no popups, in the frame it has on stream", () => {
     const { win } = hosted();
     const page = new FakeWebContents();
 
+    attach(win, `https://a.com/?a=1&lt;b=2#"><script>`);
     win.emit("did-attach-webview", {}, page);
 
     expect(page.setAudioMuted.mock.calls).toEqual([[true]]);
     const [popup] = page.setWindowOpenHandler.mock.calls[0];
     expect(popup({ url: "https://example.com/" })).toEqual({ action: "deny" });
-    page.emit("dom-ready");
-    page.emit("dom-ready");
-    expect(page.insertCSS).toHaveBeenCalledTimes(2);
-    expect(page.insertCSS.mock.lastCall?.[0]).toContain(
-      "scrollbar-width: none",
+
+    const [opened, options] = page.loadURL.mock.calls[0];
+    // What the page is framed by on stream, for its frame-ancestors
+    expect(options).toEqual({ baseURLForDataURL: "http://localhost:37891/" });
+    const html = decodeURIComponent(opened.replace("data:text/html,", ""));
+    // Its URL as data: no quote or tag of it closes the frame's
+    expect(html.slice(html.indexOf("<iframe"))).toBe(
+      `<iframe sandbox="${WEB_FRAME_SANDBOX}" allow="${WEB_FRAME_ALLOW}" scrolling="no" src="https://a.com/?a=1&amp;lt;b=2#%22%3E%3Cscript%3E"></iframe>`,
     );
   });
 
@@ -202,52 +210,5 @@ describe("hostWebPages", () => {
     before({ url: "ws://localhost:37891/", resourceType: "webSocket" }, answer);
     expect(filter).toBe(config.URL_FILTER);
     expect(answer).toHaveBeenCalledWith({ cancel: true });
-  });
-
-  describe("a page's headers", () => {
-    const answered = (
-      responseHeaders: Record<string, string[]> | undefined,
-      { resourceType = "mainFrame", statusCode = 200 } = {},
-    ) => {
-      const { pages } = hosted();
-      const [listener] = pages.webRequest.onHeadersReceived.mock.calls[0];
-      const callback = vi.fn();
-      listener(
-        { url: "https://a.com/", resourceType, statusCode, responseHeaders },
-        callback,
-      );
-      return callback.mock.calls[0][0];
-    };
-    const sandbox = "sandbox allow-scripts allow-same-origin";
-
-    it("get the sandbox its frame has on stream, beside its own policies", () => {
-      expect(answered(undefined)).toEqual({
-        responseHeaders: { "content-security-policy": [sandbox] },
-      });
-      const own = "frame-ancestors *; img-src *";
-      expect(
-        answered({ "Content-Security-Policy": [own], Server: ["x"] }),
-      ).toEqual({
-        responseHeaders: {
-          "Content-Security-Policy": [own, sandbox],
-          Server: ["x"],
-        },
-      });
-    });
-
-    it("keep it blank when it refuses to be framed, as on stream", () => {
-      expect(answered({ "x-frame-options": ["DENY"] })).toEqual({
-        cancel: true,
-      });
-      expect(
-        answered({ "Content-Security-Policy": ["frame-ancestors 'self'"] }),
-      ).toEqual({ cancel: true });
-    });
-
-    it("say nothing in a redirect, nor in what the page loads", () => {
-      const refuses = { "X-Frame-Options": ["DENY"] };
-      expect(answered(refuses, { statusCode: 302 })).toEqual({});
-      expect(answered(refuses, { resourceType: "subFrame" })).toEqual({});
-    });
   });
 });

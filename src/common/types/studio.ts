@@ -222,13 +222,14 @@ export const STUDIO_MESSAGE = "tokio:studio";
 export const STUDIO_REACT_MESSAGE = "tokio:studio:react";
 // The LIVE ended: the page drops what waits its turn. It has no data.
 export const STUDIO_CLEAR_MESSAGE = "tokio:studio:clear";
-// From the page: whether it takes the turn of a pop-up that has a message
+// From the page: whether it plays the message of a pop-up
 export const STUDIO_TURN_MESSAGE = "tokio:studio:turn";
 export type StudioTurnAnswer = {
   // The sound element's, and its turn's id
   element: string;
   turn: string;
-  taken: boolean;
+  // "waits" until the pop-up is next in line, said again while it waits
+  taken: boolean | "waits";
 };
 
 // tokio:studio: the overlay to draw, null when it was removed, and its

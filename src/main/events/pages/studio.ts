@@ -11,10 +11,10 @@ import {
   Platform,
 } from "@/common/types";
 import {
+  findStudioItem,
   installedId,
   otherView,
   SERVER_PORT,
-  studioGroups,
   studioSocketId,
   testable,
   testedItems,
@@ -217,12 +217,13 @@ const testInstalled = (
 ) => {
   const views = overlay.both_views ? [overlay, otherView(overlay)] : [overlay];
   const shown = new Set(
-    views.flatMap((view) => {
-      const groups = studioGroups(view);
-      return testedItems(view, item)
-        .filter((tested) => testable(tested, groups.get(tested.id)))
-        .map(installedId);
-    }),
+    views.flatMap((view) =>
+      testedItems(view, item)
+        .filter((tested) =>
+          testable(tested, findStudioItem(view, tested.id)?.group),
+        )
+        .map(installedId),
+    ),
   );
   for (const { id } of overlayService.getOverlays()) {
     if (!shown.has(id)) continue;

@@ -538,13 +538,16 @@ test("keeps a web page muted in the editor until Canvas sound is on", async () =
     .click();
   await page.getByRole("link", { name: "Widget" }).click();
 
-  // The page on the canvas and whether it's muted, once it's loaded
+  // The page framed on the canvas and whether it's muted, once it's loaded
   const pages = () =>
     app.evaluate(({ webContents }) =>
       webContents
         .getAllWebContents()
         .filter((contents) => contents.getType() === "webview")
-        .map((contents) => [contents.getURL(), contents.isAudioMuted()]),
+        .map((contents) => [
+          ...contents.mainFrame.frames.map((frame) => frame.url),
+          contents.isAudioMuted(),
+        ]),
     );
   await expect.poll(pages).toEqual([[url, true]]);
   const sound = page.getByRole("button", { name: "Canvas sound" });

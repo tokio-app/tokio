@@ -103,7 +103,9 @@ export class FakeWebContents extends EventEmitter {
   readonly capturePage = vi.fn(async () =>
     fakeImage({ width: 800, height: 600 }),
   );
-  readonly loadURL = vi.fn<(url: string) => Promise<void>>(async (url) => {
+  readonly loadURL = vi.fn<
+    (url: string, options?: { baseURLForDataURL: string }) => Promise<void>
+  >(async (url) => {
     this.url = url;
   });
   readonly loadFile = vi.fn<

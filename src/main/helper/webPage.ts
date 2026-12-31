@@ -1,5 +1,5 @@
-import { WEB_FRAME_SANDBOX } from "@/common/studio/stage";
-import { isWebPageURL } from "@/common/util";
+import { WEB_FRAME_ALLOW, WEB_FRAME_SANDBOX } from "@/common/studio/stage";
+import { isWebPageURL, SERVER_PORT } from "@/common/util";
 import { session, type WebContents } from "electron";
 import { blockOverlaySockets, denyPermissions } from "./network";
 
@@ -59,17 +59,21 @@ export async function checkWebPage(url: string): Promise<boolean | null> {
 // Its own, in memory: a page gets no cookies or storage of the app's
 const PARTITION = "studio-web";
 
-// As the frame's scrolling="no" on stream: the page still scrolls itself
-const NO_SCROLLBARS = "html { scrollbar-width: none !important; }";
-
-const CSP_HEADER = "content-security-policy";
+/**
+ * The page a web page's <webview> opens: the frame it has on stream, so the
+ * browser holds it to the same rules and shows it the same.
+ */
+const framePage = (url: string) => {
+  // All an attribute in double quotes needs
+  const src = url.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
+  return `<!doctype html><style>body { margin: 0; overflow: hidden; } iframe { display: block; width: 100vw; height: 100vh; border: 0; }</style><iframe sandbox="${WEB_FRAME_SANDBOX}" allow="${WEB_FRAME_ALLOW}" scrolling="no" src="${src}"></iframe>`;
+};
 
 /**
  * Lets a window show web pages, each in a <webview>: a page of its own, since
  * Chromium mutes only whole pages, and Overlay Studio's editor is silent
- * until Canvas sound is on. Whatever the element asks for, a page gets no
- * more than its frame does on stream, and one that refuses to be framed
- * stays blank, as there.
+ * until Canvas sound is on. Whatever the element asks for, it opens
+ * framePage, in a session that grants it nothing.
  */
 export function hostWebPages(contents: WebContents) {
   const pages = session.fromPartition(PARTITION);
@@ -77,41 +81,17 @@ export function hostWebPages(contents: WebContents) {
   blockOverlaySockets(pages);
   // The URL can be a file's, which would ask where to save it
   pages.on("will-download", (event) => event.preventDefault());
-  pages.webRequest.onHeadersReceived((details, callback) => {
-    const { resourceType, statusCode, responseHeaders = {} } = details;
-    // Its frames follow it, and a redirect's headers don't count
-    if (
-      resourceType !== "mainFrame" ||
-      (statusCode >= 300 && statusCode < 400)
-    ) {
-      callback({});
-      return;
-    }
-    const keyOf = (name: string) =>
-      Object.keys(responseHeaders).find((key) => key.toLowerCase() === name);
-    const get = (name: string) =>
-      responseHeaders[keyOf(name) ?? ""]?.join(",") ?? null;
-    if (!framingAllowed({ get })) {
-      callback({ cancel: true });
-      return;
-    }
-    const key = keyOf(CSP_HEADER) ?? CSP_HEADER;
-    callback({
-      responseHeaders: {
-        ...responseHeaders,
-        [key]: [
-          ...(responseHeaders[key] ?? []),
-          `sandbox ${WEB_FRAME_SANDBOX}`,
-        ],
-      },
-    });
-  });
 
-  contents.on("will-attach-webview", (event, preferences, { src }) => {
-    if (!isWebPageURL(src)) {
+  // The last one asked for: each attaches before the next one asks
+  let url = "";
+  contents.on("will-attach-webview", (event, preferences, params) => {
+    if (!isWebPageURL(params.src)) {
       event.preventDefault();
       return;
     }
+    url = new URL(params.src).href;
+    // did-attach-webview opens it, framed
+    params.src = "";
     delete preferences.preload;
     Object.assign(preferences, {
       partition: PARTITION,
@@ -127,8 +107,13 @@ export function hostWebPages(contents: WebContents) {
     // Until the editor says Canvas sound is on
     page.setAudioMuted(true);
     page.setWindowOpenHandler(() => ({ action: "deny" }));
-    page.on("dom-ready", () => {
-      page.insertCSS(NO_SCROLLBARS).catch(() => {});
-    });
+    // From the origin it's framed by on stream, or frame-ancestors would
+    // refuse it, and YouTube's player, which needs a Referer
+    page
+      .loadURL(`data:text/html,${encodeURIComponent(framePage(url))}`, {
+        baseURLForDataURL: `http://localhost:${SERVER_PORT}/`,
+      })
+      // Its element went before it loaded
+      .catch(() => {});
   });
 }
