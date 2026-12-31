@@ -22,7 +22,7 @@ Builds on `.claude/rules/platforms.md`.
 - A listener's throw is logged (`_logOnce`) and never leaves the socket's listener, or the socket would stall until the watchdog.
 - Only the chat subscription failing fails a connect. A 403 for Bits or points on a channel that isn't affiliate, or a 429 on any other, is logged and skipped; the network still fails the try.
 - `stream.offline` ends the connection only when it was seen live (at connect or since): a channel connected to while offline stays connected, so chat works before going live.
-- A live check (`/streams`) that fails at connect or after a reconnect is neither live nor offline: the LIVE stays as it was and `_recheck` asks every `STREAMS_POLL_MS` until Twitch answers. A `stream.online` meanwhile wins (`conn.poll` is taken), since Helix lags behind EventSub.
+- A live check (`/streams`) at connect or after a reconnect that fails, or says offline for a stream never seen live, leaves the LIVE as it was: `_recheck` asks every `STREAMS_POLL_MS` until the stream is live, since Helix lags behind EventSub and `stream.online` may have gone out before the connect. An offline answer ends only a stream seen live. A `stream.online` meanwhile wins (`conn.poll` is taken).
 - Bits come only from `channel.bits.use`, which also carries Power-ups. Chat's `cheer` field would count them twice, so it's never read, and the cheermotes are taken out of `content` so TTS doesn't read "Cheer100". A message of cheermotes alone isn't a chat (`toChat` gives null).
 - Messages from other channels in a Shared Chat (`source_broadcaster_user_id`) are dropped, with the `shared_chat_*` notices.
 - A community gift counts once, from its `community_sub_gift` notice. Each `sub_gift` that carries a `community_gift_id` is dropped.
