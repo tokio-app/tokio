@@ -103,18 +103,19 @@ export function CloneProfileModal({ profiles, active, onClose }: CloneProps) {
 }
 
 type RenameProps = {
-  // The profile renamed, with the name it has now
+  // The active one as it opens, which it renames even after a switch
   profile: EntityMetadata;
   onClose: () => void;
 };
 
 export function RenameProfileModal({ profile, onClose }: RenameProps) {
   const t = useT();
-  const [name, setName] = useState(profile.name);
+  const [target] = useState(profile);
+  const [name, setName] = useState(target.name);
   const [waiting, setWaiting] = useAnswered(
     APP_EVENTS_RESPONSE.RENAME_PROFILE,
     onClose,
-    profile.file,
+    target.file,
   );
 
   return (
@@ -126,10 +127,10 @@ export function RenameProfileModal({ profile, onClose }: RenameProps) {
       onConfirm={() => {
         if (!name.trim() || waiting) return;
         // Nothing to change
-        if (name.trim() === profile.name) return onClose();
+        if (name.trim() === target.name) return onClose();
         setWaiting(true);
         window.api.emit(APP_EVENTS.RENAME_PROFILE, {
-          file: profile.file,
+          file: target.file,
           name,
         });
       }}
