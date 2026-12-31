@@ -369,7 +369,7 @@ export const kinds: Kinds = {
 
   sounds: defineKind({
     notes:
-      "The sound library, shared by every profile. The id is the file. Test plays one (or a MyInstants url from search_sounds, without an id). Removing one also takes it off every alert in every profile.",
+      "The sound library, shared by every profile. The id is the file. Test plays one (or a MyInstants url from search_sounds, without an id). Removing one also takes it off every alert in every profile and out of Overlay Studio.",
     list: ({ storeManagerService }, { query, limit }) =>
       listLibrary(storeManagerService.getSounds(), "sounds", query, limit),
     remove: async (handler, id) => {
