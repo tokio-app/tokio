@@ -1,9 +1,7 @@
-import type { DrawnPicture } from "../schemas";
-
 // Tokio's own pictures of what game actions do, 16 pixels a side, in the
 // events' style and colors (sprites.ts). No game's artwork goes in the app, so
 // these are ours. pictures.ts has which action shows which.
-export const PICTURE_PIXELS: Record<DrawnPicture, string> = {
+export const PICTURE_PIXELS = {
   anvil: `
 ................
 ................
