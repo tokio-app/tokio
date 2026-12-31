@@ -63,6 +63,26 @@ describe("Kick mapping", () => {
       });
     });
 
+    it("gives a handle without the slug, and no id without a number", () => {
+      const user = (sender: object) => {
+        const mapped = fromPublication("App\\Events\\ChatMessageEvent", {
+          content: "hi",
+          sender,
+        });
+        return mapped?.event === TOKIO_EVENTS.CHAT
+          ? mapped.data.user
+          : undefined;
+      };
+
+      expect(user({ id: 5, username: "Viewer_One" })).toMatchObject({
+        handle: "viewer-one",
+        userId: "kick:5",
+      });
+      expect(user({ username: "Viewer_One", slug: "viewer_one" })).toEqual(
+        expect.objectContaining({ handle: "viewer_one", userId: undefined }),
+      );
+    });
+
     it("takes the emotes out of the text, each at its index", () => {
       const mapped = chat("hi [emote:37226:KEKW] all [emote:39275:GG]!");
 
