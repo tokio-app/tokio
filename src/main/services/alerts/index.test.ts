@@ -30,6 +30,7 @@ import {
   expect,
   it,
   Mock,
+  onTestFinished,
   type MockInstance,
   vi,
 } from "vitest";
@@ -1321,6 +1322,47 @@ describe("AlertsService", () => {
         expect(onError).toHaveBeenCalledOnce();
       });
 
+      it("shows the picture alone for a chat with nothing to read, and nothing for a banned word", async () => {
+        const real = new TTSService();
+        service.setSpeaker({
+          prepareText: real.prepareText.bind(real),
+          generateBuffer,
+        });
+        const alerts = withTts(
+          [
+            {
+              ...speaking("{comment}"),
+              trigger: trigger(TOKIO_EVENTS.CHAT),
+              media: picture,
+            },
+          ],
+          (p) => {
+            p.banned = ["spoiler"];
+          },
+        );
+        const says = async (content: string) => {
+          sent.length = 0;
+          await service.handle(
+            TOKIO_EVENTS.CHAT,
+            chat(content),
+            alerts,
+            (audio) => sent.push(audio),
+            onError,
+          );
+          await vi.advanceTimersByTimeAsync(0);
+          return sent.map(({ media, data }) => [media, !!data]);
+        };
+
+        expect(await says("!!!")).toEqual([[picture, false]]);
+        expect(await says("hi")).toEqual([[picture, true]]);
+        expect(await says("big spoiler")).toEqual([]);
+
+        expect(await says("🎉🎉")).toEqual([[picture, true]]);
+        alerts.tts.format.remove_emojis = true;
+        expect(await says("🎉🎉")).toEqual([[picture, false]]);
+        expect(onError).not.toHaveBeenCalled();
+      });
+
       it("leaves out what its other triggers send, and reads the rest as written", async () => {
         const alerts = withTts([
           {
@@ -1352,6 +1394,28 @@ describe("AlertsService", () => {
 
         expect(generateBuffer).toHaveBeenCalledOnce();
         expect(sent).toEqual([]);
+      });
+
+      it("drops one alert's messages, the one being made too, and no other's", async () => {
+        slowly();
+        const message = speaking("Thanks {username}");
+        const alerts = withTts([message, { ...message, id: "alert-2" }]);
+        alerts.alerts.simultaneous = true;
+
+        await handle(giftFrom("Ann"), alerts);
+        await handle(giftFrom("Bob"), alerts);
+        service.drop("alert-1");
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(sent.map((a) => [a.id, said(a)])).toEqual([
+          ["alert-2", "Thanks Ann"],
+          ["alert-2", "Thanks Bob"],
+        ]);
+
+        // Turned on again, it speaks
+        sent.length = 0;
+        await handle(giftFrom("Cid"), alerts);
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(sent.map((a) => a.id).sort()).toEqual(["alert-1", "alert-2"]);
       });
     });
   });
@@ -1391,6 +1455,28 @@ describe("AlertsService", () => {
         "phone.mp4",
         "editor.mp4",
       ]);
+    });
+
+    it("reads one video at a time, as each is held whole", async () => {
+      const media = join(root, "media");
+      await mkdir(media);
+      service.setMediaFolder(media);
+      let [reading, most] = [0, 0];
+      vi.mocked(readFile).mockImplementation(async () => {
+        most = Math.max(most, ++reading);
+        await delay(1);
+        reading--;
+        return Buffer.from("video");
+      });
+      onTestFinished(() => {
+        vi.mocked(readFile).mockReset();
+      });
+
+      const names = ["a.mp4", "b.mp4", "c.mp4"];
+      await service.hevcOf(names.map((file) => ({ name: file, file })));
+
+      expect(readFile).toHaveBeenCalledTimes(3);
+      expect(most).toBe(1);
     });
   });
 
@@ -1862,6 +1948,43 @@ describe("AlertsService", () => {
       service.hideMedia("alert-1");
       expect(sendToClient.mock.calls).toEqual([
         ["alert-1", { type: "tokio:alert:clear" }],
+      ]);
+    });
+
+    it("never shows what a Test stopped before its turn had waiting", () => {
+      service.showMedia({ ...show, delay: 0.1, test: true });
+      service.showMedia({ ...show, id: "alert-2", delay: 0.1, test: true });
+      // The LIVE's go on
+      service.showMedia({ ...show, file: "live.png" });
+      vi.advanceTimersByTime(50);
+
+      service.hideMedia("alert-1");
+      vi.runAllTimers();
+
+      expect(
+        sendToClient.mock.calls.map(([id, p]) => [id, p.data?.src]),
+      ).toEqual([
+        ["alert-2", "/alerts/media/a.png"],
+        ["alert-1", "/alerts/media/live.png"],
+      ]);
+    });
+
+    it("drops what an alert has waiting, but not what it shows or its Test's", () => {
+      service.showMedia({ ...show, delay: 0, file: "on.png" });
+      vi.advanceTimersByTime(0);
+      service.showMedia(show);
+      service.showMedia({ ...show, id: "alert-2" });
+      service.showMedia({ ...show, file: "test.png", test: true });
+
+      service.drop("alert-1");
+      vi.runAllTimers();
+
+      expect(
+        sendToClient.mock.calls.map(([id, p]) => [id, p.type, p.data?.src]),
+      ).toEqual([
+        ["alert-1", "tokio:alert:media", "/alerts/media/on.png"],
+        ["alert-2", "tokio:alert:media", "/alerts/media/a.png"],
+        ["alert-1", "tokio:alert:media", "/alerts/media/test.png"],
       ]);
     });
 

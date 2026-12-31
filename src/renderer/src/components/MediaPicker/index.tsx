@@ -114,6 +114,34 @@ function ThumbVideo({
 }
 
 /**
+ * A media library file as its lists show it: its thumbnail, name and, for a
+ * video, its length once `onLength` gave it.
+ */
+export function MediaTile({
+  file: { file, name },
+  seconds,
+  onLength,
+}: {
+  file: MediaFile;
+  seconds?: number;
+  onLength: (seconds: number) => void;
+}) {
+  return (
+    <>
+      <MediaThumbnail file={file} onLength={onLength} />
+      <span className={styles.label}>
+        {mediaKind(file) === "video" && (
+          <FiFilm size={14} className={styles.video} aria-hidden />
+        )}
+        <span className={styles.file_name}>{name}</span>
+        {/* The button's name reads "Clip 12s", not "Clip12s" */}{" "}
+        <SoundLength seconds={seconds} />
+      </span>
+    </>
+  );
+}
+
+/**
  * Picks the image or video an alert or an Overlay Studio element shows. The
  * alert's editor sets how long it shows.
  */
@@ -147,17 +175,11 @@ export function MediaPicker({
       }}
       Delete={DeleteMediaModal}
       tile={(file) => (
-        <>
-          <MediaThumbnail file={file.file} onLength={reading(file.file)} />
-          <span className={styles.label}>
-            {mediaKind(file.file) === "video" && (
-              <FiFilm size={14} className={styles.video} aria-hidden />
-            )}
-            <span className={styles.file_name}>{file.name}</span>
-            {/* The button's name reads "Clip 12s", not "Clip12s" */}{" "}
-            <SoundLength seconds={lengths[file.file]} />
-          </span>
-        </>
+        <MediaTile
+          file={file}
+          seconds={lengths[file.file]}
+          onLength={reading(file.file)}
+        />
       )}
       onRequest={onRequest}
       onSelect={onSelect}

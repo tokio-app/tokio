@@ -89,6 +89,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useIpcListener(APP_EVENTS_RESPONSE.ALERT_AUDIO, (res) => {
     if (!res) return;
     const queue = getQueue(res.channel);
+    // An AI's, which plays here and not through useAlertTest
+    const test = res.channel === "alert-test";
     queue.setQueueOptions({ maxQueueLength: res.maxQueueLength, gapTime: 0.2 });
     // How long after its event it plays: what waits before it, and what its
     // message took to make
@@ -97,18 +99,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const id = queue.busiest() ?? res.id;
     // The copies share one decode by cacheKey: the first one starts it at once
     const copies = Array.from({ length: res.repeat ?? 1 }, () =>
-      queueAlert(queue, res, {
-        gain: res.volume / 100,
-        key: res.id,
-        cacheKey: res.key,
-        start: res.start,
-        end: res.end,
-        ...res.filters,
-      }),
+      queueAlert(
+        queue,
+        { ...res, test },
+        {
+          gain: res.volume / 100,
+          key: res.id,
+          cacheKey: res.key,
+          start: res.start,
+          end: res.end,
+          ...res.filters,
+        },
+      ),
     );
     // Longer alerts than the LIVE leaves room for: they'd come later and later
     void Promise.all(copies).then(([queued]) => {
-      if (!queued || seconds < LATE_SECONDS) return;
+      if (!queued || test || seconds < LATE_SECONDS) return;
       const problem = "late";
       window.api.emit(APP_EVENTS.ALERT_PROBLEM, { problem, id, seconds });
     });
@@ -119,7 +125,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   });
 
-  useIpcListener(APP_EVENTS_RESPONSE.ALERT_CLEAR, () => stopQueues("alerts"));
+  useIpcListener(APP_EVENTS_RESPONSE.ALERT_CLEAR, (res) => {
+    if (res) getQueue(`alerts:${res.id}`).dropWaiting();
+    else stopQueues("alerts");
+  });
 
   // Before an MCP write. IPC keeps the order, so the saves reach main before
   // the answer.

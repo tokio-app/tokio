@@ -4,9 +4,8 @@ import {
   Btn,
   DeleteMediaModal,
   EmptyState,
-  MediaThumbnail,
+  MediaTile,
   Modal,
-  SoundLength,
   useMediaLengths,
   useVideoURL,
 } from "@/components";
@@ -15,7 +14,7 @@ import { cx } from "@/helper";
 import { releaseOnUnmount } from "@/helper/media";
 import { useT } from "@/ui/i18n";
 import { useState } from "react";
-import { FiFilm, FiTrash2 } from "react-icons/fi";
+import { FiTrash2 } from "react-icons/fi";
 import styles from "../library.module.css";
 
 interface Props {
@@ -85,18 +84,11 @@ export function MediaTab({ media, empty, failed }: Props) {
                   title={file.name}
                   onClick={() => setShowing(file)}
                 >
-                  <MediaThumbnail
-                    file={file.file}
+                  <MediaTile
+                    file={file}
+                    seconds={lengths[file.file]}
                     onLength={reading(file.file)}
                   />
-                  <span className={picker.label}>
-                    {mediaKind(file.file) === "video" && (
-                      <FiFilm size={14} className={picker.video} aria-hidden />
-                    )}
-                    <span className={picker.file_name}>{file.name}</span>
-                    {/* The button's name reads "Clip 12s", not "Clip12s" */}{" "}
-                    <SoundLength seconds={lengths[file.file]} />
-                  </span>
                 </button>
                 <Btn
                   variant="icon"

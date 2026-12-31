@@ -13,7 +13,7 @@ export interface EnqueueOptions {
   key?: string;
   // Names the sound, so its copies are decoded once and share the buffer
   cacheKey?: string;
-  // Called when the item finishes playing, not when the queue is stopped
+  // Called when the item finishes playing, not when it's dropped
   onEnded?: () => void;
   // Per item speed and pitch, used instead of the queue's filters
   speed?: number;
@@ -24,8 +24,8 @@ export interface EnqueueOptions {
   // start and to its end when missing
   start?: number;
   end?: number;
-  // Called once the item has its place: seconds until it starts, and how
-  // long its place lasts
+  // Called shortly before the item starts: seconds until then, and how long
+  // its place lasts
   onScheduled?: (delay: number, duration: number) => void;
   // Called when the sound can't be decoded. With a minDuration the item
   // keeps its place, silent.
@@ -33,7 +33,9 @@ export interface EnqueueOptions {
 }
 
 interface ActiveItem {
-  buffer: AudioBuffer;
+  // Decoded, or the bytes of one that came as them, which would take many
+  // times the memory decoded: they're decoded again when its time comes
+  audio: AudioBuffer | Uint8Array | ArrayBuffer;
   // The part that plays, in seconds of the sound
   start: number;
   end: number;
@@ -48,6 +50,7 @@ interface ActiveItem {
   // Its own speed and pitch, which setFilters leaves alone
   ownFilters?: { speed: number; pitch: number };
   onEnded?: () => void;
+  onScheduled?: (delay: number, duration: number) => void;
   onFailed?: (error: unknown) => void;
   // Missing until it's about to start
   nodes?: {
@@ -91,10 +94,10 @@ type Source = ArrayBuffer | (() => Promise<ArrayBuffer>);
 
 function decode(source: Source, cacheKey?: string): Promise<AudioBuffer> {
   const context = Tone.getContext();
-  const load = () =>
-    typeof source === "function"
-      ? source().then((data) => context.decodeAudioData(data))
-      : context.decodeAudioData(source);
+  const load = async () =>
+    context.decodeAudioData(
+      typeof source === "function" ? await source() : source,
+    );
   if (cacheKey === undefined) return load();
 
   const cached = decoded.get(cacheKey);
@@ -147,6 +150,11 @@ function bytesOf(input: Uint8Array | ArrayBuffer): ArrayBuffer {
     return input.buffer;
   }
   return input.slice().buffer;
+}
+
+// Decoding takes the bytes it's given, so what's decoded again is copied
+async function copyOf(input: Uint8Array | ArrayBuffer): Promise<ArrayBuffer> {
+  return bytesOf(input.slice(0));
 }
 
 /**
@@ -205,7 +213,7 @@ export class AudioQueue {
   // The last item to get its place: each one waits for the one before, so
   // they play in the order they came, however long each takes to decode
   private tail: Promise<unknown> = Promise.resolve();
-  // Bumped by stop(), so audio still decoding from before is dropped
+  // Bumped by drop(), so audio still decoding from before is dropped
   private generation: number = 0;
   private nextPlayTime: number = 0;
   private maxQueueLength: number;
@@ -270,20 +278,19 @@ export class AudioQueue {
 
     // Started at once, so copies that come next share the cache entry, and
     // while earlier items still wait for theirs
-    let decoding: Promise<AudioBuffer>;
-    try {
-      decoding = decode(
-        typeof input === "function"
-          ? () => input().then(bytesOf)
-          : bytesOf(input),
-        cacheKey,
-      );
-    } catch (error) {
-      decoding = Promise.reject(error);
-    }
+    const decoding = decode(
+      typeof input === "function"
+        ? () => input().then(bytesOf)
+        : () => copyOf(input),
+      cacheKey,
+    );
     // Reported when its turn comes, not as unhandled while it waits
     decoding.catch(() => {});
-    return this.place(() => decoding, item);
+    return this.place(
+      () => decoding,
+      item,
+      typeof input === "function" ? undefined : input,
+    );
   }
 
   /**
@@ -306,6 +313,7 @@ export class AudioQueue {
   private place(
     audio: () => AudioBuffer | Promise<AudioBuffer>,
     item: EnqueueOptions,
+    bytes?: Uint8Array | ArrayBuffer,
   ): Promise<boolean> {
     const generation = this.generation;
     // Held while waiting, so a full queue never decodes
@@ -314,7 +322,7 @@ export class AudioQueue {
       try {
         const buffer = await audio();
         if (generation !== this.generation) return false;
-        this.schedule(buffer, item);
+        this.schedule(buffer, item, bytes);
         return true;
       } catch (error) {
         console.error("Failed to decode Tone audio:", error);
@@ -330,7 +338,7 @@ export class AudioQueue {
         });
         return true;
       } finally {
-        // stop() already gave the places back
+        // drop() already gave the places back
         if (generation === this.generation) this.decoding--;
       }
     });
@@ -365,18 +373,38 @@ export class AudioQueue {
   }
 
   stop() {
+    this.drop(() => true);
+    this.nextPlayTime = 0;
+
+    // Start over with a fresh output, so later audio never goes through
+    // nodes that were torn down above.
+    const output = this.gainNode;
+    this.gainNode = new Tone.Gain(this.currentFilters.volume).toDestination();
+    try {
+      output.dispose();
+    } catch {}
+  }
+
+  /** Drops what hasn't started, and lets what's heard now play to its end. */
+  dropWaiting() {
+    const heard = Tone.immediate();
+    this.drop(({ nodes, startAt }) => !nodes || startAt > heard);
+  }
+
+  private drop(isDropped: (item: ActiveItem) => boolean) {
     this.generation++;
     this.decoding = 0;
     // Later items don't wait for the dropped ones
     this.tail = Promise.resolve();
-    this.nextPlayTime = 0;
     clearTimeout(this.buildTimer);
     this.buildTimer = undefined;
     this.unbuilt = [];
 
-    const active = this.active;
-    this.active = [];
-    for (const { nodes } of active) {
+    const dropped = this.active.filter(isDropped);
+    this.active = this.active.filter((item) => !isDropped(item));
+    // The next one takes the place of the first one dropped
+    this.nextPlayTime = dropped[0]?.startAt ?? this.nextPlayTime;
+    for (const { nodes } of dropped) {
       if (!nodes) continue;
       const { player, gainNode, fade } = nodes;
       player.onstop = () => {};
@@ -391,23 +419,21 @@ export class AudioQueue {
         fade?.dispose();
       } catch {}
     }
-
-    // Start over with a fresh output, so later audio never goes through
-    // nodes that were torn down above.
-    const output = this.gainNode;
-    this.gainNode = new Tone.Gain(this.currentFilters.volume).toDestination();
-    try {
-      output.dispose();
-    } catch {}
   }
 
   private pending() {
     return this.active.length + this.decoding;
   }
 
-  // Plays the sound after the ones already scheduled.
-  private schedule(buffer: AudioBuffer, next: EnqueueOptions) {
-    const { gain = 1, key, onEnded, onFailed, minDuration = 0 } = next;
+  // Plays the sound after the ones already scheduled. One that waits keeps
+  // its bytes, when it has them, in place of the buffer.
+  private schedule(
+    buffer: AudioBuffer,
+    next: EnqueueOptions,
+    bytes?: Uint8Array | ArrayBuffer,
+  ) {
+    const { gain = 1, key, minDuration = 0 } = next;
+    const { onEnded, onScheduled, onFailed } = next;
     const speed = clampRate(next.speed ?? this.currentFilters.speed);
     const pitch = clampRate(next.pitch ?? this.currentFilters.pitch);
 
@@ -426,7 +452,7 @@ export class AudioQueue {
     // next item still waits for the place. Upgrade if that undercount matters.
     const place = Math.max(heard, minDuration);
     const item: ActiveItem = {
-      buffer,
+      audio: bytes ?? buffer,
       start,
       end,
       startAt: this.nextPlayTime,
@@ -439,18 +465,18 @@ export class AudioQueue {
           ? { speed, pitch }
           : undefined,
       onEnded,
+      onScheduled,
       onFailed,
     };
     if (item.startAt - Tone.now() <= BUILD_AHEAD) {
-      this.build(item);
+      this.build(item, buffer);
+      this.announce(item);
     } else {
       this.unbuilt.push(item);
     }
     this.active.push(item);
     if (this.buildTimer === undefined) this.buildDue();
 
-    // Tone.now() is ahead of what's heard by the look ahead.
-    next.onScheduled?.(this.nextPlayTime - Tone.immediate(), place);
     this.nextPlayTime += place + this.gapTime;
   }
 
@@ -478,15 +504,35 @@ export class AudioQueue {
       }
       // Started in the past, a late one would lose its beginning
       item.startAt = Math.max(item.startAt, now);
-      try {
-        this.build(item);
-      } catch (error) {
-        console.error("Failed to build a Tone player:", error);
-        item.onFailed?.(error);
-        // Its caller was told it had a place, so it waits for the end
-        this.finish(item);
-      }
+      // Before its player, which can fail: its picture shows then too
+      this.announce(item);
+      void this.buildWaiting(item);
     }
+  }
+
+  // Never rejects. Builds at once when the sound is still decoded.
+  private async buildWaiting(item: ActiveItem) {
+    try {
+      const { audio } = item;
+      // Not through the cache: what's played wouldn't leave it
+      const buffer =
+        "duration" in audio ? audio : await decode(() => copyOf(audio));
+      // Stopped while it was decoded
+      if (!this.active.includes(item)) return;
+      item.startAt = Math.max(item.startAt, Tone.now());
+      this.build(item, buffer);
+    } catch (error) {
+      if (!this.active.includes(item)) return;
+      console.error("Failed to build a Tone player:", error);
+      item.onFailed?.(error);
+      // Its caller was told it had a place, so it waits for the end
+      this.finish(item);
+    }
+  }
+
+  // Tone.now() is ahead of what's heard by the look ahead.
+  private announce({ startAt, length, onScheduled }: ActiveItem) {
+    onScheduled?.(startAt - Tone.immediate(), length);
   }
 
   private finish(item: ActiveItem) {
@@ -494,8 +540,8 @@ export class AudioQueue {
     item.onEnded?.();
   }
 
-  private build(item: ActiveItem) {
-    const { buffer, start, end, startAt, heard } = item;
+  private build(item: ActiveItem, buffer: AudioBuffer) {
+    const { start, end, startAt, heard } = item;
     const { speed, pitch } = item.ownFilters ?? this.currentFilters;
 
     // Players only read the buffer, which the sound's copies share.

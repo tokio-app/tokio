@@ -315,8 +315,8 @@ export class TTSService extends ProviderService<TTSProvider> {
   /**
    * Text from elsewhere than chat, such as an alert's message, with the
    * same protection: null when `checked` (the whole text unless given) has a
-   * banned word or the text has nothing to read, otherwise with the
-   * replacements applied and, when set, the emojis removed.
+   * banned word, otherwise with the replacements applied and, when set, the
+   * emojis removed. Empty when that leaves nothing to read.
    */
   public prepareText(
     text: string,
@@ -325,7 +325,7 @@ export class TTSService extends ProviderService<TTSProvider> {
   ): string | null {
     if (this._hasBanned(checked, settings)) return null;
     const out = this._clean(text, settings);
-    return this._speakable(out) ? out : null;
+    return this._speakable(out) ? out : "";
   }
 
   private _speakable(text: string) {

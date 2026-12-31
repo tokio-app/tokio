@@ -42,9 +42,10 @@ Audio plays through named `AudioQueue`s (`helper/audio.ts`) from `useAudio().get
 - `enqueue` adds a sound, `wait` a silent place that speed changes don't stretch. Both resolve to whether the item got its place.
 - Items get their places in the order they came, however long each takes to decode; decoding starts at once.
 - An item gets its time and its place when it's queued, but its player only `BUILD_AHEAD` before it starts: Chromium's audio thread processes every connected player, silent or not, and from about 2,000 waiting all of Tokio's sound broke up. So an item in `active` may have no `nodes` yet, and what changes a waiting item (volume, speed, pitch) must be kept on the item or the queue for `build` to read.
+- A waiting item that came as bytes (a message) keeps them, not its decoded sound, which takes about 1 MB per 5 seconds and thousands can wait. `buildWaiting` decodes it again: never in a closure made in `enqueue`, which would hold the first decode too, nor with its `cacheKey`, or what's played would stay cached.
 - The one build timer per queue reads `Tone.now()` again each time: timers go on while the audio clock stands still.
 - A speed change never moves an item's time or its place, waiting or playing.
-- `onScheduled(delay, duration)` measures the delay until it's heard from `Tone.immediate()`: `Tone.now()` runs ahead by the look-ahead.
+- `onScheduled(delay, duration)` runs as the player is built, so what it times, an alert's picture, goes with the queue when it's stopped or the window dies. It measures the delay until it's heard from `Tone.immediate()`: `Tone.now()` runs ahead by the look-ahead.
 - `onEnded` runs at Tone's stop, and doesn't run when a queue is stopped. Tone emits stop up to its look-ahead before the end is heard, so a finished item's nodes are disposed `lookAhead + CUT_FADE` later.
 - `maxQueueLength` counts playing and waiting items, and decodes in flight, so a full queue never decodes, or fetches.
 - Sounds with a `cacheKey` are decoded once for every queue, kept in an LRU of decoded audio (`DECODED_CACHE_BYTES`).

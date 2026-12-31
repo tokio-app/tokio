@@ -36,8 +36,8 @@ export function soundData(file: string): Promise<Uint8Array> {
 
 /**
  * Queues an alert's sound, or a silent place when it only shows media. Its
- * media goes to main once its place is known, and main shows it on the
- * alert's overlay when its turn comes, with a sound that can't play too.
+ * media goes to main shortly before its turn, and main shows it on the
+ * alert's overlay when that comes, with a sound that can't play too.
  */
 export function queueAlert(
   queue: AudioQueue,
@@ -59,7 +59,8 @@ export function queueAlert(
   const item: EnqueueOptions = {
     ...heard,
     minDuration: place,
-    onScheduled: (delay, duration) =>
+    onScheduled: (delay, duration) => {
+      options.onScheduled?.(delay, duration);
       window.api.emit(APP_EVENTS.SHOW_ALERT_MEDIA, {
         id,
         file: media.file,
@@ -69,7 +70,8 @@ export function queueAlert(
         start: media.start,
         end: media.end,
         test,
-      }),
+      });
+    },
   };
   return sound ? queue.enqueue(sound, item) : queue.wait(place, item);
 }

@@ -10,6 +10,7 @@ import {
 } from "@/common/types";
 import {
   AUDIO_EXTENSIONS,
+  createAlert,
   defaultProfile,
   MEDIA_EXTENSIONS,
 } from "@/common/util";
@@ -71,7 +72,12 @@ describe("alerts events", () => {
 
     it("saves the alerts without a notice, since it's an autosave", async () => {
       const updateProfileData = vi.fn(async (_data: Partial<Profile>) => true);
-      const h = createHandler({ storeManagerService: { updateProfileData } });
+      const h = createHandler({
+        storeManagerService: {
+          updateProfileData,
+          getActiveProfileFile: () => "b.json",
+        },
+      });
 
       await h.invoke(alerts, APP_EVENTS.UPDATE_ALERTS_SETTINGS, {
         settings,
@@ -90,7 +96,10 @@ describe("alerts events", () => {
 
     it("reports a failed save as the system's", async () => {
       const h = createHandler({
-        storeManagerService: { updateProfileData: async () => false },
+        storeManagerService: {
+          updateProfileData: async () => false,
+          getProfileData: async () => defaultProfile,
+        },
       });
 
       await h.invoke(alerts, APP_EVENTS.UPDATE_ALERTS_SETTINGS, { settings });
@@ -107,6 +116,75 @@ describe("alerts events", () => {
       ]);
       // The store logged why
       expect(logError).not.toHaveBeenCalled();
+    });
+
+    describe("with an alert turned off or deleted", () => {
+      const [off, gone, on, grouped] = ["off", "gone", "on", "grouped"].map(
+        (id, i) => ({ ...createAlert(i), id }),
+      );
+      grouped.group = "Gifts";
+      const before: Profile["alerts"] = {
+        ...defaultProfile.alerts,
+        simultaneous: true,
+        items: [
+          off,
+          gone,
+          on,
+          grouped,
+          { ...on, id: "was-off", enabled: false },
+        ],
+      };
+      const after = {
+        ...before,
+        items: [off, on, grouped].map((a) => ({ ...a, enabled: a === on })),
+      };
+      const save = async ({
+        from = before,
+        file,
+        saved = true,
+      }: {
+        from?: Profile["alerts"];
+        file?: string;
+        saved?: boolean;
+      } = {}) => {
+        const drop = vi.fn();
+        let profile: Pick<Profile, "alerts"> = { alerts: from };
+        const h = createHandler({
+          alertsService: { drop },
+          storeManagerService: {
+            getActiveProfileFile: () => "a.json",
+            getProfileData: async () => profile,
+            updateProfileData: async (data: Partial<Profile>) => {
+              if (saved) profile = { ...profile, ...data };
+              return saved;
+            },
+          },
+        });
+        const settings = after;
+        await h.invoke(alerts, APP_EVENTS.UPDATE_ALERTS_SETTINGS, {
+          settings,
+          file,
+        });
+        const cleared = h.pushed(APP_EVENTS_RESPONSE.ALERT_CLEAR);
+        expect(drop.mock.calls.map(([id]) => ({ id }))).toEqual(cleared);
+        return cleared;
+      };
+      const dropped = [{ id: "off" }, { id: "gone" }];
+
+      it("drops what they have waiting in their own queues, from the page or an AI", async () => {
+        expect(await save({ file: "a.json" })).toEqual(dropped);
+        expect(await save()).toEqual(dropped);
+      });
+
+      it("leaves a queue they share", async () => {
+        const from = { ...before, simultaneous: false };
+        expect(await save({ from })).toEqual([]);
+      });
+
+      it("drops nothing for another profile's alerts, or a failed save", async () => {
+        expect(await save({ file: "b.json" })).toEqual([]);
+        expect(await save({ saved: false })).toEqual([]);
+      });
     });
   });
 

@@ -8,6 +8,7 @@ function fakeQueue() {
     enqueue: vi.fn<AudioQueue["enqueue"]>(async () => true),
     wait: vi.fn<AudioQueue["wait"]>(async () => true),
     stop: vi.fn<AudioQueue["stop"]>(),
+    dropWaiting: vi.fn<AudioQueue["dropWaiting"]>(),
     setFilters: vi.fn<AudioQueue["setFilters"]>(),
     setQueueOptions: vi.fn<AudioQueue["setQueueOptions"]>(),
     setItemGain: vi.fn<AudioQueue["setItemGain"]>(),

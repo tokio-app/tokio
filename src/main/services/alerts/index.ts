@@ -247,8 +247,8 @@ export class AlertsService extends Service {
   private _soundsFolder = "";
   private _mediaFolder = "";
   private _server: Server | null = null;
-  // Media waiting for its turn, see showMedia
-  private _shows = new Set<NodeJS.Timeout>();
+  // Media waiting for its turn, see showMedia, with its alert
+  private _shows = new Map<NodeJS.Timeout, { id: string; test: boolean }>();
   // Alerts whose overlay showed media since the last clear
   private _shown = new Set<string>();
   private _onMedia?: (alertId: string, media: AlertMediaShow) => void;
@@ -261,7 +261,7 @@ export class AlertsService extends Service {
   private _speaker: Speaker | null = null;
   // Alert messages waiting for the voice engine, see _queueSpeech
   private _speech = new Map<string, TaskQueue>();
-  // Bumped by clear, so a sound read or a message made after it is dropped
+  // Bumped by clear, so a sound checked after it is dropped
   private _run = 0;
   // Each viewer's streak of a gift, see GiftStreaks
   private _streaks = new GiftStreaks();
@@ -438,15 +438,15 @@ export class AlertsService extends Service {
    * no error, while Tokio's shows them.
    */
   public async hevcOf(files: MediaFile[]): Promise<MediaFile[]> {
-    const found = await Promise.all(
-      files.map(async (media) => {
-        if (!media.file.endsWith(".mp4")) return false;
-        const path = join(this._mediaFolder, basename(media.file));
-        const data = await readFile(path).catch(() => null);
-        return !!data && HEVC.some((entry) => data.includes(entry));
-      }),
-    );
-    return files.filter((_, i) => found[i]);
+    const found: MediaFile[] = [];
+    // One at a time: each is held whole, up to MEDIA_MAX_BYTES
+    for (const media of files) {
+      if (!media.file.endsWith(".mp4")) continue;
+      const path = join(this._mediaFolder, basename(media.file));
+      const data = await readFile(path).catch(() => null);
+      if (data && HEVC.some((entry) => data.includes(entry))) found.push(media);
+    }
+    return found;
   }
 
   public async deleteMedia(file: string): Promise<ServiceResult<void>> {
@@ -544,13 +544,23 @@ export class AlertsService extends Service {
       },
       clamp(delay, MAX_SECONDS) * 1000,
     );
-    this._shows.add(timer);
+    this._shows.set(timer, { id, test });
   }
 
-  /** Hides an alert's media, as a Test is stopped. */
+  /** Hides an alert's media, and a Test's still to come, as it's stopped. */
   public hideMedia(id: string) {
+    this._unshow(id, true);
     if (!this._shown.delete(id)) return;
     this._server?.sendToClient(id, { type: CLEAR_MEDIA });
+  }
+
+  // Drops an alert's media waiting for its turn, a Test's or the LIVE's
+  private _unshow(id: string, test: boolean) {
+    for (const [timer, show] of this._shows) {
+      if (show.id !== id || show.test !== test) continue;
+      clearTimeout(timer);
+      this._shows.delete(timer);
+    }
   }
 
   /**
@@ -565,12 +575,24 @@ export class AlertsService extends Service {
     for (const speech of this._speech.values()) speech.stop();
     this._speech.clear();
     if (streaks) this._streaks.clear();
-    for (const timer of this._shows) clearTimeout(timer);
+    for (const timer of this._shows.keys()) clearTimeout(timer);
     this._shows.clear();
     for (const id of this._shown) {
       this._server?.sendToClient(id, { type: CLEAR_MEDIA });
     }
     this._shown.clear();
+  }
+
+  /**
+   * Drops what the LIVE left waiting for an alert with a queue of its own,
+   * as it's turned off or deleted: its messages, the one being made too, and
+   * its media still to come. What it shows now stays for its time.
+   */
+  public drop(id: string) {
+    const channel = `alerts:${id}`;
+    this._speech.get(channel)?.stop();
+    this._speech.delete(channel);
+    this._unshow(id, false);
   }
 
   // Counts a live event that a pause or the Alerts switch holds back, so
@@ -722,19 +744,19 @@ export class AlertsService extends Service {
     const text = this._message(tts, payload, settings);
     if (text === null) return;
     if (!text) return onUnspoken();
-    const run = this._run;
     queue.enqueue(async () => {
       // init.ts logs it with its notice, so a failing engine can't flood the log
       const res = await this._generate(tts, text, false);
-      // Cleared while it was being made
-      if (run !== this._run) return;
+      // Cleared or dropped while it was being made
+      if (this._speech.get(channel) !== queue) return;
       if (res.success && res.data) play(res.data, this._ttsKey(tts, text));
       else onUnspoken(res.error ?? "");
     });
   }
 
   // The message filled with the event, null when the TTS settings block it.
-  // Empty when it only has what the alert's other triggers send.
+  // Empty when it has nothing to say, or only what the alert's other triggers
+  // send.
   private _message(
     tts: AlertTts,
     payload: TokioEventMap[AppEvents],

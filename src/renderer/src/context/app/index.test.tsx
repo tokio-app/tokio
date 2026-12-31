@@ -281,6 +281,33 @@ describe("AppProvider", () => {
     });
   });
 
+  it("takes an AI's test for a Test: never late, and marked for the notices", async () => {
+    const audio = setup();
+    const queue = audio.queue("alert-test");
+    queue.behind.mockReturnValue(75);
+
+    await send(APP_EVENTS_RESPONSE.ALERT_AUDIO, {
+      volume: 100,
+      channel: "alert-test",
+      maxQueueLength: 20,
+      id: "alert-1",
+      media: {
+        name: "Party",
+        file: "party.gif",
+        duration: 5,
+        volume: 100,
+        start: 0,
+        end: null,
+      },
+    });
+    queue.wait.mock.calls[0][1]?.onScheduled?.(1, 5);
+
+    expect(sent(APP_EVENTS.ALERT_PROBLEM)).toEqual([]);
+    expect(sent(APP_EVENTS.SHOW_ALERT_MEDIA)).toEqual([
+      expect.objectContaining({ id: "alert-1", test: true }),
+    ]);
+  });
+
   it("plays a library sound by key", async () => {
     const audio = setup();
 
@@ -420,6 +447,7 @@ describe("AppProvider", () => {
         volume: 70,
         start: 2,
         end: 4.5,
+        test: false,
       },
     ]);
   });
@@ -464,6 +492,16 @@ describe("AppProvider", () => {
     await send(APP_EVENTS_RESPONSE.ALERT_CLEAR);
 
     expect(audio.value.stopQueues).toHaveBeenCalledWith("alerts");
+  });
+
+  it("drops only what waits in an alert's own queue when main names it", async () => {
+    const audio = setup();
+
+    await send(APP_EVENTS_RESPONSE.ALERT_CLEAR, { id: "alert-1" });
+
+    expect(audio.queue("alerts:alert-1").dropWaiting).toHaveBeenCalledOnce();
+    expect(audio.queue("alerts:alert-1").stop).not.toHaveBeenCalled();
+    expect(audio.value.stopQueues).not.toHaveBeenCalled();
   });
 
   it("sends the saves still waiting before it answers a flush", async () => {

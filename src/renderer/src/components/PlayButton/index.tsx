@@ -21,30 +21,23 @@ type Props = {
   loading?: boolean;
   onClick: () => void;
   disabled?: boolean;
-  size?: number;
 };
 
 /**
  * Plays or stops a sound test. While the sound loads it shows a spinner, and
  * a click cancels it.
  */
-export function PlayButton({
-  playing,
-  loading,
-  onClick,
-  disabled,
-  size = 20,
-}: Props) {
+export function PlayButton({ playing, loading, onClick, disabled }: Props) {
   const t = useT();
   let title = t("common.play");
-  let icon = <FiPlayCircle size={size} />;
+  let icon = <FiPlayCircle size={20} />;
   if (loading) {
     title = t("common.cancel");
     // The spinner's margin makes up the difference, so the row doesn't shift.
-    icon = <Spinner size={size - 8} />;
+    icon = <Spinner size={12} />;
   } else if (playing) {
     title = t("common.stop");
-    icon = <FiStopCircle size={size} />;
+    icon = <FiStopCircle size={20} />;
   }
 
   return (
