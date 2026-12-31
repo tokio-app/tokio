@@ -9,6 +9,7 @@ import {
   Spinner,
   tabPanel,
   Tabs,
+  VirtualList,
 } from "@/components";
 import { cx } from "@/helper/cx";
 import { amountLabel, giftsLabel } from "@/helper/gifts";
@@ -103,6 +104,8 @@ function sentParts(
   ].filter((part) => part !== false);
 }
 
+const gifterKey = (gifter: Gifter) => gifter.userId;
+
 export function GiftersSection({
   gifters,
   dated,
@@ -140,12 +143,14 @@ export function GiftersSection({
     );
   } else {
     content = (
-      <ol
-        className={cx(styles.gifters, by === "subs" && styles.subs)}
-        aria-label={title}
-      >
-        {gifters.map((gifter, i) => (
-          <li key={gifter.userId} className={styles.gifter}>
+      <VirtualList
+        items={gifters}
+        itemKey={gifterKey}
+        label={title}
+        className={cx(by === "subs" && styles.subs)}
+        rowClassName={styles.gifter}
+        row={(gifter, i) => (
+          <>
             <span className={styles.rank}>
               {"rank" in gifter ? gifter.rank : i + 1}
             </span>
@@ -165,9 +170,9 @@ export function GiftersSection({
                 {part}
               </span>
             ))}
-          </li>
-        ))}
-      </ol>
+          </>
+        )}
+      />
     );
   }
 

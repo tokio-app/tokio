@@ -444,6 +444,24 @@ describe("LIVE history", () => {
     ]);
   });
 
+  it("draws only the rows in view of a LIVE with thousands of gifters", async () => {
+    renderWithProviders(<CoinStats />);
+    await lives([saturday]);
+
+    await record(
+      saturday,
+      Array.from({ length: 5000 }, (_, i) => gifter(`Viewer ${i}`, 5000 - i)),
+    );
+
+    const rows = within(
+      screen.getByRole("list", { name: "Top gifters" }),
+    ).getAllByRole("listitem");
+    expect(rows.length).toBeLessThan(40);
+    expect(rows[0]).toHaveTextContent(/^1VViewer 0/);
+    expect(rows[1]).toHaveAttribute("aria-posinset", "2");
+    expect(rows[1]).toHaveAttribute("aria-setsize", "5000");
+  });
+
   it("says when a LIVE's gifters couldn't load", async () => {
     renderWithProviders(<CoinStats />);
     await lives([saturday]);

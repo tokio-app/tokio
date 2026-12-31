@@ -1,0 +1,22 @@
+.list {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: var(--background-tertiary);
+  list-style: none;
+}
+
+/* Only the rows in view are there, each placed where it goes */
+.row {
+  position: absolute;
+  right: 0;
+  left: 0;
+}
+
+/* By its index: the first one drawn may not be the list's */
+.row:not([data-index="0"]) {
+  border-top: 1px solid var(--border);
+}

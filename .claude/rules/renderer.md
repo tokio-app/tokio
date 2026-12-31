@@ -18,6 +18,7 @@ Profile sections save through `useEditableSettings`, single fields through `useA
 - A secret the window shows (a key, the remote's link and QR, Twitch's sign-in code) stays hidden until **Show**: streamers show their screen.
 - Components are folders re-exported from `components/index.tsx`. Use the primitives in `components/Elements` before creating new ones; they take colors from the tokens, not props.
 - `Modal` is the only modal shell. A search in a header is a `SearchToggle`, a media library to pick from a `LibraryPicker`, a value to copy a `CopyField` (its `title` says what it copies) or a row's `CopyButton`.
+- A list of thousands of people (fans, a LIVE's gifters) is a `VirtualList`, which draws only the rows in view.
 - An overlay's font is a `FontSelect`: its rows use `content-visibility`, so opening it doesn't load every font.
 - Fonts, cameras and the microphone need `framePermitted` (`src/main/helper/network.ts`): Tokio's own pages and overlays get every permission, a page an overlay frames none. Overlay Studio's web pages have a session of their own, which grants nothing (`hostWebPages`).
 - Deleting or removing something asks with its modal in `components/DeleteModals`, which sends the request itself. Not `DeleteAlertModal` and `DeleteActionModal`: their `onDelete` takes the row out, and the page's autosave deletes it.

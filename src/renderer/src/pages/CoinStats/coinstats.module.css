@@ -89,19 +89,8 @@
 
 /* GIFTERS */
 
-.gifters {
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background-color: var(--background-tertiary);
-  list-style: none;
-}
-
-/* Rows out of view skip layout, so a LIVE with thousands of gifters opens
-   fast. The money, then a column for each count the platform has (gifts,
-   gifted subs), all in one row. */
+/* The money, then a column for each count the platform has (gifts, gifted
+   subs), all in one row */
 .gifter {
   display: grid;
   grid-template-columns: 28px 28px minmax(0, 1fr) 136px;
@@ -111,12 +100,6 @@
   gap: var(--space-3);
   min-height: 52px;
   padding: var(--space-2) var(--space-4);
-  content-visibility: auto;
-  contain-intrinsic-size: auto 52px;
-}
-
-.gifter + .gifter {
-  border-top: 1px solid var(--border);
 }
 
 .rank {
