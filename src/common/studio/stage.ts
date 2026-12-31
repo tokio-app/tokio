@@ -1018,15 +1018,24 @@ export const embedZoom = (
  * that part and clipped to it, its corners rounded by a share of what shows.
  * A plain one keeps the stylesheet's contain. An embed passes its own size
  * (embedSize), since there's none to read, and its zoom (embedZoom): it's
- * laid out in its page's px, which a transform scales to that size.
+ * laid out in its page's px, which a transform scales to that size. With
+ * cover, a viewer's, the part it keeps covers the circle, which clips it, and
+ * a plain one keeps the stylesheet's cover.
  */
 const layoutPicture = (
   media: HTMLElement,
   box: { width: number; height: number },
   crop: Crop | null,
   rounding: number,
-  size?: { width: number; height: number },
-  zoom = 1,
+  {
+    size,
+    zoom = 1,
+    cover = false,
+  }: {
+    size?: { width: number; height: number };
+    zoom?: number;
+    cover?: boolean;
+  } = {},
 ) => {
   const cut = crop !== null || rounding > 0 || zoom !== 1;
   media.classList.toggle("studio-cut", cut);
@@ -1045,7 +1054,8 @@ const layoutPicture = (
     width: (1 - left - right) * own.width,
     height: (1 - top - bottom) * own.height,
   };
-  const scale = Math.min(box.width / kept.width, box.height / kept.height);
+  const fit = cover ? Math.max : Math.min;
+  const scale = fit(box.width / kept.width, box.height / kept.height);
   const width = own.width * scale;
   const height = own.height * scale;
   // The part it keeps, centered in the box
@@ -1060,38 +1070,8 @@ const layoutPicture = (
   media.style.width = inPage(width);
   media.style.height = inPage(height);
   media.style.transform = zoom === 1 ? "" : `scale(${zoom})`;
+  if (cover) return;
   media.style.clipPath = `inset(${inPage(top * height)} ${inPage(right * width)} ${inPage(bottom * height)} ${inPage(left * width)} round ${inPage(round)})`;
-};
-
-/**
- * A viewer's cropped picture: the part it keeps covers the circle as cover
- * fits a whole one, which the circle clips. An uncropped one keeps the
- * stylesheet's cover.
- */
-const layoutAvatar = (
-  img: HTMLImageElement,
-  side: number,
-  crop: Crop | null,
-) => {
-  img.classList.toggle("studio-cut", crop !== null);
-  if (!crop) {
-    img.removeAttribute("style");
-    return;
-  }
-  const own = sized(img);
-  if (!own) return;
-  const kept = {
-    width: (1 - crop.left - crop.right) * own.width,
-    height: (1 - crop.top - crop.bottom) * own.height,
-  };
-  const scale = Math.max(side / kept.width, side / kept.height);
-  const width = own.width * scale;
-  const height = own.height * scale;
-  img.style.visibility = "";
-  img.style.left = `${(side - kept.width * scale) / 2 - crop.left * width}px`;
-  img.style.top = `${(side - kept.height * scale) / 2 - crop.top * height}px`;
-  img.style.width = `${width}px`;
-  img.style.height = `${height}px`;
 };
 
 /**
@@ -1478,24 +1458,17 @@ export function createStage(
         const { shape, color, gradient, border } = element;
         const painted = shape === "rectangle" || shape === "ellipse";
         el.classList.toggle("studio-gradient", painted && !!gradient);
-        if (gradient) {
-          el.style.setProperty("--studio-angle", `${gradient.angle}deg`);
-          el.style.setProperty("--studio-color-2", gradient.color);
-        }
-        el.style.setProperty(
-          "--studio-color",
-          painted && color ? color : "transparent",
-        );
-        el.style.setProperty(
-          "--studio-radius",
-          shape === "ellipse" ? "50%" : `${element.radius}px`,
-        );
-        el.style.setProperty(
-          "--studio-border",
-          painted && border
-            ? `${border.width}px solid ${border.color}`
-            : "none",
-        );
+        setVariables(el, {
+          "--studio-angle": gradient && `${gradient.angle}deg`,
+          "--studio-color-2": gradient?.color,
+          "--studio-color": painted && color ? color : "transparent",
+          "--studio-radius":
+            shape === "ellipse" ? "50%" : `${element.radius}px`,
+          "--studio-border":
+            painted && border
+              ? `${border.width}px solid ${border.color}`
+              : "none",
+        });
         if (shape === "rectangle" || shape === "ellipse") {
           body.firstElementChild?.remove();
           break;
@@ -1528,7 +1501,13 @@ export function createStage(
         // Half its side at 50: a circle
         avatar.style.borderRadius = `${(element.rounding / 100) * side}px`;
         setViewer(avatar, element.src, element.name);
-        layoutAvatar(avatar.querySelector("img")!, side, element.crop);
+        layoutPicture(
+          avatar.querySelector("img")!,
+          { width: side, height: side },
+          element.crop,
+          0,
+          { cover: true },
+        );
         break;
       }
       case "bar":
@@ -1564,14 +1543,10 @@ export function createStage(
         if (node) {
           const { crop, rounding, viewport } = element;
           const whole = embedSize(element, crop);
-          layoutPicture(
-            node,
-            element,
-            crop,
-            rounding,
-            whole,
-            embedZoom(whole, viewport),
-          );
+          layoutPicture(node, element, crop, rounding, {
+            size: whole,
+            zoom: embedZoom(whole, viewport),
+          });
         }
         break;
       }
