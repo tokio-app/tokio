@@ -412,7 +412,7 @@ describe("SoundPicker", () => {
       await user.click(row("Bell").getByRole("button", { name: "Delete" }));
       const confirm = screen.getByRole("dialog", { name: "Delete sound?" });
       expect(confirm).toHaveTextContent(
-        '"Bell" will be deleted from your computer and from every alert that plays it, in all your profiles.',
+        '"Bell" will be deleted from your computer and from every alert and Overlay Studio element that plays it, in all your profiles.',
       );
       expect(sent(APP_EVENTS.REMOVE_SOUND)).toEqual([]);
 

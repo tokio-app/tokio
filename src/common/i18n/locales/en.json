@@ -111,7 +111,7 @@
   "translation.reason.busy": "Google is getting too many requests",
   "translation.reason.failed": "Google didn't answer",
   "components.deleteModals.soundTitle": "Delete sound?",
-  "components.deleteModals.soundDescription": "\"{name}\" will be deleted from your computer and from every alert that plays it, in all your profiles.",
+  "components.deleteModals.soundDescription": "\"{name}\" will be deleted from your computer and from every alert and Overlay Studio element that plays it, in all your profiles.",
   "components.deleteModals.mediaTitle": "Delete file?",
   "components.deleteModals.mediaDescription": "\"{name}\" will be deleted from your computer and from every alert and Overlay Studio element that shows it, in all your profiles.",
   "components.deleteModals.pictureTitle": "Delete picture?",
