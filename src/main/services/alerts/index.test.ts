@@ -30,6 +30,7 @@ import {
   expect,
   it,
   Mock,
+  onTestFinished,
   type MockInstance,
   vi,
 } from "vitest";
@@ -1391,6 +1392,28 @@ describe("AlertsService", () => {
         "phone.mp4",
         "editor.mp4",
       ]);
+    });
+
+    it("reads one video at a time, as each is held whole", async () => {
+      const media = join(root, "media");
+      await mkdir(media);
+      service.setMediaFolder(media);
+      let [reading, most] = [0, 0];
+      vi.mocked(readFile).mockImplementation(async () => {
+        most = Math.max(most, ++reading);
+        await delay(1);
+        reading--;
+        return Buffer.from("video");
+      });
+      onTestFinished(() => {
+        vi.mocked(readFile).mockReset();
+      });
+
+      const names = ["a.mp4", "b.mp4", "c.mp4"];
+      await service.hevcOf(names.map((file) => ({ name: file, file })));
+
+      expect(readFile).toHaveBeenCalledTimes(3);
+      expect(most).toBe(1);
     });
   });
 

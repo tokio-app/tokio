@@ -438,15 +438,15 @@ export class AlertsService extends Service {
    * no error, while Tokio's shows them.
    */
   public async hevcOf(files: MediaFile[]): Promise<MediaFile[]> {
-    const found = await Promise.all(
-      files.map(async (media) => {
-        if (!media.file.endsWith(".mp4")) return false;
-        const path = join(this._mediaFolder, basename(media.file));
-        const data = await readFile(path).catch(() => null);
-        return !!data && HEVC.some((entry) => data.includes(entry));
-      }),
-    );
-    return files.filter((_, i) => found[i]);
+    const found: MediaFile[] = [];
+    // One at a time: each is held whole, up to MEDIA_MAX_BYTES
+    for (const media of files) {
+      if (!media.file.endsWith(".mp4")) continue;
+      const path = join(this._mediaFolder, basename(media.file));
+      const data = await readFile(path).catch(() => null);
+      if (data && HEVC.some((entry) => data.includes(entry))) found.push(media);
+    }
+    return found;
   }
 
   public async deleteMedia(file: string): Promise<ServiceResult<void>> {
