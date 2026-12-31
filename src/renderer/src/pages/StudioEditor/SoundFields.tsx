@@ -1,6 +1,6 @@
 import { StudioElementOf } from "@/common/schemas";
-import { samplePlatform } from "@/common/util";
 import {
+  alertTest,
   Btn,
   Check,
   Field,
@@ -43,24 +43,13 @@ export function SoundFields({
   const t = useT();
   const platforms = usePlatforms();
   const { id, sound, tts, volume } = element;
-  const label = t("studio.fields.volume", { volume: String(volume) });
-  // A message filled with a sample of its first event, as an alert's test
+  // A message filled with a sample of its first event
   const [trigger] = messageTriggers(element);
-  const test: AlertTestRequest | null = tts
-    ? {
-        id,
-        tts,
-        trigger: trigger.type,
-        platform: samplePlatform(trigger, platforms),
-        volume,
-      }
-    : sound && {
-        id,
-        file: sound.file,
-        volume,
-        start: sound.start,
-        end: sound.end ?? undefined,
-      };
+  const test = alertTest(
+    { id, sound, tts, volume, trigger, media: null },
+    platforms,
+  );
+  const label = t("studio.fields.volume", { volume: String(volume) });
   const play = (
     <PlayButton
       {...testProps(testing, id)}

@@ -406,7 +406,7 @@ export function triggerLabel(
  * message is filled with a sample from the platform its trigger comes from.
  */
 export function alertTest(
-  alert: Alert,
+  alert: Pick<Alert, "id" | "volume" | "sound" | "tts" | "media" | "trigger">,
   platforms: readonly Platform[],
 ): AlertTestRequest | null {
   const { id, volume, sound, tts, trigger } = alert;
