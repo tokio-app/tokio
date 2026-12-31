@@ -541,6 +541,11 @@ export const tools: ToolDef<any>[] = [
     annotations: WRITE,
     run: async (handler, { action, name, from }) => {
       const { storeManagerService } = handler;
+      if (from !== undefined && (action === "create" || action === "switch")) {
+        return fail(
+          `${action} doesn't take \`from\`: clone copies the profile \`from\` as \`name\`. Nothing was done.`,
+        );
+      }
       if (action === "rename") {
         const target =
           from === undefined

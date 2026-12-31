@@ -912,6 +912,23 @@ describe("live MCP tools", () => {
       ]);
     });
 
+    it.each(["create", "switch"])("refuses from on %s", async (action) => {
+      const { h, store } = setup();
+      const invoke = vi.spyOn(h.handler, "invoke");
+      const { call } = await mcpClient(h.handler);
+
+      const res = await call("profile", {
+        action,
+        name: "Game night",
+        from: "Main",
+      });
+
+      expect(res.isError).toBe(true);
+      expect(res.text).toContain("clone copies the profile");
+      expect(invoke).not.toHaveBeenCalled();
+      expect(store.createNewProfile).not.toHaveBeenCalled();
+    });
+
     it("refuses a profile that doesn't exist", async () => {
       const { h } = setup();
       const { call } = await mcpClient(h.handler);
