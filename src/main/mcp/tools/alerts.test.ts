@@ -832,6 +832,31 @@ describe("alerts MCP tools", () => {
       expect(s.h.notices.at(-1)?.code).toBe(FEEDBACK_CODES.MEDIA_ADDED);
     });
 
+    it("warns about a video streaming apps can't show, by path or url", async () => {
+      const s = setup();
+      s.alertsService.hevcOf.mockImplementation(async (files) => files);
+      const path = join(dir, "phone.mp4");
+      await writeFile(path, "x");
+      const { call } = await mcpClient(s.h.handler);
+
+      const byPath = await call("add_to_library", { kind: "media", path });
+      const notice = s.h.notices.at(-1);
+      const byURL = await call("add_to_library", {
+        kind: "media",
+        url: "https://example.com/phone.mp4",
+      });
+
+      const warning = expect.stringContaining("only the sound of HEVC");
+      expect(byPath.value).toEqual({
+        id: "abc.webm",
+        name: "clip",
+        new: true,
+        warning,
+      });
+      expect(byURL.value).toEqual({ id: "f00d.gif", name: "cat", warning });
+      expect(notice?.code).toBe(FEEDBACK_CODES.MEDIA_HEVC);
+    });
+
     it("says why a url's media wasn't added", async () => {
       const s = setup();
       s.alertsService.downloadMedia.mockResolvedValue({

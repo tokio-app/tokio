@@ -38,7 +38,7 @@ const LATE_NOTICE_MS = 10 * 60 * 1000;
 
 // Says files were added to the media library, or which of them a streaming
 // app may not show
-const noticeAdded = async (
+export const noticeAdded = async (
   { alertsService, notifier }: AppHandlerVariables,
   files: MediaFile[],
   code: FEEDBACK_CODES,

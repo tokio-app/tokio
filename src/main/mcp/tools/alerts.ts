@@ -23,6 +23,7 @@ import {
   getAlertOverlayURL,
   samplePlatform,
 } from "@/common/util";
+import { noticeAdded } from "@/events/pages/alerts";
 import { saveFailure } from "@/helper/feedback";
 import { t } from "@/helper/i18n";
 import { importPictures, upload } from "@/helper/library";
@@ -497,6 +498,13 @@ const AddInput = z
   })
   .strict();
 
+// noticeAdded's warning, for the model
+const hevcWarning = async ({ alertsService }: Handler, file: MediaFile) =>
+  (await alertsService.hevcOf([file])).length > 0 && {
+    warning:
+      "Some streaming apps play only the sound of HEVC (H.265) videos like this one: ask the streamer to save it as .mp4 in H.264.",
+  };
+
 // Adds a file from this computer to its library, then sends the window the
 // list and the notice its handler would
 async function addPath(
@@ -568,15 +576,21 @@ async function addPath(
     return fail(`The file wasn't added: ${res.error ?? "unknown error"}`);
   reply();
   if (res.added > 0) {
-    notifier.success(
-      "alerts",
+    await noticeAdded(
+      handler,
+      [entry],
       sound ? FEEDBACK_CODES.SOUND_ADDED : FEEDBACK_CODES.MEDIA_ADDED,
       t(sound ? "main.alerts.soundAdded" : "main.alerts.mediaAdded", {
         name: entry.name,
       }),
     );
   }
-  return ok({ id: entry.file, name: entry.name, new: res.added > 0 });
+  return ok({
+    id: entry.file,
+    name: entry.name,
+    new: res.added > 0,
+    ...(await hevcWarning(handler, entry)),
+  });
 }
 
 export const tools: ToolDef<any>[] = [
@@ -607,7 +621,11 @@ export const tools: ToolDef<any>[] = [
           APP_EVENTS_RESPONSE.ADD_MEDIA_URL,
         );
         if (error) return error;
-        return ok({ id: data.media?.file, name: data.media?.name });
+        return ok({
+          id: data.media?.file,
+          name: data.media?.name,
+          ...(data.media && (await hevcWarning(handler, data.media))),
+        });
       }
       if (kind !== "sound" || name === undefined) {
         return fail(
