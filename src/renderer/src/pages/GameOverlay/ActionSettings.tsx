@@ -1,5 +1,5 @@
 import { GameAction, GameOverlayItem, GamesOverlay } from "@/common/schemas";
-import { TOKIO_EVENTS } from "@/common/types";
+import { ALERT_TRIGGER_LABELS, TOKIO_EVENTS } from "@/common/types";
 import { Btn, Check, Field, Input, Select } from "@/components";
 import { PanelHeader } from "@/pages/StudioEditor/ElementSettings";
 import studio from "@/pages/StudioEditor/studioeditor.module.css";
@@ -54,7 +54,11 @@ export function ActionSettings({
 
   return (
     <>
-      <PanelHeader title={event} onTest={onTest} onClose={onClose} />
+      <PanelHeader
+        title={event || t(ALERT_TRIGGER_LABELS[trigger.type])}
+        onTest={onTest}
+        onClose={onClose}
+      />
       <div className={studio.settings}>
         <Field label={t("games.overlay.picture")}>
           <Btn className={styles.picture} onClick={onPickPicture}>

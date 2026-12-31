@@ -265,6 +265,22 @@ describe("GameOverlay", () => {
     ).toEqual(["false", "true"]);
   });
 
+  it("names an action on any chat message by its trigger", async () => {
+    const { user } = await open([
+      named("a1", "TNT", 1, {
+        trigger: { ...trigger, type: TOKIO_EVENTS.CHAT, keyword: "" },
+      }),
+    ]);
+
+    expect(pick("a1")).toHaveAccessibleName("TNT Chat");
+    await user.click(onStage("Chat: TNT"));
+    expect(
+      page().getByRole("heading", { level: 3, name: "Chat" }),
+    ).toBeVisible();
+    // The overlay itself shows no text
+    expect(stageTexts()).toEqual([["TNT"]]);
+  });
+
   it("goes back to the look, its settings' focus going to the action's row", async () => {
     const { user } = await open([named("a1", "TNT")]);
 
@@ -495,6 +511,24 @@ describe("GameOverlay", () => {
       await drop("a2", columns()[2]);
       expect(listed()).toEqual([[], ["a1"], ["a2"]]);
       expect(savedPlaces()).toEqual(["a2:3", "a1:2"]);
+    });
+
+    it("keeps a drag whose column an AI takes away", async () => {
+      const actions = [named("a1", "TNT"), named("a2", "Creeper", 3)];
+      await open(actions, { columns: 3 });
+      hold("a1", columns()[2]);
+
+      await send(
+        APP_EVENTS_RESPONSE.GET_PROFILE,
+        profileReply((p) => {
+          p.games.actions = actions;
+          p.games.overlay.columns = 2;
+        }),
+      );
+
+      expect(listed()).toEqual([["a1"], ["a2"]]);
+      await drop("a1", row("a2"));
+      expect(savedPlaces()).toEqual(["a1:2", "a2:3"]);
     });
 
     it("moves a row with the arrows on its grip, past its column's ends into the next", async () => {
