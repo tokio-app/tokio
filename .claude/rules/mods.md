@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/main/services/games/mods*"
+  - "src/common/games/mod-actions.ts"
 ---
 
 # Mod games' socket
@@ -19,7 +20,7 @@ Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Toki
 
 `tokio.mod.v1` is defined in `../tokio-game-mods/PROTOCOL.md`: change both together.
 
-- `amount` goes only for an action with `amount: true` in `MOD_ACTIONS`: a count, or in its `unit`, up to its `max` (`MOD_STEP_MAX_AMOUNT` without one), which the Games page's field and MCP hold to. Every action id goes: a mod that doesn't know one answers `unknown_action`.
+- `amount` goes only for an action with an `amount` or a `unit` in `MOD_ACTIONS` (`src/common/games/mod-actions.ts`): a count, or in its unit, up to its `max` (`MOD_STEP_MAX_AMOUNT` without one), which the Games page's field and MCP hold to. Every action id goes: a mod that doesn't know one answers `unknown_action`.
 - `who` (the viewer's name) and `cause` (the gift's name, else the trigger's label) are for the game's own notice: one line, in plain letters (NFKC), without the marks that turn text around, cut to 50 and 60 characters. Emoji stay: a mod drops what its game's font can't draw.
 - `waiting` is how many more of the same action Tokio still has for the game (`_waiting`): the runs not sent yet, and the steps it answered `busy`. The game's own count of a rain has them too (the user's call). What's on its way for the first time isn't in it, or gifts that come together would each count the others. It comes only with an `amount`, and not at 0.
 - `counts` is what an action brings ("Balls"), for the one counter a game's screen has for all with the same (the user's calls). Its `waiting` then has all of theirs.
