@@ -12,6 +12,7 @@ import {
   StudioOverlay,
   StudioSize,
   StudioOverlaySchema,
+  StudioSource,
 } from "../schemas/studio";
 import {
   AlertTrigger,
@@ -45,6 +46,8 @@ import {
   SAMPLE_NUMBERS,
   studioEventVariables,
   newOverlayName,
+  pictureSource,
+  sourceValue,
   studioItems,
   studioNumbersFor,
   studioView,
@@ -1612,5 +1615,38 @@ describe("counterWarning", () => {
       "studio.counters.reserved",
       null,
     ]);
+  });
+});
+
+describe("sourceValue", () => {
+  it("tells every source apart, a game's by its column and a page by its URL", () => {
+    const sources: StudioSource[] = [
+      { type: "installed", id: "gift-jar" },
+      { type: "alert", id: "gift-jar", profiles: {} },
+      { type: "timer" },
+      { type: "polls" },
+      { type: "games", game: "minecraft", column: null },
+      { type: "games", game: "minecraft", column: 2 },
+      { type: "games", game: "peak", column: null },
+      { type: "games", game: "peak", column: 2 },
+      { type: "url", url: "" },
+      { type: "url", url: "https://example.com/" },
+    ];
+    expect(new Set(sources.map(sourceValue)).size).toBe(sources.length);
+    expect(sourceValue(null)).toBeNull();
+  });
+});
+
+describe("pictureSource", () => {
+  it("knows what a picture shows, to reset its crop when it changes", () => {
+    const shown = (kind: string, fields: object = {}) =>
+      pictureSource(element("e", { kind, ...fields }));
+
+    expect(shown("media", { file: "a.png" })).toBe("a.png");
+    expect(shown("gift", { gift: 5655 })).toBe(5655);
+    expect(shown("emote")).toBeNull();
+    expect(shown("overlay", { source: { type: "timer" } })).toBe("timer");
+    expect(shown("overlay")).toBeNull();
+    expect(shown("shape")).toBeNull();
   });
 });

@@ -29,6 +29,7 @@ import {
   newStudioGroup,
   onEventOf,
   otherView,
+  pictureSource,
   resized,
   settleViews,
   STUDIO_NUMBERS,
@@ -37,6 +38,7 @@ import {
   studioSocketId,
   testable,
   WHOLE,
+  withSource,
 } from "@/common/util";
 import { language, t } from "@/helper/i18n";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -318,7 +320,7 @@ export const kinds: Kinds = {
       "both_views: a portrait and a landscape view in one overlay, a browser source each: urls.portrait and urls.landscape (url?view=...); the plain url shows size's view. An element's x, y, width, height, rotation, flip_x, flip_y and hidden are size's view, and its other holds them on the other canvas; a group's other holds its rotation, flips and hidden there. Everything else is shared. sound_view (portrait, landscape or both, the default) is the view whose page plays the overlay's sounds, videos and messages, for a stream that shows the two; a web page, or an imported overlay with sound of its own, plays it in both. A missing other is laid out by Tokio's rule: the same size (shrunk to fit), and by the third its center is in, the same gap to the near edge, or the same share of the width or height in the middle third; a group's elements move as one. Turning both_views off keeps size's view. With one view, other is null.",
       "Element kinds: text, media (file: a basename from list media), sound (plays in the overlay at volume 0 to 100: sound { file from list sounds, start and end seconds, end null for its end }, again from its start with loop; or tts { voice, message, speed, pitch } spoken on its own event trigger (never a goal), its variables filled, which wins over sound: a change op sending one without the other drops the other; a voice sent replaces the whole voice; when only always, which plays it while shown, in a group when the group shows, or event, on its trigger), camera, gift (gift id or null for the one sent), emote, shape, viewer (the viewer who set it off), bar (a goal bar: fills as number, a LIVE number but uptime or a counter's name, comes to goal), list (rows of its source: gifters, this LIVE's top gifters on its platform, tiktok by default, twitch, youtube or kick, ranked in that platform's currency (coins, Bits, US dollars or Kicks) and only those who sent some; giftsubs, who gifted the most subs on its platform, twitch, youtube or kick; or its newest followers, gifts or chat), overlay (source: an installed overlay's id, an alert's id, the timer, the polls overlay, games { game, column }: a game's overlay, one of its columns or null for all of them, or url { url }: a web page, http or https, never Tokio's own port 37891, shown sandboxed with no popups, forms or permissions; many sites refuse to be shown inside another page and stay blank).",
       "Pictures (media, camera, gift, emote, viewer) and overlay embeds take crop (fractions cut from each side, left+right and top+bottom under 1) and rounding (% of the shorter side, 50 is round). Here crop keeps the box, which shows the kept part: a picture scales to fit it, and all of an embed's page is box / (1 - left - right) by box / (1 - top - bottom), clipped. To keep a page as it was, shrink the box by the part cut.",
-      "An overlay embed's viewport { width, height } is the least room its page gets, in the page's own px, and the page is scaled to fill its box: twice the box shows it at half its size, with more of it. null is a page as big as the box, unscaled. A change op with another width or height zooms the page, as in the editor: it turns a null viewport into the room the page had, or what the overlay says it needs if that's more. Send viewport to set it yourself. Only installed overlays and web pages zoom: the timer, polls, games, alerts and the installed ones made to fill their page, like the jars, fit any box. An installed overlay that says its size starts in it when added without one.",
+      "An overlay embed's viewport { width, height } is the least room its page gets, in the page's own px, and the page is scaled to fill its box: twice the box shows it at half its size, with more of it. null is a page as big as the box, unscaled. A change op with another width or height zooms the page, as in the editor: it turns a null viewport into the room the page had, or what the overlay says it needs if that's more. Send viewport to set it yourself. A change op with another source starts it uncropped, whole in the box. Only installed overlays and web pages zoom: the timer, polls, games, alerts and the installed ones made to fill their page, like the jars, fit any box. An installed overlay that says its size starts in it when added without one.",
       "Every element can have a shadow (shadow_x and shadow_y 0 make a glow) and a blur. Texts take an outline, letter_spacing and line_height (% of size), italic and caps; texts and shapes a gradient from color into gradient_color at gradient_angle (CSS degrees: 90 runs left to right).",
       "when: always (on screen), event (hidden until its trigger, then shows for seconds with its entrance and exit; on stream, an event while it shows or leaves waits its turn, in order, at most queue_length waiting (1 to 100, newer ones dropped; 0 is no limit, but Like reactions stop at 10)), animate (on screen, plays its animation on each trigger) or loop (on screen, plays idle forever). A group reacts as one, its elements keep their own when. On Like it reacts every likes_every likes from all viewers. An embedded alert (an overlay element with an alert's source) has no trigger of its own: event shows it as its alert's image or video shows, for as long, any other when on screen, and its triggers, delay and seconds do nothing. Alerts belong to a profile and these overlays to all of them, so an alert's source has profiles, each profile's own alert by the profile's id (list profiles); a profile not in it shows id's, if it has that alert. To change what one profile shows, set its entry in profiles and leave id.",
       `It also reacts to each of also_triggers (up to 4 more), and waits delay seconds (0 to 10) before it plays. A trigger of type ${GOAL_TRIGGER} reacts once per LIVE when number (a LIVE number but uptime, or a counter's name) reaches goal. counters (up to 10) count a trigger during the LIVE, a gift by its gifts and a Like by its likes, and texts show each as {name}: a name of word characters, not empty, taken or a LIVE number's.`,
@@ -834,6 +836,41 @@ function place(
   }
 }
 
+// The element with what it shows or plays starting over when `set` names
+// another: a sound or video uncut, a picture uncropped, and another overlay
+// whole in its box, as a pick in the editor does. An alert in the place of an
+// alert keeps the crop, which the profiles share.
+function startOver(
+  item: StudioElement,
+  set: Record<string, unknown>,
+  installed: InstalledSizes,
+): StudioElement {
+  if (item.kind === "sound") {
+    const { sound } = set;
+    return isRecord(sound) && "file" in sound && sound.file !== item.sound?.file
+      ? { ...item, sound: null }
+      : item;
+  }
+  // What doesn't parse is refused once merged
+  const next = StudioElementSchema.safeParse(deepMerge(item, set)).data;
+  if (!next || pictureSource(next) === pictureSource(item)) return item;
+  if (item.kind === "media") {
+    return { ...item, crop: WHOLE, start: 0, end: null };
+  }
+  if (item.kind === "gift" || item.kind === "emote") {
+    return { ...item, crop: WHOLE };
+  }
+  if (item.kind !== "overlay" || next.kind !== "overlay" || !next.source) {
+    return item;
+  }
+  const { source } = next;
+  if (source.type !== item.source?.type || source.type === "installed") {
+    return withSource(item, source, installed);
+  }
+  // Another web page, or another game or column of one
+  return source.type === "alert" ? item : { ...item, crop: WHOLE };
+}
+
 // Applies one op to items in place; returns the ids it added
 function applyEdit(
   items: StudioItem[],
@@ -916,29 +953,17 @@ function applyEdit(
     if (unknown.length > 0) {
       throw new EditError(`Unknown settings: ${unknown.join(", ")}.`);
     }
-    // Another file starts uncut, a picture uncropped, as a pick in the
-    // editor does
-    const sent = set.sound;
-    const base =
-      item.kind === "sound" &&
-      isRecord(sent) &&
-      "file" in sent &&
-      sent.file !== item.sound?.file
-        ? { ...item, sound: null }
-        : item.kind === "media" && "file" in set && set.file !== item.file
-          ? { ...item, crop: WHOLE, start: 0, end: null }
-          : item;
-    const merged = deepMerge(base, set);
     if (item.kind === "group") {
-      items[found.index] = parseItem(StudioGroupSchema, merged);
+      items[found.index] = parseItem(StudioGroupSchema, deepMerge(item, set));
     } else {
+      const base = startOver(item, set, library.installed);
       const changed = parseItem(
         StudioElementSchema,
-        withFile(merged, set, library),
+        withFile(deepMerge(base, set), set, library),
       );
       // Another size zooms an embed, as in the editor, unless it says how
       list[found.index] =
-        "viewport" in set ? changed : resized(item, changed, library.installed);
+        "viewport" in set ? changed : resized(base, changed, library.installed);
     }
     return [];
   }

@@ -54,6 +54,7 @@ import {
   withSource,
   newOverlayName,
   onEventOf,
+  pictureSource,
   WHOLE,
 } from "@/common/util";
 import {
@@ -125,7 +126,6 @@ import {
   moveItem,
   moveItems,
   Point,
-  pictureSource,
   recrop,
   recropOther,
   fitText,

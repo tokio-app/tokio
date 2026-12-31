@@ -101,20 +101,6 @@ export const goalNumbers = (
   ].map((name) => ({ value: name, label: `{${name}}` }));
 };
 
-/**
- * What an embed frames as text, null for nothing, to tell two apart: another
- * game, column or web page is another one.
- */
-export function sourceValue(source: StudioSource | null) {
-  if (!source) return null;
-  if ("id" in source) return `${source.type}:${source.id}`;
-  if (source.type === "url") return `url:${source.url}`;
-  if (source.type === "games") {
-    return `games:${source.game}:${source.column ?? ""}`;
-  }
-  return source.type;
-}
-
 /** The actions a game's overlay element shows: its game's, or one column's. */
 export const embedRows = (
   rows: GameOverlayRow[],
@@ -1538,15 +1524,3 @@ export function cropDrag(
     frame: { x: left, y: top, width: right - left, height: bottom - top },
   };
 }
-
-/** What a picture element shows, which a new one of resets its crop. */
-export const pictureSource = (element: StudioElement) =>
-  element.kind === "media"
-    ? element.file
-    : element.kind === "gift"
-      ? element.gift
-      : element.kind === "emote"
-        ? (element.emote?.id ?? null)
-        : element.kind === "overlay"
-          ? sourceValue(element.source)
-          : null;

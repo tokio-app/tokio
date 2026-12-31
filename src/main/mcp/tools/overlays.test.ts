@@ -1364,6 +1364,57 @@ describe("overlays MCP tools", () => {
         expect(held[0].items[1]).toMatchObject({ text: "hi", x: 5, y: 0 });
       });
 
+      it("starts another overlay, gift or page uncropped, whole in its box", async () => {
+        const box = { x: 0, y: 0, width: 440, height: 170 };
+        const cut = { ...box, kind: "overlay", crop: { left: 0.5 } };
+        const { h, held } = seeded();
+        held[0] = StudioOverlaySchema.parse({
+          id: ID,
+          items: [
+            {
+              ...cut,
+              id: "e",
+              viewport: { width: 880, height: 340 },
+              source: { type: "installed", id: "last-gift" },
+            },
+            { ...cut, id: "al", source: { type: "alert", id: "a1" } },
+            {
+              ...cut,
+              id: "w",
+              viewport: { width: 880, height: 340 },
+              source: { type: "url", url: "https://example.com/a" },
+            },
+            { ...cut, id: "gi", kind: "gift", gift: 1 },
+          ],
+        });
+        const whole = { left: 0, top: 0, right: 0, bottom: 0 };
+
+        const res = await edit(h, [
+          {
+            op: "change",
+            id: "e",
+            set: { source: { id: "top-likes" } },
+          },
+          { op: "change", id: "al", set: { source: { id: "a2" } } },
+          {
+            op: "change",
+            id: "w",
+            set: { source: { url: "https://example.com/b" } },
+          },
+          { op: "change", id: "gi", set: { gift: 2, crop: { top: 0.1 } } },
+        ]);
+
+        expect(res.isError).toBe(false);
+        expect(held[0].items).toMatchObject([
+          // The room Top Likes needs
+          { ...box, crop: whole, viewport: { width: 480, height: 410 } },
+          // Its box and crop are every profile's
+          { crop: { left: 0.5 }, source: { id: "a2" } },
+          { crop: whole, viewport: { width: 880, height: 340 } },
+          { gift: 2, crop: { ...whole, top: 0.1 } },
+        ]);
+      });
+
       it("crops and rounds an embed, and refuses a crop whose sides meet", async () => {
         const { h, held } = seeded();
 
