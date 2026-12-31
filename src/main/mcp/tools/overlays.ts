@@ -29,6 +29,7 @@ import {
   newStudioGroup,
   onEventOf,
   otherView,
+  pickedAlert,
   pictureSource,
   resized,
   settleViews,
@@ -317,7 +318,7 @@ export const kinds: Kinds = {
     notes: [
       "Overlay Studio's overlays, shared by every profile. Each is one browser source at its url, a canvas of 1080x1920 px (portrait) or 1920x1080 (landscape); x, y, width and height are px of it from the top left.",
       "items go back to front (the first is the back): groups (kind group, with elements back to front) and elements on their own. Groups don't hold groups. An element without a trigger takes those of its group when that waits for an event. Every id in the overlay, groups' and elements' both, must be unique: pick short new ones. save_item replaces items whole, so send the full list.",
-      "both_views: a portrait and a landscape view in one overlay, a browser source each: urls.portrait and urls.landscape (url?view=...); the plain url shows size's view. An element's x, y, width, height, rotation, flip_x, flip_y and hidden are size's view, and its other holds them on the other canvas; a group's other holds its rotation, flips and hidden there. Everything else is shared. sound_view (portrait, landscape or both, the default) is the view whose page plays the overlay's sounds, videos and messages, for a stream that shows the two; a web page, or an imported overlay with sound of its own, plays it in both. A missing other is laid out by Tokio's rule: the same size (shrunk to fit), and by the third its center is in, the same gap to the near edge, or the same share of the width or height in the middle third; a group's elements move as one. Turning both_views off keeps size's view. With one view, other is null.",
+      "both_views: a portrait and a landscape view in one overlay, a browser source each: urls.portrait and urls.landscape (url?view=...); the plain url shows size's view. An element's x, y, width, height, rotation, flip_x, flip_y and hidden are size's view, and its other holds them on the other canvas; a group's other holds its rotation, flips and hidden there. Everything else is shared. sound_view (portrait, landscape or both, the default) is the view whose page plays the overlay's sounds, videos and messages, for a stream that shows the two; a web page, or an imported overlay with sound of its own, plays it in both. A missing other is laid out by Tokio's rule: the same size (shrunk to fit), and by the third its center is in, the same gap to the near edge, or the same share of the width or height in the middle third; a group's elements move as one. Turning both_views off keeps size's view. Changing size without items lays the overlay out on that canvas by the same rule, or keeps its view there with both_views. With one view, other is null.",
       "Element kinds: text, media (file: a basename from list media), sound (plays in the overlay at volume 0 to 100: sound { file from list sounds, start and end seconds, end null for its end }, again from its start with loop; or tts { voice, message, speed, pitch } spoken on its own event trigger (never a goal), its variables filled, which wins over sound: a change op sending one without the other drops the other; a voice sent replaces the whole voice; when only always, which plays it while shown, in a group when the group shows, or event, on its trigger), camera, gift (gift id or null for the one sent), emote, shape, viewer (the viewer who set it off), bar (a goal bar: fills as number, a LIVE number but uptime or a counter's name, comes to goal), list (rows of its source: gifters, this LIVE's top gifters on its platform, tiktok by default, twitch, youtube or kick, ranked in that platform's currency (coins, Bits, US dollars or Kicks) and only those who sent some; giftsubs, who gifted the most subs on its platform, twitch, youtube or kick; or its newest followers, gifts or chat), overlay (source: an installed overlay's id, an alert's id, the timer, the polls overlay, games { game, column }: a game's overlay, one of its columns or null for all of them, or url { url }: a web page, http or https, never Tokio's own port 37891, shown sandboxed with no popups, forms or permissions; many sites refuse to be shown inside another page and stay blank).",
       "Pictures (media, camera, gift, emote, viewer) and overlay embeds take crop (fractions cut from each side, left+right and top+bottom under 1) and rounding (% of the shorter side, 50 is round). Here crop keeps the box, which shows the kept part: a picture scales to fit it, and all of an embed's page is box / (1 - left - right) by box / (1 - top - bottom), clipped. To keep a page as it was, shrink the box by the part cut.",
       "An overlay embed's viewport { width, height } is the least room its page gets, in the page's own px, and the page is scaled to fill its box: twice the box shows it at half its size, with more of it. null is a page as big as the box, unscaled. A change op with another width or height zooms the page, as in the editor: it turns a null viewport into the room the page had, or what the overlay says it needs if that's more. Send viewport to set it yourself. A change op with another source starts it uncropped, whole in the box. Only installed overlays and web pages zoom: the timer, polls, games, alerts and the installed ones made to fill their page, like the jars, fit any box. An installed overlay that says its size starts in it when added without one.",
@@ -377,7 +378,13 @@ export const kinds: Kinds = {
             }
           : findStudio(handler, id);
       if (!stored) return fail(`No studio overlay ${id}.`);
-      const merged = deepMerge(stored, changes);
+      // Another canvas starts from the other view, laid out as the editor does
+      const turned =
+        "items" in stored &&
+        changes.items === undefined &&
+        changes.size !== undefined &&
+        changes.size !== stored.size;
+      const merged = deepMerge(turned ? otherView(stored) : stored, changes);
       try {
         if (isRecord(merged) && Array.isArray(merged.items)) {
           const library = libraryOf(handler);
@@ -441,6 +448,7 @@ export const kinds: Kinds = {
           name: overlay.name,
           url: getStudioOverlayURL(overlay.id),
           ...viewURLs(overlay),
+          ...(await warningsOf(handler, overlay)),
         })
       );
     },
@@ -990,6 +998,44 @@ function applyEdit(
   return [];
 }
 
+// What an overlay's elements will never show, a line each: the window offers
+// none of these. Not refused, since the overlay or the alert can come after.
+async function warningsOf(handler: Handler, overlay: StudioOverlay) {
+  const { storeManagerService: store, overlayService } = handler;
+  const profile = await activeProfile(handler);
+  const installed = new Set(overlayService.getOverlays().map((o) => o.id));
+  const reasons = (e: StudioElement): string[] => {
+    if (e.kind === "list") {
+      return e.source === "giftsubs" && e.platform === "tiktok"
+        ? ["TikTok has no gifted subs, so the list stays empty."]
+        : [];
+    }
+    if (e.kind !== "overlay") return [];
+    if (e.source?.type === "installed" && !installed.has(e.source.id)) {
+      return [`no overlay ${e.source.id} is installed, so it shows nothing.`];
+    }
+    if (e.source?.type !== "alert") return [];
+    const { source } = e;
+    const files = new Set(store.getProfiles().map((p) => p.file));
+    const id = pickedAlert(source, store.getActiveProfileFile());
+    return [
+      ...Object.keys(source.profiles)
+        .filter((file) => !files.has(file))
+        .map(
+          (file) =>
+            `no profile has the id ${file} (list profiles), so its pick is never shown.`,
+        ),
+      ...(profile && !profile.alerts.items.some((a) => a.id === id)
+        ? [`the active profile has no alert ${id}, so it shows nothing there.`]
+        : []),
+    ];
+  };
+  const warnings = studioElements(overlay).flatMap((e) =>
+    reasons(e).map((why) => `${e.id}: ${why}`),
+  );
+  return warnings.length > 0 ? { warnings } : {};
+}
+
 // Every group and element, back to front: what the model needs to go on
 const itemList = (items: StudioItem[]) =>
   items.flatMap((item): Record<string, string>[] =>
@@ -1011,7 +1057,7 @@ export const tools: ToolDef<any>[] = [
     name: "edit_studio_overlay",
     title: "Edit a studio overlay's items",
     description:
-      "Adds, changes, removes or moves single elements and groups of a studio overlay, without resending its items. Ops apply in order; if one fails, nothing is saved. With view, boxes (x, y, width, height, rotation, flips, hidden) are that canvas's and an added item is centered there; the other view lays it out by Tokio's rule. Returns the ids added and every item back to front.",
+      "Adds, changes, removes or moves single elements and groups of a studio overlay, without resending its items. Ops apply in order; if one fails, nothing is saved. With view, boxes (x, y, width, height, rotation, flips, hidden) are that canvas's and an added item is centered there; the other view lays it out by Tokio's rule. Returns the ids added, every item back to front, and warnings for elements that will show nothing.",
     input: EditInput,
     annotations: WRITE,
     run: async (handler, { id, view, ops }) => {
@@ -1065,7 +1111,14 @@ export const tools: ToolDef<any>[] = [
         APP_EVENTS.SAVE_STUDIO_OVERLAY,
         { overlay: parsed.data },
       );
-      return error ?? ok({ added, items: itemList(parsed.data.items) });
+      return (
+        error ??
+        ok({
+          added,
+          items: itemList(parsed.data.items),
+          ...(await warningsOf(handler, parsed.data)),
+        })
+      );
     },
   }),
   defineTool({

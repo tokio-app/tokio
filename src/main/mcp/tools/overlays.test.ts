@@ -15,7 +15,13 @@ import {
   type Platform,
   TOKIO_EVENTS,
 } from "@/common/types";
-import { studioElements } from "@/common/util";
+import {
+  createAlert,
+  defaultProfile,
+  otherView,
+  settleViews,
+  studioElements,
+} from "@/common/util";
 import overlays from "@/events/pages/overlays";
 import studio from "@/events/pages/studio";
 import tools from "@/events/pages/tools";
@@ -387,6 +393,8 @@ describe("overlays MCP tools", () => {
           { name: "Clip", file: "clip.mp4" },
         ],
         getLiveStats: () => ({ likes: 0, viewers: 0, views: 0 }),
+        getProfiles: () => [{ name: "Main", file: "main.json" }],
+        getActiveProfileFile: () => "main.json",
         getSettings: () => ({ server: { enabled: true } }),
         getProfileData: async (): Promise<{ platforms: Platform[] } | null> =>
           null,
@@ -749,6 +757,86 @@ describe("overlays MCP tools", () => {
       expect(studioTest).toHaveBeenCalledOnce();
       await call("remove", { kind: "studio_overlay", id: ID });
       expect(held).toEqual([]);
+    });
+
+    it("lays an overlay out on another canvas, as the editor does", async () => {
+      const low = { ...text, id: "low", x: 180, y: 1600 };
+      const { h, held } = setup();
+      const { call } = await mcpClient(h.handler);
+      const save = (changes: object) =>
+        call("save_item", { kind: "studio_overlay", id: ID, changes });
+
+      held[0] = StudioOverlaySchema.parse({ id: ID, items: [low] });
+      const portrait = held[0];
+      await save({ size: "landscape" });
+      // Its gap to the bottom, kept
+      expect(held[0]).toEqual(
+        settleViews({ ...otherView(portrait), both_views: false }),
+      );
+      expect(held[0].items[0]).toMatchObject({ y: 1080 - (1920 - 1600) });
+
+      // One view of two keeps its own layout
+      held[0] = settleViews({ ...portrait, both_views: true });
+      const placed = { ...held[0].items[0].other!, x: 1500, y: 20 };
+      Object.assign(held[0].items[0], { other: placed });
+      await save({ size: "landscape", both_views: false });
+      expect(held[0].items[0]).toMatchObject({ x: 1500, y: 20, other: null });
+    });
+
+    it("says which elements will show nothing, saving them", async () => {
+      const box = { x: 0, y: 0, width: 100, height: 100 };
+      const shows = (id: string, source: object) => ({
+        ...box,
+        kind: "overlay",
+        id,
+        source,
+      });
+      const { h, held } = setup();
+      h.handler.storeManagerService.getProfileData = async () => ({
+        ...defaultProfile,
+        alerts: {
+          ...defaultProfile.alerts,
+          items: [{ ...createAlert(0), id: "a1" }],
+        },
+      });
+      const { call } = await mcpClient(h.handler);
+
+      const saved = await call("save_item", {
+        kind: "studio_overlay",
+        changes: {
+          items: [
+            shows("ok", { type: "installed", id: "mine" }),
+            shows("jar", { type: "installed", id: "gift-jarr" }),
+            shows("al", { type: "alert", id: "a1", profiles: { Main: "a1" } }),
+            shows("gone", { type: "alert", id: "a9" }),
+          ],
+        },
+      });
+      expect(saved.isError).toBe(false);
+      expect(saved.value).toMatchObject({
+        warnings: [
+          "jar: no overlay gift-jarr is installed, so it shows nothing.",
+          "al: no profile has the id Main (list profiles), so its pick is never shown.",
+          "gone: the active profile has no alert a9, so it shows nothing there.",
+        ],
+      });
+
+      const { id } = held.at(-1)!;
+      const edited = await call("edit_studio_overlay", {
+        id,
+        ops: [
+          ...["jar", "al", "gone"].map((id) => ({ op: "remove", id })),
+          { op: "add", item: { kind: "list", id: "subs", source: "giftsubs" } },
+        ],
+      });
+      expect(edited.value).toMatchObject({
+        warnings: ["subs: TikTok has no gifted subs, so the list stays empty."],
+      });
+      const last = await call("edit_studio_overlay", {
+        id,
+        ops: [{ op: "remove", id: "subs" }],
+      });
+      expect(last.value).not.toHaveProperty("warnings");
     });
 
     describe("testing one item", () => {
