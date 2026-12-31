@@ -7,7 +7,8 @@ import { vi } from "vitest";
 type Channel = { videoId: string; author: string } | "offline" | "upcoming";
 // An answer to a poll: actions with the next continuation, the chat's end,
 // a status YouTube answered with, or a network failure
-type PollAnswer = { actions: unknown[] } | "ended" | number | Error;
+type PollAnswer =
+  { actions: unknown[]; timeoutMs?: number } | "ended" | number | Error;
 
 export type FakeYouTube = ReturnType<typeof fakeYouTube>;
 
@@ -56,7 +57,7 @@ export function fakeYouTube() {
     if (pathname.endsWith("/get_live_chat")) {
       const body = JSON.parse(init.body ?? "{}");
       state.continuations.push(body.continuation);
-      const poll = state.polls.shift() ?? { actions: [] };
+      const poll: PollAnswer = state.polls.shift() ?? { actions: [] };
       if (poll instanceof Error) throw poll;
       if (typeof poll === "number") return new Response("{}", { status: poll });
       if (poll === "ended") return Response.json({ responseContext: {} });
@@ -68,7 +69,7 @@ export function fakeYouTube() {
               {
                 timedContinuationData: {
                   continuation: `next-${++next}`,
-                  timeoutMs: 5,
+                  timeoutMs: poll.timeoutMs ?? 5,
                 },
               },
             ],

@@ -170,6 +170,20 @@ describe("HistoryService", () => {
     });
   });
 
+  it("forgets a combo when the LIVE ends, as its end can get lost", async () => {
+    const history = await loaded();
+    history.start("kai", 1000);
+    gifts(history, [1100, gift(viewer("1"), 1, 10, false)]);
+    history.end(2000);
+    history.start("kai", 3000);
+    gifts(history, [3100, gift(viewer("1"), 1, 12, false)]);
+    history.end(4000);
+
+    expect(history.getHistory().lives.map((live) => live.coins)).toEqual([
+      12, 10,
+    ]);
+  });
+
   it("counts nothing before a load or outside a LIVE", async () => {
     const history = service();
     history.start("kai", 1000);

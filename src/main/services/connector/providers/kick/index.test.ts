@@ -551,6 +551,27 @@ describe("KickConnector", () => {
       expect(connector.isConnected()).toBe(false);
     });
 
+    it("goes on after an offline answer between two live ones, however often", async () => {
+      kick.viewers = 120;
+      const onDisconnected = capture(TOKIO_EVENTS.DISCONNECTED);
+      await connector.connect("streamer");
+      const lookups = () =>
+        kick.urls.filter((u) => u.endsWith("/channels/streamer")).length;
+      const before = lookups();
+
+      // Offline, live, offline, live...
+      kick.override = (url) => {
+        if (url.endsWith("/channels/streamer")) {
+          kick.viewers = kick.viewers === null ? 120 : null;
+        }
+        return undefined;
+      };
+      await vi.waitFor(() => expect(lookups() - before).toBeGreaterThan(3));
+
+      expect(onDisconnected).not.toHaveBeenCalled();
+      expect(connector.isConnected()).toBe(true);
+    });
+
     it("goes live when a later lookup says so, with no start in the feed, and ends with it", async () => {
       const onRoom = capture(TOKIO_EVENTS.ROOM_USER);
       const onDisconnected = capture(TOKIO_EVENTS.DISCONNECTED);

@@ -814,6 +814,30 @@ describe("TwitchConnector", () => {
     });
   });
 
+  it("keeps the LIVE when the hourly token check fails on an outage or the network", async () => {
+    make({ VALIDATE_MS: 20 });
+    const onDisconnected = capture(TOKIO_EVENTS.DISCONNECTED);
+    await connector.connect("");
+    for (const down of [
+      () => json(503, {}),
+      () => {
+        throw new TypeError("fetch failed");
+      },
+    ]) {
+      let checks = 0;
+      twitch.override = (url) => {
+        if (url !== config.VALIDATE_URL) return undefined;
+        checks++;
+        return down();
+      };
+      await vi.waitFor(() => expect(checks).toBeGreaterThan(1));
+    }
+
+    expect(connector.isConnected()).toBe(true);
+    expect(onDisconnected).not.toHaveBeenCalled();
+    expect(saved).not.toHaveBeenCalledWith(NO_ACCOUNT);
+  });
+
   describe("reconnects", () => {
     it("after a keepalive that never came, subscribing again", async () => {
       twitch.keepalive = [0.1];
