@@ -41,7 +41,7 @@ Builds on `.claude/rules/studio.md` (the data). How `StudioService` (`src/main/s
 ## Embedded alerts
 
 - An embedded alert shows its alert's image or video whenever the alert plays, whether or not the streamer uses the alert's own overlay: main sends its media to every page connected with its id.
-- It has no trigger of its own (the user's call): its When is always or event, which shows it as its alert's media shows. `AlertsService.showMedia` tells `init.ts` (`onMediaShow`), and `alertPlayed` reacts each embed that shows that alert in the active profile (`pickedAlert`) and is set to event with `{ element, seconds }`, the media's `duration`; its saved triggers and delay are ignored. One saved moving or looping before shows always (`whenOf`, in the view and the editor), with nothing rewritten.
+- It has no trigger of its own (the user's call): its When is always or event, which shows it as its alert's media shows. `AlertsService.showMedia` tells `init.ts` (`onMediaShow`), and `alertPlayed` reacts each embed that shows that alert in the active profile (`pickedAlert`) and is set to event with `{ element, seconds }`, the media's `duration`, whose last `EXIT_MS` are its exit, as the media goes at their end; its saved triggers and delay are ignored. One saved moving or looping before shows always (`whenOf`, in the view and the editor), with nothing rewritten.
 - A Studio Test, the whole overlay's or the embed's own, whatever its When, shows the media at once in that Studio overlay alone, without the alert's sound, which plays only when the alert itself fires (the user's call: Studio sounds are Sound elements). Main builds it with `mediaShow` (the checks an alert's turn uses) from the active profile's alert and sends it in the react's `media`.
 
 ## Test

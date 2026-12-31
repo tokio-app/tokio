@@ -1557,10 +1557,13 @@ describe("cropped and rounded pictures", () => {
     expect(body("jar").classList).toContain("studio-hidden");
 
     stage.react({ element: "jar", seconds: 5 });
-    vi.advanceTimersByTime(4999);
+    vi.advanceTimersByTime(4999 - EXIT_MS);
     expect(body("jar").className).toBe("studio-body studio-enter-pop");
     vi.advanceTimersByTime(1);
     expect(body("jar").className).toBe("studio-body studio-exit-fade");
+    // Its media goes at 5 s, as the exit ends
+    vi.advanceTimersByTime(EXIT_MS);
+    expect(body("jar").classList).toContain("studio-hidden");
   });
 
   it("brings an embedded alert in again with its alert's next media, without waiting", () => {
@@ -1571,7 +1574,7 @@ describe("cropped and rounded pictures", () => {
     // Its alert queues its media already: it comes in with the next one
     vi.advanceTimersByTime(4000);
     stage.react({ element: "jar", seconds: 5 });
-    vi.advanceTimersByTime(4999);
+    vi.advanceTimersByTime(4999 - EXIT_MS);
     expect(body("jar").className).toBe("studio-body studio-enter-pop");
     vi.advanceTimersByTime(1);
     expect(body("jar").className).toBe("studio-body studio-exit-fade");

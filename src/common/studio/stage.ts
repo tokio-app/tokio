@@ -1709,8 +1709,11 @@ export function createStage(
   // What a react plays: an entrance or an animation. A loop has no trigger.
   const move = (mover: Mover, seconds?: number) => {
     const { motion } = mover;
-    if (motion?.when === "event") enter(mover, motion, seconds);
-    else if (motion?.when === "animate") {
+    if (motion?.when === "event") {
+      // An embedded alert's page takes its media away after those seconds, so
+      // its exit plays on the last of them
+      enter(mover, motion, seconds && seconds - EXIT_MS / 1000);
+    } else if (motion?.when === "animate") {
       restart(mover.node, `studio-play-${motion.animation}`);
     }
   };
