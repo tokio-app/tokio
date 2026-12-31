@@ -32,10 +32,7 @@ import {
   defaultProfile,
   gameLook,
   gameOverlayRows,
-  getAlertOverlayURL,
-  getGameOverlayURL,
   getMediaPreviewURL,
-  getOverlayURL,
   getPicturePreviewURL,
   getSoundPreviewURL,
   getStudioOverlayURL,
@@ -64,8 +61,6 @@ import {
   findStudioItem,
   testedItems,
   testPlays,
-  POLLS_PATH,
-  TIMER_PATH,
   withSource,
 } from "@/common/util";
 import {
@@ -538,21 +533,8 @@ function Editor({ saved }: { saved: StudioOverlay }) {
             : getMediaPreviewURL(file),
         soundURL: (file, elementId) =>
           `${getSoundPreviewURL(file)}?player=${encodeURIComponent(elementId)}`,
-        embedPath: (source) =>
-          source.type === "installed"
-            ? getOverlayURL(source.id)
-            : source.type === "alert"
-              ? getAlertOverlayURL(source.id)
-              : source.type === "timer"
-                ? getOverlayURL(TIMER_PATH)
-                : source.type === "polls"
-                  ? getOverlayURL(POLLS_PATH)
-                  : source.type === "url"
-                    ? source.url
-                    : getGameOverlayURL(
-                        source.game,
-                        source.column ?? undefined,
-                      ),
+        // The editor previews the others itself, whatever their address
+        embedPath: (source) => (source.type === "url" ? source.url : "/"),
         // The stage shows it straight from this window (previewCamera), so
         // its src only names the camera and its quality
         camera: (element) =>
