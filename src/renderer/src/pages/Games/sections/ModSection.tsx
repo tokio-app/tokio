@@ -2,11 +2,11 @@ import { MessageKey } from "@/common/i18n";
 import { ModGame } from "@/common/schemas";
 import { GamesData, ModInstall } from "@/common/types";
 import { MOD_DOCS_URLS } from "@/common/util";
-import { BackButton, Section, Toggle } from "@/components";
+import { Toggle } from "@/components";
 import { rich, useLanguage, useT } from "@/ui/i18n";
 import { ReactNode } from "react";
 import styles from "../games.module.css";
-import { modStatusText } from "../helper";
+import { connectionOf } from "../helper";
 import { StatusLine } from "../StatusLine";
 import { ModInstallRow, useModInstall } from "./ModInstallRow";
 
@@ -26,8 +26,7 @@ const nextStep = (
 
 type Props = {
   game: ModGame;
-  // Null until main first answers: the header shows, so the page can go back
-  games: GamesData | null;
+  games: GamesData;
   onToggle: (enabled: boolean) => void;
 };
 
@@ -35,20 +34,7 @@ type Props = {
  * A game Tokio drives through its Tokio mod: Tokio listens for it while on,
  * and the game joins by itself.
  */
-export function ModSection({ game, games, onToggle }: Props) {
-  const t = useT();
-  return (
-    <Section
-      icon={<BackButton to="/games" title={t("games.back")} />}
-      title={t(`mods.games.${game}.name`)}
-      description={t("games.mod.description")}
-    >
-      {games && <ModPanel game={game} games={games} onToggle={onToggle} />}
-    </Section>
-  );
-}
-
-function ModPanel({ game, games, onToggle }: Props & { games: GamesData }) {
+export function ModPanel({ game, games, onToggle }: Props) {
   const t = useT();
   const language = useLanguage();
   const status = games.status[game];
@@ -71,11 +57,7 @@ function ModPanel({ game, games, onToggle }: Props & { games: GamesData }) {
           checked={enabled}
           onChange={(e) => onToggle(e.target.checked)}
         />
-        <StatusLine
-          text={modStatusText(status, game, language)}
-          live={status.state === "connected"}
-          error={status.state === "error"}
-        />
+        <StatusLine {...connectionOf(games.status, game, language)} />
         {install && <ModInstallRow install={install} name={name} />}
         {next && status.state !== "connected" && (
           <p className={styles.join}>

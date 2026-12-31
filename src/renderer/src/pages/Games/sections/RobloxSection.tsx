@@ -1,12 +1,12 @@
 import { RobloxGame } from "@/common/schemas";
 import { APP_EVENTS, APP_EVENTS_RESPONSE, GamesData } from "@/common/types";
 import { getRobloxGameURL, ROBLOX_PLACE_IDS } from "@/common/util";
-import { BackButton, Btn, Input, Section, Toggle } from "@/components";
+import { Btn, Input, Toggle } from "@/components";
 import { useIpcListener } from "@/hooks";
 import { rich, useLanguage, useT } from "@/ui/i18n";
 import { useId, useRef, useState } from "react";
 import styles from "../games.module.css";
-import { inRobloxGame, robloxStatusText } from "../helper";
+import { connectionOf, inRobloxGame } from "../helper";
 import { StatusLine } from "../StatusLine";
 
 // The kit's codes: 6 of these, no 0, O, 1 or I (its PROTOCOL.md)
@@ -19,8 +19,7 @@ let requests = 0;
 
 type Props = {
   game: RobloxGame;
-  // Null until main first answers: the header shows, so the page can go back
-  games: GamesData | null;
+  games: GamesData;
   onToggle: (enabled: boolean) => void;
 };
 
@@ -28,20 +27,7 @@ type Props = {
  * One of Tokio's Roblox games: Roblox on or off (for all of them), pairing
  * with the streamer's Roblox account, and whether they're in this game.
  */
-export function RobloxSection({ game, games, onToggle }: Props) {
-  const t = useT();
-  return (
-    <Section
-      icon={<BackButton to="/games" title={t("games.back")} />}
-      title={t(`roblox.games.${game}.name`)}
-      description={t("games.roblox.description")}
-    >
-      {games && <RobloxPanel game={game} games={games} onToggle={onToggle} />}
-    </Section>
-  );
-}
-
-function RobloxPanel({ game, games, onToggle }: Props & { games: GamesData }) {
+export function RobloxPanel({ game, games, onToggle }: Props) {
   const t = useT();
   const language = useLanguage();
   const status = games.status.roblox;
@@ -72,11 +58,7 @@ function RobloxPanel({ game, games, onToggle }: Props & { games: GamesData }) {
           checked={enabled}
           onChange={(e) => onToggle(e.target.checked)}
         />
-        <StatusLine
-          text={robloxStatusText(status, game, language)}
-          live={here}
-          error={status.state === "error"}
-        />
+        <StatusLine {...connectionOf(games.status, game, language)} />
       </div>
 
       {status.paired ? (
