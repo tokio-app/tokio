@@ -53,6 +53,7 @@ import {
   studioView,
   withSource,
   newOverlayName,
+  onEventOf,
   WHOLE,
 } from "@/common/util";
 import {
@@ -123,7 +124,6 @@ import {
   moveElement,
   moveItem,
   moveItems,
-  onEventOf,
   Point,
   pictureSource,
   recrop,

@@ -24,8 +24,10 @@ import {
   idPlatform,
   isAlertEmbed,
   mediaKind,
+  reactsTo,
   reactsToEvents,
   resized,
+  sentBy,
   studioEventVariables,
   studioNumbersFor,
   whenOf,
@@ -58,15 +60,7 @@ import { CameraFields } from "./CameraFields";
 import { EffectsFields } from "./EffectsFields";
 import { FontFields } from "./FontFields";
 import { GradientFields } from "./GradientFields";
-import {
-  alignTo,
-  kindName,
-  neverPlays,
-  reactsTo,
-  retype,
-  sentBy,
-  Words,
-} from "./helper";
+import { alignTo, kindName, neverPlays, retype, Words } from "./helper";
 import { ListFields } from "./ListFields";
 import { OverlayFields } from "./OverlayFields";
 import { PictureFields } from "./PictureFields";

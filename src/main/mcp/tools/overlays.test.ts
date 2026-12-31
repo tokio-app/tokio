@@ -15,6 +15,7 @@ import {
   type Platform,
   TOKIO_EVENTS,
 } from "@/common/types";
+import { studioElements } from "@/common/util";
 import overlays from "@/events/pages/overlays";
 import studio from "@/events/pages/studio";
 import tools from "@/events/pages/tools";
@@ -997,6 +998,62 @@ describe("overlays MCP tools", () => {
           id: ID,
           ops,
         });
+
+      it("gives what joins a group that waits for an event the group's trigger", async () => {
+        const gifts = { type: TOKIO_EVENTS.GIFT, gifts: [5655] };
+        const box = { x: 0, y: 0, width: 100, height: 100 };
+        const popUp = (id: string, elements: object[]) => ({
+          kind: "group",
+          id,
+          when: "event",
+          trigger: gifts,
+          elements,
+        });
+        const { h, held } = seeded();
+        const { call } = await mcpClient(h.handler);
+
+        const res = await call("edit_studio_overlay", {
+          id: ID,
+          ops: [
+            { op: "add", item: popUp("p", [{ kind: "viewer", id: "in" }]) },
+            { op: "add", group: "p", item: { kind: "sound", id: "added" } },
+            {
+              op: "add",
+              behind: "added",
+              item: { kind: "text", id: "behind" },
+            },
+            {
+              op: "add",
+              group: "p",
+              item: {
+                kind: "viewer",
+                id: "own",
+                trigger: { type: TOKIO_EVENTS.SHARE },
+              },
+            },
+            { op: "add", item: { kind: "viewer", id: "alone" } },
+          ],
+        });
+        await call("save_item", {
+          kind: "studio_overlay",
+          changes: {
+            items: [popUp("q", [{ ...box, kind: "viewer", id: "saved" }])],
+          },
+        });
+
+        expect(res.isError).toBe(false);
+        const triggers = held
+          .flatMap(studioElements)
+          .map((e) => [e.id, e.trigger] as const);
+        expect(Object.fromEntries(triggers)).toMatchObject({
+          in: gifts,
+          added: gifts,
+          behind: gifts,
+          own: { type: TOKIO_EVENTS.SHARE },
+          alone: { type: TOKIO_EVENTS.FOLLOW },
+          saved: gifts,
+        });
+      });
 
       it("edits the view asked for, centering what it adds there", async () => {
         const { h, held, store } = seeded();

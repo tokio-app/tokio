@@ -7,6 +7,7 @@ import {
   OverlayConfigSchema,
   type StudioElement,
   StudioElementSchema,
+  type StudioGroup,
   StudioGroupSchema,
   type StudioItem,
   type StudioOverlay,
@@ -26,6 +27,7 @@ import {
   newOverlayName,
   newStudioElement,
   newStudioGroup,
+  onEventOf,
   otherView,
   resized,
   settleViews,
@@ -312,7 +314,7 @@ export const kinds: Kinds = {
     schema: StudioChanges,
     notes: [
       "Overlay Studio's overlays, shared by every profile. Each is one browser source at its url, a canvas of 1080x1920 px (portrait) or 1920x1080 (landscape); x, y, width and height are px of it from the top left.",
-      "items go back to front (the first is the back): groups (kind group, with elements back to front) and elements on their own. Groups don't hold groups. Every id in the overlay, groups' and elements' both, must be unique: pick short new ones. save_item replaces items whole, so send the full list.",
+      "items go back to front (the first is the back): groups (kind group, with elements back to front) and elements on their own. Groups don't hold groups. An element without a trigger takes those of its group when that waits for an event. Every id in the overlay, groups' and elements' both, must be unique: pick short new ones. save_item replaces items whole, so send the full list.",
       "both_views: a portrait and a landscape view in one overlay, a browser source each: urls.portrait and urls.landscape (url?view=...); the plain url shows size's view. An element's x, y, width, height, rotation, flip_x, flip_y and hidden are size's view, and its other holds them on the other canvas; a group's other holds its rotation, flips and hidden there. Everything else is shared. sound_view (portrait, landscape or both, the default) is the view whose page plays the overlay's sounds, videos and messages, for a stream that shows the two; a web page, or an imported overlay with sound of its own, plays it in both. A missing other is laid out by Tokio's rule: the same size (shrunk to fit), and by the third its center is in, the same gap to the near edge, or the same share of the width or height in the middle third; a group's elements move as one. Turning both_views off keeps size's view. With one view, other is null.",
       "Element kinds: text, media (file: a basename from list media), sound (plays in the overlay at volume 0 to 100: sound { file from list sounds, start and end seconds, end null for its end }, again from its start with loop; or tts { voice, message, speed, pitch } spoken on its own event trigger (never a goal), its variables filled, which wins over sound: a change op sending one without the other drops the other; a voice sent replaces the whole voice; when only always, which plays it while shown, in a group when the group shows, or event, on its trigger), camera, gift (gift id or null for the one sent), emote, shape, viewer (the viewer who set it off), bar (a goal bar: fills as number, a LIVE number but uptime or a counter's name, comes to goal), list (rows of its source: gifters, this LIVE's top gifters on its platform, tiktok by default, twitch, youtube or kick, ranked in that platform's currency (coins, Bits, US dollars or Kicks) and only those who sent some; giftsubs, who gifted the most subs on its platform, twitch, youtube or kick; or its newest followers, gifts or chat), overlay (source: an installed overlay's id, an alert's id, the timer, the polls overlay, games { game, column }: a game's overlay, one of its columns or null for all of them, or url { url }: a web page, http or https, never Tokio's own port 37891, shown sandboxed with no popups, forms or permissions; many sites refuse to be shown inside another page and stay blank).",
       "Pictures (media, camera, gift, emote, viewer) and overlay embeds take crop (fractions cut from each side, left+right and top+bottom under 1) and rounding (% of the shorter side, 50 is round). Here crop keeps the box, which shows the kept part: a picture scales to fit it, and all of an embed's page is box / (1 - left - right) by box / (1 - top - bottom), clipped. To keep a page as it was, shrink the box by the part cut.",
@@ -394,8 +396,18 @@ export const kinds: Kinds = {
       // Checked before the add, so a bad overlay doesn't leave an empty one
       const parsed = StudioOverlaySchema.safeParse(merged);
       if (!parsed.success) return invalid(parsed.error);
+      const sent = listOf(changes.items);
+      const items = parsed.data.items.map((item, i): StudioItem => {
+        const raw = sent[i];
+        if (item.kind !== "group" || !isRecord(raw)) return item;
+        const elements = listOf(raw.elements);
+        return {
+          ...item,
+          elements: item.elements.map((e, j) => joining(e, elements[j], item)),
+        };
+      });
       // A second view gets its missing boxes, one view none
-      const overlay = settleViews(parsed.data);
+      const overlay = settleViews({ ...parsed.data, items });
       // Only the ones sent: the editor's may be mid-typing
       const problem =
         (changes.counters === undefined
@@ -651,6 +663,22 @@ function takeId(raw: Record<string, unknown>, taken: Set<string>): string {
   return id;
 }
 
+// An element for a group, sent as `raw`: without a trigger of its own, it
+// takes those of a group that waits for an event, as one added in the editor
+function joining(
+  element: StudioElement,
+  raw: unknown,
+  group: StudioGroup | undefined,
+): StudioElement {
+  if (!isRecord(raw) || "trigger" in raw || "also_triggers" in raw) {
+    return element;
+  }
+  const joined = onEventOf(element, group);
+  return "likes_every" in raw
+    ? { ...joined, likes_every: element.likes_every }
+    : joined;
+}
+
 // A new element from its kind's defaults, as the editor adds one
 function newElement(
   raw: unknown,
@@ -658,6 +686,7 @@ function newElement(
   platforms: readonly Platform[],
   taken: Set<string>,
   library: Library,
+  group: StudioGroup | undefined,
 ): StudioElement {
   const kind =
     isRecord(raw) &&
@@ -680,7 +709,11 @@ function newElement(
   };
   const element = made(null);
   // Again with its source checked, which an embed takes its size from
-  return element.kind === "overlay" ? made(element.source) : element;
+  return joining(
+    element.kind === "overlay" ? made(element.source) : element,
+    raw,
+    group,
+  );
 }
 
 // The libraries an element's file must be in, and the overlays it can frame
@@ -766,14 +799,12 @@ function locate(items: StudioItem[], id: string) {
   throw new EditError(`No item ${id}.`);
 }
 
-// Puts item in front of its list, or right behind `behind` in its list
-function place(
+// Where an op puts its item: in a group or on its own, in front, or at the
+// index right behind `behind`
+function spotOf(
   items: StudioItem[],
-  item: StudioItem,
   { group, behind }: Pick<EditOp, "group" | "behind">,
-) {
-  let holder: StudioItem | null = null;
-  let index: number | undefined;
+): { holder?: StudioGroup; index?: number } {
   if (behind !== undefined) {
     const at = locate(items, behind);
     if (group !== undefined && group !== (at.group?.id ?? null)) {
@@ -781,13 +812,20 @@ function place(
         `${behind} is in ${at.group ? `group ${at.group.id}` : "no group"}, not the group given.`,
       );
     }
-    holder = at.group;
-    index = at.index;
-  } else if (group !== undefined && group !== null) {
-    holder = items.find((i) => i.kind === "group" && i.id === group) ?? null;
-    if (!holder) throw new EditError(`No group ${group}.`);
+    return { holder: at.group ?? undefined, index: at.index };
   }
-  if (holder?.kind !== "group") {
+  if (group === undefined || group === null) return {};
+  const holder = items.find((i) => i.kind === "group" && i.id === group);
+  if (holder?.kind !== "group") throw new EditError(`No group ${group}.`);
+  return { holder };
+}
+
+function place(
+  items: StudioItem[],
+  item: StudioItem,
+  { holder, index }: ReturnType<typeof spotOf>,
+) {
+  if (!holder) {
     items.splice(index ?? items.length, 0, item);
   } else if (item.kind === "group") {
     throw new EditError("A group can't go into a group.");
@@ -825,16 +863,14 @@ function applyEdit(
       throw new EditError(`Unknown settings: ${unknown.join(", ")}.`);
     }
     const taken = new Set(studioItems({ items }).map((item) => item.id));
+    const spot = spotOf(items, op);
     let added: StudioItem;
     if (raw.kind === "group") {
       const id = takeId(raw, taken);
       if (raw.elements !== undefined && !Array.isArray(raw.elements)) {
         throw new EditError("A group's elements must be a list.");
       }
-      const elements = listOf(raw.elements).map((e) =>
-        newElement(e, size, platforms, taken, library),
-      );
-      added = parseItem(
+      const group = parseItem(
         StudioGroupSchema,
         deepMerge(
           newStudioGroup(
@@ -843,17 +879,17 @@ function applyEdit(
               (number) => t("studio.editor.groupName", { number }),
             ),
           ),
-          {
-            ...raw,
-            id,
-            elements,
-          },
+          { ...raw, id, elements: [] },
         ),
       );
+      const elements = listOf(raw.elements).map((e) =>
+        newElement(e, size, platforms, taken, library, group),
+      );
+      added = { ...group, elements };
     } else {
-      added = newElement(raw, size, platforms, taken, library);
+      added = newElement(raw, size, platforms, taken, library, spot.holder);
     }
-    place(items, added, op);
+    place(items, added, spot);
     return added.kind === "group"
       ? [added.id, ...added.elements.map((e) => e.id)]
       : [added.id];
@@ -925,7 +961,7 @@ function applyEdit(
     throw new EditError("A group can't go into a group.");
   }
   list.splice(found.index, 1);
-  place(items, found.item, op);
+  place(items, found.item, spotOf(items, op));
   return [];
 }
 

@@ -29,7 +29,6 @@ import {
   unionBox,
 } from "@/common/studio/stage";
 import {
-  AlertTrigger,
   CustomGift,
   EMOTE_TRIGGER,
   GameOverlayRow,
@@ -203,60 +202,6 @@ export function retype(
     return StudioTriggerSchema.parse({ type, gifts: [] });
   }
   return { ...trigger, type };
-}
-
-// Events no viewer sends, so a viewer's picture can't react to them, nor
-// to a goal
-const NO_VIEWER: StudioTrigger["type"][] = [
-  GOAL_TRIGGER,
-  TOKIO_EVENTS.ENVELOPE,
-  TOKIO_EVENTS.SUPER_FAN_BOX,
-  TOKIO_EVENTS.MUSIC_CHANGE,
-];
-
-/**
- * The trigger that sends what a gift or emote element shows: the gift or the
- * emote sent. Null for a picked one, and for the other kinds.
- */
-export const sentBy = (element: StudioElement): AlertTrigger | null =>
-  element.kind === "gift" && element.gift === null
-    ? TOKIO_EVENTS.GIFT
-    : element.kind === "emote" && element.emote === null
-      ? EMOTE_TRIGGER
-      : null;
-
-/**
- * Whether an element can react to the event: what's sent only shows on its
- * own, a viewer's picture needs the viewer it brings, and a message says
- * what it brings, which a goal has none of.
- */
-export function reactsTo(element: StudioElement, type: StudioTrigger["type"]) {
-  const sent = sentBy(element);
-  if (sent) return type === sent;
-  if (element.kind === "viewer") return !NO_VIEWER.includes(type);
-  return type !== GOAL_TRIGGER || !(element.kind === "sound" && element.tts);
-}
-
-/**
- * A new element for a group: one that waits for an event hides it until
- * then, so it reacts to the same one, as far as its kind can.
- */
-export function onEventOf(
-  element: StudioElement,
-  group: StudioGroup | undefined,
-): StudioElement {
-  if (group?.when !== "event") return element;
-  const [trigger, ...others] = triggersOf(group).filter(({ type }) =>
-    reactsTo(element, type),
-  );
-  if (!trigger) return element;
-  return {
-    ...element,
-    trigger,
-    // What's sent keeps one trigger
-    also_triggers: sentBy(element) ? [] : others,
-    likes_every: group.likes_every,
-  };
 }
 
 // Whether two lists of picked gifts or emotes, [] for any, share one
