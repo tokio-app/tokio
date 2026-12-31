@@ -368,8 +368,9 @@
         games.querySelectorAll(".games-count").forEach(narrow);
       };
       addEventListener("resize", fit);
-      // The fonts' widths are known once they've loaded
-      document.fonts?.ready.then(fit);
+      // The fonts' widths are known once they've loaded, which starts only
+      // with the first text
+      document.fonts?.addEventListener("loadingdone", fit);
 
       // The id is GAMES_PATH
       TokioPage.connect("games", (type, data) => {

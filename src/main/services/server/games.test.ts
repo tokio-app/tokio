@@ -92,6 +92,8 @@ describe("games overlay", () => {
 
   describe("page", () => {
     let dom: JSDOM;
+    // jsdom has none
+    let fonts: EventTarget;
     const document = () => dom.window.document;
     const send = (
       rows: GameOverlayRow[],
@@ -128,6 +130,10 @@ describe("games overlay", () => {
       dom = new JSDOM(await (await fetch(page)).text(), {
         url: page,
         runScripts: "dangerously",
+        beforeParse: (window) => {
+          fonts = new window.EventTarget();
+          Object.assign(window.document, { fonts });
+        },
       });
       await vi.waitFor(() => expect(send([])).toBe(true));
     });
@@ -224,6 +230,20 @@ describe("games overlay", () => {
       );
       expect(Number(wide)).toBeCloseTo(0.5);
       expect(short).toBe("");
+    });
+
+    it("measures its rows again once their font loads", async () => {
+      send([row("a", { count: "100000000" })]);
+      await vi.waitFor(() => expect(rowElements()).toHaveLength(1));
+      const count = document().querySelector<HTMLElement>(".games-count")!;
+      Object.defineProperty(count, "offsetWidth", { value: 230 });
+      Object.defineProperty(count.parentElement, "offsetWidth", { value: 100 });
+
+      fonts.dispatchEvent(new dom.window.Event("loadingdone"));
+
+      expect(
+        Number(count.style.getPropertyValue("--games-narrow")),
+      ).toBeCloseTo(0.5);
     });
 
     it("marks a row whose count is a morph's seconds", async () => {
