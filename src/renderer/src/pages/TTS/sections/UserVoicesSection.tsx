@@ -1,5 +1,12 @@
 import { Profile } from "@/common/schemas";
-import { Btn, EmptyState, Input, Section, VoiceSelect } from "@/components";
+import {
+  Btn,
+  EmptyState,
+  Input,
+  Section,
+  useListFocus,
+  VoiceSelect,
+} from "@/components";
 import { Updater } from "@/hooks";
 import { useT } from "@/ui/i18n";
 import { FiPlus, FiTrash2 } from "react-icons/fi";
@@ -23,12 +30,14 @@ export function UserVoicesSection({
   update,
 }: Props) {
   const t = useT();
+  const { list, add, removed } = useListFocus<HTMLDivElement>();
   return (
     <Section
       title={t("tts.users.title")}
       description={t("tts.users.description")}
       actions={
         <Btn
+          ref={add}
           variant="icon"
           title={t("tts.users.add")}
           onClick={() =>
@@ -41,7 +50,7 @@ export function UserVoicesSection({
         </Btn>
       }
     >
-      <div className={styles.rows}>
+      <div ref={list} className={styles.rows}>
         {userVoices.map((user, index) => (
           <div key={index} className={styles.row}>
             <Input
@@ -65,11 +74,14 @@ export function UserVoicesSection({
             />
             <Btn
               variant="icon"
+              data-remove
               title={t("common.remove")}
               onClick={() =>
-                update((u) => {
-                  u.splice(index, 1);
-                })
+                removed(index, () =>
+                  update((u) => {
+                    u.splice(index, 1);
+                  }),
+                )
               }
             >
               <FiTrash2 size={18} />
