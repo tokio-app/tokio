@@ -1345,7 +1345,6 @@
   "games.step.morphLength": "Cuánto tiempo",
   "games.step.untilBack": "hasta volver a la normalidad",
   "games.step.for": "durante",
-  "games.step.seconds": "{seconds} s",
   "games.step.commandPlaceholder": "say ¡Gracias, {username}!",
   "games.minecraft.description": "Bedrock y Java se conectan desde su chat.",
   "games.minecraft.listen": "Esperar a Minecraft",

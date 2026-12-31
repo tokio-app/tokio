@@ -28,6 +28,7 @@ import {
   isModGame,
   isRobloxGame,
   MOD_ACTIONS,
+  MOD_UNIT_TEXTS,
   modAction,
   ModUnit,
   NETHERITE_ARMOR,
@@ -737,7 +738,7 @@ function StepFields({
             }
           />
           {step.seconds !== null &&
-            sentence(t("games.step.seconds"), {
+            sentence(t("minecraft.seconds"), {
               seconds: (
                 <NumberInput
                   settle
@@ -1156,36 +1157,16 @@ function RobloxStepFields({
   }
 }
 
-// A mod game's step: one of its actions, with an amount for those that take
-// one. The amount stays when the action changes.
-// A unit's sentence around the amount's field, the field's name in it, and
-// its label
-const MOD_UNIT_FIELDS: Record<
-  ModUnit,
-  { text: MessageKey; field: string; label: MessageKey }
-> = {
-  seconds: {
-    text: "games.step.seconds",
-    field: "seconds",
-    label: "common.durationSeconds",
-  },
-  euros: {
-    text: "mods.amount.euros",
-    field: "amount",
-    label: "mods.amount.eurosLabel",
-  },
-  dollars: {
-    text: "mods.amount.dollars",
-    field: "amount",
-    label: "mods.amount.dollarsLabel",
-  },
-  percent: {
-    text: "mods.amount.percent",
-    field: "amount",
-    label: "mods.amount.percentLabel",
-  },
+// An amount's label, by its unit
+const MOD_UNIT_LABELS: Record<ModUnit, MessageKey> = {
+  seconds: "common.durationSeconds",
+  euros: "mods.amount.eurosLabel",
+  dollars: "mods.amount.dollarsLabel",
+  percent: "mods.amount.percentLabel",
 };
 
+// A mod game's step: one of its actions, with an amount for those that take
+// one. The amount stays when the action changes.
 function ModStepFields({
   game,
   step,
@@ -1236,12 +1217,12 @@ function ModStepFields({
         }
       />
       {known?.unit
-        ? sentence(t(MOD_UNIT_FIELDS[known.unit].text), {
-            [MOD_UNIT_FIELDS[known.unit].field]: (
+        ? sentence(t(MOD_UNIT_TEXTS[known.unit]), {
+            [known.unit === "seconds" ? "seconds" : "amount"]: (
               <NumberInput
                 settle
                 className={styles.mod_amount}
-                aria-label={t(MOD_UNIT_FIELDS[known.unit].label)}
+                aria-label={t(MOD_UNIT_LABELS[known.unit])}
                 integer
                 min={1}
                 max={max}

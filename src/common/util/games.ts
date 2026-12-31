@@ -97,7 +97,7 @@ export const gameIdOf = (edition: GameEdition): GameId =>
 export const modAction = (game: ModGame, id: string): ModAction | undefined =>
   MOD_ACTIONS[game].find((action) => action.id === id);
 
-const MOD_UNIT_TEXTS: Record<ModUnit, MessageKey> = {
+export const MOD_UNIT_TEXTS: Record<ModUnit, MessageKey> = {
   seconds: "minecraft.seconds",
   euros: "mods.amount.euros",
   dollars: "mods.amount.dollars",
