@@ -9,17 +9,14 @@ import {
   TTSRequestError,
 } from ".";
 
-export type KeyedConfig = {
-  API_URL: string;
-  // A slow endpoint would otherwise hold the TTS queue
-  REQUEST_TIMEOUT_MS: number;
-  // Every page of the voice list, which every voice picker waits for
-  LIST_TIMEOUT_MS: number;
-  // Samples to upload
-  CLONE_TIMEOUT_MS: number;
-  // Every voice picker lists the voices when it mounts
-  VOICES_TTL_MS: number;
-};
+// A slow endpoint would otherwise hold the TTS queue
+const REQUEST_TIMEOUT_MS = 15_000;
+// Every page of the voice list, which every voice picker waits for
+export const LIST_TIMEOUT_MS = 10_000;
+// Up to 10 samples of 25 MB to upload
+const CLONE_TIMEOUT_MS = 120_000;
+// Every voice picker lists the voices when it mounts
+const VOICES_TTL_MS = 60_000;
 
 // Each sample as a part typed by its extension and numbered, so the user's own
 // file names stay on their computer
@@ -58,7 +55,7 @@ export abstract class KeyedTTSProvider extends TTSProvider {
   public abstract override readonly cloning: CloneLimits;
   // fallow-ignore-next-line unused-class-member
   public override readonly needsKey = true;
-  protected abstract readonly config: KeyedConfig;
+  protected abstract readonly config: { API_URL: string };
   private _key = "";
   // Bumped when the list may have changed, so a listing begun before isn't kept
   private _gen = 0;
@@ -119,12 +116,12 @@ export abstract class KeyedTTSProvider extends TTSProvider {
     // One deadline for every page: each voice picker waits for the list
     const listing = (this._listing ??= this._list(
       key,
-      AbortSignal.timeout(this.config.LIST_TIMEOUT_MS),
+      AbortSignal.timeout(LIST_TIMEOUT_MS),
     ));
     try {
       const voices = await listing;
       if (gen === this._gen) {
-        const until = performance.now() + this.config.VOICES_TTL_MS;
+        const until = performance.now() + VOICES_TTL_MS;
         this._cache = { voices, until };
       }
       return voices;
@@ -148,7 +145,7 @@ export abstract class KeyedTTSProvider extends TTSProvider {
         text,
         voice,
         lang,
-        AbortSignal.timeout(this.config.REQUEST_TIMEOUT_MS),
+        AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       );
       return { success: true, buffer };
     } catch (e) {
@@ -169,7 +166,7 @@ export abstract class KeyedTTSProvider extends TTSProvider {
       name,
       samples,
       language,
-      AbortSignal.timeout(this.config.CLONE_TIMEOUT_MS),
+      AbortSignal.timeout(CLONE_TIMEOUT_MS),
     );
     // So the new voice shows
     this._clear();

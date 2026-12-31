@@ -2,6 +2,7 @@ import assert from "node:assert";
 import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TTSRequestError } from "../../common";
+import { LIST_TIMEOUT_MS } from "../../common/keyed";
 import config from "./config";
 import { FishAudioTTS } from "./index";
 
@@ -115,7 +116,7 @@ describe("FishAudioTTS", () => {
       expect(voices).toHaveLength(101);
       expect(voices.at(-1)).toEqual(voice("Last"));
       expect(urls()).toEqual([listUrl(1), libraryUrl(1), listUrl(2)]);
-      expect(timeout).toHaveBeenCalledExactlyOnceWith(config.LIST_TIMEOUT_MS);
+      expect(timeout).toHaveBeenCalledExactlyOnceWith(LIST_TIMEOUT_MS);
       const signals = new Set(fetchMock.mock.calls.map(([, i]) => i?.signal));
       expect(signals.size).toBe(1);
     });
