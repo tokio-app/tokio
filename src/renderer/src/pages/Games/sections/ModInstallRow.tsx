@@ -34,35 +34,29 @@ type Props = {
 
 /**
  * The status row's right side: the game's Tokio mod, with only what can be
- * done about it now. What failed goes on a line of its own under the row.
+ * done about it now. Main says how it went with a notice, on any page.
  */
 export function ModInstallRow({ install, name }: Props) {
   const t = useT();
   const { game, state, folder, latest } = install;
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
   const [asking, setAsking] = useState<"replace" | "remove" | null>(null);
 
   useIpcListener(APP_EVENTS_RESPONSE.MOD_RESULT, (res) => {
-    if (res?.game !== game) return;
-    setBusy(false);
-    setError(res.success ? undefined : res.error?.message);
+    if (res?.game === game) setBusy(false);
   });
 
   const installLatest = (replace = false) => {
     if (!latest) return;
     setBusy(true);
-    setError(undefined);
     window.api.emit(APP_EVENTS.INSTALL_MOD, {
       game,
       version: latest.version,
       replace,
     });
   };
-  const pickFolder = () => {
-    setError(undefined);
+  const pickFolder = () =>
     window.api.emit(APP_EVENTS.PICK_MOD_FOLDER, { game });
-  };
 
   if (state === "unsupported") return null;
   const mod = t(
@@ -141,11 +135,6 @@ export function ModInstallRow({ install, name }: Props) {
         )}
       </div>
 
-      {error && (
-        <p className={styles.pair_error} role="alert">
-          {error}
-        </p>
-      )}
       {target && latest && (
         <p className={styles.join}>
           {t("games.modInstall.forMinecraft", {
@@ -170,10 +159,7 @@ export function ModInstallRow({ install, name }: Props) {
       {asking === "remove" && (
         <DeleteModModal
           item={{ game, folder }}
-          onDelete={() => {
-            setBusy(true);
-            setError(undefined);
-          }}
+          onDelete={() => setBusy(true)}
           onClose={() => setAsking(null)}
         />
       )}

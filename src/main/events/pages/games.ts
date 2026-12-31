@@ -385,7 +385,6 @@ events.push(
 );
 
 // GAME MODS
-// The page shows a failure under the game's mod, so these don't notify.
 
 const ModGameSchema = z.object({ game: z.enum(MOD_INSTALL_GAMES) });
 const InstallModSchema = ModGameSchema.extend({
@@ -480,7 +479,6 @@ events.push(
     );
   },
   {
-    notify: false,
     failure: {
       code: FEEDBACK_CODES.MOD_INSTALL_FAILED,
       message: "main.failure.installMod",
@@ -511,7 +509,6 @@ events.push(
     );
   },
   {
-    notify: false,
     failure: {
       code: FEEDBACK_CODES.MOD_REMOVE_FAILED,
       message: "main.failure.removeMod",
@@ -563,7 +560,6 @@ events.push(
     );
   },
   {
-    notify: false,
     failure: {
       code: FEEDBACK_CODES.MOD_FOLDER_FAILED,
       message: "main.failure.pickModFolder",
