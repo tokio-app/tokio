@@ -1,6 +1,10 @@
 import { StudioOverlay } from "@/common/schemas";
 import { APP_EVENTS, APP_EVENTS_RESPONSE } from "@/common/types";
-import { getStudioOverlayURL, studioElements } from "@/common/util";
+import {
+  getStudioOverlayURL,
+  newOverlayName,
+  studioElements,
+} from "@/common/util";
 import {
   Btn,
   CopyButton,
@@ -18,7 +22,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { FiPlus, FiTrash2 } from "react-icons/fi";
 import { LuCopyPlus } from "react-icons/lu";
-import { copyName, newOverlayName, sizeText } from "./helper";
+import { copyName, sizeText } from "./helper";
 import styles from "./studio.module.css";
 import { ViewLinkIcon } from "./ViewLinkIcon";
 

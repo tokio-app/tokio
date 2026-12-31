@@ -1,10 +1,10 @@
 import { MessageKey } from "@/common/i18n";
 import { StudioCrop } from "@/common/schemas";
+import { WHOLE } from "@/common/util";
 import { Btn, Field, NumberInput, Slider } from "@/components";
 import { useT } from "@/ui/i18n";
 import { useId } from "react";
 import { LuCrop, LuRotateCcw } from "react-icons/lu";
-import { WHOLE } from "./helper";
 import styles from "./studioeditor.module.css";
 
 // Each side a crop cuts from, as its field names it, and the one across

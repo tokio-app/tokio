@@ -5,7 +5,7 @@ import {
   TriggerSchema,
 } from "@/common/schemas";
 import { CustomGift, Platform, TOKIO_EVENTS } from "@/common/types";
-import { newRowTrigger, triggersFor } from "@/common/util";
+import { counterWarning, newRowTrigger, triggersFor } from "@/common/util";
 import {
   Btn,
   EmoteOption,
@@ -18,7 +18,6 @@ import { usePlatforms } from "@/context/platforms";
 import { useOptions, useT } from "@/ui/i18n";
 import { useId } from "react";
 import { FiAlertTriangle, FiPlus, FiX } from "react-icons/fi";
-import { counterWarning } from "./helper";
 import styles from "./studioeditor.module.css";
 
 type Props = {

@@ -11,14 +11,18 @@ import {
   TriggerSchema,
 } from "@/common/schemas";
 import { EMOTE_TRIGGER, TOKIO_EVENTS } from "@/common/types";
-import { newStudioElement, newStudioGroup, studioView } from "@/common/util";
+import {
+  newStudioElement,
+  newStudioGroup,
+  studioView,
+  WHOLE,
+} from "@/common/util";
 import { gift, studioOverlay } from "@test/fixtures";
 import { describe, expect, it } from "vitest";
 import {
   alignTo,
   alignEach,
   copyItem,
-  counterWarning,
   neverPlays,
   renameCounter,
   retype,
@@ -31,7 +35,6 @@ import {
   pictureSource,
   recrop,
   recropOther,
-  WHOLE,
   elementName,
   kindName,
   guideAt,
@@ -433,27 +436,6 @@ describe("renameCounter", () => {
     const renamed = renameCounter(withText(long, "a"), 0, "counter");
     expect(renamed.counters[0].name).toBe("counter");
     expect(words(renamed)).toBe(long);
-  });
-});
-
-describe("counterWarning", () => {
-  const counter = (name: string) => ({
-    name,
-    trigger: TriggerSchema.parse({ type: TOKIO_EVENTS.GIFT, gifts: [] }),
-  });
-
-  it("warns about an empty name, a taken one and a reserved one", () => {
-    const counters = ["roses", "", "roses", "likes", "username", "lions"].map(
-      counter,
-    );
-    expect(counters.map((_, i) => counterWarning(counters, i))).toEqual([
-      "studio.counters.taken",
-      "studio.counters.noName",
-      "studio.counters.taken",
-      "studio.counters.reserved",
-      "studio.counters.reserved",
-      null,
-    ]);
   });
 });
 

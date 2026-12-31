@@ -24,6 +24,7 @@ import { embedSize, embedZoom } from "../studio/stage";
 import { NO_MONEY } from "./format";
 import {
   fillStudioText,
+  counterWarning,
   goalValue,
   inView,
   isAlertEmbed,
@@ -43,6 +44,7 @@ import {
   settleViews,
   SAMPLE_NUMBERS,
   studioEventVariables,
+  newOverlayName,
   studioItems,
   studioNumbersFor,
   studioView,
@@ -1566,5 +1568,49 @@ describe("testedItems and testable", () => {
     // Other embeds keep their own
     expect(reactsToEvents(timer)).toBe(true);
     expect(whenOf({ ...timer, when: "loop" })).toBe("loop");
+  });
+});
+
+describe("newOverlayName", () => {
+  const name = (n: number) => `Overlay ${n}`;
+  const named = (name: string) => ({ name });
+
+  it("starts at 1", () => {
+    expect(newOverlayName([], name)).toBe("Overlay 1");
+  });
+
+  it("takes the first number no overlay's name uses", () => {
+    const overlays = [
+      named("Overlay 1"),
+      named("Overlay 3"),
+      named("Main scene"),
+    ];
+
+    expect(newOverlayName(overlays, name)).toBe("Overlay 2");
+  });
+
+  it("counts a name typed with spaces around it as taken", () => {
+    expect(newOverlayName([named(" Overlay 1 ")], name)).toBe("Overlay 2");
+  });
+});
+
+describe("counterWarning", () => {
+  const counter = (name: string) => ({
+    name,
+    trigger: TriggerSchema.parse({ type: TOKIO_EVENTS.GIFT, gifts: [] }),
+  });
+
+  it("warns about an empty name, a taken one and a reserved one", () => {
+    const counters = ["roses", "", "roses", "likes", "username", "lions"].map(
+      counter,
+    );
+    expect(counters.map((_, i) => counterWarning(counters, i))).toEqual([
+      "studio.counters.taken",
+      "studio.counters.noName",
+      "studio.counters.taken",
+      "studio.counters.reserved",
+      "studio.counters.reserved",
+      null,
+    ]);
   });
 });

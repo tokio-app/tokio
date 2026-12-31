@@ -3,6 +3,8 @@ import {
   STUDIO_MAX_LIST_ROWS,
   STUDIO_SIZES,
   StudioAlertSource,
+  StudioCounter,
+  StudioCrop,
   StudioElement,
   StudioElementKind,
   StudioElementOf,
@@ -41,6 +43,7 @@ import type {
   StudioView,
 } from "../types/studio";
 import {
+  ALERT_MESSAGE_VARIABLES,
   countedVariables,
   mediaKind,
   messageValues,
@@ -230,6 +233,9 @@ export function resized(
   return { ...element, ...box, viewport };
 }
 
+// A crop that keeps all of the picture
+export const WHOLE: StudioCrop = { left: 0, top: 0, right: 0, bottom: 0 };
+
 /** An embed showing another source, uncropped and whole in the boxes it had. */
 export const withSource = (
   element: StudioElementOf<"overlay">,
@@ -238,7 +244,7 @@ export const withSource = (
 ): StudioElementOf<"overlay"> => ({
   ...element,
   source,
-  crop: { left: 0, top: 0, right: 0, bottom: 0 },
+  crop: WHOLE,
   viewport: roomier(source, element, installed),
   other: element.other && {
     ...element.other,
@@ -248,7 +254,9 @@ export const withSource = (
 
 // Every group and element of the overlay, a group just before its elements,
 // so the stage gets its reacts in the order the overlay holds them
-export const studioItems = (overlay: StudioOverlay): StudioItem[] =>
+export const studioItems = (
+  overlay: Pick<StudioOverlay, "items">,
+): StudioItem[] =>
   overlay.items.flatMap((item) =>
     item.kind === "group" ? [item, ...item.elements] : [item],
   );
@@ -1216,3 +1224,38 @@ export const sampleDeps = (
       .list(element)
       .map((entry) => listRow(entry, language, listInUsd(element))),
 });
+
+/**
+ * A new name: "Overlay N" (or "Group N"), N the first number that no item's
+ * name uses. `name(n)` writes it in the window's language.
+ */
+export function newOverlayName(
+  items: readonly { name: string }[],
+  name: (number: number) => string,
+): string {
+  const taken = new Set(items.map((item) => item.name.trim()));
+  let number = 1;
+  while (taken.has(name(number))) number++;
+  return name(number);
+}
+
+// Names a text already fills with something else: a LIVE number wins over
+// a counter, and a counter over the event's value
+const RESERVED = new Set<string>([
+  ...STUDIO_NUMBERS,
+  ...Object.values(ALERT_MESSAGE_VARIABLES).flat(),
+]);
+
+/**
+ * What's wrong with a counter's name, null for nothing. The editor warns,
+ * never refuses: the name is half typed on every autosave.
+ */
+export function counterWarning(counters: StudioCounter[], index: number) {
+  const { name } = counters[index];
+  if (!name) return "studio.counters.noName";
+  if (RESERVED.has(name)) return "studio.counters.reserved";
+  if (counters.some((c, i) => i !== index && c.name === name)) {
+    return "studio.counters.taken";
+  }
+  return null;
+}

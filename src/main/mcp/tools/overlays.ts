@@ -15,14 +15,15 @@ import {
 } from "@/common/schemas";
 import { APP_EVENTS, APP_EVENTS_RESPONSE, type Platform } from "@/common/types";
 import {
-  ALERT_MESSAGE_VARIABLES,
   catalogState,
   countedVariables,
+  counterWarning,
   findStudioItem,
   getOverlayURL,
   getStudioOverlayURL,
   type InstalledSizes,
   inView,
+  newOverlayName,
   newStudioElement,
   newStudioGroup,
   otherView,
@@ -30,8 +31,10 @@ import {
   settleViews,
   STUDIO_NUMBERS,
   studioElements,
+  studioItems,
   studioSocketId,
   testable,
+  WHOLE,
 } from "@/common/util";
 import { language, t } from "@/helper/i18n";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -88,9 +91,6 @@ const NO_FIELD = { min_coins: 0, roles: [] };
 const listOf = (value: unknown): unknown[] =>
   Array.isArray(value) ? value : [];
 
-// A picture that keeps all of itself
-const UNCROPPED = { left: 0, top: 0, right: 0, bottom: 0 };
-
 function hiddenKeys(
   item: unknown,
   prefix: string,
@@ -134,23 +134,20 @@ const refusedItemKeys = (item: unknown, prefix: string) => [
   ...hiddenItemKeys(item, prefix),
 ];
 
-// The names a text already fills: a counter named so would never show
-const TAKEN_NAMES = new Set<string>([
-  ...STUDIO_NUMBERS,
-  ...Object.values(ALERT_MESSAGE_VARIABLES).flat(),
-]);
+const COUNTER_PROBLEMS = {
+  "studio.counters.noName": () => " needs a name.",
+  "studio.counters.reserved": (name: string) =>
+    `: {${name}} is a LIVE number or an event's variable, pick another name.`,
+  "studio.counters.taken": (name: string) => `: another counter is ${name}.`,
+};
 
 // The schema takes any counter name, since the editor saves one while it's
 // typed and warns about it. Here no one sees a warning.
 function counterProblem(counters: StudioOverlay["counters"]) {
-  const seen = new Set<string>();
   for (const [i, { name }] of counters.entries()) {
-    if (name === "") return `counters.${i} needs a name.`;
-    if (TAKEN_NAMES.has(name)) {
-      return `counters.${i}: {${name}} is a LIVE number or an event's variable, pick another name.`;
-    }
-    if (seen.has(name)) return `counters.${i}: another counter is ${name}.`;
-    seen.add(name);
+    // Against the ones before it, so the second of two is the one named
+    const warning = counterWarning(counters.slice(0, i + 1), i);
+    if (warning) return `counters.${i}${COUNTER_PROBLEMS[warning](name)}`;
   }
   return undefined;
 }
@@ -172,16 +169,6 @@ function blankPage(overlay: StudioOverlay, before?: StudioOverlay) {
   return blank(overlay).some((id) => !old.has(id))
     ? "A web page element needs its url."
     : undefined;
-}
-
-// The first "Overlay N" no studio overlay is named, as the Studio page picks
-function newStudioName({ storeManagerService }: Handler) {
-  const taken = new Set(
-    storeManagerService.getStudio().map((o) => o.name.trim()),
-  );
-  let number = 1;
-  while (taken.has(t("studio.newName", { number }))) number++;
-  return t("studio.newName", { number });
 }
 
 const TRIGGER_VARIABLES = ALERT_TRIGGERS.map((trigger) => {
@@ -377,7 +364,13 @@ export const kinds: Kinds = {
       if (refused) return refused;
       const stored =
         id === undefined
-          ? { id: randomUUID(), name: newStudioName(handler) }
+          ? {
+              id: randomUUID(),
+              name: newOverlayName(
+                handler.storeManagerService.getStudio(),
+                (number) => t("studio.newName", { number }),
+              ),
+            }
           : findStudio(handler, id);
       if (!stored) return fail(`No studio overlay ${id}.`);
       const merged = deepMerge(stored, changes);
@@ -644,15 +637,6 @@ const parseItem = <T extends z.ZodType>(schema: T, value: unknown) => {
   return parsed.data;
 };
 
-const idsOf = (items: StudioItem[]) =>
-  new Set(
-    items.flatMap((item) =>
-      item.kind === "group"
-        ? [item.id, ...item.elements.map((e) => e.id)]
-        : [item.id],
-    ),
-  );
-
 // The given id, or a short new one, unique in the overlay
 function takeId(raw: Record<string, unknown>, taken: Set<string>): string {
   if (raw.id !== undefined && typeof raw.id !== "string") {
@@ -772,16 +756,6 @@ function withFile(merged: unknown, sent: unknown, library: Library): unknown {
   return merged;
 }
 
-// "Group N", the first number no group's name uses, as the editor picks
-function newGroupName(items: StudioItem[]) {
-  const taken = new Set(
-    items.filter((i) => i.kind === "group").map((g) => g.name.trim()),
-  );
-  let number = 1;
-  while (taken.has(t("studio.editor.groupName", { number }))) number++;
-  return t("studio.editor.groupName", { number });
-}
-
 function locate(items: StudioItem[], id: string) {
   for (const [index, item] of items.entries()) {
     if (item.id === id) return { item, index, group: null };
@@ -850,7 +824,7 @@ function applyEdit(
     if (unknown.length > 0) {
       throw new EditError(`Unknown settings: ${unknown.join(", ")}.`);
     }
-    const taken = idsOf(items);
+    const taken = new Set(studioItems({ items }).map((item) => item.id));
     let added: StudioItem;
     if (raw.kind === "group") {
       const id = takeId(raw, taken);
@@ -862,11 +836,19 @@ function applyEdit(
       );
       added = parseItem(
         StudioGroupSchema,
-        deepMerge(newStudioGroup(newGroupName(items)), {
-          ...raw,
-          id,
-          elements,
-        }),
+        deepMerge(
+          newStudioGroup(
+            newOverlayName(
+              items.filter((i) => i.kind === "group"),
+              (number) => t("studio.editor.groupName", { number }),
+            ),
+          ),
+          {
+            ...raw,
+            id,
+            elements,
+          },
+        ),
       );
     } else {
       added = newElement(raw, size, platforms, taken, library);
@@ -908,7 +890,7 @@ function applyEdit(
       sent.file !== item.sound?.file
         ? { ...item, sound: null }
         : item.kind === "media" && "file" in set && set.file !== item.file
-          ? { ...item, crop: UNCROPPED, start: 0, end: null }
+          ? { ...item, crop: WHOLE, start: 0, end: null }
           : item;
     const merged = deepMerge(base, set);
     if (item.kind === "group") {

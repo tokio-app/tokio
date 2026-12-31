@@ -11,6 +11,7 @@ import {
 } from "@/common/schemas";
 import { createStage, Stage, StageFit } from "@/common/studio/stage";
 import { StudioElementView, StudioView } from "@/common/types";
+import { WHOLE } from "@/common/util";
 import { Btn } from "@/components";
 import { previewCamera } from "@/helper/camera";
 import { cx } from "@/helper/cx";
@@ -75,7 +76,6 @@ import {
   turnTo,
   Turned,
   unionBox,
-  WHOLE,
   withGuide,
   Words,
   zoomStep,

@@ -38,7 +38,7 @@ import {
   TOKIO_EVENTS,
 } from "@/common/types";
 import {
-  ALERT_MESSAGE_VARIABLES,
+  counterWarning,
   Currency,
   GAMES,
   isAlertEmbed,
@@ -330,30 +330,6 @@ export function whenText(
         : "studio.rows.event",
     { trigger },
   );
-}
-
-// Names a text already fills with something else: a LIVE number wins over
-// a counter, and a counter over the event's value
-const RESERVED = new Set<string>([
-  ...STUDIO_NUMBERS,
-  ...Object.values(ALERT_MESSAGE_VARIABLES).flat(),
-]);
-
-/**
- * What's wrong with a counter's name, null for nothing. Warned, never
- * refused: the name is half typed on every autosave.
- */
-export function counterWarning(
-  counters: StudioCounter[],
-  index: number,
-): MessageKey | null {
-  const { name } = counters[index];
-  if (!name) return "studio.counters.noName";
-  if (RESERVED.has(name)) return "studio.counters.reserved";
-  if (counters.some((c, i) => i !== index && c.name === name)) {
-    return "studio.counters.taken";
-  }
-  return null;
 }
 
 /**
@@ -1426,9 +1402,6 @@ type Pictured = Turned & Flips & { crop: StudioCrop };
 // Where a crop is: all of the picture and the part it keeps, in its
 // element's box's own px from its top left corner, unturned
 export type CropFrames = { picture: Box; frame: Box };
-
-// A crop that keeps all of the picture
-export const WHOLE: StudioCrop = { left: 0, top: 0, right: 0, bottom: 0 };
 
 /**
  * Where a picture shows in its element's box: all of it, and the part its
