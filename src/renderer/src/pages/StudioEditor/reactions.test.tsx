@@ -1596,6 +1596,23 @@ describe("StudioEditor", () => {
       expect(drawn(embed.id).querySelector("video")!.muted).toBe(false);
     });
 
+    it("takes its video away before a box that leaves with it is drawn again", async () => {
+      const { user, embed } = await opened(
+        party({ file: "clip.mp4", duration: 1 }),
+        { when: "event" },
+      );
+
+      await user.click(panelTest());
+      const video = drawn(embed.id).querySelector("video")!;
+      // Still playing, as one longer than its alert's seconds
+      vi.spyOn(video, "paused", "get").mockReturnValue(false);
+      expect(drawn(embed.id)).not.toHaveTextContent("Alert: Party");
+
+      await waitFor(() => expect(shown(embed.id)).toBeNull(), {
+        timeout: 1500,
+      });
+    });
+
     it("plays nothing in a hidden box, nor later once it's shown", async () => {
       const { user, embed } = await opened(party(), { hidden: true });
 

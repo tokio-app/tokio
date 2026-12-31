@@ -29,20 +29,27 @@ import { EmbedView } from "./StudioStage";
 // An embedded alert's media while a Test shows it; key starts it over
 export type AlertTest = { media: AlertMedia; key: number };
 
+// How long before its box's Exit ends the media goes, more than it can start
+// after the box
+const GONE_MS = 50;
+
 /**
  * An embedded alert's image or video while a Test shows it, as its overlay
  * page does (alert.html): a video plays its cut, at its volume while Canvas
  * sound is on, and stops at the cut's end or once it has played its
  * duration; an image, or a video that doesn't play, leaves after the
- * duration.
+ * duration. A box that `exits` with it is drawn again after its Exit, so
+ * either is gone by then.
  */
 function AlertMediaPreview({
   media,
   sound,
+  exits,
   onEnd,
 }: {
   media: AlertMedia;
   sound: boolean;
+  exits: boolean;
   onEnd: () => void;
 }) {
   const { file, start, end, duration, volume } = media;
@@ -52,11 +59,14 @@ function AlertMediaPreview({
   const ended = useEffectEvent(onEnd);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (!player.current || player.current.paused) ended();
-    }, duration * 1000);
+    const timer = setTimeout(
+      () => {
+        if (exits || !player.current || player.current.paused) ended();
+      },
+      duration * 1000 - (exits ? GONE_MS : 0),
+    );
     return () => clearTimeout(timer);
-  }, [duration]);
+  }, [duration, exits]);
 
   useEffect(() => {
     if (player.current) player.current.volume = volume / 100;
@@ -221,7 +231,8 @@ function Placeholder({ title, text }: { title?: string; text: string }) {
 }
 
 type Props = {
-  element: Pick<EmbedView, "source" | "src" | "label">;
+  element: Pick<EmbedView, "source" | "src" | "label"> &
+    Partial<Pick<EmbedView, "when">>;
   installed: OverlayApp[];
   timer: TimerPush | null;
   // The active profile's games, for each one's look, and every game's rows
@@ -280,6 +291,7 @@ export function Embed({
         key={test.key}
         media={test.media}
         sound={sound}
+        exits={element.when === "event"}
         onEnd={() => onTestEnd?.(test.key)}
       />
     ) : (
