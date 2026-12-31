@@ -769,8 +769,10 @@ describe("studio events", () => {
     });
     const cameras = (captures: CameraCapture[] = [capture()]) => {
       const serverService = {
-        cameraCaptures: () => captures,
-        cameraFrame: vi.fn((_chunk: CameraChunk) => {}),
+        cameras: {
+          captures: () => captures,
+          frame: vi.fn((_chunk: CameraChunk) => {}),
+        },
       };
       const h = createHandler({
         serverService,
@@ -824,7 +826,7 @@ describe("studio events", () => {
       await h.invoke(studio, APP_EVENTS.CAMERA_FRAME, keyframe);
       await h.invoke(studio, APP_EVENTS.CAMERA_FRAME, delta);
 
-      expect(serverService.cameraFrame.mock.calls).toEqual([
+      expect(serverService.cameras.frame.mock.calls).toEqual([
         [keyframe],
         [delta],
       ]);
@@ -896,7 +898,7 @@ describe("studio events", () => {
         }),
       );
 
-      expect(serverService.cameraFrame).toHaveBeenCalledTimes(1);
+      expect(serverService.cameras.frame).toHaveBeenCalledTimes(1);
       expect(h.notices).toEqual([]);
     });
 

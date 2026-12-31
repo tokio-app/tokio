@@ -373,7 +373,7 @@ describe("ServerService", () => {
       for (const key of ["wrong", server.cameraKey.toUpperCase()]) {
         expect(await closed(stream(key))).toBe(1008);
       }
-      expect(server.cameraCaptures()).toEqual([]);
+      expect(server.cameras.captures()).toEqual([]);
     });
 
     it("refuses a bad query", async () => {
@@ -384,7 +384,7 @@ describe("ServerService", () => {
       ]) {
         expect(await closed(stream(server.cameraKey, query))).toBe(1008);
       }
-      expect(server.cameraCaptures()).toEqual([]);
+      expect(server.cameras.captures()).toEqual([]);
     });
 
     it("streams a camera's type, then its video as fragmented MP4 from its first keyframe", async () => {
@@ -393,15 +393,15 @@ describe("ServerService", () => {
         "device=abc&label=HD+Webcam&quality=1080p",
       );
       const boxes = readBoxes(client, 5);
-      await vi.waitFor(() => expect(server.cameraCaptures()).toHaveLength(1));
-      const [capture] = server.cameraCaptures();
+      await vi.waitFor(() => expect(server.cameras.captures()).toHaveLength(1));
+      const [capture] = server.cameras.captures();
       expect(capture).toMatchObject({
         device: "abc",
         label: "HD Webcam",
         quality: "1080p",
       });
 
-      server.cameraFrame({
+      server.cameras.frame({
         id: capture.id,
         key: true,
         timestamp: 0,
@@ -420,12 +420,12 @@ describe("ServerService", () => {
 
     it("ends the streams when it stops", async () => {
       const client = stream(server.cameraKey);
-      await vi.waitFor(() => expect(server.cameraCaptures()).toHaveLength(1));
+      await vi.waitFor(() => expect(server.cameras.captures()).toHaveLength(1));
 
       server.stop();
 
       await closed(client);
-      expect(server.cameraCaptures()).toEqual([]);
+      expect(server.cameras.captures()).toEqual([]);
     });
 
     it("renews the key on each start", async () => {
@@ -440,7 +440,7 @@ describe("ServerService", () => {
 
     it("tells the listeners when a page opens a camera, never as an overlay", async () => {
       const listener = vi.fn();
-      server.onCameras(listener);
+      server.cameras.onChange(() => listener(server.cameras.captures()));
       const connected = vi.fn();
       server.onConnect(connected);
 
@@ -456,12 +456,12 @@ describe("ServerService", () => {
 
     it("asks for a keyframe when a page joins a camera already streaming", async () => {
       const listener = vi.fn();
-      server.onCameraKeyframe(listener);
+      server.cameras.onKeyframe(listener);
       const first = stream(server.cameraKey);
       const started = readBoxes(first, 5);
-      await vi.waitFor(() => expect(server.cameraCaptures()).toHaveLength(1));
-      const [capture] = server.cameraCaptures();
-      server.cameraFrame({
+      await vi.waitFor(() => expect(server.cameras.captures()).toHaveLength(1));
+      const [capture] = server.cameras.captures();
+      server.cameras.frame({
         id: capture.id,
         key: true,
         timestamp: 0,

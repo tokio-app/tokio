@@ -321,8 +321,11 @@ function setup() {
       (_id: string, _payload: { type: string; data?: unknown }) => true,
     ),
     sendToAll: vi.fn((_payload: TokioPayload) => {}),
-    onCameras: vi.fn((_listener: (captures: CameraCapture[]) => void) => {}),
-    onCameraKeyframe: vi.fn((_listener: (id: string) => void) => {}),
+    cameras: {
+      captures: vi.fn((): CameraCapture[] => []),
+      onChange: vi.fn((_listener: () => void) => {}),
+      onKeyframe: vi.fn((_listener: (id: string) => void) => {}),
+    },
   };
   const overlayService = {
     setLogFile: vi.fn(),
@@ -2179,12 +2182,13 @@ describe("init events", () => {
       quality: "720p",
     };
     const cameras = (s: Setup, captures: CameraCapture[]) => {
-      for (const [listener] of s.serverService.onCameras.mock.calls) {
-        listener(captures);
+      s.serverService.cameras.captures.mockReturnValue(captures);
+      for (const [listener] of s.serverService.cameras.onChange.mock.calls) {
+        listener();
       }
     };
     const keyframe = (s: Setup, id: string) => {
-      for (const [listener] of s.serverService.onCameraKeyframe.mock.calls) {
+      for (const [listener] of s.serverService.cameras.onKeyframe.mock.calls) {
         listener(id);
       }
     };

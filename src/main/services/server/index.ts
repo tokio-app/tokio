@@ -8,8 +8,6 @@ import {
   STUDIO_CAMERA_QUALITIES,
 } from "@/common/schemas";
 import {
-  CameraCapture,
-  CameraChunk,
   isLiveEvent,
   TOKIO_EVENTS,
   TokioEventMap,
@@ -136,7 +134,8 @@ export class ServerService extends Service {
   // and a camera shouldn't be. New on each start, so pages that reconnect
   // load their streams again. Never saved or logged.
   private _cameraKey = randomUUID();
-  private _cameras = new CameraFeeds();
+  // What the window captures for the pages, and sends them through
+  public readonly cameras = new CameraFeeds();
 
   // NOTE: Overlays connect to SERVER_PORT, other ports are for tests.
   constructor(port: number = SERVER_PORT) {
@@ -329,7 +328,7 @@ export class ServerService extends Service {
 
   public stop(): void {
     // server.close() alone leaves them streaming
-    this._cameras.closeAll();
+    this.cameras.closeAll();
     if (this._wss) {
       this._wss.closeAll();
       this._wss = null;
@@ -433,30 +432,7 @@ export class ServerService extends Service {
       return;
     }
     const { device, label, quality } = query.data;
-    this._cameras.watch(client, { device, label }, quality);
-  }
-
-  /** Sends a chunk of a capture to the pages that stream its camera. */
-  public cameraFrame(chunk: CameraChunk) {
-    this._cameras.frame(chunk);
-  }
-
-  /** The cameras pages show, for the window to capture. */
-  public cameraCaptures(): CameraCapture[] {
-    return this._cameras.captures();
-  }
-
-  /** Calls the listener with the captures whenever they change. */
-  public onCameras(listener: (captures: CameraCapture[]) => void) {
-    this._cameras.onChange(() => listener(this.cameraCaptures()));
-  }
-
-  /**
-   * Calls the listener with a capture's id when a page waits for its next
-   * keyframe, which the window should send at once.
-   */
-  public onCameraKeyframe(listener: (id: string) => void) {
-    this._cameras.onKeyframe(listener);
+    this.cameras.watch(client, { device, label }, quality);
   }
 
   /** Calls the listener with each overlay's id as it connects. */

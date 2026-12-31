@@ -1165,7 +1165,8 @@ const registerCameras = ({
   win,
 }: AppHandlerVariables) => {
   let asked = false;
-  server.onCameras((captures) => {
+  server.cameras.onChange(() => {
+    const captures = server.cameras.captures();
     if (!win.isDestroyed()) {
       win.webContents.send(APP_EVENTS_RESPONSE.CAMERAS, { captures });
     }
@@ -1178,7 +1179,7 @@ const registerCameras = ({
     asked = true;
     void systemPreferences.askForMediaAccess("camera");
   });
-  server.onCameraKeyframe((id) => {
+  server.cameras.onKeyframe((id) => {
     if (!win.isDestroyed()) {
       win.webContents.send(APP_EVENTS_RESPONSE.CAMERA_KEYFRAME, { id });
     }
