@@ -152,6 +152,24 @@ describe("StoreManagerService", () => {
       expect(await readJSON(storeFile)).toEqual(defaultStoreData);
     });
 
+    it("keeps a corrupted store it can't back up, and doesn't start", async () => {
+      await writeFile(storeFile, "{ oops");
+      const fs = await import("node:fs/promises");
+      const write = fs.writeFile;
+      vi.spyOn(fs, "writeFile").mockImplementation((path, ...rest) =>
+        typeof path === "string" && path.includes(".corrupted-")
+          ? Promise.reject(new Error("ENOSPC: no space left on device"))
+          : write(path, ...rest),
+      );
+
+      await expect(init()).rejects.toThrow("Unable to initialize store.");
+
+      expect(await readFile(storeFile, "utf-8")).toBe("{ oops");
+      expect(await readdir(paths.folders.settingsFolder)).toEqual([
+        "store.json",
+      ]);
+    });
+
     it("keeps a store it can't read, and doesn't start", async () => {
       await mkdir(storeFile);
 
@@ -554,6 +572,29 @@ describe("StoreManagerService", () => {
         );
         expect(profile.tts.voice.id).toBe("");
       }
+    });
+
+    it("leaves alone a profile deleted while the sweep read it", async () => {
+      const store = await init();
+      await store.createNewProfile("Stream");
+      const parse = json.parseFile.bind(json);
+      const deleted: Promise<unknown>[] = [];
+      vi.spyOn(json, "parseFile").mockImplementation(
+        (path, content, schema) => {
+          if (path.endsWith("stream.json")) {
+            deleted.push(store.deleteProfile("stream.json"));
+          }
+          return parse(path, content, schema);
+        },
+      );
+      const update = vi.spyOn(store, "updateProfileData");
+
+      expect(await store.removeVoices("Default")).toBe(true);
+
+      expect(await Promise.all(deleted)).toEqual(["deleted"]);
+      expect(update.mock.calls.map(([, file]) => file)).toEqual([
+        "default.json",
+      ]);
     });
 
     it("keeps one entry, with the last key, for two keys saved at once", async () => {
@@ -1639,6 +1680,32 @@ describe("StoreManagerService", () => {
         expect(await fileOf(store, "Stream")).toBe("stream-2.json");
       });
 
+      it("deletes the profile's file after an update still writing to it", async () => {
+        const store = await withData();
+        const profile = join(paths.folders.profilesFolder, "stream.json");
+        let release!: () => void;
+        const released = new Promise<void>((resolve) => (release = resolve));
+        const save = json.saveArbitraryFile.bind(json);
+        vi.spyOn(json, "saveArbitraryFile").mockImplementation(
+          async (path, data) => {
+            if (path === profile) await released;
+            return save(path, data);
+          },
+        );
+
+        const saving = store.updateProfileData(
+          { connector: { username: "streamer" } },
+          "stream.json",
+        );
+        const deleting = store.deleteProfile("stream.json");
+        await Promise.race([deleting, new Promise((r) => setTimeout(r, 100))]);
+        release();
+
+        expect(await deleting).toBe("deleted");
+        await saving;
+        expect(await exists(profile)).toBe(false);
+      });
+
       it("says so when the profile's own file can't be deleted", async () => {
         const store = await withData();
         vi.spyOn(Logger, "warn");
@@ -1900,6 +1967,42 @@ describe("StoreManagerService", () => {
       expect((await readJSON(storeFile)).profiles).toEqual(
         defaultStoreData.profiles,
       );
+    });
+
+    it("saves the undone rename over an earlier save that wrote it", async () => {
+      const store = await init();
+      const release = holdStoreSave();
+      const earlier = store.updateServerSettings(true);
+      vi.spyOn(json, "saveFile").mockResolvedValueOnce(false);
+
+      const renaming = store.renameProfile("default.json", "Main");
+      await vi.waitFor(() => expect(store.getProfiles()[0].name).toBe("Main"));
+      release();
+      expect(await earlier).toBe(true);
+      expect(await renaming).toBe("unsaved");
+      await settle(1000);
+
+      expect((await readJSON(storeFile)).profiles).toEqual(
+        defaultStoreData.profiles,
+      );
+    });
+
+    it("saves the undone delete over an earlier save that wrote it", async () => {
+      const store = await init();
+      await store.createNewProfile("Stream");
+      const listed = store.getProfiles().map((p) => p.file);
+      const release = holdStoreSave();
+      const earlier = store.updateServerSettings(true);
+      vi.spyOn(json, "saveFile").mockResolvedValueOnce(false);
+
+      const deleting = store.deleteProfile("stream.json");
+      release();
+      expect(await earlier).toBe(true);
+      expect(await deleting).toBe("unsaved");
+      await settle(1000);
+
+      const saved: { file: string }[] = (await readJSON(storeFile)).profiles;
+      expect(saved.map((p) => p.file)).toEqual(listed);
     });
 
     it("updates a profile other than the active one when given its file", async () => {

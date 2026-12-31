@@ -302,6 +302,17 @@ describe("OverlayService", () => {
       expect(await service.getCustomGifts()).toEqual([lion]);
     });
 
+    it("doesn't write a dropped gift over a custom gifts file it can't read", async () => {
+      await service.load(gifts);
+      await writeFile(join(root, "custom-gifts.json"), "[{ broken");
+
+      await service.refreshGifts([], new Set([1]));
+
+      expect(await readFile(join(root, "custom-gifts.json"), "utf-8")).toBe(
+        "[{ broken",
+      );
+    });
+
     it("doesn't write back the settings a gift refresh read before a save", async () => {
       // With a gift setting, so new gift details change the HTML.
       await overlay(join(folder, "title"), {
