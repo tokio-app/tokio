@@ -5,7 +5,6 @@ import {
   AlertTtsSchema,
   CUT,
   GAMES_OVERLAY_MAX_COLUMNS,
-  isRecord,
   kicksRow,
   MAX_TRIGGERS,
   MOD_GAMES,
@@ -697,48 +696,30 @@ const StoredStudioItemSchema = z.discriminatedUnion("kind", [
   StudioElementSchema,
 ]);
 
-// An overlay saved before groups held its elements in layers: each layer
-// is a group now, with its id, name, flags and elements. Layers that aren't
-// a list stay what they were, so the overlay is dropped as before.
-const withItems = (overlay: unknown): unknown =>
-  isRecord(overlay) && !("items" in overlay) && "layers" in overlay
-    ? {
-        ...overlay,
-        items: Array.isArray(overlay.layers)
-          ? overlay.layers.map((layer) =>
-              isRecord(layer) ? { ...layer, kind: "group" } : layer,
-            )
-          : overlay.layers,
-      }
-    : overlay;
-
 // Fresh each time: the editor builds on what the store loads
 const noGuides = () => ({ x: [], y: [], locked: false });
 
 // Drops an item, or a counter, that still doesn't parse instead of the
 // overlay, and the guides too
-const StoredStudioOverlaySchema = z.preprocess(
-  withItems,
-  StudioOverlaySchema.extend({
-    guides: StudioGuidesSchema.prefault({}).catch(noGuides),
-    other_guides: StudioGuidesSchema.prefault({}).catch(noGuides),
-    counters: z
-      .preprocess(
-        parsing(StudioCounterSchema),
-        z.array(StudioCounterSchema).max(STUDIO_MAX_COUNTERS),
-      )
-      .catch(() => []),
-    items: z
-      .preprocess(
-        parsing(StoredStudioItemSchema),
-        z
-          .array(StoredStudioItemSchema)
-          .max(STUDIO_MAX_GROUPS + STUDIO_MAX_ELEMENTS)
-          .refine(fits),
-      )
-      .default([]),
-  }),
-);
+const StoredStudioOverlaySchema = StudioOverlaySchema.extend({
+  guides: StudioGuidesSchema.prefault({}).catch(noGuides),
+  other_guides: StudioGuidesSchema.prefault({}).catch(noGuides),
+  counters: z
+    .preprocess(
+      parsing(StudioCounterSchema),
+      z.array(StudioCounterSchema).max(STUDIO_MAX_COUNTERS),
+    )
+    .catch(() => []),
+  items: z
+    .preprocess(
+      parsing(StoredStudioItemSchema),
+      z
+        .array(StoredStudioItemSchema)
+        .max(STUDIO_MAX_GROUPS + STUDIO_MAX_ELEMENTS)
+        .refine(fits),
+    )
+    .default([]),
+});
 
 // settings.studio: drops an overlay that still doesn't parse instead of
 // failing the store, which would reset every setting

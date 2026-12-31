@@ -19,7 +19,6 @@ Builds on `.claude/rules/games.md`.
   - `DAYLIGHT_BURNERS` (mobs with `minecraft:burns_in_daylight`, minus the fire-immune magma cube; the jockey's zombie counts) get infinite hidden fire resistance.
   - `ANGER_EVENTS` are spawn events that set a neutral mob on the player. Only the cave spider's `minecraft:become_angry` adds a player target: the zombie pigman's and enderman's anger has none until hit, the spider's `become_hostile` ends in daylight, piglins and brutes already attack. A spawn event replaces `minecraft:entity_spawned`, so it's no use where that sets the mob up (the zombie pigman's adult group).
 - `commandValue` strips what would let a nickname inject NBT or selectors, or name every score holder (`*`, which stripping alone makes of `[*]`). A spawn name goes through it whole, then `JSON.stringify`. The command step's template is the user's own and isn't escaped.
-- `GameStepsSchema` drops saved creeper's hiss steps and makes the removed armor-set helps netherite, since a profile that fails to load can't be used and a rebuilt store replaces such a Default profile.
 
 ## Hazards and helps
 

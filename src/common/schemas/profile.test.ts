@@ -497,35 +497,6 @@ describe("ProfileSchema", () => {
     expect(GameStepSchema.safeParse(step).success).toBe(false);
   });
 
-  it("drops the steps of the creeper's hiss, a hazard no more", () => {
-    const action = GameActionSchema.parse({
-      ...oldAction,
-      steps: [
-        { type: "hazard", hazard: "creeper_hiss" },
-        { type: "hazard", hazard: "tnt" },
-      ],
-    });
-
-    expect(action.steps).toMatchObject([{ type: "hazard", hazard: "tnt" }]);
-  });
-
-  it("makes the armor sets helps no more netherite", () => {
-    const action = GameActionSchema.parse({
-      ...oldAction,
-      steps: [{ type: "help", help: "diamond_armor" }],
-    });
-
-    expect(action.steps).toEqual([
-      {
-        type: "help",
-        help: "netherite_armor",
-        duration: 30,
-        enchanted: false,
-        replace: false,
-      },
-    ]);
-  });
-
   it("lasts a morph until turned back unless saved with its seconds", () => {
     const step = GameStepSchema.parse({ type: "morph", mob: "zombie" });
 

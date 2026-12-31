@@ -743,33 +743,6 @@ describe("StoredStudioOverlaysSchema", () => {
     ]);
   });
 
-  it("makes each layer of an overlay saved before groups a group", () => {
-    const [stored] = StoredStudioOverlaysSchema.parse([
-      {
-        id: ID,
-        layers: [
-          {
-            id: "l",
-            name: "Intro",
-            locked: true,
-            elements: [element({ kind: "shape" })],
-          },
-        ],
-      },
-    ]);
-
-    expect(stored.items).toEqual([
-      expect.objectContaining({
-        kind: "group",
-        id: "l",
-        name: "Intro",
-        locked: true,
-        elements: [expect.objectContaining({ id: "a", kind: "shape" })],
-      }),
-    ]);
-    expect(stored).not.toHaveProperty("layers");
-  });
-
   it("loads a store saved before Overlay Studio, with no overlays", () => {
     const saved = structuredClone(defaultStoreData);
     delete (saved.settings as Partial<typeof saved.settings>).studio;
@@ -781,11 +754,7 @@ describe("StoredStudioOverlaysSchema", () => {
     const saved = structuredClone(defaultStoreData) as {
       settings: Record<string, unknown>;
     };
-    // Saved now, and before groups
-    saved.settings.studio = [
-      { id: ID, items: "lots" },
-      { id: ID, layers: "lots" },
-    ];
+    saved.settings.studio = [{ id: ID, items: "lots" }];
 
     expect(StoreZodSchema.parse(saved).settings.studio).toEqual([]);
   });
