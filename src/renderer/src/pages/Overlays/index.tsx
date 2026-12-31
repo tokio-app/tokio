@@ -1,20 +1,23 @@
-import { OverlayConfig } from "@/common/schemas";
+import { OverlayConfig, picksGift } from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
   CustomGift,
   OverlayApp,
 } from "@/common/types";
+import { mergeGifts } from "@/common/util";
 import { OverlayModal, Page, RemoveOverlayModal } from "@/components";
 import { PlatformsContext } from "@/context/platforms";
 import { useIpcListener, useIpcRequest, useProfilePlatforms } from "@/hooks";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { postToOverlay, postToPreviews } from "./helper";
 import { GallerySection } from "./sections/GallerySection";
 
 export function Overlays() {
   const [overlays, setOverlays] = useState<OverlayApp[]>([]);
   const [gifts, setGifts] = useState<CustomGift[]>([]);
+  // The ones TikTok's list doesn't have, such as one it dropped
+  const [customGifts, setCustomGifts] = useState<CustomGift[]>([]);
   // Overlay being customized, and its config once loaded
   const [configId, setConfigId] = useState<string | null>(null);
   const [config, setConfig] = useState<OverlayConfig | null>(null);
@@ -26,6 +29,11 @@ export function Overlays() {
   const editing = overlays.find((overlay) => overlay.id === configId);
   // For the cards' note on where an overlay works
   const platforms = useProfilePlatforms();
+  // TikTok's, and of the others those the open settings pick
+  const settingsGifts = useMemo(() => {
+    const picked = customGifts.filter((g) => config && picksGift(config, g));
+    return mergeGifts(gifts, picked);
+  }, [gifts, customGifts, config]);
 
   const closeModal = () => {
     setConfigId(null);
@@ -35,6 +43,7 @@ export function Overlays() {
 
   useIpcRequest(APP_EVENTS.GET_OVERLAYS);
   useIpcRequest(APP_EVENTS.GET_GIFTS);
+  useIpcRequest(APP_EVENTS.GET_CUSTOM_GIFTS);
 
   useIpcListener(APP_EVENTS_RESPONSE.GET_OVERLAYS, (res) => {
     // Failed imports and removals also send the current list
@@ -51,6 +60,10 @@ export function Overlays() {
 
   useIpcListener(APP_EVENTS_RESPONSE.GET_GIFTS, (res) => {
     if (res) setGifts(res.data);
+  });
+
+  useIpcListener(APP_EVENTS_RESPONSE.CUSTOM_GIFTS, (res) => {
+    if (res) setCustomGifts(res.data);
   });
 
   useIpcListener(APP_EVENTS_RESPONSE.SAVE_OVERLAY_CONFIG, (res) => {
@@ -90,7 +103,7 @@ export function Overlays() {
       {editing && (
         <OverlayModal
           overlay={editing}
-          gifts={gifts}
+          gifts={settingsGifts}
           config={config}
           saving={saving}
           onRequestClose={closeModal}

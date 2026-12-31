@@ -253,6 +253,41 @@ describe("Overlays", () => {
     expect(dialog().getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
+  it("shows a picked gift TikTok's list lost, and offers none of the others", async () => {
+    const { user } = await customize();
+    await send(APP_EVENTS_RESPONSE.GET_GIFTS, { data: [gift(1, "Rose")] });
+    await send(APP_EVENTS_RESPONSE.CUSTOM_GIFTS, {
+      data: [gift(5655, "Lion"), gift(77, "Tamal")],
+    });
+    const settingsPreview = spyPreview(screen.getByRole("dialog"));
+    fireEvent.load(dialog().getByTitle("Viewer for gift-jar"));
+    const data = overlayConfig();
+    data.fields.push({
+      id: "gift",
+      name: "Gift",
+      section: "general",
+      type: "gifts",
+      attributes: { multiple: false, value: 5655, default: 1 },
+    });
+
+    await send(APP_EVENTS_RESPONSE.GET_OVERLAY_CONFIG, {
+      success: true,
+      id: "gift-jar",
+      data,
+    });
+
+    expect(settingsPreview).toHaveBeenLastCalledWith(
+      preview({
+        type: "tokio:config",
+        data: expect.objectContaining({ gift: gift(5655, "Lion") }),
+      }),
+      "*",
+    );
+    await user.click(dialog().getByRole("button", { name: /Lion/ }));
+    expect(screen.getAllByText("Rose")).not.toHaveLength(0);
+    expect(screen.queryByText("Tamal")).toBeNull();
+  });
+
   it("ignores settings meant for another overlay", async () => {
     await customize();
 
