@@ -51,6 +51,7 @@ import {
   fail,
   invalid,
   invokeOk,
+  matches,
   ok,
   refuseKeys,
   soundOrMessage,
@@ -67,11 +68,6 @@ import {
 } from "../defs";
 
 export const sections: Sections = {};
-
-const matches = (query: string | undefined, ...texts: string[]) => {
-  const wanted = query?.toLowerCase();
-  return !wanted || texts.some((text) => text.toLowerCase().includes(wanted));
-};
 
 const needsId = (kind: string) => fail(`Testing a ${kind} needs its id.`);
 

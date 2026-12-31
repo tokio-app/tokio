@@ -22,6 +22,7 @@ import {
   guardProfile,
   invalid,
   invokeOk,
+  matches,
   ok,
   profileOf,
   pushProfile,
@@ -134,10 +135,9 @@ export const kinds: Kinds = {
       "The id is the profile's file. Each profile keeps its own TTS, music, alerts and games settings; the profile tool switches them. remove deletes a profile with its LIVE history and fans, never the active one (switch first) or the only one.",
     list: ({ storeManagerService }, { query, limit }) => {
       const active = storeManagerService.getSettings().activeProfile.file;
-      const wanted = query?.toLowerCase();
       const found = storeManagerService
         .getProfiles()
-        .filter((p) => !wanted || p.name.toLowerCase().includes(wanted));
+        .filter((p) => matches(query, p.name));
       return ok({
         total: found.length,
         profiles: found.slice(0, limit).map((p) => ({

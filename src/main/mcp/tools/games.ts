@@ -49,6 +49,7 @@ import {
   guardProfile,
   invalid,
   invokeOk,
+  matches,
   ok,
   profileOf,
   pushProfile,
@@ -509,7 +510,6 @@ export const kinds: Kinds = {
       "overlay sets its row on the games overlay (overlayURL): show, picture (auto for Tokio's own picture of what the steps do, when it has one, another of Tokio's, or null for the text alone), image (a {name, file} from list minecraft_pictures, which shows instead of picture, or null), event and name (empty for automatic texts) and column. steps replace whole when changed. Ask before adding hazards that can kill the player or wreck their world (tnt, lava_lake, hole, random_boss, clear_inventory).",
     ].join("\n"),
     list: async (handler, { query, limit }) => {
-      const wanted = query?.toLowerCase();
       const found = (await profileOf(handler)).games.actions
         .filter((a) => !isRobloxGame(a.edition))
         .map((a) => ({
@@ -520,10 +520,7 @@ export const kinds: Kinds = {
           does: gameStepsText(a, "en") || a.steps.map((s) => s.type).join(", "),
           shown: a.overlay.show,
         }))
-        .filter(
-          (a) =>
-            !wanted || `${a.trigger} ${a.does}`.toLowerCase().includes(wanted),
-        );
+        .filter((a) => matches(query, `${a.trigger} ${a.does}`));
       return ok({ total: found.length, actions: found.slice(0, limit) });
     },
     get: async (handler, id) => {
@@ -645,10 +642,9 @@ export const kinds: Kinds = {
     notes:
       "The pictures game actions show on the games overlay, shared by every profile. The id is the file. add_to_library adds one. Removing one takes it off every action in every profile, then deletes the file.",
     list: ({ storeManagerService }, { query, limit }) => {
-      const wanted = query?.toLowerCase();
       const found = storeManagerService
         .getMinecraftPictures()
-        .filter((p) => !wanted || p.name.toLowerCase().includes(wanted))
+        .filter((p) => matches(query, p.name))
         .reverse();
       return ok({
         total: found.length,

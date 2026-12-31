@@ -7,6 +7,7 @@ import {
   type CallToolResult,
   fail,
   invokeOk,
+  matches,
   ok,
   permissionsNote,
   profileOf,
@@ -78,9 +79,8 @@ export const kinds: Kinds = {
     notes:
       "The songs requested this session, in order, with the one playing. Titles are viewers' requests.",
     list: (handler, { query, limit }) => {
-      const wanted = query?.toLowerCase();
-      const found = queueOf(handler).filter(
-        (song) => !wanted || song.title.toLowerCase().includes(wanted),
+      const found = queueOf(handler).filter((song) =>
+        matches(query, song.title),
       );
       return ok({
         connected: handler.musicService.isActive(),

@@ -40,6 +40,7 @@ import {
   guardProfile,
   invalid,
   invokeOk,
+  matches,
   ok,
   profileOf,
   pushProfile,
@@ -256,10 +257,7 @@ export const kinds: Kinds = {
     ].join("\n"),
     list: async (handler, { query, limit }) => {
       const profile = await profileOf(handler);
-      const wanted = query?.toLowerCase();
-      const found = profile.alerts.items.filter(
-        (a) => !wanted || a.name.toLowerCase().includes(wanted),
-      );
+      const found = profile.alerts.items.filter((a) => matches(query, a.name));
       return ok({
         total: found.length,
         alerts: found.slice(0, limit).map(alertRow),
@@ -442,11 +440,10 @@ export const kinds: Kinds = {
     notes:
       "TikTok's gifts and the ones viewers sent that its list misses, cheapest first. A gift trigger takes their ids.",
     list: async ({ overlayService }, { query, limit }) => {
-      const wanted = query?.toLowerCase();
       const found = giftOptions(
         await overlayService.getGifts(),
         await overlayService.getCustomGifts(),
-      ).filter((g) => !wanted || g.label.toLowerCase().includes(wanted));
+      ).filter((g) => matches(query, g.label));
       return ok({
         total: found.length,
         gifts: found
@@ -479,10 +476,7 @@ function listLibrary(
   query: string | undefined,
   limit: number,
 ) {
-  const wanted = query?.toLowerCase();
-  const found = files
-    .filter((f) => !wanted || f.name.toLowerCase().includes(wanted))
-    .reverse();
+  const found = files.filter((f) => matches(query, f.name)).reverse();
   return ok({
     total: found.length,
     [field]: found.slice(0, limit).map((f) => ({ id: f.file, name: f.name })),

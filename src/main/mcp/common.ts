@@ -254,6 +254,12 @@ export const refuseUnknown = (schema: z.core.$ZodType, changes: unknown) =>
 export const invalid = (error: z.ZodError): CallToolResult =>
   fail(`Invalid values, nothing was saved:\n${z.prettifyError(error)}`);
 
+/** Whether a list's `query` is in any of the texts, whatever its case. */
+export const matches = (query: string | undefined, ...texts: string[]) => {
+  const wanted = query?.toLowerCase();
+  return !wanted || texts.some((text) => text.toLowerCase().includes(wanted));
+};
+
 /**
  * An error result unless `path` is a file on this computer. UNC and device
  * paths (\\server, //server, \\?\) are refused before anything touches them:
