@@ -5388,6 +5388,17 @@ describe("init events", () => {
       expect(toggleServer).toHaveBeenCalledTimes(3);
     });
 
+    it("stops trying to start the server once it's turned off", async () => {
+      vi.useFakeTimers();
+      const s = setup();
+      s.serverService.toggleServer.mockResolvedValue(false);
+      await load(s);
+      s.settings.server.enabled = false;
+
+      await vi.advanceTimersByTimeAsync(60 * 60_000);
+      expect(s.serverService.toggleServer).toHaveBeenCalledOnce();
+    });
+
     it("answers quietly, shows the tray and starts the updater as saved", async () => {
       const s = setup();
 
