@@ -808,13 +808,14 @@ export class StoreManagerService extends Service {
 
   /**
    * Puts the default voice in place of every voice of the engine (the TTS
-   * page's, the special users', the alerts' spoken ones), in every profile.
-   * False when a profile that had one couldn't be saved.
+   * page's, the special users', the alerts' spoken ones), in every profile,
+   * and of Overlay Studio's messages. False when a profile or the store that
+   * had one couldn't be saved.
    */
-  public removeVoices(engine: string): Promise<boolean> {
+  public async removeVoices(engine: string): Promise<boolean> {
     // An empty id: saves merge into the profile, which would keep the old one
     const voice = { ...defaultProfile.tts.voice, id: "" };
-    return this._updateProfiles(({ tts, alerts }) => {
+    const saved = await this._updateProfiles(({ tts, alerts }) => {
       let changed = false;
       const swap = <T extends { voice: { engine: string } }>(item: T): T => {
         if (item.voice.engine !== engine) return item;
@@ -827,6 +828,14 @@ export class StoreManagerService extends Service {
       );
       return changed ? { tts: next, alerts: { ...alerts, items } } : null;
     });
+
+    let changed = false;
+    this._changeStudio((e) => {
+      if (e.kind !== "sound" || e.tts?.voice.engine !== engine) return e;
+      changed = true;
+      return { ...e, tts: { ...e.tts, voice } };
+    });
+    return changed ? (await this._queueSave()) && saved : saved;
   }
 
   /**

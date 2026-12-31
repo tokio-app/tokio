@@ -550,6 +550,55 @@ describe("StoreManagerService", () => {
       expect(other.alerts.items[0].tts.voice).toEqual(fallback);
     });
 
+    it("puts the default voice in Overlay Studio's messages too, in a group or not", async () => {
+      const store = await init();
+      const voice = { name: "Ava", lang: "mul", id: "v1" };
+      const message = (id: string, engine: string) =>
+        StudioElementSchema.parse({
+          id,
+          kind: "sound",
+          x: 0,
+          y: 0,
+          width: 100,
+          height: 100,
+          tts: {
+            voice: { ...voice, engine },
+            message: "Hi",
+            speed: 1,
+            pitch: 1,
+          },
+        });
+      const id = randomUUID();
+      const overlay = StudioOverlaySchema.parse({
+        id,
+        name: "One",
+        items: [
+          StudioGroupSchema.parse({
+            kind: "group",
+            id: "G1",
+            name: "G1",
+            elements: [message("a", "ElevenLabs")],
+          }),
+          message("b", "ElevenLabs"),
+          message("c", "Edge"),
+        ],
+      });
+      await store.addStudioOverlay(id, "One", overlay);
+
+      expect(await store.removeVoices("ElevenLabs")).toBe(true);
+
+      const fallback = { ...defaultProfile.tts.voice, id: "" };
+      expect(
+        studioElements((await init()).getStudio()[0]).map(
+          (e) => e.kind === "sound" && e.tts,
+        ),
+      ).toMatchObject([
+        { voice: fallback, message: "Hi" },
+        { voice: fallback, message: "Hi" },
+        { voice: { ...voice, engine: "Edge" }, message: "Hi" },
+      ]);
+    });
+
     it("sweeps every profile when one is deleted during the sweep", async () => {
       const store = await init();
       for (const name of ["Alpha", "Bravo", "Charlie"]) {
