@@ -119,7 +119,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   });
 
-  useIpcListener(APP_EVENTS_RESPONSE.ALERT_CLEAR, () => stopQueues("alerts"));
+  useIpcListener(APP_EVENTS_RESPONSE.ALERT_CLEAR, (res) => {
+    if (res) getQueue(`alerts:${res.id}`).dropWaiting();
+    else stopQueues("alerts");
+  });
 
   // Before an MCP write. IPC keeps the order, so the saves reach main before
   // the answer.

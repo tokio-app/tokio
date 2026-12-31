@@ -466,6 +466,16 @@ describe("AppProvider", () => {
     expect(audio.value.stopQueues).toHaveBeenCalledWith("alerts");
   });
 
+  it("drops only what waits in an alert's own queue when main names it", async () => {
+    const audio = setup();
+
+    await send(APP_EVENTS_RESPONSE.ALERT_CLEAR, { id: "alert-1" });
+
+    expect(audio.queue("alerts:alert-1").dropWaiting).toHaveBeenCalledOnce();
+    expect(audio.queue("alerts:alert-1").stop).not.toHaveBeenCalled();
+    expect(audio.value.stopQueues).not.toHaveBeenCalled();
+  });
+
   it("sends the saves still waiting before it answers a flush", async () => {
     const audio = createAudio();
     // A page with a change still waiting to be saved

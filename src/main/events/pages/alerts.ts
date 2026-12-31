@@ -63,12 +63,28 @@ const noticeAdded = async (
 
 events.push(
   APP_EVENTS.UPDATE_ALERTS_SETTINGS,
-  async ({ storeManagerService }, e, { settings, file }) => {
-    const res = await storeManagerService.updateProfileData(
-      { alerts: settings },
-      file,
-    );
+  async (
+    { storeManagerService: store, alertsService, win },
+    e,
+    { settings, file },
+  ) => {
+    const active = file === undefined || file === store.getActiveProfileFile();
+    const [profile, res] = await Promise.all([
+      active ? store.getProfileData() : null,
+      store.updateProfileData({ alerts: settings }, file),
+    ]);
     if (!res) throw new LoggedError("The alerts settings were not saved.");
+    // One turned off or deleted drops what it has waiting in its own queue. A
+    // shared queue, its group's or everyone's, goes on.
+    const { simultaneous = false, items = [] } = profile?.alerts ?? {};
+    for (const { id, enabled, group } of simultaneous ? items : []) {
+      if (!enabled || group) continue;
+      if (settings.items.some((a) => a.id === id && a.enabled)) continue;
+      alertsService.drop(id);
+      if (!win.isDestroyed()) {
+        win.webContents.send(APP_EVENTS_RESPONSE.ALERT_CLEAR, { id });
+      }
+    }
     e.reply(APP_EVENTS_RESPONSE.UPDATE_ALERTS_SETTINGS, { success: true });
   },
   {

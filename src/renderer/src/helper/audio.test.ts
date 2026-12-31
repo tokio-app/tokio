@@ -1019,6 +1019,50 @@ describe("AudioQueue", () => {
       ]);
     });
 
+    it("drops only the waiting ones on dropWaiting, and plays the next after what's on", async () => {
+      const queue = new AudioQueue();
+      queue.setQueueOptions({ maxQueueLength: 6, gapTime: 0.5 });
+      const [onEnded, onScheduled] = [vi.fn(), vi.fn()];
+      await queue.enqueue(bytes(), { onEnded, minDuration: 3 });
+      // Its player is built, for 13.5
+      await play(1.5);
+      await enqueue(queue, 4, { onEnded, onScheduled });
+      expect(tone.players).toHaveLength(2);
+      const decoded = held();
+      const decoding = queue.enqueue(bytes());
+
+      queue.dropWaiting();
+      decoded();
+      expect(await decoding).toBe(false);
+      await play(1);
+
+      const [playing, built] = tone.players;
+      expect([playing.stopped, playing.disposed]).toEqual([false, false]);
+      expect([built.stopped, built.disposed]).toEqual([true, true]);
+      playing.finish();
+      expect(onEnded).toHaveBeenCalledOnce();
+      await play(1);
+      expect(tone.players).toHaveLength(2);
+      expect(onScheduled).toHaveBeenCalledOnce();
+
+      // Its picture's place ends first, and every place is free again
+      tone.clock.now = 12.6;
+      await enqueue(queue, 6);
+      expect(tone.players[2].startedAt).toBe(13.5);
+      expect(await queue.enqueue(bytes())).toBe(false);
+    });
+
+    it("drops everything on dropWaiting with nothing heard yet", async () => {
+      const queue = new AudioQueue();
+      await enqueue(queue, 2);
+
+      // The fake is heard 0.25 s after it starts
+      queue.dropWaiting();
+
+      expect(tone.players.every((p) => p.disposed)).toBe(true);
+      expect(queue.behind()).toBe(0);
+    });
+
     it("waits for an audio clock that stands still, without spinning", async () => {
       const queue = new AudioQueue();
       await enqueue(queue, 3);

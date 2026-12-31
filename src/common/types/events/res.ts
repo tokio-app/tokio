@@ -519,8 +519,9 @@ export interface AppEventsResponseMap {
     start?: number;
     end?: number;
   };
-  // Drops queued and playing alert sounds
-  [APP_EVENTS_RESPONSE.ALERT_CLEAR]: void;
+  // Drops queued and playing alert sounds. With an alert's id, only what
+  // waits in its own queue, while the one playing ends.
+  [APP_EVENTS_RESPONSE.ALERT_CLEAR]: { id: string } | undefined;
   // The file is the sound asked for, failures included
   [APP_EVENTS_RESPONSE.SOUND_DATA]: Reply<{
     file: string;

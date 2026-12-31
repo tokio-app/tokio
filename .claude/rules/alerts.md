@@ -28,6 +28,8 @@ The trigger rows, their matching, minimums and roles are in `.claude/rules/trigg
 - With `simultaneous`, on by default, each alert has its own queue, and they can overlap (the user's call; not one queue per trigger: a viewer's streak on **Every gift** held up every other gift for minutes). Off, they take turns in one. Only `queue_length` skips alerts, the streamer's to set and 10,000 by default, with no limit of its own for likes or chats (the user's call). A profile saved with the old defaults, off and 100, takes these once (`withOwnQueues`; the user's call). The window says when one plays `LATE_SECONDS` after its event (`ALERT_PROBLEM`), and which alert fills the queue.
 - An alert's `group` gives it that group's queue instead, so the group's alerts take turns while the others overlap them (the user's call). A group is only the name its alerts share, so it lasts while one has it. One on **Every gift** holds up its group for each gift, which the late notice says (`main.alerts.lateGroup`).
 
+- An alert turned off or deleted drops what it still has waiting, the message main is making too, and the play that's on ends (the user's call). Only one with a queue of its own: in a group's queue, or the shared one, its plays go on, as other alerts' are among them. `UPDATE_ALERTS_SETTINGS` does it, for the page and an AI, and only when the save is the active profile's (`AlertsService.drop`, `AudioQueue.dropWaiting`).
+
 ## Gifts
 
 - Only a profile with TikTok asks TikTok for its gift list (the user's call). `refreshTikTokGifts` (`src/main/helper/gifts.ts`) fetches it once a run, at startup or when TikTok first joins the active profile, unawaited by those handlers, and pushes `GET_GIFTS`, since pages ask only when they open. A failed fetch is tried again by the next trigger. Startup without a saved list awaits TikTok, and a profile without TikTok then loads none, with no warning.
@@ -59,7 +61,7 @@ The trigger rows, their matching, minimums and roles are in `.claude/rules/trigg
 - Sounds are up to `CACHE_MAX_FILE_BYTES`, so every sound added now is served from memory: `importSound` and `fetchSound` refuse bigger ones (`fetchSound` counts the bytes as they come). A bigger one saved before is read from disk only on `GET_SOUND_DATA`, one read shared by concurrent requests.
 - MyInstants has no API; `AlertsService` scrapes its result list (`resultInstants`, which counts div tags so the trending list after it stays out). Only fetch `www.myinstants.com` URLs.
 - `ALERT_AUDIO` carries a `key` (the file, or a `tts:` cache key), `repeat` and the cut. The window asks for a library sound's bytes (`GET_SOUND_DATA`) only for a key it hasn't decoded (Audio in `.claude/rules/renderer-state.md`); messages carry `data`.
-- Queues: `alerts`, or with `simultaneous` `alerts:<alert id>` and `alerts:group:<group>`. `ALERT_CLEAR` stops every `alerts*` queue. Tests and previews (`useAlertTest`) use `alert-test`, so clearing never cuts them.
+- Queues: `alerts`, or with `simultaneous` `alerts:<alert id>` and `alerts:group:<group>`. `ALERT_CLEAR` stops every `alerts*` queue, or with an alert's `id` drops what waits in its own. Tests and previews (`useAlertTest`) use `alert-test`, so clearing never cuts them.
 
 ## Request numbering
 

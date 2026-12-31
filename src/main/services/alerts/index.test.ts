@@ -1395,6 +1395,28 @@ describe("AlertsService", () => {
         expect(generateBuffer).toHaveBeenCalledOnce();
         expect(sent).toEqual([]);
       });
+
+      it("drops one alert's messages, the one being made too, and no other's", async () => {
+        slowly();
+        const message = speaking("Thanks {username}");
+        const alerts = withTts([message, { ...message, id: "alert-2" }]);
+        alerts.alerts.simultaneous = true;
+
+        await handle(giftFrom("Ann"), alerts);
+        await handle(giftFrom("Bob"), alerts);
+        service.drop("alert-1");
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(sent.map((a) => [a.id, said(a)])).toEqual([
+          ["alert-2", "Thanks Ann"],
+          ["alert-2", "Thanks Bob"],
+        ]);
+
+        // Turned on again, it speaks
+        sent.length = 0;
+        await handle(giftFrom("Cid"), alerts);
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(sent.map((a) => a.id).sort()).toEqual(["alert-1", "alert-2"]);
+      });
     });
   });
 
@@ -1944,6 +1966,25 @@ describe("AlertsService", () => {
       ).toEqual([
         ["alert-2", "/alerts/media/a.png"],
         ["alert-1", "/alerts/media/live.png"],
+      ]);
+    });
+
+    it("drops what an alert has waiting, but not what it shows or its Test's", () => {
+      service.showMedia({ ...show, delay: 0, file: "on.png" });
+      vi.advanceTimersByTime(0);
+      service.showMedia(show);
+      service.showMedia({ ...show, id: "alert-2" });
+      service.showMedia({ ...show, file: "test.png", test: true });
+
+      service.drop("alert-1");
+      vi.runAllTimers();
+
+      expect(
+        sendToClient.mock.calls.map(([id, p]) => [id, p.type, p.data?.src]),
+      ).toEqual([
+        ["alert-1", "tokio:alert:media", "/alerts/media/on.png"],
+        ["alert-2", "tokio:alert:media", "/alerts/media/a.png"],
+        ["alert-1", "tokio:alert:media", "/alerts/media/test.png"],
       ]);
     });
 

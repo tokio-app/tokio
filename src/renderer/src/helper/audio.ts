@@ -13,7 +13,7 @@ export interface EnqueueOptions {
   key?: string;
   // Names the sound, so its copies are decoded once and share the buffer
   cacheKey?: string;
-  // Called when the item finishes playing, not when the queue is stopped
+  // Called when the item finishes playing, not when it's dropped
   onEnded?: () => void;
   // Per item speed and pitch, used instead of the queue's filters
   speed?: number;
@@ -213,7 +213,7 @@ export class AudioQueue {
   // The last item to get its place: each one waits for the one before, so
   // they play in the order they came, however long each takes to decode
   private tail: Promise<unknown> = Promise.resolve();
-  // Bumped by stop(), so audio still decoding from before is dropped
+  // Bumped by drop(), so audio still decoding from before is dropped
   private generation: number = 0;
   private nextPlayTime: number = 0;
   private maxQueueLength: number;
@@ -338,7 +338,7 @@ export class AudioQueue {
         });
         return true;
       } finally {
-        // stop() already gave the places back
+        // drop() already gave the places back
         if (generation === this.generation) this.decoding--;
       }
     });
@@ -373,18 +373,38 @@ export class AudioQueue {
   }
 
   stop() {
+    this.drop(() => true);
+    this.nextPlayTime = 0;
+
+    // Start over with a fresh output, so later audio never goes through
+    // nodes that were torn down above.
+    const output = this.gainNode;
+    this.gainNode = new Tone.Gain(this.currentFilters.volume).toDestination();
+    try {
+      output.dispose();
+    } catch {}
+  }
+
+  /** Drops what hasn't started, and lets what's heard now play to its end. */
+  dropWaiting() {
+    const heard = Tone.immediate();
+    this.drop(({ nodes, startAt }) => !nodes || startAt > heard);
+  }
+
+  private drop(isDropped: (item: ActiveItem) => boolean) {
     this.generation++;
     this.decoding = 0;
     // Later items don't wait for the dropped ones
     this.tail = Promise.resolve();
-    this.nextPlayTime = 0;
     clearTimeout(this.buildTimer);
     this.buildTimer = undefined;
     this.unbuilt = [];
 
-    const active = this.active;
-    this.active = [];
-    for (const { nodes } of active) {
+    const dropped = this.active.filter(isDropped);
+    this.active = this.active.filter((item) => !isDropped(item));
+    // The next one takes the place of the first one dropped
+    this.nextPlayTime = dropped[0]?.startAt ?? this.nextPlayTime;
+    for (const { nodes } of dropped) {
       if (!nodes) continue;
       const { player, gainNode, fade } = nodes;
       player.onstop = () => {};
@@ -399,14 +419,6 @@ export class AudioQueue {
         fade?.dispose();
       } catch {}
     }
-
-    // Start over with a fresh output, so later audio never goes through
-    // nodes that were torn down above.
-    const output = this.gainNode;
-    this.gainNode = new Tone.Gain(this.currentFilters.volume).toDestination();
-    try {
-      output.dispose();
-    } catch {}
   }
 
   private pending() {

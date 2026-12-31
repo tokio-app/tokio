@@ -261,7 +261,7 @@ export class AlertsService extends Service {
   private _speaker: Speaker | null = null;
   // Alert messages waiting for the voice engine, see _queueSpeech
   private _speech = new Map<string, TaskQueue>();
-  // Bumped by clear, so a sound read or a message made after it is dropped
+  // Bumped by clear, so a sound checked after it is dropped
   private _run = 0;
   // Each viewer's streak of a gift, see GiftStreaks
   private _streaks = new GiftStreaks();
@@ -583,6 +583,18 @@ export class AlertsService extends Service {
     this._shown.clear();
   }
 
+  /**
+   * Drops what the LIVE left waiting for an alert with a queue of its own,
+   * as it's turned off or deleted: its messages, the one being made too, and
+   * its media still to come. What it shows now stays for its time.
+   */
+  public drop(id: string) {
+    const channel = `alerts:${id}`;
+    this._speech.get(channel)?.stop();
+    this._speech.delete(channel);
+    this._unshow(id, false);
+  }
+
   // Counts a live event that a pause or the Alerts switch holds back, so
   // the gifts of a streak sent meanwhile don't play once alerts are back
   public skip<K extends AppEvents>(type: K, payload: TokioEventMap[K]) {
@@ -732,12 +744,11 @@ export class AlertsService extends Service {
     const text = this._message(tts, payload, settings);
     if (text === null) return;
     if (!text) return onUnspoken();
-    const run = this._run;
     queue.enqueue(async () => {
       // init.ts logs it with its notice, so a failing engine can't flood the log
       const res = await this._generate(tts, text, false);
-      // Cleared while it was being made
-      if (run !== this._run) return;
+      // Cleared or dropped while it was being made
+      if (this._speech.get(channel) !== queue) return;
       if (res.success && res.data) play(res.data, this._ttsKey(tts, text));
       else onUnspoken(res.error ?? "");
     });
