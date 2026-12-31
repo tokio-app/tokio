@@ -177,8 +177,8 @@ function PollsPreview({ view }: { view: PollsBoardView }) {
 
 /**
  * A web page, live, heard only while Canvas sound is on. Chromium mutes only
- * whole pages, so it's a <webview>, a page of its own, which main starts
- * muted and holds to what its frame may do on stream (hostWebPages).
+ * whole pages, so it's a <webview>, a page of its own, in which main opens
+ * the frame it has on stream, muted (hostWebPages).
  */
 function WebPagePreview({ url, sound }: { url: string; sound: boolean }) {
   const page = useRef<
@@ -292,7 +292,8 @@ export function Embed({
     content = !element.src ? (
       <Placeholder text={t("studio.embed.webNone")} />
     ) : (
-      <WebPagePreview url={element.src} sound={sound} />
+      // Another URL, another page: main frames it only as the page opens
+      <WebPagePreview key={element.src} url={element.src} sound={sound} />
     );
   } else if (source.type === "polls") {
     content = polls && <PollsPreview view={polls} />;
