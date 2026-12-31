@@ -215,12 +215,16 @@ const gifters = (top: Gifter[], platform: Platform) => {
 };
 
 function activity(item: ActivityItem) {
+  const { id, type } = item;
+  if (item.type === "join") {
+    const { count, users } = item;
+    return { id, type, count, viewers: users.map(viewer) };
+  }
+  const by = { id, type, ...viewer(item.user) };
   switch (item.type) {
     case "chat":
       return {
-        id: item.id,
-        type: item.type,
-        ...viewer(item.user),
+        ...by,
         viewerText: item.text,
         ...(item.translation && {
           translation: {
@@ -234,75 +238,28 @@ function activity(item: ActivityItem) {
       // In TikTok's coins, none for YouTube's
       const currency = GIFT_CURRENCY[platformOf(item.user)];
       return {
-        id: item.id,
-        type: item.type,
-        ...viewer(item.user),
+        ...by,
         giftName: item.gift.name,
         count: item.gift.count,
         ...(currency && { [currency]: item.gift.coins }),
       };
     }
     case "superchat":
-      return {
-        id: item.id,
-        type: item.type,
-        ...viewer(item.user),
-        amount: item.amount,
-      };
-    case "join":
-      return {
-        id: item.id,
-        type: item.type,
-        count: item.count,
-        viewers: item.users.map(viewer),
-      };
+      return { ...by, amount: item.amount };
     case "sub":
-      return {
-        id: item.id,
-        type: item.type,
-        ...viewer(item.user),
-        months: item.months,
-      };
+      return { ...by, months: item.months };
     case "giftsub":
-      return {
-        id: item.id,
-        type: item.type,
-        ...viewer(item.user),
-        count: item.count,
-      };
+      return { ...by, count: item.count };
     case "cheer":
-      return {
-        id: item.id,
-        type: item.type,
-        ...viewer(item.user),
-        bits: item.bits,
-        viewerText: item.text,
-      };
+      return { ...by, bits: item.bits, viewerText: item.text };
     case "kicks":
-      return {
-        id: item.id,
-        type: item.type,
-        ...viewer(item.user),
-        kicks: item.kicks,
-        viewerText: item.text,
-      };
+      return { ...by, kicks: item.kicks, viewerText: item.text };
     case "raid":
-      return {
-        id: item.id,
-        type: item.type,
-        ...viewer(item.user),
-        viewers: item.viewers,
-      };
+      return { ...by, viewers: item.viewers };
     case "redeem":
-      return {
-        id: item.id,
-        type: item.type,
-        ...viewer(item.user),
-        reward: item.reward,
-        viewerText: item.text,
-      };
+      return { ...by, reward: item.reward, viewerText: item.text };
     default:
-      return { id: item.id, type: item.type, ...viewer(item.user) };
+      return by;
   }
 }
 
