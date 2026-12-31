@@ -729,6 +729,7 @@ describe("HistoryService", () => {
   });
 
   it("adds a LIVE a crash left once, and removes an older one a delete left", async () => {
+    const info = vi.spyOn(Logger, "info");
     const before = await loaded();
     before.start("kai", 1000);
     before.end(2000);
@@ -755,6 +756,10 @@ describe("HistoryService", () => {
     );
 
     expect((await loaded()).getHistory()).toEqual(history.getHistory());
+    expect(info).toHaveBeenCalledExactlyOnceWith(
+      "<History> Added 1 LIVE(s) a quit or a crash left",
+      undefined,
+    );
   });
 
   it("keeps the minutes a LIVE's gifts came in, in its file and not the index", async () => {

@@ -36,7 +36,7 @@ interface SongRequest {
 export class MusicService extends ProviderService<MusicProvider> {
   private _queue: TaskQueue;
   private _music_queue: MusicQueue;
-  private _onPlaybackError?: (id: string, error: unknown) => void;
+  private _onPlaybackError?: (error: unknown) => void;
   private _onSongChange: ((songs: MusicInfo[]) => void)[] = [];
   // When the last command was taken, for the cooldown
   private _lastCommand = -Infinity;
@@ -49,7 +49,7 @@ export class MusicService extends ProviderService<MusicProvider> {
     super();
     this._queue = new TaskQueue();
     this._music_queue = new MusicQueue({
-      onError: (id, error) => this._onPlaybackError?.(id, error),
+      onError: (error) => this._onPlaybackError?.(error),
       onStart: (songs) => this._onSongChange.forEach((fn) => fn(songs)),
       // What's left of the song while the player plays it, after an ad
       // too. Paused, it can't tell when the song ends. Times are in ms.
@@ -122,7 +122,7 @@ export class MusicService extends ProviderService<MusicProvider> {
   }
 
   // Called when a requested track can't be played. The listener logs it.
-  public onPlaybackError(listener: (id: string, error: unknown) => void) {
+  public onPlaybackError(listener: (error: unknown) => void) {
     this._onPlaybackError = listener;
   }
 
@@ -268,7 +268,7 @@ export class MusicService extends ProviderService<MusicProvider> {
     try {
       await this.play(request, run);
     } catch (error) {
-      if (run === this._run) this._onPlaybackError?.(request.query, error);
+      if (run === this._run) this._onPlaybackError?.(error);
     } finally {
       if (run === this._run) this._requesting.delete(request.by);
     }

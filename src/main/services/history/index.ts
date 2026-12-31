@@ -409,7 +409,7 @@ export class HistoryService extends Service {
     this._emit();
     if (recovered.length) {
       Logger.info(
-        `<History> Added ${recovered.length} LIVE(s) left in ${dir}`,
+        `<History> Added ${recovered.length} LIVE(s) a quit or a crash left`,
         this._logFile,
       );
       this._indexUnsaved = true;
@@ -669,7 +669,7 @@ export class HistoryService extends Service {
     } catch (error) {
       if (!isMissing(error)) {
         Logger.error(
-          `<History> Couldn't move ${dir} away: ${formatError(error)}`,
+          `<History> Couldn't clear the history -- ${formatError(error)}`,
           this._logFile,
           error,
         );

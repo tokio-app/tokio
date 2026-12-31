@@ -10,7 +10,7 @@ const EMOJI_REGEX = new RegExp(
 );
 
 /** The text with its regex syntax characters escaped. */
-const escapeRegExp = (text: string) =>
+export const escapeRegExp = (text: string) =>
   text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
 
 // Letters of scripts written without spaces don't make a word longer, so

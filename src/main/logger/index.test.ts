@@ -260,6 +260,36 @@ describe("Logger", () => {
       expect(long).toContain("line 1999");
     });
 
+    it("keeps the newest errors when Detailed logs fill the report", async () => {
+      const at = (i: number) =>
+        localTime(new Date(new Date(2026, 11, 31, 20).getTime() + i * 1000));
+      const events = Array.from(
+        { length: 2000 },
+        (_, i) => `${at(i)} [debug] <Connector> tokio:event:chat from viewer 1`,
+      );
+      await writeFile(
+        join(dir, "a.log"),
+        `${at(0)} [info] <System> Tokio 1.0.0\n${events.join("\n")}`,
+      );
+      const huge = `${at(1500)} [warn] ${"x".repeat(50_000)}`;
+      await writeFile(
+        join(dir, "b.log"),
+        // Two lines of one moment stay in the order they were written
+        `${at(500)} [error] why it broke\n${at(500)} [error] broke\n${huge}`,
+      );
+
+      const report = strFromU8(unzipSync(await Logger.zip(dir))["report.txt"]);
+
+      expect(report.length).toBeLessThanOrEqual(40_000);
+      expect(report).toMatch(/^.* \[info\] <System> Tokio 1\.0\.0\n/);
+      expect(report).toContain(
+        `[error] why it broke\n${at(500)} [error] broke\n`,
+      );
+      expect(report).toContain(huge.slice(0, 4000));
+      expect(report).not.toContain(huge.slice(0, 4001));
+      expect(report.endsWith(events[1999])).toBe(true);
+    });
+
     it("leaves out names, in new lines and in ones from before", async () => {
       await writeFile(join(dir, "test.old.log"), "chat from @someone\n");
       Logger.error("Failed for @mia", file, new Error("mail a@b.com"));

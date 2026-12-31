@@ -153,7 +153,7 @@ describe("MusicQueue", () => {
 
     // Right away, without waiting out the song that failed
     expect(b).toHaveBeenCalledOnce();
-    expect(onError).toHaveBeenCalledExactlyOnceWith(expect.any(String), error);
+    expect(onError).toHaveBeenCalledExactlyOnceWith(error);
   });
 
   it("doesn't report a song skipped while it loads that then fails", async () => {

@@ -18,7 +18,7 @@ interface QueueItem {
 
 interface QueueHooks {
   // A song failed to start.
-  onError?: (id: string, error: unknown) => void;
+  onError?: (error: unknown) => void;
   // A song started, with the songs as they are then.
   onStart?: (songs: MusicInfo[]) => void;
   // The ms the player still has to play of a song: 0 once another song
@@ -272,7 +272,7 @@ export class MusicQueue extends TokioEmitter {
         if (item.song.duration <= 0) waitTime = UNKNOWN_LENGTH_MS;
       } catch (error) {
         // Not for a song skipped while it loaded
-        if (active()) this._hooks.onError?.(item.id, error);
+        if (active()) this._hooks.onError?.(error);
         if (++failures === 2 && active()) {
           // The first is gone when the queue was full: stop at the second
           this._currentIndex = Math.max(0, this._currentIndex - 1);

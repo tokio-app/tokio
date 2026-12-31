@@ -334,8 +334,8 @@ events.push(
       },
     );
     if (!sent) return;
-    // Logs stay English
-    const camera = capture.label ? `"${capture.label}"` : "the default camera";
+    // Logs stay English, and a camera's name can be its owner's
+    const camera = capture.label ? "a camera" : "the default camera";
     Logger.warn(
       `<Studio> Unable to capture ${camera} (${reason})`,
       pathManagerService.files.logs.overlays,

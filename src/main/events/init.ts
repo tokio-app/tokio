@@ -79,6 +79,7 @@ import { applyStoredShortcuts, warnTaken } from "@/helper/shortcuts";
 import { throttle } from "@/helper/throttle";
 import { windowShown } from "@/helper/window";
 import Logger from "@/logger";
+import { unquoted } from "@/logger/redact";
 import { createMcpRoutes } from "@/mcp";
 import { mediaShow, type AlertAudio } from "@/services/alerts";
 import { FAN_EVENTS } from "@/services/fans";
@@ -898,7 +899,7 @@ const registerMusic = ({
     win.webContents.send(APP_EVENTS_RESPONSE.SONGS, { data: songs });
   });
 
-  music.onPlaybackError((id, error) => {
+  music.onPlaybackError((error) => {
     // Logged once per notice, so a broken player can't flood the log
     if (
       notifier.warn(
@@ -909,7 +910,7 @@ const registerMusic = ({
       )
     ) {
       Logger.error(
-        `<Music> Unable to play track [${id}] -- ${formatError(error)}`,
+        `<Music> Unable to play a requested song -- ${formatError(error)}`,
         paths.files.logs.music,
         error,
       );
@@ -1039,7 +1040,7 @@ const registerGames = (handler: AppHandlerVariables) => {
       )
     ) {
       // A mod's detail is English, often the game's exception
-      const why = `${key ? translate(DEFAULT_LANGUAGE, key, params) : message}${detail ? ` (${detail})` : ""}`;
+      const why = `${key ? translate(DEFAULT_LANGUAGE, key, params) : unquoted(message)}${detail ? ` (${detail})` : ""}`;
       Logger.warn(
         `<Games> A ${roblox || mod ? "step" : "command"} of the ${logged} action failed${modLogged ? ` in ${modLogged}` : ""} -- ${why}`,
         paths.files.logs.games,

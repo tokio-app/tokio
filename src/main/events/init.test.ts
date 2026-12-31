@@ -1323,6 +1323,24 @@ describe("init events", () => {
       expect(logWarn.mock.calls).toEqual([logged, logged, logged]);
     });
 
+    it("logs Minecraft's reply without the command it quotes", async () => {
+      const s = await live();
+      const fail = s.gamesService.onError.mock.calls[0][0];
+      const message = `Syntax error: Unexpected "Cat": at "give Mia >>Cat<<"`;
+
+      fail(action, { offline: false, message });
+
+      expect(s.h.notices).toEqual([
+        expect.objectContaining({ message: expect.stringContaining(message) }),
+      ]);
+      expect(logWarn.mock.calls).toEqual([
+        [
+          "<Games> A command of the Follow action failed -- Syntax error: Unexpected …",
+          "games.log",
+        ],
+      ]);
+    });
+
     it("logs Tokio's own failure of a command in English", async () => {
       setLanguage("es-419");
       const s = await live();
@@ -4507,7 +4525,7 @@ describe("init events", () => {
       const s = await live();
       const [listener] = s.musicService.onPlaybackError.mock.calls[0];
 
-      listener("track-1", new Error("unavailable"));
+      listener(new Error("unavailable"));
 
       expect(s.h.notices).toEqual([
         expect.objectContaining({
@@ -4523,7 +4541,7 @@ describe("init events", () => {
       const s = await live();
       const [listener] = s.musicService.onPlaybackError.mock.calls[0];
       vi.useFakeTimers();
-      const failed = () => listener("track-1", new Error("unavailable"));
+      const failed = () => listener(new Error("unavailable"));
       const warned = () =>
         noticesFor(s, FEEDBACK_CODES.MUSIC_PLAYBACK_FAILED).length;
 
@@ -4543,16 +4561,16 @@ describe("init events", () => {
       vi.useFakeTimers();
       const error = new Error("unavailable");
 
-      listener("track-1", error);
-      listener("track-1", error);
+      listener(error);
+      listener(error);
       vi.advanceTimersByTime(30_000);
-      listener("track-1", error);
+      listener(error);
 
       expect(noticesFor(s, FEEDBACK_CODES.MUSIC_PLAYBACK_FAILED)).toHaveLength(
         2,
       );
       const logged = [
-        "<Music> Unable to play track [track-1] -- unavailable",
+        "<Music> Unable to play a requested song -- unavailable",
         "music.log",
         error,
       ];
