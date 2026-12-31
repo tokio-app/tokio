@@ -97,9 +97,9 @@ export function OverlayPreview({
   useLayoutEffect(() => {
     board.current!.show(look, rows, column);
     board.current!.hold(held);
-    if (label) {
-      games.current!.querySelector("ol")!.setAttribute("aria-label", label);
-    }
+    const list = games.current!.querySelector("ol");
+    if (label) list?.setAttribute("aria-label", label);
+    else list?.removeAttribute("aria-label");
   });
 
   useLayoutEffect(() => {

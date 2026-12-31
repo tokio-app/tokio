@@ -1,5 +1,10 @@
 import { cx } from "@/helper/cx";
-import { ComponentProps, TextareaHTMLAttributes, useState } from "react";
+import {
+  ComponentProps,
+  TextareaHTMLAttributes,
+  useEffect,
+  useState,
+} from "react";
 import styles from "./elements.module.css";
 import { useFieldControl } from "./useFieldControl";
 import { useHeld } from "./useHeld";
@@ -48,6 +53,13 @@ export function SettledInput({
     },
     () => setDraft(undefined),
   );
+  // A text from outside replaces what's typed, as in NumberInput
+  const [prevValue, setPrevValue] = useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
+    setDraft(undefined);
+  }
+  useEffect(() => hold(undefined), [hold, value]);
   const leave = () => {
     settle();
     setDraft(undefined);

@@ -69,6 +69,7 @@ import {
   Ref,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -347,11 +348,20 @@ function ActionItem({
   translation,
   gifts,
   emotes,
-  onChange,
+  onChange: change,
   onDuplicate,
   onRemove,
 }: ItemProps) {
   const t = useT();
+  // A field that goes while it's typed in, as when an AI takes its step out,
+  // reports the action it was in: the newer one stays
+  const latest = useRef(action);
+  useLayoutEffect(() => {
+    latest.current = action;
+  }, [action]);
+  const onChange = (changed: GameAction) => {
+    if (latest.current === action) change(changed);
+  };
   const language = useLanguage();
   const triggers = useOptions(GAME_TRIGGERS);
   const { edition, trigger, steps } = action;

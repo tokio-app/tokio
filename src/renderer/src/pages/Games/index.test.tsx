@@ -849,6 +849,41 @@ describe("Games", () => {
     expect(commands().at(-1)).toBe("kill @e[name={username}!]");
   });
 
+  it("keeps an AI's change to the action a step's field is typed in", async () => {
+    const spawn: GameStep = {
+      type: "spawn",
+      mob: "zombie",
+      amount: 1,
+      name: "",
+    };
+    const { user } = await load([
+      action("a1", { steps: [command("say one"), command("say two")] }),
+    ]);
+    const push = (steps: GameStep[], enabled = true) =>
+      send(
+        APP_EVENTS_RESPONSE.GET_PROFILE,
+        profileReply((p) => {
+          p.games.actions = [action("a1", { enabled, steps })];
+        }),
+      );
+    const fields = () =>
+      panels()[0].getAllByRole("textbox", { name: "Command" });
+
+    // The step typed in goes: what's typed doesn't land on the one after it
+    await user.type(fields()[0], "!");
+    await push([command("say two")]);
+    await user.tab();
+    await wait(300);
+    expect(fields()[0]).toHaveValue("say two");
+    expect(saves()).toEqual([]);
+
+    // It goes with its field, the focus in it: the action isn't put back
+    await user.type(fields()[0], "!");
+    await push([spawn], false);
+    await wait(300);
+    expect(saves()).toEqual([]);
+  });
+
   it("drops a half-typed field when another profile loads", async () => {
     const { trigger } = createAction("bedrock");
     const likes = (patch: Partial<GameAction>) =>

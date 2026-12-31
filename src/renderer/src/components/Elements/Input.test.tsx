@@ -62,6 +62,19 @@ describe("SettledInput", () => {
     unmount();
     expect(onChange.mock.calls.slice(1)).toEqual([["bigroses2"]]);
   });
+
+  it("drops what's typed when its text changes from outside", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { rerender } = render(<SettledInput value="a" onChange={onChange} />);
+    await user.type(screen.getByRole("textbox"), "b");
+
+    rerender(<SettledInput value="c" onChange={onChange} />);
+    expect(screen.getByRole("textbox")).toHaveValue("c");
+    await user.tab();
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });
 
 describe("Textarea", () => {
