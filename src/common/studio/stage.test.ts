@@ -3698,42 +3698,88 @@ describe("turns", () => {
     expect(rings(true)).toBe(false);
   });
 
-  it("answers whether it takes a pop-up's turn, before its message is made", () => {
+  describe("before a pop-up's message is made", () => {
     const answer = vi.fn();
-    stage.destroy();
-    stage = createStage(root, { answer });
-    draw(
-      view(
-        pop("a", 1, { queue_length: 1 }),
-        sound("m", { src: null, speech: SPEECH }),
-      ),
-    );
-    const asks = (id: string) => {
-      const turn = { id, items: { a: 0 }, delay: 0 };
-      stage.react({ element: "a", text: id, turn });
+    const spoken = () => sound("m", { src: null, speech: SPEECH });
+    const asks = (id: string, delay = 0) => {
+      const turn = { id, items: { a: 0 }, delay };
+      if (!delay) stage.react({ element: "a", text: id, turn });
       stage.react({ element: "m", message: true, turn });
     };
-    for (const id of ["Sora", "Kai", "Mia"]) asks(id);
-    expect(answer.mock.calls.map(([a]) => a)).toEqual([
-      { element: "m", turn: "Sora", taken: true },
-      { element: "m", turn: "Kai", taken: true },
-      { element: "m", turn: "Mia", taken: false },
-    ]);
+    // Whose message it said it plays, doesn't, or will
+    const answers = () => {
+      const all = answer.mock.calls.map(([a]) => [a.turn, a.taken]);
+      answer.mockClear();
+      return all;
+    };
 
-    // Its pop-up has left already: the message still plays after it
-    pass(5);
-    stage.react({
-      element: "m",
-      message: true,
-      turn: { id: "Kai", items: { a: 0 }, delay: 4 },
+    beforeEach(() => {
+      answer.mockClear();
+      stage.destroy();
+      stage = createStage(root, { answer });
     });
-    expect(answer).toHaveBeenLastCalledWith({
-      element: "m",
-      turn: "Kai",
-      taken: true,
+
+    it("answers once the pop-up is next in line, and at once for one it drops", () => {
+      draw(view(pop("a", 1, { queue_length: 2 }), spoken()));
+      for (const id of ["Sora", "Kai", "Mia", "Leo"]) asks(id);
+      expect(answers()).toEqual([
+        ["Sora", true],
+        ["Kai", true],
+        ["Mia", "waits"],
+        ["Leo", false],
+      ]);
+
+      pass(1 + EXIT);
+      expect(answers()).toEqual([["Mia", true]]);
+
+      // Its pop-up has left already: the message still plays after it
+      pass(5);
+      asks("Mia", 4);
+      expect(answers()).toEqual([["Mia", true]]);
+      // Asking plays nothing
+      expect(FakeContext.made).toEqual([]);
     });
-    // Asking plays nothing
-    expect(FakeContext.made).toEqual([]);
+
+    it("says a pop-up still waits every minute, until the LIVE ends", () => {
+      draw(view(pop("a", 600), spoken()));
+      for (const id of ["Sora", "Kai", "Mia"]) asks(id);
+      answers();
+
+      pass(120);
+      expect(answers()).toEqual([
+        ["Mia", "waits"],
+        ["Mia", "waits"],
+      ]);
+      stage.clear();
+      pass(120);
+      expect(answers()).toEqual([]);
+    });
+
+    it("has none made for a view without sound, or a sound that went", () => {
+      stage.sound(false);
+      draw(view(pop("a", 1), spoken()));
+      asks("Sora");
+      expect(answers()).toEqual([["Sora", false]]);
+
+      stage.sound(true);
+      asks("Kai");
+      asks("Mia");
+      answers();
+      draw(view(pop("a", 1)));
+      pass(1 + EXIT);
+      expect(answers()).toEqual([["Mia", false]]);
+    });
+
+    it("drops one made for the page before it, whose pop-up it never had", async () => {
+      draw(view(pop("a", 1), spoken()));
+      stage.react({
+        element: "m",
+        speech: said("Sora"),
+        turn: { id: "Sora", items: { a: 0 }, delay: 0 },
+      });
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(FakeContext.made).toEqual([]);
+    });
   });
 
   it("doesn't hold up an event that brings in other elements", () => {

@@ -82,6 +82,10 @@ type Message = NonNullable<StudioElementOf<"sound">["tts"]>;
 // How long the pages have to say whether they take a pop-up's turn, before
 // its message is made all the same: one opened before an update never does
 const ANSWER_MS = 500;
+// How long a pop-up's message waits for its turn since a page last said it
+// does: the page says it again every minute (WAITS_SECONDS, in the stage),
+// unless it's closed or loads again. A page in the background can be late.
+const WAITS_MS = 180_000;
 
 // Makes a message's audio with the event's values; skipped when it says
 // nothing (the TTS block list, banned words)
@@ -95,8 +99,8 @@ type Job = { tts: Message; values: Values; turn?: StudioTurn };
 // The messages waiting for the one being made: one for each turn, and else
 // only the newest
 type Saying = { next: Job[] };
-// A pop-up's message, until a page takes the pop-up's turn. Dropped by one,
-// another may still take it.
+// A pop-up's message, until the pop-up is next in line on a page. Dropped by
+// one, another may still take it.
 type Asked = {
   make: () => void;
   dropped: boolean;
@@ -203,8 +207,7 @@ export class StudioService extends Service {
   private _onReact?: (overlay: string, react: StudioReact) => void;
   // Each sound element's message being made
   private _saying = new Map<string, Map<string, Saying>>();
-  // The pop-ups' messages waiting for a page to take their turn, by sound and
-  // turn
+  // The pop-ups' messages waiting for their turn on a page, by sound and turn
   private _asked = new Map<string, Map<string, Asked>>();
   private _speak?: StudioSpeaker;
   private _connected: (overlay: string) => boolean = () => false;
@@ -870,9 +873,9 @@ export class StudioService extends Service {
   }
 
   /**
-   * Asks the pages whether they take a pop-up's turn, and makes its message
-   * once one does: a page drops the pop-ups past its queue, and a paid voice
-   * would bill what nobody hears.
+   * Asks the pages whether they play a pop-up's message, and makes it once
+   * one does, when the pop-up is next in line there: a paid voice would bill
+   * what nobody hears of the pop-ups a page drops, or never gets to.
    */
   private _ask(
     overlay: string,
@@ -909,7 +912,12 @@ export class StudioService extends Service {
   public answered(overlay: string, { element, turn, taken }: StudioTurnAnswer) {
     const entry = this._asked.get(overlay)?.get(`${element} ${turn}`);
     if (!entry) return;
-    if (taken) entry.make();
+    if (taken === "waits") {
+      clearTimeout(entry.timer);
+      entry.timer = setTimeout(() => {
+        this._asked.get(overlay)?.delete(`${element} ${turn}`);
+      }, WAITS_MS);
+    } else if (taken) entry.make();
     else entry.dropped = true;
   }
 

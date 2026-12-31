@@ -1750,7 +1750,7 @@ describe("StudioService's sounds", () => {
     const answer = (
       s: ReturnType<typeof speaking>,
       turn: string,
-      taken: boolean,
+      taken: boolean | "waits",
     ) => s.studio.answered("o1", { element: "m", turn, taken });
 
     it("makes a message for each one a page takes, and none for the others", async () => {
@@ -1799,6 +1799,40 @@ describe("StudioService's sounds", () => {
       expect(s.speak).toHaveBeenCalledOnce();
       vi.advanceTimersByTime(1);
       expect(s.speak).toHaveBeenCalledTimes(2);
+    });
+
+    it("makes one message once its turn is next on either of two pages", async () => {
+      const s = speaking();
+      follow(s, "Ana", popup);
+      const [turn] = asked(s);
+      answer(s, turn, "waits");
+      answer(s, turn, "waits");
+      vi.advanceTimersByTime(60_000);
+      expect(s.speak).not.toHaveBeenCalled();
+
+      answer(s, turn, true);
+      answer(s, turn, true);
+      await vi.runAllTimersAsync();
+      expect(s.speak).toHaveBeenCalledOnce();
+    });
+
+    it("keeps one that waits while a page says so, though another doesn't play it, and forgets it 3 minutes after", () => {
+      const s = speaking();
+      follow(s, "Ana", popup);
+      follow(s, "Bea", popup);
+      const [ana, bea] = asked(s);
+      for (const turn of [ana, bea]) {
+        answer(s, turn, "waits");
+        answer(s, turn, false);
+      }
+      vi.advanceTimersByTime(120_000);
+      answer(s, ana, "waits");
+      vi.advanceTimersByTime(120_000);
+      // Its page was closed, or loaded again
+      answer(s, bea, true);
+      expect(s.speak).not.toHaveBeenCalled();
+      answer(s, ana, true);
+      expect(s.speak).toHaveBeenCalledOnce();
     });
 
     it("forgets the ones asked about once the LIVE ends or the overlay goes", async () => {

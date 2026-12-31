@@ -221,7 +221,7 @@ const AnswerSchema = z.object({
   data: z.object({
     element: z.string(),
     turn: z.string(),
-    taken: z.boolean(),
+    taken: z.union([z.boolean(), z.literal("waits")]),
   }),
 });
 

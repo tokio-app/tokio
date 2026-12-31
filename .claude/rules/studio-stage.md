@@ -51,6 +51,7 @@ On stream only. What a turn holds is main's (Reactions in `.claude/rules/studio-
 - A react can fail to come (the LIVE ends, or the page opened between two), so a turn waits `LATE_MS` past the last delay for the ones missing. A sound or a message still plays after its turn; anything else is dropped (`past`).
 - An element in a group that waits for another event takes no turn, and one that waits when its group leaves loses it (`begin`): nobody sees it, and events that keep coming held the group's next pop-up for good. It still plays, and shows if the group comes in meanwhile, unless the group's event brings it in too (`start`).
 - One that's removed or gets a new When leaves its turns (`release`), or the rest would wait for it for good.
+- A sound's message is made once its turn is next in line (`ask`, answered in `begin`), never for a silent stage or a sound the view doesn't draw. A message of a turn the page never had was made for the page before a reload, and is dropped (`turnOf`).
 - A react without a `turn`, from a Tokio older than the page, takes a turn of its own.
 - While one shows, `update` keeps its react's words and picture (`entry.shows`, through `sent`) over the view's, which has main's newest event, maybe still waiting. So a LIVE number in that text holds still until the turn ends.
 

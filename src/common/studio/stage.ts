@@ -26,8 +26,8 @@ export type StageOptions = {
   // returned function stops it, in place of playing its stream. The window
   // that edits captures the cameras itself.
   camera?: (video: HTMLVideoElement, src: string) => () => void;
-  // The stream's: tells main whether it takes a pop-up's turn, before main
-  // makes the pop-up's message
+  // The stream's: tells main whether it plays a pop-up's message, once the
+  // pop-up is next in line, before main makes it
   answer?: (answer: StudioTurnAnswer) => void;
 };
 
@@ -107,6 +107,8 @@ type Turn = {
   came: Set<string>;
   // The reacts that came before it started
   waiting: StudioReact[];
+  // The sounds whose message main makes once it's next in line
+  asks: Set<string>;
   timers: Set<ReturnType<typeof setTimeout>>;
 };
 
@@ -187,6 +189,9 @@ export const LIKE_QUEUE = 10;
 export const LATE_MS = 1000;
 // The turns over or dropped it remembers, whose last reacts may still come
 const PAST_TURNS = 200;
+// How often it tells main that a pop-up with a message still waits, so main
+// forgets one whose page went
+const WAITS_SECONDS = 60;
 
 // A video that plays once keeps its element on screen past its seconds
 // only while its clock moves, checked this often
@@ -2008,10 +2013,20 @@ export function createStage(
     begin();
   };
 
+  // Whether it plays the sound's message: main makes it once a page does
+  const reply = (element: string, turn: string, plays = true) =>
+    answer?.({
+      element,
+      turn,
+      taken: plays && !silent && entries.has(element),
+    });
+
   // Starts every turn whose items are free: none is on screen, nor waits for
-  // a turn before it
+  // a turn before it. One next in line has its message made meanwhile.
   const begin = () => {
     const taken = new Set<string>();
+    // What the turns that wait bring in
+    const queued = new Set<string>();
     for (const turn of turns) {
       const items = Array.from(turn.items);
       // The group that showed them has left, or never came: nobody sees them,
@@ -2034,7 +2049,14 @@ export function createStage(
       ) {
         start(turn);
       }
-      for (const id of items) taken.add(id);
+      if (turn.asks.size && !items.some((id) => queued.has(id))) {
+        for (const element of turn.asks) reply(element, turn.id);
+        turn.asks.clear();
+      }
+      for (const id of items) {
+        taken.add(id);
+        if (!turn.started) queued.add(id);
+      }
     }
   };
 
@@ -2120,6 +2142,8 @@ export function createStage(
       return !group || group.id in items;
     });
     if (!comes.length) return undefined;
+    // A message made for a page before this one, whose pop-up it never had
+    if (r.speech !== undefined) return null;
 
     const shared = turns.filter((t) => comes.some((c) => t.items.has(c)));
     if (test) {
@@ -2149,6 +2173,7 @@ export function createStage(
       items: new Set(comes),
       came: new Set(),
       waiting: [],
+      asks: new Set(),
       timers: new Set(),
     };
     turns.push(turn);
@@ -2180,6 +2205,18 @@ export function createStage(
     }
   };
 
+  // Has main wait to make a sound's message until its pop-up is next in line
+  const ask = (turn: Turn, element: string) => {
+    turn.asks.add(element);
+    begin();
+    const wait = () => {
+      if (!turn.asks.has(element)) return;
+      answer?.({ element, turn: turn.id, taken: "waits" });
+      after(turn, WAITS_SECONDS, wait);
+    };
+    wait();
+  };
+
   /**
    * Plays a react. On stream, what one event sets off together takes a turn:
    * it comes in once what it brings in has left the one before (the user's
@@ -2190,8 +2227,9 @@ export function createStage(
   const react = (r: StudioReact) => {
     const turn = editing ? undefined : turnOf(r);
     if (r.message) {
-      const { element, turn: { id } = { id: "" } } = r;
-      answer?.({ element, turn: id, taken: turn !== null });
+      const { element } = r;
+      if (turn && !turn.started && turns.includes(turn)) ask(turn, element);
+      else reply(element, r.turn?.id ?? "", turn !== null);
       return;
     }
     if (turn === null) return;
