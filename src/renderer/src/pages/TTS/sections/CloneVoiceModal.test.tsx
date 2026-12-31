@@ -362,6 +362,21 @@ describe("CloneVoiceModal", () => {
       expect(a.data).toEqual(new Uint8Array([1, 2, 3]));
     });
 
+    it("decodes no sample after the cut", async () => {
+      // 3 frames a sample, and a cut after 4
+      const short = { ...INWORLD.cloning, maxSeconds: 4 / 44100 };
+      const { user } = setup([{ ...INWORLD, cloning: short }]);
+      await user.type(dialog().getByPlaceholderText("My voice"), "Me");
+      await picked(sample("a.mp3"), sample("b.mp3"), sample("c.mp3"));
+      await user.click(dialog().getByRole("checkbox"));
+
+      await user.click(button("Clone voice"));
+
+      expect(FakeContext.decoded).toHaveLength(2);
+      const [{ samples }] = sent(APP_EVENTS.CLONE_VOICE);
+      expect(samples[0].data).toHaveLength(44 + 4 * 2);
+    });
+
     it("says which sample it can't read, and sends nothing", async () => {
       const { user } = setup([INWORLD]);
       await user.type(dialog().getByPlaceholderText("My voice"), "Me");

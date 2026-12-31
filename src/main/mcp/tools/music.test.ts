@@ -81,7 +81,8 @@ describe("music MCP tools", () => {
       expect(res).toMatchObject({ isError: false, text: "Saved." });
       const saved = updateProfileData.mock.calls[0][0].music;
       expect(saved?.provider).toEqual({ name: "Spotify", block_ads: true });
-      expect(musicService.prepareAdBlocker).toHaveBeenCalledOnce();
+      // Only for YouTube, and this profile plays Spotify
+      expect(musicService.prepareAdBlocker).not.toHaveBeenCalled();
       expect(h.pushed(APP_EVENTS_RESPONSE.GET_PROFILE)).toHaveLength(1);
     });
 
@@ -179,7 +180,7 @@ describe("music MCP tools", () => {
       // The Music page sees it connected
       await vi.waitFor(() =>
         expect(h.pushed(APP_EVENTS_RESPONSE.MUSIC_CONNECTED)).toEqual([
-          { success: true },
+          { success: true, provider: "Spotify" },
         ]),
       );
       expect(res.text).not.toContain("client-id");

@@ -93,16 +93,16 @@ events.push(
 
 events.push(
   APP_EVENTS.UPDATE_TTS_SETTINGS,
-  async ({ storeManagerService }, e, { settings, file }) => {
-    const res = await storeManagerService.updateProfileData(
-      { tts: settings },
-      file,
-    );
+  async ({ storeManagerService: store, ttsService }, e, { settings, file }) => {
+    const res = await store.updateProfileData({ tts: settings }, file);
     // The store logged why
     if (!res) throw new LoggedError("The TTS settings were not saved.");
     e.reply(APP_EVENTS_RESPONSE.UPDATE_TTS_SETTINGS, {
       success: true,
     });
+    // A switch came first: only that profile's file takes them
+    if (file && file !== store.getActiveProfileFile()) return;
+    ttsService.setVolume(settings.filters.volume);
   },
   {
     source: "system",

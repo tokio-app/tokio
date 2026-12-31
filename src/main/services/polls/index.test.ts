@@ -233,6 +233,16 @@ describe("PollsService", () => {
     expect(counts(polls)).toEqual([0, 1, 100]);
   });
 
+  // What Twitch chat apps add to the same message sent twice in a row
+  it("takes a number with a character that never shows", () => {
+    const { polls } = setup();
+    polls.startPoll(ALL);
+
+    polls.chat(chat(viewer("ana"), "2 \u{E0000}"));
+
+    expect(counts(polls)?.[1]).toBe(1);
+  });
+
   it("ignores messages that aren't only an option's number", () => {
     const { polls, changes } = setup();
     polls.startPoll(ALL);

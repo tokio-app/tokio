@@ -25,7 +25,7 @@ import { randomUUID } from "node:crypto";
 import type { JSONManagerService } from "../json";
 import type { StoreManagerService } from "../store";
 import { Service, ServiceResult } from "../shared";
-import { viewerKey } from "./common";
+import { plainText, viewerKey } from "./common";
 import { Giveaway, type GiveawayResult } from "./giveaway";
 import { Wheel } from "./wheel";
 import { WinnersList } from "./winners";
@@ -306,8 +306,7 @@ export class PollsService extends Service {
 
   private _vote({ user, comment }: ChatEvent) {
     const poll = this._open();
-    // Full-width digits ("２") as ASCII ones
-    const text = comment.content.normalize("NFKC").trim();
+    const text = plainText(comment.content);
     if (!poll || !/^\d{1,2}$/.test(text)) return;
     if (poll.setup[platformOf(user)].mode === "gifts") return;
     const at = Number(text) - 1;

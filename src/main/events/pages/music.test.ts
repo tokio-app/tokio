@@ -53,12 +53,13 @@ describe("music events", () => {
     });
 
     it.each([
-      ["on", true, "a.json", 1],
-      ["off", false, "a.json", 0],
-      ["on, in a profile no longer active", true, "b.json", 0],
-    ])(
+      ["on", "YouTube", true, "a.json", 1],
+      ["off", "YouTube", false, "a.json", 0],
+      ["on, with Spotify picked", "Spotify", true, "a.json", 0],
+      ["on, in a profile no longer active", "YouTube", true, "b.json", 0],
+    ] as const)(
       "gets the ad blocker ready once it's on, in the active profile (%s)",
-      async (_, block_ads, file, times) => {
+      async (_, name, block_ads, file, times) => {
         const { music, createHandler } = await load();
         const prepareAdBlocker = vi.fn();
         const updateProfileData = vi.fn(async () => true);
@@ -71,7 +72,7 @@ describe("music events", () => {
         });
         const changed = {
           ...settings,
-          provider: { ...settings.provider, block_ads },
+          provider: { ...settings.provider, name, block_ads },
         };
 
         await h.invoke(music, APP_EVENTS.UPDATE_MUSIC_SETTINGS, {
@@ -154,7 +155,7 @@ describe("music events", () => {
       expect(musicService.connect).toHaveBeenCalledExactlyOnceWith({
         blockAds: false,
       });
-      expect(connected()).toEqual([{ success: true }]);
+      expect(connected()).toEqual([{ success: true, provider: "Spotify" }]);
       expect(h.notices).toEqual([
         expect.objectContaining({
           level: "success",
@@ -178,7 +179,10 @@ describe("music events", () => {
         musicService.setProvider.mock.invocationCallOrder[1],
       );
       // Spotify's listener was gone before its session ended
-      expect(connected()).toEqual([{ success: true }, { success: true }]);
+      expect(connected()).toEqual([
+        { success: true, provider: "Spotify" },
+        { success: true, provider: "YouTube" },
+      ]);
       expect(h.notices.map((n) => n.code)).not.toContain(
         FEEDBACK_CODES.MUSIC_DISCONNECTED,
       );
@@ -200,7 +204,7 @@ describe("music events", () => {
       finish({ success: false, error: new Error("window closed") });
       await first;
 
-      expect(connected()).toEqual([{ success: true }]);
+      expect(connected()).toEqual([{ success: true, provider: "Spotify" }]);
       expect(h.notices).toEqual([
         expect.objectContaining({
           code: FEEDBACK_CODES.MUSIC_CONNECTED,
@@ -278,7 +282,7 @@ describe("music events", () => {
 
       await connect("YouTube", "", true);
 
-      expect(connected()).toEqual([{ success: true }]);
+      expect(connected()).toEqual([{ success: true, provider: "YouTube" }]);
       expect(h.notices).toEqual([
         expect.objectContaining({ code: FEEDBACK_CODES.MUSIC_CONNECTED }),
         expect.objectContaining({
@@ -304,7 +308,7 @@ describe("music events", () => {
       ended();
 
       expect(connected()).toEqual([
-        { success: true },
+        { success: true, provider: "Spotify" },
         { success: false },
         { success: false },
       ]);
@@ -356,24 +360,29 @@ describe("music events", () => {
       );
       expect(events.listeners(TOKIO_EVENTS.MUSIC_PROCCESS_ENDED)).toBe(1);
       expect(connected()).toEqual([
-        { success: true },
-        { success: true },
+        { success: true, provider: "Spotify" },
+        { success: true, provider: "YouTube" },
         { success: false },
       ]);
     });
   });
 
   describe("IS_MUSIC_CONNECTED", () => {
-    it.each([true, false])(
-      "answers whether music is connected (%s)",
-      async (active) => {
+    it.each([
+      [true, "YouTube"],
+      [false, undefined],
+    ])(
+      "answers whether music is connected, and the player (%s)",
+      async (active, player) => {
         const { music, createHandler } = await load();
-        const h = createHandler({ musicService: { isActive: () => active } });
+        const h = createHandler({
+          musicService: { isActive: () => active, player: () => player },
+        });
 
         await h.invoke(music, APP_EVENTS.IS_MUSIC_CONNECTED);
 
         expect(h.replies(APP_EVENTS_RESPONSE.MUSIC_CONNECTED)).toEqual([
-          { success: active },
+          { success: active, provider: player },
         ]);
         expect(h.notices).toEqual([]);
       },

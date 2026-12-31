@@ -91,8 +91,11 @@ export function failureKey(
   ) {
     return "main.tts.keyPermissions";
   }
-  // Cartesia sends a plan that can't do it as a 402, like no credits
-  if (error.code === "plan_required") return "main.tts.notAllowed";
+  // Cartesia sends a plan that can't do it as a 402, like no credits, and
+  // ElevenLabs an account full of voices as a 400, like bad samples
+  if (error.code === "plan_required" || error.code === "voice_limit_reached") {
+    return "main.tts.notAllowed";
+  }
   switch (error.status) {
     case 401:
       return "main.tts.keyRejected";

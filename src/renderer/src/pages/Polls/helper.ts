@@ -4,6 +4,7 @@ import {
   APP_EVENTS_RESPONSE,
   CustomGift,
   PollsData,
+  PollsState,
 } from "@/common/types";
 import { Updater, useIpcListener, useIpcRequest } from "@/hooks";
 import { useState } from "react";
@@ -63,10 +64,26 @@ export function giveawayTimeLeft(polls: PollsPush, now: number) {
     : null;
 }
 
-/** The time left as the overlay's clock shows it: "0:42", rounded up. */
-export function pollClock(ms: number) {
-  const seconds = Math.ceil(ms / 1000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+/**
+ * What runs as it is at `now`: main says how far it was only when it changes.
+ */
+export function stateAt(polls: PollsPush, now: number): PollsState {
+  const { poll, giveaway, wheel, results } = polls.data.state;
+  const since = Math.max(0, now - polls.at);
+  const spin = wheel?.spin;
+  return {
+    poll: poll && { ...poll, remaining: pollTimeLeft(polls, now) },
+    giveaway: giveaway && {
+      ...giveaway,
+      remaining: giveawayTimeLeft(polls, now),
+      elapsed: giveaway.elapsed + since,
+    },
+    wheel: wheel && {
+      ...wheel,
+      spin: spin ? { ...spin, elapsed: spin.elapsed + since } : null,
+    },
+    results,
+  };
 }
 
 // The cards a tab's preview shows

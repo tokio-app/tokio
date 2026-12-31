@@ -33,6 +33,8 @@ interface Props {
   provider: Provider;
   update: Updater<Provider>;
   connected: boolean;
+  // The connected player's name, shown over the profile's
+  player?: string;
   loading: boolean;
   onConnect: () => void;
 }
@@ -41,14 +43,17 @@ export function ProviderSection({
   provider,
   update,
   connected,
+  player,
   loading,
   onConnect,
 }: Props) {
   const t = useT();
   // Turning ad blocking on asks first: it breaks YouTube's terms
   const [askingAds, setAskingAds] = useState(false);
-  const isSpotify = provider.name === "Spotify";
-  const missingKey = isSpotify && provider.key === "";
+  const shown =
+    PROVIDER_TABS.find((tab) => tab.value === player)?.value ?? provider.name;
+  const isSpotify = shown === "Spotify";
+  const missingKey = !connected && isSpotify && provider.key === "";
   const setBlockAds = (blockAds: boolean) =>
     update((p) => {
       p.block_ads = blockAds;
@@ -87,7 +92,7 @@ export function ProviderSection({
       <Tabs
         variant="pill"
         tabs={PROVIDER_TABS}
-        value={provider.name}
+        value={shown}
         disabled={connected}
         onChange={(name) =>
           update((p) => {

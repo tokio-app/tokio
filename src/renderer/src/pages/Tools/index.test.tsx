@@ -215,7 +215,7 @@ describe("Tools", () => {
         },
       });
     const giveaway = (phase: GiveawayRun["phase"]): GiveawayRun => ({
-      ...sampleGiveawayRun(settings.giveaway, "en"),
+      ...sampleGiveawayRun(settings.giveaway),
       phase,
       entrants: 1500,
     });

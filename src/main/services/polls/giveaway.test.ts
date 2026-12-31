@@ -136,8 +136,10 @@ describe("giveaways", () => {
     join_(polls, viewer("dee2", { userId: "7" }));
     // Typed full width, as Japanese and Chinese keyboards do
     join_(polls, viewer("eri"), "！ｊｏｉｎ");
+    // Sent twice in a row from some Twitch chat apps
+    join_(polls, viewer("fay"), "!join \u{E0000}");
 
-    expect(polls.state().giveaway?.entrants).toBe(4);
+    expect(polls.state().giveaway?.entrants).toBe(5);
   });
 
   it("takes only the roles it asks for, while that's set", async () => {

@@ -309,6 +309,7 @@ describe("CountdownTimer", () => {
     await user.type(titleInput(), "Sub");
     await user.clear(screen.getByLabelText("Follows"));
     await user.type(screen.getByLabelText("Follows"), "31");
+    await user.tab();
     // A push every 100ms doesn't hold the save back
     for (let i = 0; i < 4; i++) {
       await running(60_000 - i * 100);
@@ -353,6 +354,7 @@ describe("CountdownTimer", () => {
     });
     await user.clear(cooldown);
     await user.type(cooldown, "10");
+    await user.tab();
     await wait(300);
 
     expect(sent(APP_EVENTS.SET_TIMER_SETTINGS).at(-1)!.settings.chat).toEqual({
@@ -431,6 +433,7 @@ describe("CountdownTimer", () => {
     await user.type(screen.getByLabelText("Likes"), "5");
     await user.clear(screen.getByLabelText("Likes per cycle"));
     await user.type(screen.getByLabelText("Likes per cycle"), "50");
+    await user.tab();
     await wait(300);
 
     const saves = sent(APP_EVENTS.SET_TIMER_SETTINGS);
@@ -438,6 +441,85 @@ describe("CountdownTimer", () => {
       likes: 5,
       likes_every: 50,
     });
+  });
+
+  // Every 1 like on the way to 1000, or any message while the keyword is
+  // empty, would add minutes to a clock that's running
+  it("saves a number or the keyword once it's left, never half of it", async () => {
+    vi.useFakeTimers();
+    const { user } = renderWithProviders(<CountdownTimer />, fakeTimers());
+    await timer((t) => {
+      t.state = { status: "running", remaining: 60_000 };
+      t.settings.chat.keyword = "!time";
+    });
+    const slowly = async (field: HTMLElement, text: string) => {
+      await user.clear(field);
+      await wait(300);
+      for (const key of text) {
+        await user.type(field, key);
+        await wait(300);
+      }
+      expect(sent(APP_EVENTS.SET_TIMER_SETTINGS)).toEqual([]);
+    };
+    const minutes = (name: RegExp) =>
+      within(screen.getByRole("group", { name })).getByRole("spinbutton");
+
+    await slowly(screen.getByLabelText("Likes per cycle"), "1000");
+    await user.keyboard("{Enter}");
+    await wait(300);
+    const saves = sent(APP_EVENTS.SET_TIMER_SETTINGS);
+    expect(saves.map((s) => s.settings.seconds.likes_every)).toEqual([1000]);
+
+    const others: [HTMLElement, string][] = [
+      [screen.getByRole("textbox", { name: "Keyword or phrase" }), "!add"],
+      [minutes(/Maximum time/), "120"],
+      [minutes(/Multiplier/), "15"],
+      [minutes(/Starting time/), "90"],
+      [minutes(/^Warning.*minutes/i), "10"],
+      [screen.getByLabelText("Follows"), "45"],
+    ];
+    for (const [field, text] of others) {
+      const before = saves.length;
+      await user.clear(field);
+      await wait(300);
+      await user.type(field, text);
+      await wait(300);
+      expect(sent(APP_EVENTS.SET_TIMER_SETTINGS)).toHaveLength(before);
+      await user.tab();
+      await wait(300);
+      saves.push(sent(APP_EVENTS.SET_TIMER_SETTINGS).at(-1)!);
+      expect(sent(APP_EVENTS.SET_TIMER_SETTINGS)).toHaveLength(before + 1);
+    }
+    expect(saves.at(-1)!.settings).toMatchObject({
+      chat: { keyword: "!add" },
+      cap: 120,
+      multiplier: 15,
+      start: 90,
+      look: { warn_at: 10 },
+      seconds: { likes_every: 1000, follow: 45 },
+    });
+  });
+
+  // With the same numbers, only their files tell the profiles apart
+  it("drops a half-typed number when another profile loads", async () => {
+    vi.useFakeTimers();
+    const { user } = renderWithProviders(<CountdownTimer />, fakeTimers());
+    await send(APP_EVENTS_RESPONSE.GET_PROFILE, profileReply());
+    await timer();
+    const likes = screen.getByLabelText("Likes per cycle");
+    await user.type(likes, "0");
+
+    await send(APP_EVENTS_RESPONSE.GET_PROFILE, profileReply());
+    expect(likes).toHaveValue(1000);
+    await send(
+      APP_EVENTS_RESPONSE.GET_PROFILE,
+      profileReply(undefined, "other.json"),
+    );
+    expect(likes).toHaveValue(100);
+    await user.tab();
+    await wait(300);
+
+    expect(sent(APP_EVENTS.SET_TIMER_SETTINGS)).toEqual([]);
   });
 
   it("shows the preview with the look being edited", async () => {
@@ -477,7 +559,7 @@ describe("CountdownTimer", () => {
     expect(screen.getByText("×1.33")).toBeInTheDocument();
   });
 
-  it("starts from the starting time being typed while idle", async () => {
+  it("starts from the starting time just typed while idle", async () => {
     const { user } = renderWithProviders(<CountdownTimer />);
     await timer();
     const start = within(
@@ -486,6 +568,7 @@ describe("CountdownTimer", () => {
 
     await user.clear(start);
     await user.type(start, "90");
+    await user.tab();
 
     expect(clock()).toHaveTextContent("01:30:00");
   });

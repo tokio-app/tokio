@@ -1,6 +1,5 @@
 import { sampleWheelRun, wheelCardView } from "@/common/polls/view";
 import {
-  POLL_MAX_RATE,
   POLL_MAX_SECONDS,
   pollOptionColor,
   POLLS_KEYWORD_MAX_LENGTH,
@@ -16,7 +15,6 @@ import {
   WHEEL_SEGMENT_MAX_LENGTH,
   WHEEL_TITLE_MAX_LENGTH,
   WheelAction,
-  WheelSetup,
 } from "@/common/schemas";
 import { APP_EVENTS } from "@/common/types";
 import { PLATFORM_LABELS } from "@/common/util";
@@ -31,12 +29,13 @@ import {
   NumberInput,
   PlatformTabs,
   Section,
+  useListFocus,
 } from "@/components";
 import { usePlatforms } from "@/context/platforms";
 import { PLATFORM_ICONS } from "@/helper";
 import { formatDate } from "@/helper/format";
-import { flushSettings, scopeUpdater, Updater } from "@/hooks";
-import { rich, useLanguage, useT } from "@/ui/i18n";
+import { flushSettings, scopeUpdater } from "@/hooks";
+import { useLanguage, useT } from "@/ui/i18n";
 import { FiEye, FiPlus, FiRotateCw, FiTrash2, FiX } from "react-icons/fi";
 import { BoardPreview } from "../BoardPreview";
 import { TabProps, wheelShown } from "../helper";
@@ -44,9 +43,9 @@ import styles from "../polls.module.css";
 import {
   GiftRows,
   InstructionsField,
+  RateLine,
   RolesField,
   StatusLine,
-  useListFocus,
   WholeSeconds,
 } from "./shared";
 
@@ -356,62 +355,8 @@ function SegmentsSection({ settings, update }: TabProps) {
   );
 }
 
-type SpinRate = WheelSetup["kick"];
-type RateUnit = "bit" | "dollar" | "kick";
-
 // What each paying platform's rate counts
 const RATES = { twitch: "bit", youtube: "dollar", kick: "kick" } as const;
-
-// "Every 100 Bits spin it 1 time", both numbers fields. As the poll's rate,
-// its form follows the amount and the spins' word their number, and every
-// form keeps {every} before {spins}.
-function SpinLine({
-  unit,
-  rate,
-  set,
-}: {
-  unit: RateUnit;
-  rate: SpinRate;
-  set: Updater<SpinRate>;
-}) {
-  const t = useT();
-  return (
-    <p className={styles.rate_line}>
-      {rich(t(`polls.wheel.rate.${unit}`, { count: rate.every }), {
-        every: (
-          <NumberInput
-            className={styles.rate}
-            aria-label={t(`polls.setup.amount.${unit}`)}
-            min={0.01}
-            max={POLL_MAX_RATE}
-            value={rate.every}
-            onChange={(every) =>
-              set((r) => {
-                r.every = every;
-              })
-            }
-          />
-        ),
-        spins: (
-          <NumberInput
-            className={styles.rate}
-            aria-label={t("polls.wheel.rateSpins")}
-            integer
-            min={1}
-            max={WHEEL_MAX_SPINS}
-            value={rate.spins}
-            onChange={(spins) =>
-              set((r) => {
-                r.spins = spins;
-              })
-            }
-          />
-        ),
-        spinUnit: t("polls.wheel.spinUnit", { count: rate.spins }),
-      })}
-    </p>
-  );
-}
 
 function SpinsSection({ settings, update, gifts }: TabProps) {
   const t = useT();
@@ -535,8 +480,10 @@ function SpinsSection({ settings, update, gifts }: TabProps) {
                     }}
                   />
                   {rate.on && (
-                    <SpinLine
+                    <RateLine
+                      text={`polls.wheel.rate.${RATES[tab]}`}
                       unit={RATES[tab]}
+                      gives="spins"
                       rate={rate}
                       set={(recipe) => set((w) => recipe(w[tab]))}
                     />

@@ -14,6 +14,7 @@ import music from "@/events/pages/music";
 import settings from "@/events/pages/settings";
 import { t } from "@/helper/i18n";
 import { ControlsService } from "@/services/controls";
+import { PollsService } from "@/services/polls";
 import { createHandler } from "@test/handler";
 import { mcpClient } from "@test/mcp";
 import { describe, expect, it, vi } from "vitest";
@@ -39,6 +40,7 @@ describe("live MCP tools", () => {
           },
           connectorService: { status: () => on },
           timerService: { setPlatforms },
+          pollsService: new PollsService(),
         },
         { stack: home },
       );

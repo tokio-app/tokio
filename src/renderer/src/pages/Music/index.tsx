@@ -22,6 +22,8 @@ import { ProviderSection } from "./sections/ProviderSection";
 export function Music() {
   const t = useT();
   const [connected, setConnected] = useState(false);
+  // The connected player, which can be another profile's
+  const [player, setPlayer] = useState<string>();
   const [loading, setLoading] = useState(false);
   // The protection boxes' hints, under each
   const onePerViewer = useId();
@@ -37,6 +39,7 @@ export function Music() {
 
   useIpcListener(APP_EVENTS_RESPONSE.MUSIC_CONNECTED, (res) => {
     setConnected(res?.success ?? false);
+    setPlayer(res?.provider);
     setLoading(false);
   });
 
@@ -47,6 +50,7 @@ export function Music() {
           provider={settings.provider}
           update={scopeUpdater(update, "provider")}
           connected={connected}
+          player={player}
           loading={loading}
           onConnect={() => {
             setLoading(true);

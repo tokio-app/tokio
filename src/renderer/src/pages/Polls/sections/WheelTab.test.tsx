@@ -260,6 +260,32 @@ describe("Polls' Wheel tab", () => {
     expect(saved().show_help).toBe(false);
   });
 
+  it("goes on with a spin where it is, back on its tab", async () => {
+    vi.useFakeTimers();
+    const { user } = renderWithProviders(<Polls />, fakeTimers());
+    await polls((d) => {
+      d.state.wheel = run({
+        spin: {
+          id: "s1",
+          at: 1,
+          by: null,
+          via: "button",
+          gift: null,
+          elapsed: 0,
+        },
+      });
+    });
+    await user.click(tab(/^Wheel/));
+    await wait(4000);
+
+    await user.click(tab(/^Poll/));
+    await user.click(tab(/^Wheel/));
+
+    expect(
+      document.querySelector<HTMLElement>(".polls-disc")?.style.transitionDelay,
+    ).toBe("-4000ms");
+  });
+
   it("says when it's hidden between spins, and still previews it", async () => {
     const { user } = renderWithProviders(<Polls />);
     await polls((d) => {

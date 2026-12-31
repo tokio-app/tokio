@@ -1576,7 +1576,10 @@ const startApp = async (handler: AppHandlerVariables) => {
     pollsService.load(profile.polls);
   }
   // Its lists update now, so connecting YouTube doesn't wait for them
-  if (profile?.music.provider.block_ads) musicService.prepareAdBlocker();
+  const player = profile?.music.provider;
+  if (player?.name === "YouTube" && player.block_ads) {
+    musicService.prepareAdBlocker();
+  }
   // Its own file, so the fans load even when the profile doesn't
   if (!(await fansService.load(settings.activeProfile.file))) {
     notifier.warn(

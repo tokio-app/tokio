@@ -1082,6 +1082,7 @@ describe("MusicService", () => {
         error,
       });
       expect(service.isActive()).toBe(false);
+      expect(service.player()).toBeUndefined();
 
       service.disconnect();
 

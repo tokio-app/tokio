@@ -1,9 +1,10 @@
 import { APP_EVENTS, APP_EVENTS_RESPONSE } from "@/common/types";
+import { typeAndLeave } from "@test/dom";
 import { profileReply } from "@test/fixtures";
 import { send, sent } from "@test/ipc";
 import { section } from "@test/queries";
 import { renderWithProviders } from "@test/render";
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Music } from ".";
 
@@ -244,6 +245,25 @@ describe("Music", () => {
     expect(connect).not.toHaveAttribute("aria-busy");
   });
 
+  // A profile switch leaves the music session on
+  it("shows the player that's connected, not the profile's", async () => {
+    const { user } = await setup(youtube);
+    await send(APP_EVENTS_RESPONSE.MUSIC_CONNECTED, {
+      success: true,
+      provider: "Spotify",
+    });
+
+    expect(tab("Spotify")).toHaveAttribute("aria-selected", "true");
+    // With no Client ID on this profile
+    const disconnect = screen.getByRole("button", { name: "Disconnect" });
+    expect(disconnect).toBeEnabled();
+    await user.click(disconnect);
+    await musicConnected(false);
+
+    expect(tab("YouTube")).toHaveAttribute("aria-selected", "true");
+    expect(sent(APP_EVENTS.UPDATE_MUSIC_SETTINGS)).toEqual([]);
+  });
+
   it("stops loading when the connection fails", async () => {
     const { user } = await setup();
     const connect = connectButton();
@@ -302,12 +322,8 @@ describe("Music", () => {
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole("checkbox", { name: "Super Fans" }));
-    fireEvent.change(field("Cooldown").getByRole("spinbutton"), {
-      target: { value: "10" },
-    });
-    fireEvent.change(field("Max queue length").getByRole("spinbutton"), {
-      target: { value: "2" },
-    });
+    typeAndLeave(field("Cooldown").getByRole("spinbutton"), "10");
+    typeAndLeave(field("Max queue length").getByRole("spinbutton"), "2");
 
     const settings = await saved();
     expect(settings.permissions.superfans).toBe(true);

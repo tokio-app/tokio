@@ -2,6 +2,7 @@ import assert from "node:assert";
 import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TTSRequestError } from "../../common";
+import { LIST_TIMEOUT_MS } from "../../common/keyed";
 import config from "./config";
 import { ElevenLabsTTS } from "./index";
 
@@ -72,7 +73,7 @@ describe("ElevenLabsTTS", () => {
 
       await tts.getVoices();
 
-      expect(timeout).toHaveBeenCalledExactlyOnceWith(config.LIST_TIMEOUT_MS);
+      expect(timeout).toHaveBeenCalledExactlyOnceWith(LIST_TIMEOUT_MS);
       const [first, second] = fetchMock.mock.calls.map(([, init]) => init);
       expect(second?.signal).toBe(first?.signal);
     });

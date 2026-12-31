@@ -21,6 +21,7 @@ paths:
 - Nothing is saved before a profile has loaded, so the defaults it starts from never reach one.
 - `onLoad(profile, switched)` runs on every load. `switched` is true for another profile than the last one (by `GET_PROFILE`'s `file`, so a rename isn't one), not a resync, so a page can drop what it waits for from the last profile.
 - Each save names the profile it was made on (`file`), as an AI can switch profiles before the page hears of it. Main writes that profile's file, and does the rest only while it's the active one.
+- What a field still holds until it's left (`useHeld`) is saved by `closeSettings`, as the page (the router's `onBeforeNavigate`) or the window closes, and dropped with `dropHeld` when another profile loads. `flushSettings()` leaves it alone: an AI's write calls it while someone types.
 - Call `flushSettings()` before switching profiles: it sends the changes still waiting, which the new profile's load would drop, and the `useAutosave` fields still waiting, which main saves to whichever profile is active.
 
 ## Saving one field

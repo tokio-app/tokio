@@ -35,7 +35,7 @@ paths:
 - Their errors are `TTSRequestError`s holding only the status and the API's code and message, never a cause or the request, so the key can't reach `Logger`.
 - `failureKey` turns one into the notice's text for chat TTS, the tester and previews, and cloning. It reads the code before the status:
   - Older ElevenLabs errors send an empty quota as a 401, and an ElevenLabs key without a permission gets a 401 "unauthorized" that only its message tells apart from a wrong key, so the provider makes that code `missing_permissions`.
-  - Cartesia's free plan gets a 402 that only its message tells apart from no credits, so the provider makes that code `plan_required` (`notAllowed`).
+  - Cartesia's free plan gets a 402 that only its message tells apart from no credits, so the provider makes that code `plan_required` (`notAllowed`). ElevenLabs sends a full account as a 400 `voice_limit_reached`, also `notAllowed`, not bad samples.
   - The other engines' codes are their HTTP statuses, and a clone they refuse after a 200 (Fish Audio's failed training, Inworld's reply without a voice) is a 422, so it reads as unusable samples.
 - `GET_VOICES` warns when an engine with a saved key fails to list (`tts:voices:<engine>`), so a wrong key shows. `logVoicesFailure` logs each engine's failure once per `REPEAT_NOTICE_MS`, since every picker lists.
 
@@ -66,7 +66,8 @@ paths:
   - `PermissionsSection` (TTS and Music) has a tab per profile platform, each offering only what its chat says.
   - Its rule lines (`components.permissions.rule`, `allowListRule`) say in words how `hasPermission` combines them: change them with it.
 - **Special users** (`tts.user_voices`): a message from a listed handle (`sameHandle`, first match wins) is read in that user's voice. Only the voice changes.
-- Main sends each message with `TTS_AUDIO` to the window's `tts_data` queue, with speed and pitch per message, so a change spares the queued ones.
+- Main sends each message with `TTS_AUDIO` to the window's `tts_data` queue, with speed and pitch per message, so a change spares the queued ones. The volume is the last one main was given (`setVolume`), since the window sets it for the whole queue.
+- At 0% volume a message isn't made, as paid engines would charge for it. The first one after the volume drops still is, since it carries the 0 that mutes what the window plays.
 - The window answers `TTS_PLAYED { id }` when a message ends or is dropped. Main makes the next message only while fewer than min(2, queue length) are held, so nothing is made just to be dropped. A hold ends after `HOLD_TIMEOUT_MS`, and a repeat `LOAD_APP` (a reloaded window) calls `releaseHeld()`.
 - `TTS_CLEAR` (on disconnect, and when TTS is turned off) stops `tts_data`, and `clearTalk()` drops the waiting messages, the one being made and the held ids.
 - A chat message's failed audio warns under its own key (`tts:chat`): the TTS page's tester and the voice previews show their failures only through their notice, which a shared key would drop during an outage.

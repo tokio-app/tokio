@@ -27,7 +27,8 @@ events.push(
     // A switch came first: only that profile's file takes them
     if (file && file !== store.getActiveProfileFile()) return;
     // Turned on, its lists download now rather than when YouTube connects
-    if (settings.provider.block_ads) musicService.prepareAdBlocker();
+    const { name, block_ads } = settings.provider;
+    if (name === "YouTube" && block_ads) musicService.prepareAdBlocker();
   },
   {
     source: "system",
@@ -85,6 +86,7 @@ events.push(
     connected = true;
     e.reply(APP_EVENTS_RESPONSE.MUSIC_CONNECTED, {
       success: true,
+      provider: name,
     });
     notifier.success(
       "music",
@@ -116,6 +118,7 @@ events.push(
   ({ musicService }, e) => {
     e.reply(APP_EVENTS_RESPONSE.MUSIC_CONNECTED, {
       success: musicService.isActive(),
+      provider: musicService.player(),
     });
   },
   {

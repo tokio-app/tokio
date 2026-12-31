@@ -1,5 +1,5 @@
 import { PollsSettings } from "@/common/schemas";
-import { APP_EVENTS, APP_EVENTS_RESPONSE, CustomGift } from "@/common/types";
+import { APP_EVENTS } from "@/common/types";
 import { getOverlayURL, POLLS_PATH } from "@/common/util";
 import {
   BackButton,
@@ -14,13 +14,8 @@ import {
 } from "@/components";
 import { PlatformsContext } from "@/context/platforms";
 import { cx } from "@/helper";
-import {
-  Updater,
-  useAutosave,
-  useIpcListener,
-  useIpcRequest,
-  useProfilePlatforms,
-} from "@/hooks";
+import { Updater, useAutosave, useProfilePlatforms } from "@/hooks";
+import { useTriggerChoices } from "@/pages/Alerts/useTriggerChoices";
 import homeStyles from "@/pages/Home/home.module.css";
 import toolsStyles from "@/pages/Tools/tools.module.css";
 import { useT } from "@/ui/i18n";
@@ -88,17 +83,13 @@ function PollsTabs({ polls }: { polls: PollsPush }) {
   const t = useT();
   const panelId = useId();
   const [tab, setTab] = useState<PollsTab>("poll");
-  const [gifts, setGifts] = useState<CustomGift[]>([]);
+  // With the gifts seen in LIVEs that TikTok's list doesn't have
+  const { giftChoices: gifts } = useTriggerChoices();
   const [settings, setSettings] = useAutosave(polls.data.settings, (value) =>
     window.api.emit(APP_EVENTS.SET_POLLS_SETTINGS, { settings: value }),
   );
   const update: Updater<PollsSettings> = (recipe) =>
     setSettings((s) => produce<PollsSettings, PollsSettings>(s, recipe));
-
-  useIpcRequest(APP_EVENTS.GET_GIFTS);
-  useIpcListener(APP_EVENTS_RESPONSE.GET_GIFTS, (res) => {
-    if (res) setGifts(res.data);
-  });
 
   const props = { polls, settings, update, gifts };
 

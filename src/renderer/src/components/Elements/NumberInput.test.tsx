@@ -156,6 +156,22 @@ describe("NumberInput", () => {
     expect(onChange).toHaveBeenCalledTimes(2);
   });
 
+  it("forgets what a settled field holds when its value changes from outside", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const field = (value: number) => (
+      <NumberInput settle value={value} onChange={onChange} />
+    );
+    const { rerender } = render(field(10));
+    await user.type(screen.getByRole("spinbutton"), "5");
+
+    rerender(field(30));
+    expect(screen.getByRole("spinbutton")).toHaveValue(30);
+    await user.tab();
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("reports what a settled field holds when it goes with the focus in it", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

@@ -1,5 +1,5 @@
 import { GiftEvent } from "@/common/types";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { GiftStreaks, LATE_MS } from "./streaks";
 
 const gift = (
@@ -56,6 +56,18 @@ describe("GiftStreaks", () => {
     streaks.add(gift(2), 0);
     streaks.add(gift(2, { repeatEnd: true }), 100);
     expect(streaks.add(gift(2), 200)).toEqual({ added: 2, total: 2 });
+  });
+
+  // The first streak's end was lost, then the computer's clock went back
+  it("starts a new streak whatever the computer's clock says", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    streaks.add(gift(50));
+
+    vi.advanceTimersByTime(60_000);
+    vi.setSystemTime(Date.now() - 3_600_000);
+
+    expect(streaks.add(gift(30))).toEqual({ added: 30, total: 30 });
   });
 
   it("counts a gift that ends at once whole", () => {

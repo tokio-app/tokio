@@ -1,5 +1,5 @@
 import { Profile } from "@/common/schemas";
-import { Btn, EmptyState, Input, Section } from "@/components";
+import { Btn, EmptyState, Input, Section, useListFocus } from "@/components";
 import { Updater } from "@/hooks";
 import { useT } from "@/ui/i18n";
 import { FiArrowRight, FiPlus, FiTrash2 } from "react-icons/fi";
@@ -14,12 +14,14 @@ interface Props {
 
 export function ReplacementsSection({ replacements, update }: Props) {
   const t = useT();
+  const { list, add, removed } = useListFocus<HTMLDivElement>();
   return (
     <Section
       title={t("tts.replacements.title")}
       description={t("tts.replacements.description")}
       actions={
         <Btn
+          ref={add}
           variant="icon"
           title={t("tts.replacements.add")}
           onClick={() =>
@@ -32,7 +34,7 @@ export function ReplacementsSection({ replacements, update }: Props) {
         </Btn>
       }
     >
-      <div className={styles.rows}>
+      <div ref={list} className={styles.rows}>
         {replacements.map((replacement, index) => (
           <div key={index} className={styles.row}>
             <Input
@@ -56,11 +58,14 @@ export function ReplacementsSection({ replacements, update }: Props) {
             />
             <Btn
               variant="icon"
+              data-remove
               title={t("common.remove")}
               onClick={() =>
-                update((r) => {
-                  r.splice(index, 1);
-                })
+                removed(index, () =>
+                  update((r) => {
+                    r.splice(index, 1);
+                  }),
+                )
               }
             >
               <FiTrash2 size={18} />

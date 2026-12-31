@@ -88,6 +88,7 @@ export function PermissionsSection({ permissions, update, feature }: Props) {
             }
           />
           <NumberInput
+            settle
             min={0}
             className={cx(styles.level, !levelShown && styles.level_off)}
             value={permissions.level.value}

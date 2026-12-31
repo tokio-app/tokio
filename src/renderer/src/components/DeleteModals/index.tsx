@@ -16,6 +16,7 @@ import { useLanguage, useT } from "@/ui/i18n";
 import { Modal } from "../Modal";
 import { EntityMetadata } from "@/common/schemas";
 import { RefObject, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Select } from "../Elements";
 import { Field } from "../Page";
 
@@ -369,4 +370,41 @@ export function useFocusAfterDelete(
   return (id: string, index: number) => {
     deleted.current = { id, index };
   };
+}
+
+/**
+ * A list of rows kept by place, with an Add button after it: what keeps the
+ * focus as rows come and go. Add stays focused unless the list is full,
+ * then the new row's field; a removed row's trash leaves the focus on the
+ * row now in its place, else the last, else on Add.
+ */
+export function useListFocus<List extends HTMLElement = HTMLOListElement>() {
+  const list = useRef<List>(null);
+  const add = useRef<HTMLButtonElement>(null);
+
+  const added = (change: () => void) => {
+    flushSync(change);
+    if (add.current?.disabled) {
+      list.current?.lastElementChild?.querySelector("input")?.focus();
+    }
+  };
+
+  const removed = (at: number, change: () => void) => {
+    flushSync(change);
+    // Rows are kept by place, so the trash pressed is still there unless it
+    // was the last row's, or the list is down to its fewest
+    const active = document.activeElement;
+    if (active !== document.body && active?.isConnected) {
+      if (!active.matches(":disabled")) return;
+    }
+    const rows = list.current?.children ?? [];
+    const row = rows[Math.min(at, rows.length - 1)];
+    (
+      row?.querySelector<HTMLElement>("[data-remove]:not(:disabled)") ??
+      row?.querySelector("input") ??
+      add.current
+    )?.focus();
+  };
+
+  return { list, add, added, removed };
 }

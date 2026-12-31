@@ -206,7 +206,7 @@ export function pollsView(
     cards.push(pollCardView(state.poll, language, deps, settings.look));
   }
   if (state.giveaway) {
-    cards.push(giveawayCardView(state.giveaway, language, deps, settings.look));
+    cards.push(giveawayCardView(state.giveaway, language, settings.look));
   }
   if (state.wheel && !state.wheel.away) {
     cards.push(wheelCardView(state.wheel, language, deps, settings.look));
@@ -262,7 +262,6 @@ function eliminations(run: GiveawayRun, language: string, totals: boolean) {
 export function giveawayCardView(
   run: GiveawayRun,
   language: string,
-  _deps?: PollsViewDeps,
   look: Shows = SHOW_ALL,
 ): GiveawayCardView {
   const t = (key: MessageKey, params?: Params) =>
@@ -414,10 +413,7 @@ export function wheelCardView(
 }
 
 /** The giveaway a tab sets up, taking entries, for its preview. */
-export function sampleGiveawayRun(
-  setup: GiveawaySetup,
-  _language?: string,
-): GiveawayRun {
+export function sampleGiveawayRun(setup: GiveawaySetup): GiveawayRun {
   return {
     id: "sample",
     prize: setup.prize.trim(),
@@ -463,7 +459,7 @@ export function sampleWheelRun(setup: WheelSetup, language: string): WheelRun {
       chance: segment.chance,
       color: pollOptionColor(segment.color, at),
     })),
-    command: setup.command.on ? setup.command.keyword.trim() : null,
+    command: setup.command.on ? setup.command.keyword.trim() || null : null,
     gifts: setup.tiktok.map((gift) => gift.gift),
     sends: (["twitch", "youtube", "kick"] as const).filter(
       (platform) => setup[platform].on,

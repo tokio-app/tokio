@@ -268,7 +268,12 @@ events.push(
 events.push(
   APP_EVENTS.SET_PLATFORMS,
   async (services, e, { platforms }) => {
-    const { storeManagerService, connectorService, timerService } = services;
+    const {
+      storeManagerService,
+      connectorService,
+      timerService,
+      pollsService,
+    } = services;
     // Known ones once each, in the order sent: Home's tabs'. One that's on
     // stays, after them: it's disconnected first.
     const on = connectorService.status();
@@ -286,8 +291,9 @@ events.push(
       success: true,
       platforms: picked,
     });
-    // The countdown's overlay lists only what they send
+    // The countdown's and the polls' overlays name only what they send
     timerService.setPlatforms(picked);
+    pollsService.setSettings(pollsService.settings());
     // TikTok's gifts, once TikTok is added
     if (usesTikTok(picked)) void refreshTikTokGifts(services);
   },

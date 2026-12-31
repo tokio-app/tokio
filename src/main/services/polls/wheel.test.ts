@@ -258,6 +258,22 @@ describe("the wheel", () => {
     expect(polls.state().wheel?.spin).toMatchObject({ via: "command" });
   });
 
+  it("takes the command sent twice in a row from some Twitch chat apps", () => {
+    const { polls } = setup({ command: { on: true } });
+
+    say(polls, viewer("ana"), "!spin \u{E0000}");
+
+    expect(polls.state().wheel?.spin).toMatchObject({ via: "command" });
+  });
+
+  it("takes no message for a command of only spaces", () => {
+    const { polls } = setup({ command: { on: true, keyword: " " } });
+
+    say(polls, viewer("ana"), " ");
+
+    expect(polls.state().wheel).toMatchObject({ command: null, spin: null });
+  });
+
   it("takes no command while it's off", () => {
     const { polls } = setup({ command: { on: false } });
 

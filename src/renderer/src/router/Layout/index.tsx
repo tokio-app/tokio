@@ -4,6 +4,7 @@ import { APP_EVENTS, APP_EVENTS_RESPONSE } from "@/common/types";
 import { NotificationBell, ProfileDropdown, UpdateButton } from "@/components";
 import { RestingContext } from "@/context/resting";
 import {
+  closeSettings,
   flushSettings,
   useAudio,
   useCameraCapture,
@@ -16,7 +17,7 @@ import {
 import { forgetFile } from "@/pages/StudioEditor/clipboard";
 import { useT } from "@/ui/i18n";
 import { TitleBar } from "@/ui/TitleBar";
-import { Link, Outlet } from "@tanstack/react-router";
+import { Link, Outlet, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
   LuFlaskConical,
@@ -94,6 +95,14 @@ export function Layout() {
   useEffect(() => {
     resumeContext();
   }, [resumeContext]);
+
+  // A page closed with the focus still in a field, by the mouse's Back
+  // button, fires no blur
+  const router = useRouter();
+  useEffect(
+    () => router.subscribe("onBeforeNavigate", closeSettings),
+    [router],
+  );
 
   // The sidebar's names cover the page's edge, so Escape hides them until the
   // pointer or focus moves to another link (WCAG 1.4.13)

@@ -620,12 +620,14 @@ test("quits when the title bar closes it with the tray off, keeping a change mad
   // is undone by the load)
   await expect(async () => {
     await banned.fill("first");
+    // The list counts once its field is left
+    await banned.blur();
     expect(await savedBanned()).toEqual(["first"]);
   }).toPass({ timeout: 10_000 });
   await expect(close).toBeVisible();
   const closed = app.waitForEvent("close");
 
-  // Closed before the 300ms autosave
+  // Closed before the 300ms autosave, still in the field
   await banned.fill("second");
   await close.click();
   await closed;

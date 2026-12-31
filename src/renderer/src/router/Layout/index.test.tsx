@@ -132,6 +132,27 @@ describe("Layout", () => {
     ).toEqual([[{ old: "", new: "" }]]);
   });
 
+  // The mouse's Back button leaves the focus in the field, with no blur
+  it("saves a half-typed limit when its page closes", async () => {
+    const { user, router } = await renderApp("/music");
+    await send(APP_EVENTS_RESPONSE.GET_PROFILE, profileReply());
+    const length = within(
+      screen.getByRole("group", { name: /Max queue length/ }),
+    ).getByRole("spinbutton");
+    await user.clear(length);
+    await user.type(length, "15");
+    expect(length).toHaveFocus();
+
+    await act(() => router.navigate({ to: "/about" }));
+
+    expect(length).not.toBeInTheDocument();
+    expect(
+      sent(APP_EVENTS.UPDATE_MUSIC_SETTINGS).map(
+        (s) => s.settings.protection.queue_length,
+      ),
+    ).toEqual([15]);
+  });
+
   it("switches profiles from the title bar", async () => {
     const { user } = await renderApp();
     await send(APP_EVENTS_RESPONSE.GET_SETTINGS, profiles);
