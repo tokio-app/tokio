@@ -690,7 +690,7 @@
   display: contents;
 }
 
-.part_view .preview_column {
+.part_view .preview {
   align-items: center;
   height: 100%;
 }
@@ -732,25 +732,14 @@
   grid-auto-flow: column;
 }
 
-/* Only the overlay, for a layer in Overlay Studio's canvas, which scales it
-   to fit. Its columns are laid out by overlay.css (games-columns), in the
-   overlay's text size. */
+/* Only the overlay. Overlay Studio's canvas scales it to fit its layer. */
 .preview {
   --games-size: 18px;
-  font-size: var(--games-size);
-}
-
-/* Horizontal: each row's overlay under the last */
-.preview_rows {
-  flex-direction: column;
-}
-
-.preview_column {
   display: flex;
   justify-content: center;
 }
 
-.preview_column > :global(.games) {
+.preview > :global(.games) {
   flex-shrink: 0;
   width: max-content;
 }

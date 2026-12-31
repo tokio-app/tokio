@@ -56,11 +56,6 @@ export const allGifts = async (lists: {
 }): Promise<CustomGift[]> =>
   mergeGifts(await lists.getGifts(), await lists.getCustomGifts());
 
-/** Whether the settings pick the gift: what the overlay reads has it then. */
-export const picksGift = (config: OverlayConfig, gift: CustomGift) =>
-  JSON.stringify(getOverlayConfig(config, [gift])) !==
-  JSON.stringify(getOverlayConfig(config, []));
-
 /**
  * Overlays installed in the overlays folder, each in a folder named by its id.
  * Lets a rebuilt store get its overlay list back. Other folders (installs in

@@ -5,6 +5,7 @@ import {
   GAME_HELPS,
   GameAction,
   GameEdition,
+  GameId,
   GameStep,
   MinecraftEdition,
   ModGame,
@@ -15,6 +16,7 @@ import {
   ALERT_TRIGGER_LABELS,
   CommandResult,
   CustomGift,
+  GamesData,
   GameStatus,
   MINECRAFT_CONNECT_COMMANDS,
   MINECRAFT_EDITION_NAMES,
@@ -352,11 +354,7 @@ const MOD_STATUS_TEXT: Record<GameStatus["state"], MessageKey> = {
 };
 
 // A mod game's status, naming the game: an error says why
-export function modStatusText(
-  status: GameStatus,
-  game: ModGame,
-  language: string,
-) {
+function modStatusText(status: GameStatus, game: ModGame, language: string) {
   return (
     (status.state === "error" && status.error) ||
     translate(language, MOD_STATUS_TEXT[status.state], {
@@ -379,7 +377,7 @@ const ROBLOX_STATUS_TEXT: Record<RobloxStatus["state"], MessageKey> = {
 
 // A Roblox game's status: in this game, in another of ours, waiting, not
 // paired, off, or why Tokio can't reach it (also while waiting)
-export function robloxStatusText(
+function robloxStatusText(
   status: RobloxStatus,
   game: RobloxGame,
   language: string,
@@ -391,4 +389,26 @@ export function robloxStatusText(
       status.error) ||
     translate(language, ROBLOX_STATUS_TEXT[status.state])
   );
+}
+
+/** A game's connection as its card and its page show it */
+export function connectionOf(
+  { minecraft, roblox, ...mods }: GamesData["status"],
+  game: GameId,
+  language: string,
+) {
+  if (isRobloxGame(game))
+    return {
+      text: robloxStatusText(roblox, game, language),
+      live: inRobloxGame(roblox, game),
+      error: roblox.state === "error",
+    };
+  const status = isModGame(game) ? mods[game] : minecraft;
+  return {
+    text: isModGame(game)
+      ? modStatusText(status, game, language)
+      : statusText(status, language),
+    live: status.state === "connected",
+    error: status.state === "error",
+  };
 }

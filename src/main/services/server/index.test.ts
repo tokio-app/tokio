@@ -992,6 +992,8 @@ describe("ServerService", () => {
 
     describe("page", () => {
       let dom: JSDOM;
+      // jsdom has none
+      let fonts: EventTarget;
       const el = (id: string) => dom.window.document.getElementById(id)!;
       const send = (data: object) =>
         server.sendToClient(TIMER_PATH, { type: "tokio:timer", data });
@@ -1001,12 +1003,34 @@ describe("ServerService", () => {
         dom = new JSDOM(await (await fetch(page)).text(), {
           url: page,
           runScripts: "dangerously",
+          beforeParse: (window) => {
+            fonts = new window.EventTarget();
+            Object.assign(window.document, { fonts });
+          },
         });
         await vi.waitFor(() => expect(send(timerState())).toBe(true));
       });
 
       afterEach(() => {
         dom.window.close();
+      });
+
+      it("fits its source again once its font loads", async () => {
+        const width = (value: number) =>
+          Object.defineProperty(el("clock"), "scrollWidth", {
+            value,
+            configurable: true,
+          });
+        Object.defineProperty(el("stack"), "offsetHeight", { value: 10 });
+        width(dom.window.innerWidth * 0.94 * 2);
+
+        fonts.dispatchEvent(new dom.window.Event("loadingdone"));
+
+        expect(
+          Number(
+            dom.window.document.documentElement.style.getPropertyValue("--fit"),
+          ),
+        ).toBeCloseTo(0.5);
       });
 
       it("counts down from the time sent", async () => {

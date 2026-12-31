@@ -366,6 +366,16 @@ describe("TimerService", () => {
       expect(changes).toEqual([10_000, 30_000]);
     });
 
+    it("adds one cycle at most for the likes kept from a higher count", () => {
+      ready(settings({}, { likes: 10, likes_every: 1000 }));
+      timer.handle(TOKIO_EVENTS.LIKE, like(950));
+      timer.setSettings(settings({}, { likes: 10, likes_every: 10 }));
+      timer.handle(TOKIO_EVENTS.LIKE, like(1));
+
+      // The new settings push too, adding nothing
+      expect(changes).toEqual([0, 10_000]);
+    });
+
     it("adds a viewer's chat once per cooldown, and every follow and share", () => {
       ready(settings(chatRule(30), { chat: 1, follow: 5, share: 2 }));
       const share = { user: viewer("a"), shareCount: 1 };

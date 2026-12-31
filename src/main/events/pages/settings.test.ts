@@ -1692,6 +1692,7 @@ describe("settings events", () => {
           getProfileData: vi.fn(async () => profile),
           getProfiles: () => [defaultProfile],
           getSettings: () => appSettings,
+          getStudio: vi.fn((): StudioOverlay[] => []),
         };
         const h = createHandler({
           storeManagerService,
@@ -1725,6 +1726,13 @@ describe("settings events", () => {
             file: "default.json",
           },
         ]);
+        // An editor left open gets Overlay Studio's too, once they changed
+        expect(h.replies(APP_EVENTS_RESPONSE.STUDIO)).toHaveLength(1);
+        expect(
+          storeManagerService.removeVoices.mock.invocationCallOrder[0],
+        ).toBeLessThan(
+          storeManagerService.getStudio.mock.invocationCallOrder[0],
+        );
         expect(h.notices).toEqual([]);
       });
 

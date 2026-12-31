@@ -1479,8 +1479,8 @@ describe("StudioEditor", () => {
         [...list.querySelectorAll(".games-name")].map((n) => n.textContent),
       ),
     ).toEqual([["Creeper party"], ["TNT rain", "Zombies"]]);
-    // The overlay's own class would lay its rows out from here too
-    expect(columns).not.toHaveClass("games-horizontal");
+    // Each under the last
+    expect(columns).toHaveClass("games-horizontal");
   });
 
   it("names an alert's embed, and offers only alerts with media", async () => {
@@ -1594,6 +1594,23 @@ describe("StudioEditor", () => {
       await user.click(page().getByRole("button", { name: "Canvas sound" }));
       await user.click(panelTest());
       expect(drawn(embed.id).querySelector("video")!.muted).toBe(false);
+    });
+
+    it("takes its video away before a box that leaves with it is drawn again", async () => {
+      const { user, embed } = await opened(
+        party({ file: "clip.mp4", duration: 1 }),
+        { when: "event" },
+      );
+
+      await user.click(panelTest());
+      const video = drawn(embed.id).querySelector("video")!;
+      // Still playing, as one longer than its alert's seconds
+      vi.spyOn(video, "paused", "get").mockReturnValue(false);
+      expect(drawn(embed.id)).not.toHaveTextContent("Alert: Party");
+
+      await waitFor(() => expect(shown(embed.id)).toBeNull(), {
+        timeout: 1500,
+      });
     });
 
     it("plays nothing in a hidden box, nor later once it's shown", async () => {

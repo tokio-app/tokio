@@ -1561,14 +1561,16 @@ export function StudioStage({
               </div>
             </div>
           </div>
-          {elements.map(({ element }) => {
+          {elements.map(({ element, layer }) => {
             if (element.kind !== "overlay") return null;
             const slot = slots.get(element.id);
             return slot
               ? createPortal(
                   embed(element, sound, element.id !== playing),
                   slot,
-                  element.id,
+                  // Into or out of a group the stage moves it, and a moved
+                  // web page needs a new <webview> to open again
+                  `${layer} ${element.id}`,
                 )
               : null;
           })}

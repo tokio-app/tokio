@@ -265,6 +265,22 @@ describe("GameOverlay", () => {
     ).toEqual(["false", "true"]);
   });
 
+  it("names an action on any chat message by its trigger", async () => {
+    const { user } = await open([
+      named("a1", "TNT", 1, {
+        trigger: { ...trigger, type: TOKIO_EVENTS.CHAT, keyword: "" },
+      }),
+    ]);
+
+    expect(pick("a1")).toHaveAccessibleName("TNT Chat");
+    await user.click(onStage("Chat: TNT"));
+    expect(
+      page().getByRole("heading", { level: 3, name: "Chat" }),
+    ).toBeVisible();
+    // The overlay itself shows no text
+    expect(stageTexts()).toEqual([["TNT"]]);
+  });
+
   it("goes back to the look, its settings' focus going to the action's row", async () => {
     const { user } = await open([named("a1", "TNT")]);
 
@@ -404,6 +420,65 @@ describe("GameOverlay", () => {
       expect(current()).toBe("TNT");
     });
 
+    it("shows the picked action once the overlay does", async () => {
+      const { user } = await open(
+        [
+          named("a1", "TNT"),
+          named("a2", "Creeper", 1, {
+            overlay: { ...overlay, name: "Creeper", show: false },
+          }),
+          named("a3", "", 1, { steps: [{ type: "command", command: "say" }] }),
+        ],
+        { layout: "carousel" },
+      );
+
+      await user.click(pick("a2"));
+      expect(current()).toBe("TNT");
+      await user.click(showBox());
+      expect(current()).toBe("Creeper");
+
+      // Nor does one with no picture show until it's named
+      await user.click(pick("a3"));
+      await user.type(nameField(), "Boom");
+      expect(current()).toBe("Boom");
+      await wait(10_000);
+      expect(current()).toBe("Boom");
+    });
+
+    it("follows the picked action to another column", async () => {
+      const { user } = await open(
+        [named("a1", "TNT"), named("a2", "Creeper"), named("a3", "Zombie", 2)],
+        { layout: "carousel", columns: 2 },
+      );
+      const shown = () =>
+        [...stage().querySelectorAll(".games-current .games-name")].map(
+          (name) => name.textContent,
+        );
+      await user.click(pick("a2"));
+      expect(shown()).toEqual(["Creeper", "Zombie"]);
+
+      await user.click(page().getByRole("combobox", { name: "Column" }));
+      await user.click(inList(screen.getByRole("main"), "Column 2")!);
+      expect(shown()).toEqual(["TNT", "Creeper"]);
+    });
+
+    it("goes back to the picked action after a Test lit another", async () => {
+      const { user } = await open(
+        [named("a1", "TNT"), named("a2", "Creeper"), named("a3", "Zombie")],
+        { layout: "carousel" },
+      );
+      await user.click(pick("a3"));
+
+      await user.click(
+        page().getByRole("button", { name: "Light up the next action" }),
+      );
+      expect(current()).toBe("TNT");
+      await wait(3000);
+      expect(current()).toBe("Zombie");
+      await wait(10_000);
+      expect(current()).toBe("Zombie");
+    });
+
     it("stays on the row it shows when one before it is hidden", async () => {
       const { user } = await open(
         [named("a1", "TNT"), named("a2", "Creeper"), named("a3", "Zombie")],
@@ -495,6 +570,24 @@ describe("GameOverlay", () => {
       await drop("a2", columns()[2]);
       expect(listed()).toEqual([[], ["a1"], ["a2"]]);
       expect(savedPlaces()).toEqual(["a2:3", "a1:2"]);
+    });
+
+    it("keeps a drag whose column an AI takes away", async () => {
+      const actions = [named("a1", "TNT"), named("a2", "Creeper", 3)];
+      await open(actions, { columns: 3 });
+      hold("a1", columns()[2]);
+
+      await send(
+        APP_EVENTS_RESPONSE.GET_PROFILE,
+        profileReply((p) => {
+          p.games.actions = actions;
+          p.games.overlay.columns = 2;
+        }),
+      );
+
+      expect(listed()).toEqual([["a1"], ["a2"]]);
+      await drop("a1", row("a2"));
+      expect(savedPlaces()).toEqual(["a1:2", "a2:3"]);
     });
 
     it("moves a row with the arrows on its grip, past its column's ends into the next", async () => {

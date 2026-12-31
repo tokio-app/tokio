@@ -6,7 +6,7 @@ import isEqual from "fast-deep-equal";
 import { useState } from "react";
 import { GameArt } from "../GameArt";
 import styles from "../games.module.css";
-import { PreviewColumn, RowBox } from "./OverlayPreview";
+import { OverlayPreview, RowBox } from "./OverlayPreview";
 
 type Picking = {
   // The action picked, null for none, and what each one is called, by id
@@ -62,6 +62,7 @@ export function OverlayStage({ game, look, rows, run, picking }: Props) {
                       ? t("games.overlay.rowN", { row: n })
                       : t("games.overlay.columnN", { column: n })
                 }
+                column={i + 1}
                 look={look}
                 rows={rows.filter((row) => row.column === i + 1)}
                 run={run}
@@ -78,11 +79,12 @@ export function OverlayStage({ game, look, rows, run, picking }: Props) {
 // One column, and over each of its rows the button that picks it
 function StagePart({
   name,
+  column,
   look,
   rows,
   run,
   picking,
-}: Omit<Props, "game"> & { name: string | null }) {
+}: Omit<Props, "game"> & { name: string | null; column: number }) {
   const [boxes, setBoxes] = useState<RowBox[]>([]);
   const { selected = null, names, onSelect } = picking ?? {};
   return (
@@ -91,7 +93,8 @@ function StagePart({
       <div className={styles.part_view}>
         {/* The buttons over its rows say what they are */}
         <div className={styles.part_drawn} aria-hidden={!!picking}>
-          <PreviewColumn
+          <OverlayPreview
+            column={column}
             label={name ?? undefined}
             look={look}
             rows={rows}

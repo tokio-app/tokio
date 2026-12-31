@@ -25,7 +25,7 @@ The **Games** page connects games to Tokio: Minecraft Bedrock Edition by itself,
 ## Runs
 
 - `registerDispatch` (`src/main/events/init.ts`) calls `GamesService.handle` next to the alerts, whatever features are on. Matching is in `.claude/rules/triggers.md`.
-- **Every gift** runs once per gift added. A Like action counts the likes from all viewers toward its `likes_every`, the rest carried over, as the timer does.
+- **Every gift** runs once per gift added. A Like action counts the likes from all viewers toward its `likes_every`, the rest carried over, as the timer does. A lowered `likes_every` keeps less than one run of them, so the next like sets off no burst.
 - Gifts and likes are never capped (the user's call: every gift and like count runs). An action on any other trigger takes no new runs while its backlog holds `MAX_BACKLOG`, the one being sent included.
 - Each action has a FIFO backlog of batches (one run's filled commands, `times` left). `_pump` serves it one run at a time, `RUN_GAP_MS` after the answers, and actions pump side by side.
 - Before each run `_pump` checks the latest `games` and the game; its comments say when the rest drop. Filled commands stay as accepted.
@@ -46,7 +46,7 @@ The **Games** page connects games to Tokio: Minecraft Bedrock Edition by itself,
 ## Renderer
 
 - Each game has its own page on the website, under `/docs/features/games/`. The Java steps link to `MINECRAFT_MOD_DOCS_URL`, the `#java-edition` anchor on Minecraft's, and a mod game's setup to its page (`MOD_DOCS_URLS`). Versions up to 0.6.0-beta.1 link to `#java-edition`, `#playrooms` and `#ball-picker` on the Games page, which moves them on: keep that working.
-- `ModSection` is every mod game's page. `isMinecraftEdition` (the page's `helper.ts`) guards what fits only Minecraft: the edition select, the tabs, `withEdition`.
+- `ModPanel` is every mod game's connection. `isMinecraftEdition` (the page's `helper.ts`) guards what fits only Minecraft: the edition select, the tabs, `withEdition`.
 - The mod's README's commands must match the page's (`MINECRAFT_CONNECT_COMMANDS`).
 - The trigger picker offers `GAME_TRIGGERS`: `TRIGGER_OPTIONS` without Super Fan join, Member join, Envelope, Super Fan Box and Music change (the user's call). The schema still takes them, so an action saved with one keeps running.
 - `min_coins` and `roles` aren't offered, and `handle` matches without them, so ones an older MCP saved can't skip events.

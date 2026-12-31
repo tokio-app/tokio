@@ -1060,7 +1060,7 @@ describe("games events", () => {
         "Tokio doesn't know where Playrooms is. Choose its folder first.",
       ],
     ])(
-      "tells the page why an install failed (%s), with no notice",
+      "says why an install failed (%s), on the page or away from it",
       async (error, message) => {
         const { h } = setup({ success: false, error });
 
@@ -1077,7 +1077,9 @@ describe("games events", () => {
             error: { code: FEEDBACK_CODES.MOD_INSTALL_FAILED, message },
           },
         ]);
-        expect(h.notices).toEqual([]);
+        expect(h.notices).toEqual([
+          expect.objectContaining({ level: "warning", message }),
+        ]);
       },
     );
 
@@ -1135,7 +1137,7 @@ describe("games events", () => {
       ]);
     });
 
-    it("tells the page the game holds its mod on a remove", async () => {
+    it("says the game holds its mod on a remove", async () => {
       const { h } = setup({ success: false, error: "locked" });
 
       await h.invoke(games, APP_EVENTS.REMOVE_MOD, { game: "minecraft" });
@@ -1149,6 +1151,9 @@ describe("games events", () => {
             message: "Close Minecraft and try again.",
           },
         },
+      ]);
+      expect(h.notices).toEqual([
+        expect.objectContaining({ message: "Close Minecraft and try again." }),
       ]);
     });
 
@@ -1225,6 +1230,11 @@ describe("games events", () => {
             },
           },
         ]);
+        expect(h.notices).toEqual([
+          expect.objectContaining({
+            code: FEEDBACK_CODES.MOD_FOLDER_FAILED,
+          }),
+        ]);
       });
 
       it("reports a pick the store couldn't write", async () => {
@@ -1247,7 +1257,11 @@ describe("games events", () => {
             }),
           }),
         ]);
-        expect(h.notices).toEqual([]);
+        expect(h.notices).toEqual([
+          expect.objectContaining({
+            code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
+          }),
+        ]);
       });
     });
   });

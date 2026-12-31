@@ -7,6 +7,7 @@ import {
   MinecraftEdition,
   MOD_GAMES,
   ModGame,
+  perModGame,
   Profile,
   RobloxGame,
 } from "@/common/schemas";
@@ -360,15 +361,7 @@ export class GamesService extends Service {
     return {
       minecraft: this._minecraft.status,
       roblox: this._roblox.status,
-      // One key per mod game: tsc asks for a new one's
-      playrooms: this._mods.status("playrooms"),
-      ballpicker: this._mods.status("ballpicker"),
-      peak: this._mods.status("peak"),
-      onemillioncoins: this._mods.status("onemillioncoins"),
-      shredabillion: this._mods.status("shredabillion"),
-      quadrillioncarrots: this._mods.status("quadrillioncarrots"),
-      drinktheocean: this._mods.status("drinktheocean"),
-      howtofish: this._mods.status("howtofish"),
+      ...perModGame((game) => this._mods.status(game)),
     };
   }
 
@@ -603,7 +596,9 @@ export class GamesService extends Service {
     }
     const counted = likesOf(payload);
     if (trigger.type === TOKIO_EVENTS.LIKE && counted !== null) {
-      const likes = (this._likes.get(action.id) ?? 0) + counted;
+      // Lowering likes_every mid-LIVE must not turn the kept likes into a burst
+      const kept = Math.min(this._likes.get(action.id) ?? 0, likes_every - 1);
+      const likes = kept + counted;
       this._likes.set(action.id, likes % likes_every);
       return Math.floor(likes / likes_every);
     }

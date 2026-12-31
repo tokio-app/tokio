@@ -67,7 +67,7 @@ paths:
   - Its rule lines (`components.permissions.rule`, `allowListRule`) say in words how `hasPermission` combines them: change them with it.
 - **Special users** (`tts.user_voices`): a message from a listed handle (`sameHandle`, first match wins) is read in that user's voice. Only the voice changes.
 - Main sends each message with `TTS_AUDIO` to the window's `tts_data` queue, with speed and pitch per message, so a change spares the queued ones. The volume is the last one main was given (`setVolume`), since the window sets it for the whole queue.
-- At 0% volume a message isn't made, as paid engines would charge for it. The first one after the volume drops still is, since it carries the 0 that mutes what the window plays.
+- At 0% volume a message isn't made, as paid engines would charge for it. The first one after the volume drops still is, since it carries the 0 that mutes what the window plays. Each takes about as long as reading it would, so a short mute doesn't use up the ones waiting.
 - The window answers `TTS_PLAYED { id }` when a message ends or is dropped. Main makes the next message only while fewer than min(2, queue length) are held, so nothing is made just to be dropped. A hold ends after `HOLD_TIMEOUT_MS`, and a repeat `LOAD_APP` (a reloaded window) calls `releaseHeld()`.
 - `TTS_CLEAR` (on disconnect, and when TTS is turned off) stops `tts_data`, and `clearTalk()` drops the waiting messages, the one being made and the held ids.
 - A chat message's failed audio warns under its own key (`tts:chat`): the TTS page's tester and the voice previews show their failures only through their notice, which a shared key would drop during an outage.

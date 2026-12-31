@@ -1,5 +1,5 @@
 import type { MessageKey } from "@/common/i18n";
-import type {
+import {
   Alert,
   AlertMedia,
   AlertSound,
@@ -8,6 +8,7 @@ import type {
   OverlayConfig,
   OverlayConfigRow,
   OverlayConfigTable,
+  perModGame,
   Profile,
   StoreSchema,
   StudioOverlay,
@@ -395,58 +396,25 @@ export function timerReply(recipe?: (data: TimerData) => void) {
  */
 export function gamesReply(
   patch: {
-    minecraft?: Partial<GamesData["status"]["minecraft"]>;
-    roblox?: Partial<GamesData["status"]["roblox"]>;
-    playrooms?: Partial<GamesData["status"]["playrooms"]>;
-    ballpicker?: Partial<GamesData["status"]["ballpicker"]>;
-    peak?: Partial<GamesData["status"]["peak"]>;
-    onemillioncoins?: Partial<GamesData["status"]["onemillioncoins"]>;
-    shredabillion?: Partial<GamesData["status"]["shredabillion"]>;
-    quadrillioncarrots?: Partial<GamesData["status"]["quadrillioncarrots"]>;
-    drinktheocean?: Partial<GamesData["status"]["drinktheocean"]>;
-    howtofish?: Partial<GamesData["status"]["howtofish"]>;
-    settings?: Partial<GamesData["settings"]>;
-  } = {},
+    [G in keyof GamesData["status"]]?: Partial<GamesData["status"][G]>;
+  } & { settings?: Partial<GamesData["settings"]> } = {},
 ) {
-  const minecraft = { state: "off" as const, ...patch.minecraft };
-  const roblox = { state: "off" as const, games: {}, ...patch.roblox };
-  const playrooms = { state: "off" as const, ...patch.playrooms };
-  const ballpicker = { state: "off" as const, ...patch.ballpicker };
-  const peak = { state: "off" as const, ...patch.peak };
-  const onemillioncoins = { state: "off" as const, ...patch.onemillioncoins };
-  const shredabillion = { state: "off" as const, ...patch.shredabillion };
-  const quadrillioncarrots = {
-    state: "off" as const,
-    ...patch.quadrillioncarrots,
+  const status: GamesData["status"] = {
+    minecraft: { state: "off", ...patch.minecraft },
+    roblox: { state: "off", games: {}, ...patch.roblox },
+    ...perModGame((game) => ({ state: "off" as const, ...patch[game] })),
   };
-  const drinktheocean = { state: "off" as const, ...patch.drinktheocean };
-  const howtofish = { state: "off" as const, ...patch.howtofish };
+  const on = (game: keyof GamesData["status"]) => ({
+    enabled: status[game].state !== "off",
+  });
   const data: GamesData = {
     settings: {
-      minecraft: { enabled: minecraft.state !== "off" },
-      roblox: { enabled: roblox.state !== "off" },
-      playrooms: { enabled: playrooms.state !== "off" },
-      ballpicker: { enabled: ballpicker.state !== "off" },
-      peak: { enabled: peak.state !== "off" },
-      onemillioncoins: { enabled: onemillioncoins.state !== "off" },
-      shredabillion: { enabled: shredabillion.state !== "off" },
-      quadrillioncarrots: { enabled: quadrillioncarrots.state !== "off" },
-      drinktheocean: { enabled: drinktheocean.state !== "off" },
-      howtofish: { enabled: howtofish.state !== "off" },
+      minecraft: on("minecraft"),
+      roblox: on("roblox"),
+      ...perModGame(on),
       ...patch.settings,
     },
-    status: {
-      minecraft,
-      roblox,
-      playrooms,
-      ballpicker,
-      peak,
-      onemillioncoins,
-      shredabillion,
-      quadrillioncarrots,
-      drinktheocean,
-      howtofish,
-    },
+    status,
   };
   return { success: true, data };
 }

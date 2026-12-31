@@ -28,6 +28,7 @@ import {
   isModGame,
   isRobloxGame,
   MOD_ACTIONS,
+  MOD_UNIT_TEXTS,
   modAction,
   ModUnit,
   NETHERITE_ARMOR,
@@ -43,10 +44,10 @@ import {
   DeleteActionModal,
   EmoteOption,
   EmptyState,
-  Input,
   NumberInput,
   Section,
   Select,
+  SettledInput,
   tabPanel,
   Tabs,
   Toggle,
@@ -68,6 +69,7 @@ import {
   Ref,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -346,11 +348,20 @@ function ActionItem({
   translation,
   gifts,
   emotes,
-  onChange,
+  onChange: change,
   onDuplicate,
   onRemove,
 }: ItemProps) {
   const t = useT();
+  // A field that goes while it's typed in, as when an AI takes its step out,
+  // reports the action it was in: the newer one stays
+  const latest = useRef(action);
+  useLayoutEffect(() => {
+    latest.current = action;
+  }, [action]);
+  const onChange = (changed: GameAction) => {
+    if (latest.current === action) change(changed);
+  };
   const language = useLanguage();
   const triggers = useOptions(GAME_TRIGGERS);
   const { edition, trigger, steps } = action;
@@ -588,7 +599,12 @@ function ActionItem({
             variables={variables}
             inputRef={textRef}
             value={stepText(steps[target]) ?? ""}
-            onChange={(text) => setStep(target, withText(steps[target], text))}
+            onChange={(text) => {
+              // The field shows what's typed until it's left. The list gives
+              // it the focus back.
+              textRef.current?.blur();
+              setStep(target, withText(steps[target], text));
+            }}
             empty={t("common.noVariables")}
           />
         )}
@@ -732,9 +748,10 @@ function StepFields({
             }
           />
           {step.seconds !== null &&
-            sentence(t("games.step.seconds"), {
+            sentence(t("minecraft.seconds"), {
               seconds: (
                 <NumberInput
+                  settle
                   className={styles.amount}
                   aria-label={t("common.durationSeconds")}
                   integer
@@ -817,6 +834,7 @@ function StepFields({
             sentence(t(fuseText(edition, step.fuse)), {
               fuse: (
                 <NumberInput
+                  settle
                   className={styles.amount}
                   aria-label={t("games.step.fuseLabel")}
                   min={0}
@@ -831,6 +849,7 @@ function StepFields({
             sentence(t("games.step.launch"), {
               height: (
                 <NumberInput
+                  settle
                   className={styles.amount}
                   aria-label={t("games.step.heightLabel")}
                   integer
@@ -842,6 +861,7 @@ function StepFields({
               ),
               seconds: (
                 <NumberInput
+                  settle
                   className={styles.amount}
                   aria-label={t("games.step.secondsLabel")}
                   integer
@@ -856,6 +876,7 @@ function StepFields({
             sentence(t("games.step.duration"), {
               duration: (
                 <NumberInput
+                  settle
                   className={styles.amount}
                   aria-label={t("common.durationSeconds")}
                   integer
@@ -870,6 +891,7 @@ function StepFields({
             sentence(t("games.step.teleport"), {
               distance: (
                 <NumberInput
+                  settle
                   className={styles.amount}
                   aria-label={t("games.step.distanceLabel")}
                   integer
@@ -884,6 +906,7 @@ function StepFields({
             sentence(t("games.step.hole"), {
               depth: (
                 <NumberInput
+                  settle
                   className={styles.amount}
                   aria-label={t("games.step.depthLabel")}
                   integer
@@ -933,6 +956,7 @@ function StepFields({
             sentence(t("games.step.duration"), {
               duration: (
                 <NumberInput
+                  settle
                   className={styles.amount}
                   aria-label={t("common.durationSeconds")}
                   integer
@@ -958,7 +982,7 @@ function StepFields({
       return null;
     default:
       return (
-        <Input
+        <SettledInput
           ref={textRef}
           className={styles.command}
           aria-label={t("games.steps.command")}
@@ -966,7 +990,7 @@ function StepFields({
           spellCheck={false}
           value={step.command}
           onFocus={onFocusText}
-          onChange={(e) => onChange({ ...step, command: e.target.value })}
+          onChange={(command) => onChange({ ...step, command })}
         />
       );
   }
@@ -989,14 +1013,14 @@ function SpawnRest({
         onChange={(amount) => onChange({ ...step, amount })}
       />
       <span className={styles.word}>{t("games.step.named")}</span>
-      <Input
+      <SettledInput
         ref={textRef}
         className={styles.name}
         aria-label={t("common.name")}
         placeholder={t("games.overlay.noName")}
         value={step.name}
         onFocus={onFocusText}
-        onChange={(e) => onChange({ ...step, name: e.target.value })}
+        onChange={(name) => onChange({ ...step, name })}
       />
     </>
   );
@@ -1019,14 +1043,14 @@ function RobloxStepFields({
   switch (step.type) {
     case "message":
       return (
-        <Input
+        <SettledInput
           ref={textRef}
           className={styles.message}
           aria-label={t("games.robloxStep.message")}
           placeholder={t("games.robloxStep.messagePlaceholder")}
           value={step.text}
           onFocus={onFocusText}
-          onChange={(e) => onChange({ ...step, text: e.target.value })}
+          onChange={(text) => onChange({ ...step, text })}
         />
       );
     case "spawn":
@@ -1074,6 +1098,7 @@ function RobloxStepFields({
       return sentence(t("games.robloxStep.launch"), {
         height: (
           <NumberInput
+            settle
             className={styles.amount}
             aria-label={t("games.robloxStep.heightLabel")}
             integer
@@ -1097,6 +1122,7 @@ function RobloxStepFields({
           {sentence(t("games.step.duration"), {
             duration: (
               <NumberInput
+                settle
                 className={styles.amount}
                 aria-label={t("common.durationSeconds")}
                 integer
@@ -1123,14 +1149,14 @@ function RobloxStepFields({
           />
           {/* Only for an event that shows it, when the game says which */}
           {info?.events.find(({ id }) => id === step.event)?.text !== false && (
-            <Input
+            <SettledInput
               ref={textRef}
               className={styles.name}
               aria-label={t("games.robloxStep.eventText")}
               placeholder={t("games.overlay.noText")}
               value={step.text}
               onFocus={onFocusText}
-              onChange={(e) => onChange({ ...step, text: e.target.value })}
+              onChange={(text) => onChange({ ...step, text })}
             />
           )}
         </>
@@ -1141,36 +1167,16 @@ function RobloxStepFields({
   }
 }
 
-// A mod game's step: one of its actions, with an amount for those that take
-// one. The amount stays when the action changes.
-// A unit's sentence around the amount's field, the field's name in it, and
-// its label
-const MOD_UNIT_FIELDS: Record<
-  ModUnit,
-  { text: MessageKey; field: string; label: MessageKey }
-> = {
-  seconds: {
-    text: "games.step.seconds",
-    field: "seconds",
-    label: "common.durationSeconds",
-  },
-  euros: {
-    text: "mods.amount.euros",
-    field: "amount",
-    label: "mods.amount.eurosLabel",
-  },
-  dollars: {
-    text: "mods.amount.dollars",
-    field: "amount",
-    label: "mods.amount.dollarsLabel",
-  },
-  percent: {
-    text: "mods.amount.percent",
-    field: "amount",
-    label: "mods.amount.percentLabel",
-  },
+// An amount's label, by its unit
+const MOD_UNIT_LABELS: Record<ModUnit, MessageKey> = {
+  seconds: "common.durationSeconds",
+  euros: "mods.amount.eurosLabel",
+  dollars: "mods.amount.dollarsLabel",
+  percent: "mods.amount.percentLabel",
 };
 
+// A mod game's step: one of its actions, with an amount for those that take
+// one. The amount stays when the action changes.
 function ModStepFields({
   game,
   step,
@@ -1221,11 +1227,12 @@ function ModStepFields({
         }
       />
       {known?.unit
-        ? sentence(t(MOD_UNIT_FIELDS[known.unit].text), {
-            [MOD_UNIT_FIELDS[known.unit].field]: (
+        ? sentence(t(MOD_UNIT_TEXTS[known.unit]), {
+            [known.unit === "seconds" ? "seconds" : "amount"]: (
               <NumberInput
+                settle
                 className={styles.mod_amount}
-                aria-label={t(MOD_UNIT_FIELDS[known.unit].label)}
+                aria-label={t(MOD_UNIT_LABELS[known.unit])}
                 integer
                 min={1}
                 max={max}
@@ -1262,13 +1269,13 @@ function PlaceName({
   const t = useT();
   if (!options?.length) {
     return (
-      <Input
+      <SettledInput
         className={styles.thing}
         aria-label={label}
         placeholder={t("games.robloxStep.typeName")}
         spellCheck={false}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
       />
     );
   }
@@ -1354,6 +1361,7 @@ function Amount({
     <>
       <span className={styles.word}>×</span>
       <NumberInput
+        settle
         className={className}
         aria-label={t("games.step.amount")}
         integer

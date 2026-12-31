@@ -230,6 +230,12 @@ type Props = {
 export function LookSettings({ look, onChange }: Props) {
   const t = useT();
   const horizontal = look.layout === "horizontal";
+  const set =
+    <K extends keyof GamesOverlay>(key: K) =>
+    (value: GamesOverlay[K]) =>
+      onChange((l) => {
+        l[key] = value;
+      });
   const choices = <T extends string>(options: Choice<T>[]) =>
     options.map(({ value, label, drawing }) => ({
       value,
@@ -249,11 +255,7 @@ export function LookSettings({ look, onChange }: Props) {
           named
           value={look.layout}
           options={choices(LAYOUTS)}
-          onChange={(layout) =>
-            onChange((l) => {
-              l.layout = layout;
-            })
-          }
+          onChange={set("layout")}
         />
         <Tiles
           name="format"
@@ -261,11 +263,7 @@ export function LookSettings({ look, onChange }: Props) {
           named
           value={look.format}
           options={choices(FORMATS)}
-          onChange={(format) =>
-            onChange((l) => {
-              l.format = format;
-            })
-          }
+          onChange={set("format")}
         />
         <Tiles
           name="text"
@@ -289,11 +287,7 @@ export function LookSettings({ look, onChange }: Props) {
               drawing: <span>{i + 1}</span>,
             }),
           )}
-          onChange={(columns) =>
-            onChange((l) => {
-              l.columns = Number(columns);
-            })
-          }
+          onChange={(columns) => set("columns")(Number(columns))}
         />
         <Tiles
           name="event-size"
@@ -308,11 +302,7 @@ export function LookSettings({ look, onChange }: Props) {
               </svg>
             ),
           }))}
-          onChange={(size) =>
-            onChange((l) => {
-              l.event_size = size;
-            })
-          }
+          onChange={set("event_size")}
         />
         <Tiles
           name="count-size"
@@ -327,21 +317,10 @@ export function LookSettings({ look, onChange }: Props) {
               </span>
             ),
           }))}
-          onChange={(size) =>
-            onChange((l) => {
-              l.count_size = size;
-            })
-          }
+          onChange={set("count_size")}
         />
         <Field label={t("games.overlay.font")}>
-          <FontSelect
-            value={look.font}
-            onChange={(font) =>
-              onChange((l) => {
-                l.font = font;
-              })
-            }
-          />
+          <FontSelect value={look.font} onChange={set("font")} />
           {/* Tokio's own font comes with the overlay */}
           {look.font && <p className={studio.note}>{t("common.fontsNote")}</p>}
         </Field>
@@ -352,14 +331,7 @@ export function LookSettings({ look, onChange }: Props) {
               ({ key }) => key !== "arrow_color" || look.format === "arrow",
             ).map(({ key, label }) => (
               <Field key={key} label={t(label)} className={styles.color}>
-                <Color
-                  value={look[key]}
-                  onChange={(color) =>
-                    onChange((l) => {
-                      l[key] = color;
-                    })
-                  }
-                />
+                <Color value={look[key]} onChange={set(key)} />
               </Field>
             ))}
           </div>

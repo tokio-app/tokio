@@ -7,12 +7,12 @@ import {
   MINECRAFT_EDITION_NAMES,
 } from "@/common/types";
 import { MINECRAFT_MOD_DOCS_URL } from "@/common/util";
-import { BackButton, CopyField, Section, Toggle } from "@/components";
+import { CopyField, Toggle } from "@/components";
 import { useIpcListener, useIpcRequest, useSlowMotion } from "@/hooks";
 import { rich, useLanguage, useT } from "@/ui/i18n";
 import { ReactNode, useState } from "react";
 import styles from "../games.module.css";
-import { connectCommand, EDITIONS, statusText } from "../helper";
+import { connectCommand, connectionOf, EDITIONS } from "../helper";
 import { StatusLine } from "../StatusLine";
 import { ModInstallRow, useModInstall } from "./ModInstallRow";
 
@@ -38,30 +38,15 @@ const docsLink = (text: ReactNode) => (
 );
 
 type Props = {
-  // Null until main first answers: the header shows, so the page can go back
-  games: GamesData | null;
+  games: GamesData;
   onToggle: (enabled: boolean) => void;
 };
 
-export function MinecraftSection({ games, onToggle }: Props) {
-  const t = useT();
-  return (
-    <Section
-      icon={<BackButton to="/games" title={t("games.back")} />}
-      title="Minecraft"
-      description={t("games.minecraft.description")}
-    >
-      {games && <MinecraftPanel games={games} onToggle={onToggle} />}
-    </Section>
-  );
-}
-
-function MinecraftPanel({ games, onToggle }: Props & { games: GamesData }) {
+export function MinecraftPanel({ games, onToggle }: Props) {
   const t = useT();
   const language = useLanguage();
   const { settings } = games;
-  const status = games.status.minecraft;
-  const { state } = status;
+  const { state } = games.status.minecraft;
   // This PC's addresses, null until main answers. Tokio listens on all of
   // them, so one command works from this PC and from another device.
   const [addresses, setAddresses] = useState<string[] | null>(null);
@@ -84,11 +69,7 @@ function MinecraftPanel({ games, onToggle }: Props & { games: GamesData }) {
           checked={settings.minecraft.enabled}
           onChange={(e) => onToggle(e.target.checked)}
         />
-        <StatusLine
-          text={statusText(status, language)}
-          live={state === "connected"}
-          error={state === "error"}
-        />
+        <StatusLine {...connectionOf(games.status, "minecraft", language)} />
         {install && <ModInstallRow install={install} name="Minecraft" />}
       </div>
 

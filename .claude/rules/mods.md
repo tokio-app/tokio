@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/main/services/games/mods*"
+  - "src/common/games/mod-actions.ts"
 ---
 
 # Mod games' socket
@@ -19,7 +20,7 @@ Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Toki
 
 `tokio.mod.v1` is defined in `../tokio-game-mods/PROTOCOL.md`: change both together.
 
-- `amount` goes only for an action with `amount: true` in `MOD_ACTIONS`: a count, or in its `unit`, up to its `max` (`MOD_STEP_MAX_AMOUNT` without one), which the Games page's field and MCP hold to. Every action id goes: a mod that doesn't know one answers `unknown_action`.
+- `amount` goes only for an action with an `amount` or a `unit` in `MOD_ACTIONS` (`src/common/games/mod-actions.ts`): a count, or in its unit, up to its `max` (`MOD_STEP_MAX_AMOUNT` without one), which the Games page's field and MCP hold to. Every action id goes: a mod that doesn't know one answers `unknown_action`.
 - `who` (the viewer's name) and `cause` (the gift's name, else the trigger's label) are for the game's own notice: one line, in plain letters (NFKC), without the marks that turn text around, cut to 50 and 60 characters. Emoji stay: a mod drops what its game's font can't draw.
 - `waiting` is how many more of the same action Tokio still has for the game (`_waiting`): the runs not sent yet, and the steps it answered `busy`. The game's own count of a rain has them too (the user's call). What's on its way for the first time isn't in it, or gifts that come together would each count the others. It comes only with an `amount`, and not at 0.
 - `counts` is what an action brings ("Balls"), for the one counter a game's screen has for all with the same (the user's calls). Its `waiting` then has all of theirs.
@@ -32,7 +33,7 @@ Builds on `.claude/rules/games.md`. A mod game (`MOD_GAMES`) is driven by a Toki
 
 ## A new game or action
 
-- A game: its `MOD_GAMES` value, `settings.games` key and default, its key in `GamesService.status()` (tsc asks for it), its `MOD_TARGETS` entry (Steam app id and exe, `services/games/install.ts`), `MOD_ACTIONS`, its best and its groups in **Add action** (`src/renderer/src/pages/Games/ready.ts`), `MOD_DOCS_URLS` (its page on the website), locale names (`mods.games.<game>.*`), its `GameArt`, its two pictured actions in the screenshot script (`MOD_GAMES` in the `drive-app` skill's `scripts/screenshots.mjs`), and MCP's `<game>` section (`modSection`) and `<game>_overlay`.
+- A game: its `MOD_GAMES` value, its `MOD_TARGETS` entry (Steam app id and exe, `services/games/install.ts`), `MOD_ACTIONS`, its best and its groups in **Add action** (`src/renderer/src/pages/Games/ready.ts`), `MOD_DOCS_URLS` (its page on the website), locale names (`mods.games.<game>.*`), its `GameArt`, and its two pictured actions in the screenshot script (`MOD_GAMES` in the `drive-app` skill's `scripts/screenshots.mjs`).
 - An action: its `MOD_ACTIONS` entry, where its place says which group of **Add action** it's in, its locale names, its picture (`.claude/rules/games-overlay.md`), an amount to start from (`STARTS`) where its unit's doesn't fit, the mod's catalog (`ACTIONS` in `native/<game>/src/game/mod.rs`, Playrooms' viewer effects in `effects.rs`) and a release of the mod, and its line in MCP's notes (the game's `*_ACTIONS` in `src/main/mcp/tools/games.ts`).
 - An amount has no `max` (the user's call: it's up to the streamer) but where something real stops it: a share of a whole at 100, PEAK's creatures and items at 10, each a network object of the lobby, and Playrooms' at its own caps (below).
 - Each tool has four actions: on and off until the save is loaded again, lent and taken for some seconds (the user's call). The 13 of One Million Coins that the game never gives are only lent.

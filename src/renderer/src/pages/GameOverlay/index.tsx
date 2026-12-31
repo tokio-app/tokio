@@ -4,7 +4,7 @@ import {
   GamesOverlay,
   GamesOverlaySchema,
 } from "@/common/schemas";
-import { APP_EVENTS_RESPONSE } from "@/common/types";
+import { ALERT_TRIGGER_LABELS, APP_EVENTS_RESPONSE } from "@/common/types";
 import {
   actionPicture,
   actionPictureURL,
@@ -145,7 +145,11 @@ function Editor({ game, name }: { game: GameId; name: string }) {
               language,
               !!picture && gameCount(a, language) !== "",
             ),
-          event: event.trim() || gameEventText(a, gifts, language),
+          // Any chat message has no text of its own
+          event:
+            event.trim() ||
+            gameEventText(a, gifts, language) ||
+            t(ALERT_TRIGGER_LABELS[a.trigger.type]),
           picture: picture ?? gameEventPictures(a, gifts, emotes)[0] ?? "",
         },
       ];

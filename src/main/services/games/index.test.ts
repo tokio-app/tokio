@@ -1191,6 +1191,27 @@ describe("GamesService", () => {
       expect(minecraft.sent).toHaveLength(3);
     });
 
+    it("runs once at most for the likes kept from a higher count", async () => {
+      const minecraft = fakeMinecraft();
+      const games = service(minecraft);
+      const likes = (likeCount: number, likes_every: number) =>
+        games.handle(
+          TOKIO_EVENTS.LIKE,
+          { user, likeCount, totalLikes: 0 },
+          profileGames({
+            likes: action({
+              trigger: trigger(TOKIO_EVENTS.LIKE),
+              likes_every,
+              steps: [say("likes")],
+            }),
+          }),
+        );
+
+      await likes(950, 1000);
+      await likes(1, 10);
+      expect(minecraft.sent).toEqual(["likes"]);
+    });
+
     it("matches chat keywords and emotes", async () => {
       const minecraft = fakeMinecraft();
       const actions = profileGames({

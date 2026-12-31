@@ -33,6 +33,8 @@ import {
 // A message the window never says it played stops holding the next ones
 // after this long, like the ones it had when it reloaded or crashed.
 const HOLD_TIMEOUT_MS = 2 * 60_000;
+// About how long a voice takes to read a character
+const READ_MS = 70;
 
 // An engine that refused its key or account isn't asked for live speech for
 // this long, as chat translation's PAUSE_MS
@@ -434,8 +436,11 @@ export class TTSService extends ProviderService<TTSProvider> {
       }
       if (run !== this._run) return;
       // Muted, a message isn't heard, and paid engines charge for it. The
-      // first one still goes, to mute what the window plays.
-      if (this._volume === 0 && this._sentVolume === 0) return;
+      // first one still goes, to mute what the window plays. It takes as long
+      // as if it were read, so a short mute doesn't use up the ones waiting.
+      if (this._volume === 0 && this._sentVolume === 0) {
+        return delay((text.length * READ_MS) / settings.filters.speed);
+      }
 
       const res = await this.generateBuffer(text, voice, { live: true });
       // Cleared while it was being made

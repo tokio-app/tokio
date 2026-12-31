@@ -431,21 +431,42 @@ describe("TTSService", () => {
   });
 
   it("asks the engine for nothing while muted, once the window knows", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
     const generate = vi.spyOn(service, "generateBuffer");
-    const at = (volume: number) =>
-      settings((s) => {
-        s.filters.volume = volume;
-      });
-    expect(await say("nobody hears this", at(0))).toEqual([]);
-    expect(await say("loud", at(100))).toEqual(["loud"]);
-    generate.mockClear();
+    const spoken: string[] = [];
+    const talk = (text: string, volume: number) =>
+      service.talk(
+        chat(text),
+        settings((s) => {
+          s.filters.volume = volume;
+        }),
+        ({ id, data }) => {
+          spoken.push(data?.toString() ?? "");
+          service.played(id);
+        },
+      );
+    talk("nobody hears this", 0);
+    await vi.advanceTimersByTimeAsync(2000);
+    talk("loud", 100);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(spoken).toEqual(["loud"]);
 
     // Mutes what the window still plays
-    expect(await say("quiet", at(0))).toEqual(["quiet"]);
-    expect(await say("nobody hears this", at(0))).toEqual([]);
-    expect(generate).toHaveBeenCalledOnce();
+    talk("quiet", 0);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(spoken).toEqual(["loud", "quiet"]);
 
-    expect(await say("loud again", at(100))).toEqual(["loud again"]);
+    // About 7 s to read, so the ones after it are still there when the
+    // volume comes back
+    talk("nobody hears this ".repeat(6).trim(), 0);
+    talk("next", 0);
+    await vi.advanceTimersByTimeAsync(5000);
+    talk("loud again", 100);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(generate).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(spoken).toEqual(["loud", "quiet", "next", "loud again"]);
   });
 
   it("reads a special user with their voice, other viewers with the page's", async () => {

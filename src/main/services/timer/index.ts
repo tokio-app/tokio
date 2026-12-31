@@ -94,6 +94,8 @@ export class TimerService extends Service {
     },
     [TOKIO_EVENTS.LIKE]: (event) => {
       const { likes, likes_every } = this._seconds();
+      // Lowering likes_every mid-LIVE must not turn the kept likes into a burst
+      this._likes = Math.min(this._likes, likes_every - 1);
       this._likes += likesOf(event) ?? 0;
       const cycles = Math.floor(this._likes / likes_every);
       this._likes %= likes_every;

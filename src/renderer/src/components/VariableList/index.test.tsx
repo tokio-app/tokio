@@ -1,8 +1,8 @@
 import { Input } from "@/components/Elements/Input";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useRef, useState } from "react";
-import { describe, expect, it } from "vitest";
+import { createRef, useRef, useState } from "react";
+import { describe, expect, it, vi } from "vitest";
 import { VariableList } from ".";
 
 // Owns the message, like the alert form does
@@ -95,6 +95,29 @@ describe("VariableList", () => {
 
     expect(input).toHaveValue("Thanks {username}");
     await caretAt(input, 17);
+  });
+
+  it("keeps the line breaks its one-line field doesn't show", async () => {
+    const onChange = vi.fn();
+    const ref = createRef<HTMLInputElement>();
+    const value = "Thanks\nfor the gift ";
+    render(
+      <>
+        <Input ref={ref} readOnly value={value} />
+        <VariableList
+          variables={["username"]}
+          inputRef={ref}
+          value={value}
+          onChange={onChange}
+        />
+      </>,
+    );
+
+    await userEvent.click(variable("username"));
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(
+      "Thanks\nfor the gift {username}",
+    );
   });
 
   it("inserts a variable at the cursor", async () => {

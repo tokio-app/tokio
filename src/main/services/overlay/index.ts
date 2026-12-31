@@ -4,6 +4,7 @@ import {
   OverlayConfig,
   OverlayConfigSchema,
   OverlayMetadata,
+  picksGift,
   TestOverlay,
 } from "@/common/schemas";
 import {
@@ -40,7 +41,6 @@ import {
   findOverlays,
   hasSetupBlock,
   overlayEntry,
-  picksGift,
   processHTML,
   processOverlay,
 } from "./common";

@@ -37,6 +37,8 @@ const SAVE_REPLY = {
 
 // Of every mounted page and autosaved field, see flushSettings
 const flushes = new Set<() => void>();
+// Of a page whose fields don't save on their own, see closeSettings
+const closes = new Set<() => void>();
 
 /**
  * Sends the changes still waiting right away. Call it before switching
@@ -47,11 +49,13 @@ export function flushSettings() {
 }
 
 /**
- * Also reports and sends what a field still holds, as the page or the window
- * closes. Not flushSettings, which an AI's write calls while someone types.
+ * Also reports and sends what a field still holds, and saves Home's names, as
+ * the page or the window closes or the user picks another profile. Not
+ * flushSettings, which an AI's write calls while someone types.
  */
 export function closeSettings() {
   settleHeld();
+  closes.forEach((close) => close());
   flushSettings();
 }
 
@@ -59,16 +63,22 @@ export function closeSettings() {
 // keep the window open.
 window.addEventListener("pagehide", closeSettings);
 
-/** Runs `flush` with flushSettings, and when the component unmounts. */
-export function useFlush(flush: () => void) {
+// Runs it with the others of the set, and when the component unmounts
+function useOneOf(set: Set<() => void>, run: () => void) {
   useEffect(() => {
-    flushes.add(flush);
+    set.add(run);
     return () => {
-      flushes.delete(flush);
-      flush();
+      set.delete(run);
+      run();
     };
-  }, [flush]);
+  }, [set, run]);
 }
+
+/** Runs `flush` with flushSettings, and when the component unmounts. */
+export const useFlush = (flush: () => void) => useOneOf(flushes, flush);
+
+/** Runs `close` with closeSettings only, and when the component unmounts. */
+export const useClose = (close: () => void) => useOneOf(closes, close);
 
 /**
  * A section of the active profile, saved shortly after each change. A change

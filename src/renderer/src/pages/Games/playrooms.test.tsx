@@ -308,6 +308,38 @@ describe("Playrooms' page", () => {
     ]);
   });
 
+  it("counts an amount once its field is left, never half typed", async () => {
+    const { user } = await load([
+      action("p1", "playrooms", {
+        steps: [{ type: "mod", action: "money_give", amount: 500 }, rain(5)],
+      }),
+    ]);
+    const panel = within(panelElements()[0]);
+    const amounts = () =>
+      saves().map(({ actions }) =>
+        actions[0].steps.map((step) => step.type === "mod" && step.amount),
+      );
+    const type = async (name: string, value: string) => {
+      const field = panel.getByRole("spinbutton", { name });
+      await user.clear(field);
+      for (const key of value) {
+        await user.type(field, key);
+        await wait(400);
+      }
+    };
+
+    await type("Money in euros", "1000");
+    expect(amounts()).toEqual([]);
+    await type("Amount", "20");
+    expect(amounts()).toEqual([[1000, 5]]);
+    await user.tab();
+    await wait(300);
+    expect(amounts()).toEqual([
+      [1000, 5],
+      [1000, 20],
+    ]);
+  });
+
   it("tests an action in the game, and counts its steps", async () => {
     const { user } = await load([
       action("p1", "playrooms", { steps: [rain(5)] }),

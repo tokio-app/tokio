@@ -588,3 +588,8 @@ export function getOverlayConfig(
 
   return extracted;
 }
+
+/** Whether the settings pick the gift: what the overlay reads has it then. */
+export const picksGift = (config: OverlayConfig, gift: CustomGift) =>
+  JSON.stringify(getOverlayConfig(config, [gift])) !==
+  JSON.stringify(getOverlayConfig(config, []));

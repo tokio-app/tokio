@@ -181,6 +181,8 @@ export class TikTokLiveConnector extends ConnectorProvider {
     this._cancelRetry?.();
     // The connection then emits disconnected, with reason "user".
     await this._connection?.disconnect();
+    // A connect it stopped ends first: the next one would get its answer
+    await this._connecting;
   }
 
   // Also while connecting, coming back and looking for the LIVE again, so a

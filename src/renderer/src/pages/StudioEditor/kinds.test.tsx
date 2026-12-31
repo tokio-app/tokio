@@ -1016,6 +1016,24 @@ describe("StudioEditor", () => {
       expect(next).not.toBe(view);
     });
 
+    it("opens the page again when it goes into or out of a group", async () => {
+      const url = "https://example.com/";
+      const web = elementOf("overlay", { source: { type: "url", url } });
+      await open(scene(web));
+      const view = () => drawn(web.id).querySelector("webview");
+      const alone = view();
+      expect(alone).not.toBeNull();
+
+      await studio(holding(group("g", [web])));
+      const grouped = view();
+      expect(grouped).toHaveAttribute("src", url);
+      expect(grouped).not.toBe(alone);
+
+      await studio(scene(web));
+      expect(view()).toHaveAttribute("src", url);
+      expect(view()).not.toBe(grouped);
+    });
+
     it("has Canvas sound once it has a page", async () => {
       const page = (url: string) =>
         elementOf("overlay", { id: "web", source: { type: "url", url } });

@@ -3,29 +3,24 @@ import { APP_EVENTS, APP_EVENTS_RESPONSE, GamesData } from "@/common/types";
 import {
   defaultProfile,
   gameIdOf,
+  GAMES,
   isModGame,
   isRobloxGame,
 } from "@/common/util";
-import { Page, Section } from "@/components";
+import { BackButton, Page, Section } from "@/components";
 import { PlatformsContext } from "@/context/platforms";
 import { useIpcListener, useIpcRequest } from "@/hooks";
 import { useLanguage, useT } from "@/ui/i18n";
 import { Link, Navigate, useParams } from "@tanstack/react-router";
-import { ReactNode, useId, useState } from "react";
+import { useId, useState } from "react";
 import { GameArt } from "./GameArt";
 import styles from "./games.module.css";
-import {
-  inRobloxGame,
-  modStatusText,
-  robloxStatusText,
-  SHOWN_GAMES,
-  statusText,
-} from "./helper";
+import { connectionOf, SHOWN_GAMES } from "./helper";
 import { ActionsSection } from "./sections/ActionsSection";
-import { MinecraftSection } from "./sections/MinecraftSection";
-import { ModSection } from "./sections/ModSection";
+import { MinecraftPanel } from "./sections/MinecraftSection";
+import { ModPanel } from "./sections/ModSection";
 import { OverlaySection } from "./sections/OverlaySection";
-import { RobloxSection } from "./sections/RobloxSection";
+import { RobloxPanel } from "./sections/RobloxSection";
 import { StatusLine } from "./StatusLine";
 import { useGameSettings } from "./useGameSettings";
 
@@ -80,38 +75,7 @@ function GameCard({
 }) {
   const language = useLanguage();
   const id = useId();
-  let status: ReactNode = null;
-  if (games && game === "minecraft") {
-    const { minecraft } = games.status;
-    status = (
-      <StatusLine
-        id={`${id}-status`}
-        text={statusText(minecraft, language)}
-        live={minecraft.state === "connected"}
-        error={minecraft.state === "error"}
-      />
-    );
-  } else if (games && isRobloxGame(game)) {
-    const { roblox } = games.status;
-    status = (
-      <StatusLine
-        id={`${id}-status`}
-        text={robloxStatusText(roblox, game, language)}
-        live={inRobloxGame(roblox, game)}
-        error={roblox.state === "error"}
-      />
-    );
-  } else if (games && isModGame(game)) {
-    const mod = games.status[game];
-    status = (
-      <StatusLine
-        id={`${id}-status`}
-        text={modStatusText(mod, game, language)}
-        live={mod.state === "connected"}
-        error={mod.state === "error"}
-      />
-    );
-  }
+  const status = games && connectionOf(games.status, game, language);
   return (
     <li>
       <Link
@@ -132,7 +96,7 @@ function GameCard({
             {line}
           </span>
         </span>
-        {status}
+        {status && <StatusLine id={`${id}-status`} {...status} />}
       </Link>
     </li>
   );
@@ -155,6 +119,8 @@ export function Game() {
  * every game (games.actions); the page shows and changes only its game's.
  */
 export function GamePage({ game }: { game: GameId }) {
+  const t = useT();
+  const entry = GAMES.find(({ id }) => id === game)!;
   const [games, setGames] = useGames();
   // Each profile loaded, which the actions open on, on the tab of an
   // edition that has some
@@ -181,24 +147,31 @@ export function GamePage({ game }: { game: GameId }) {
   return (
     <PlatformsContext value={platforms}>
       <Page width="wide">
-        {isRobloxGame(game) ? (
-          <RobloxSection
-            game={game}
-            games={games}
-            onToggle={(enabled) => setEnabled({ roblox: { enabled } })}
-          />
-        ) : isModGame(game) ? (
-          <ModSection
-            game={game}
-            games={games}
-            onToggle={(enabled) => setEnabled({ [game]: { enabled } })}
-          />
-        ) : (
-          <MinecraftSection
-            games={games}
-            onToggle={(enabled) => setEnabled({ minecraft: { enabled } })}
-          />
-        )}
+        {/* The header shows before main answers, so the page can go back */}
+        <Section
+          icon={<BackButton to="/games" title={t("games.back")} />}
+          title={t(entry.name)}
+          description={t(`games.${entry.kind}.description`)}
+        >
+          {!games ? null : isRobloxGame(game) ? (
+            <RobloxPanel
+              game={game}
+              games={games}
+              onToggle={(enabled) => setEnabled({ roblox: { enabled } })}
+            />
+          ) : isModGame(game) ? (
+            <ModPanel
+              game={game}
+              games={games}
+              onToggle={(enabled) => setEnabled({ [game]: { enabled } })}
+            />
+          ) : (
+            <MinecraftPanel
+              games={games}
+              onToggle={(enabled) => setEnabled({ minecraft: { enabled } })}
+            />
+          )}
+        </Section>
 
         <ActionsSection
           key={loads}

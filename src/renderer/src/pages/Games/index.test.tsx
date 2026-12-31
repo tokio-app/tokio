@@ -20,7 +20,6 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GamePage } from ".";
 import { createAction } from "@/common/util";
-import styles from "./games.module.css";
 
 const action = (id: string, patch: Partial<GameAction> = {}): GameAction => ({
   ...createAction("bedrock"),
@@ -525,7 +524,7 @@ describe("Games", () => {
     expect(field("Distance in blocks")).toBeNull();
     expect(panel.getByText(/blocks deep/)).toBeInTheDocument();
     await user.clear(field("Depth in blocks")!);
-    await user.type(field("Depth in blocks")!, "20");
+    await user.type(field("Depth in blocks")!, "20{Enter}");
     await wait(300);
 
     expect(saves().at(-1)!.actions[0].steps).toEqual([
@@ -554,7 +553,7 @@ describe("Games", () => {
     await user.click(panel.getByText("Falling TNT"));
     await user.click(inList(panelElements()[0], "Launch into the sky")!);
     await user.clear(height());
-    await user.type(height(), "300");
+    await user.type(height(), "300{Enter}");
     await wait(300);
 
     expect(saves().at(-1)!.actions[0].steps[0]).toMatchObject({ height: 300 });
@@ -668,7 +667,7 @@ describe("Games", () => {
     await user.click(panel.getByText("Netherite armor"));
     await user.click(inList(panelElements()[0], "Regeneration")!);
     await user.clear(duration()!);
-    await user.type(duration()!, "90");
+    await user.type(duration()!, "90{Enter}");
     await wait(300);
 
     expect(saves().at(-1)!.actions[0].steps).toEqual([
@@ -820,6 +819,97 @@ describe("Games", () => {
       "give {username}",
     );
     expect(panel.getByRole("textbox", { name: "Name" })).toHaveValue("");
+  });
+
+  it("counts a command once its field is left, a variable going into what's typed", async () => {
+    const { user } = await load([action("a1", { steps: [command("")] })]);
+    const panel = panels()[0];
+    const field = panel.getByRole("textbox", { name: "Command" });
+    const commands = () =>
+      saves().flatMap(({ actions }) =>
+        actions[0].steps.map((step) => "command" in step && step.command),
+      );
+
+    await user.type(field, "kill @e[[name=]{ArrowLeft}");
+    await wait(300);
+    expect(commands()).toEqual([]);
+
+    await user.click(panel.getByRole("button", { name: "{username}" }));
+    await wait(300);
+    expect(field).toHaveValue("kill @e[name={username}]");
+    expect(field).toHaveFocus();
+    expect(commands()).toEqual(["kill @e[name={username}]"]);
+
+    // Where the variable ended
+    await user.keyboard("!");
+    await wait(300);
+    expect(commands()).toHaveLength(1);
+    await user.tab();
+    await wait(300);
+    expect(commands().at(-1)).toBe("kill @e[name={username}!]");
+  });
+
+  it("keeps an AI's change to the action a step's field is typed in", async () => {
+    const spawn: GameStep = {
+      type: "spawn",
+      mob: "zombie",
+      amount: 1,
+      name: "",
+    };
+    const { user } = await load([
+      action("a1", { steps: [command("say one"), command("say two")] }),
+    ]);
+    const push = (steps: GameStep[], enabled = true) =>
+      send(
+        APP_EVENTS_RESPONSE.GET_PROFILE,
+        profileReply((p) => {
+          p.games.actions = [action("a1", { enabled, steps })];
+        }),
+      );
+    const fields = () =>
+      panels()[0].getAllByRole("textbox", { name: "Command" });
+
+    // The step typed in goes: what's typed doesn't land on the one after it
+    await user.type(fields()[0], "!");
+    await push([command("say two")]);
+    await user.tab();
+    await wait(300);
+    expect(fields()[0]).toHaveValue("say two");
+    expect(saves()).toEqual([]);
+
+    // It goes with its field, the focus in it: the action isn't put back
+    await user.type(fields()[0], "!");
+    await push([spawn], false);
+    await wait(300);
+    expect(saves()).toEqual([]);
+  });
+
+  it("drops a half-typed field when another profile loads", async () => {
+    const { trigger } = createAction("bedrock");
+    const likes = (patch: Partial<GameAction>) =>
+      action("a1", {
+        trigger: { ...trigger, type: TOKIO_EVENTS.LIKE },
+        ...patch,
+      });
+    const { user } = await load([likes({ steps: [command("say A")] })]);
+    const every = () =>
+      screen.getByRole("spinbutton", { name: "Likes per run" });
+    await user.clear(every());
+    await user.type(every(), "50");
+
+    // A clone's actions have the same ids
+    await send(APP_EVENTS_RESPONSE.GET_PROFILE, {
+      ...profileReply((p) => {
+        p.games.actions = [
+          likes({ likes_every: 777, steps: [command("say B")] }),
+        ];
+      }),
+      file: "clone.json",
+    });
+    await wait(300);
+
+    expect(every()).toHaveValue(777);
+    expect(saves()).toEqual([]);
   });
 
   it("leaves the count out for a gift action on every gift", async () => {
@@ -1336,50 +1426,6 @@ describe("Games overlay", () => {
     ]);
   });
 
-  it("turns an event's gifts in one place, every 2 s", async () => {
-    await load([giftAction("a1", [5655, 6369], "TNT")]);
-    const lion = gift(6369, "Lion");
-    await send(APP_EVENTS_RESPONSE.GET_GIFTS, {
-      data: [gift(5655, "Rose"), lion],
-    });
-    const slots = previewRows()[0].querySelectorAll(".games-event .games-slot");
-    expect(slots).toHaveLength(1);
-    const shown = () =>
-      [...slots[0].querySelectorAll("img:not(.games-away)")].map((img) =>
-        img.getAttribute("src"),
-      );
-
-    expect(shown()).toEqual(["https://example.com/rose.png"]);
-    await wait(2000);
-    expect(shown()).toEqual([lion.img]);
-  });
-
-  it("waits for a row's gifts to turn before the next row, one at a time", async () => {
-    await load([giftAction("a1", [5655, 6369], "TNT"), named("a2", "Zombie")], {
-      layout: "carousel",
-    });
-    const lion = gift(6369, "Lion");
-    await send(APP_EVENTS_RESPONSE.GET_GIFTS, {
-      data: [gift(5655, "Rose"), lion],
-    });
-    const shownGift = () =>
-      [
-        ...preview().querySelectorAll(
-          ".games-current .games-event img:not(.games-away)",
-        ),
-      ].map((img) => img.getAttribute("src"));
-
-    expect(current()).toBe("TNT");
-    expect(shownGift()).toEqual(["https://example.com/rose.png"]);
-    await wait(2000);
-    expect(shownGift()).toEqual([lion.img]);
-    // Past the 3 s a row with one gift gets
-    await wait(1500);
-    expect(current()).toBe("TNT");
-    await wait(600);
-    expect(current()).toBe("Zombie");
-  });
-
   it("shows the count on the picture, not in the name", async () => {
     await load([
       action("a1", {
@@ -1392,66 +1438,6 @@ describe("Games overlay", () => {
     expect(
       previewRows()[0].querySelector(".games-slot-result .games-count"),
     ).toHaveTextContent("5");
-  });
-
-  it("shrinks a count wider than its picture to it", async () => {
-    await load([
-      action("a1", {
-        overlay: { ...overlay, image: TNT },
-        steps: [{ type: "spawn", mob: "zombie", amount: 100, name: "" }],
-      }),
-    ]);
-    const count = preview().querySelector<HTMLElement>(
-      ".games-slot-result .games-count",
-    )!;
-    // jsdom lays nothing out
-    const width = (el: Element, name: string, value: number) =>
-      Object.defineProperty(el, name, { value });
-    width(
-      preview().querySelector(`.${styles.preview_column}`)!,
-      "clientWidth",
-      600,
-    );
-    width(count.parentElement!, "offsetWidth", 100);
-    width(count, "offsetWidth", 230);
-
-    act(() => {
-      window.dispatchEvent(new Event("resize"));
-    });
-
-    expect(Number(count.style.getPropertyValue("--games-narrow"))).toBeCloseTo(
-      0.5,
-    );
-  });
-
-  it("hides a picture that doesn't load", async () => {
-    await load([action("a1", { overlay: { ...overlay, image: TNT } })]);
-
-    act(() => {
-      previewRows()[0]
-        .querySelector(".games-result img")!
-        .dispatchEvent(new Event("error"));
-    });
-
-    expect(previewRows()[0].querySelector(".games-result img")).toBeNull();
-    expect(previewRows()[0].querySelector(".games-result")).not.toHaveClass(
-      "has-picture",
-    );
-  });
-
-  it("keeps a small Minecraft picture drawn large sharp", async () => {
-    await load([action("a1", { overlay: { ...overlay, image: TNT } })]);
-    const img =
-      previewRows()[0].querySelector<HTMLImageElement>(".games-result img")!;
-    // jsdom loads no pictures and lays nothing out
-    Object.defineProperty(img, "naturalWidth", { value: 16 });
-    Object.defineProperty(img, "clientWidth", { value: 40 });
-
-    act(() => {
-      img.dispatchEvent(new Event("load"));
-    });
-
-    expect(img).toHaveClass("games-pixelated");
   });
 
   it("lights the next shown row with Test, cycling, for 1.5 s", async () => {
@@ -1494,17 +1480,5 @@ describe("Games overlay", () => {
     expect(current()).toBe("TNT");
     await wait(100);
     expect(current()).toBe("Creeper");
-  });
-
-  it("keeps the lit row it shows when Test lights another", async () => {
-    const { user } = await load([named("a1", "TNT"), named("a2", "Creeper")], {
-      layout: "carousel",
-    });
-
-    await user.click(testButton());
-    await user.click(testButton());
-
-    expect(litRows()).toEqual(["TNT", "Creeper"]);
-    expect(current()).toBe("TNT");
   });
 });

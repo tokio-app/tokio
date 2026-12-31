@@ -99,7 +99,7 @@ Builds on `.claude/rules/studio.md` (the data) and `.claude/rules/studio-stage.m
 - A web page previews live (`WebPagePreview`) in a `<webview>`, a page of its own: Chromium mutes only whole pages, and muting the window would silence alerts and TTS. It follows **Canvas sound**, and main attaches it muted, so nothing plays before the editor says so.
   - Whatever the element asks for, main opens our own page in it, holding the frame the web page has on stream (`hostWebPages`, `src/main/helper/webPage.ts`), so the browser applies the sandbox, `X-Frame-Options` and `frame-ancestors` itself and a picture's URL looks the same. Its session is in memory, with none of the app's cookies, and gives no permission, download or socket to the overlay server.
   - That page is a `data:` URL that loads as the overlay server's origin (`baseURLForDataURL`): a plain one sends no Referer, which YouTube's player needs, and matches no `frame-ancestors`, `*` included.
-  - Main frames only the URL a `<webview>` opens with, so another URL gets a new one (its `key`).
+  - Main frames only the URL a `<webview>` opens with, so another URL gets a new one (its `key`), and so does one that goes into or out of a group (its portal's): the stage moves it, and Electron loads a moved one again.
   - Its methods throw until its page has loaded, and an element hidden and shown again opens a new page, muted: set the sound on each `dom-ready`.
 - Previews can't frame the real pages live: the app's session cancels every WebSocket to the overlay server (`initSession` in `src/main/handler/app.ts`, `URL_FILTER`).
 - A preview fills its slot, a cropped embed's too: the stage lays that out whole and clips it.

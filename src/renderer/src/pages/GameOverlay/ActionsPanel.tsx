@@ -59,9 +59,10 @@ export function ActionsPanel({
   // As the list shows them
   const order = groups.flat().map((action) => action.id);
 
-  // A drop that would leave it where it is shows no line
+  // A drop that would leave it where it is shows no line, nor one in a column
+  // an AI took away meanwhile
   const spot = ((): Spot | null => {
-    if (!drag?.over) return null;
+    if (!drag?.over || drag.over.column > columns) return null;
     const { column, before } = drag.over;
     const ids = groups[column - 1].map((action) => action.id);
     const at = ids.indexOf(drag.id);

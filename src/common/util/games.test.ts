@@ -15,7 +15,6 @@ import {
   gameCount,
   GAMES,
   gameIdOf,
-  gameOf,
   robloxResultKey,
   gameEventCount,
   gameEventPictures,
@@ -597,23 +596,19 @@ describe("Roblox games", () => {
       a.overlay.name = name;
     });
 
-  it("lists Minecraft, each Roblox game, then each mod game, with overlays", () => {
-    expect(
-      GAMES.map(({ id, kind, overlayPath }) => [id, kind, overlayPath]),
-    ).toEqual([
-      ["minecraft", "minecraft", "games/minecraft"],
-      ["runner", "roblox", "games/runner"],
-      ["playrooms", "mod", "games/playrooms"],
-      ["ballpicker", "mod", "games/ballpicker"],
-      ["peak", "mod", "games/peak"],
-      ["onemillioncoins", "mod", "games/onemillioncoins"],
-      ["shredabillion", "mod", "games/shredabillion"],
-      ["quadrillioncarrots", "mod", "games/quadrillioncarrots"],
-      ["drinktheocean", "mod", "games/drinktheocean"],
-      ["howtofish", "mod", "games/howtofish"],
+  it("lists Minecraft, each Roblox game, then each mod game, in that order", () => {
+    expect(GAMES.map(({ id, kind }) => [id, kind])).toEqual([
+      ["minecraft", "minecraft"],
+      ["runner", "roblox"],
+      ["playrooms", "mod"],
+      ["ballpicker", "mod"],
+      ["peak", "mod"],
+      ["onemillioncoins", "mod"],
+      ["shredabillion", "mod"],
+      ["quadrillioncarrots", "mod"],
+      ["drinktheocean", "mod"],
+      ["howtofish", "mod"],
     ]);
-    expect(gameOf("java")).toBe("minecraft");
-    expect(gameOf("runner")).toBe("roblox");
     expect(gameIdOf("bedrock")).toBe("minecraft");
     expect(gameIdOf("runner")).toBe("runner");
   });
@@ -683,7 +678,6 @@ describe("Mod games", () => {
   it("knows its games, and gives them their own page and overlay", () => {
     expect(isModGame("playrooms")).toBe(true);
     expect(isModGame("runner")).toBe(false);
-    expect(gameOf("playrooms")).toBe("mod");
     expect(gameIdOf("playrooms")).toBe("playrooms");
   });
 

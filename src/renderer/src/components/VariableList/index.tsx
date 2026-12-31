@@ -60,15 +60,18 @@ export function VariableList({
     const input = inputRef.current;
     const variable = `{${name}}`;
     const focused = input !== null && document.activeElement === input;
+    // What's typed in a SettledInput isn't in value yet. Else value: the
+    // field drops the line breaks a text can have from an AI.
+    const text = focused ? input.value : value;
     const cursor = focused
-      ? (input.selectionStart ?? value.length)
-      : value.length;
+      ? (input.selectionStart ?? text.length)
+      : text.length;
     const [start, end] = widenToVariables(
-      value,
+      text,
       cursor,
       focused ? (input.selectionEnd ?? cursor) : cursor,
     );
-    const next = value.slice(0, start) + variable + value.slice(end);
+    const next = text.slice(0, start) + variable + text.slice(end);
     if (next.length > maxLength) return;
     onChange(next);
 

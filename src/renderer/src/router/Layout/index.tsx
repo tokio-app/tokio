@@ -5,7 +5,6 @@ import { NotificationBell, ProfileDropdown, UpdateButton } from "@/components";
 import { RestingContext } from "@/context/resting";
 import {
   closeSettings,
-  flushSettings,
   useAudio,
   useCameraCapture,
   useIpcListener,
@@ -135,7 +134,7 @@ export function Layout() {
           active={activeProfile}
           onProfileSelected={(file) => {
             // Changes still waiting go to the profile they were made on.
-            flushSettings();
+            closeSettings();
             window.api.emit(APP_EVENTS.SET_PROFILE, { file });
           }}
         />

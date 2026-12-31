@@ -1,3 +1,4 @@
+import BOARD from "@/common/games/board.ts?script";
 import STYLES from "@/common/games/overlay.css?raw";
 import { GamesOverlaySchema } from "@/common/schemas";
 import { GameOverlayRow, TOKIO_EVENTS } from "@/common/types";
@@ -44,7 +45,7 @@ describe("games overlay", () => {
     server.stop();
   });
 
-  it("serves each game's page, every column or one, with the font and its look inlined", async () => {
+  it("serves each game's page, every column or one, with the font, its look and the board inlined", async () => {
     for (const path of [
       "/games/minecraft/",
       "/games/minecraft",
@@ -61,10 +62,16 @@ describe("games overlay", () => {
       expect(html).toContain("tokio:games");
       expect(html).toContain("url(data:font/woff2;base64,");
       expect(html).toContain(STYLES);
-      expect(html).toContain(".games-slot");
-      expect(html).not.toContain("__ARCHIVO__");
-      expect(html).not.toContain("__STYLES__");
+      expect(html).toContain(BOARD);
+      expect(html).not.toMatch(/__(FONTS|STYLES|PAGE|PAGE_VERSION|BOARD)__/);
+      // Only its own three scripts end: the board can't close one early
+      expect(html.match(/<\/script/gi)).toHaveLength(3);
     }
+  });
+
+  it("inlines the board as a plain script, with no imports", () => {
+    expect(BOARD).toContain("var TokioBoard");
+    expect(BOARD).not.toMatch(/^\s*(import|export)\b/m);
   });
 
   it("leaves other paths under /games/ to the overlays and the pictures", async () => {
@@ -92,6 +99,8 @@ describe("games overlay", () => {
 
   describe("page", () => {
     let dom: JSDOM;
+    // jsdom has none
+    let fonts: EventTarget;
     const document = () => dom.window.document;
     const send = (
       rows: GameOverlayRow[],
@@ -128,6 +137,10 @@ describe("games overlay", () => {
       dom = new JSDOM(await (await fetch(page)).text(), {
         url: page,
         runScripts: "dangerously",
+        beforeParse: (window) => {
+          fonts = new window.EventTarget();
+          Object.assign(window.document, { fonts });
+        },
       });
       await vi.waitFor(() => expect(send([])).toBe(true));
     });
@@ -224,6 +237,20 @@ describe("games overlay", () => {
       );
       expect(Number(wide)).toBeCloseTo(0.5);
       expect(short).toBe("");
+    });
+
+    it("measures its rows again once their font loads", async () => {
+      send([row("a", { count: "100000000" })]);
+      await vi.waitFor(() => expect(rowElements()).toHaveLength(1));
+      const count = document().querySelector<HTMLElement>(".games-count")!;
+      Object.defineProperty(count, "offsetWidth", { value: 230 });
+      Object.defineProperty(count.parentElement, "offsetWidth", { value: 100 });
+
+      fonts.dispatchEvent(new dom.window.Event("loadingdone"));
+
+      expect(
+        Number(count.style.getPropertyValue("--games-narrow")),
+      ).toBeCloseTo(0.5);
     });
 
     it("marks a row whose count is a morph's seconds", async () => {

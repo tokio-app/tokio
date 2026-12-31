@@ -76,9 +76,13 @@ describe("Playrooms' mod", () => {
     ]);
   });
 
-  it("says why an install failed, such as the game running", async () => {
+  it("takes another try once an install failed, which a notice says", async () => {
     const { user } = await load("playrooms", [playrooms()]);
-    await user.click(screen.getByRole("button", { name: "Install 0.2.0" }));
+    // A spinner takes its label's place meanwhile
+    const install = () =>
+      screen.queryByRole("button", { name: "Install 0.2.0" });
+    await user.click(install()!);
+    expect(install()).toBeNull();
 
     // Another game's result changes nothing
     await send(APP_EVENTS_RESPONSE.MOD_RESULT, {
@@ -86,7 +90,7 @@ describe("Playrooms' mod", () => {
       game: "minecraft",
       error: { code: FEEDBACK_CODES.MOD_INSTALL_FAILED, message: "Nope." },
     });
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(install()).toBeNull();
 
     await send(APP_EVENTS_RESPONSE.MOD_RESULT, {
       success: false,
@@ -96,9 +100,8 @@ describe("Playrooms' mod", () => {
         message: "Close Playrooms and try again.",
       },
     });
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Close Playrooms and try again.",
-    );
+    expect(install()).toBeVisible();
+    expect(screen.queryByText("Close Playrooms and try again.")).toBeNull();
   });
 
   it("offers the update and removes the mod after asking", async () => {
