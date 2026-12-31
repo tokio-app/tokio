@@ -35,7 +35,6 @@ import {
   sentPicture,
   studioDelay,
   studioEventVariables,
-  studioGroups,
   studioItems,
   testedItems,
   testPlays,
@@ -576,10 +575,9 @@ export class StudioService extends Service {
   ) {
     if (reacting.length === 0) return;
     const set = ++this._set;
-    const groups = studioGroups(overlay);
     const setOff = new Set(reacting.map(({ item }) => item.id));
     const planned = reacting.map(({ item, play }) => {
-      const group = groups.get(item.id);
+      const group = findStudioItem(overlay, item.id)?.group;
       const comes = group && setOff.has(group.id) ? group : undefined;
       return {
         item,
