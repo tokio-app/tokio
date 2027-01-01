@@ -29,6 +29,7 @@ export function OverlayView({ onTest, onCustomize, onRemove, overlay }: Props) {
   const profilePlatforms = usePlatforms();
   const [expanded, setExpanded] = useState(false);
   const [pointed, pointing] = usePointed();
+  const plays = pointed && !expanded;
   // Where it works, said only when it's none of the profile's platforms
   const { platforms } = overlay;
   const elsewhere =
@@ -103,7 +104,7 @@ export function OverlayView({ onTest, onCustomize, onRemove, overlay }: Props) {
       </div>
 
       {/* Zoomed out so the whole layout fits, the modal shows it full size */}
-      <OverlayPreview overlay={overlay} still={!pointed || expanded}>
+      <OverlayPreview overlay={overlay} still={!plays} sound={plays}>
         <Btn
           variant="icon"
           title={t("common.fullSize")}

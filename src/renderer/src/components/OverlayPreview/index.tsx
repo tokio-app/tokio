@@ -9,8 +9,9 @@ export const PREVIEW = { width: 768, height: 432 };
 interface Props {
   overlay: OverlayApp;
   ref?: Ref<HTMLIFrameElement>;
-  // For one of a list: see Iframe
+  // For one of a list, and for a silent one: see Iframe
   still?: boolean;
+  sound?: boolean;
   onLoad?: () => void;
   // Drawn over the preview, e.g. buttons in a corner
   children?: ReactNode;
@@ -23,6 +24,7 @@ export function OverlayPreview({
   overlay,
   ref,
   still,
+  sound,
   onLoad,
   children,
 }: Props) {
@@ -47,6 +49,7 @@ export function OverlayPreview({
           name={overlay.id}
           source={overlay.path}
           still={still}
+          sound={sound}
           onLoad={onLoad}
         />
       </div>

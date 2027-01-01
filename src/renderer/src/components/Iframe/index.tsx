@@ -1,4 +1,10 @@
-import { PREVIEW_HOLD, PREVIEW_PLAY, PREVIEW_READY } from "@/common/util";
+import {
+  PREVIEW_HOLD,
+  PREVIEW_MUTE,
+  PREVIEW_PLAY,
+  PREVIEW_READY,
+  PREVIEW_UNMUTE,
+} from "@/common/util";
 import { useResting } from "@/context/resting";
 import { useT } from "@/ui/i18n";
 import {
@@ -23,6 +29,9 @@ interface IframeProps {
   // Stops the overlay where it is, once it has played a few seconds
   // (src/main/helper/previewHold.ts)
   still?: boolean;
+  // Whether its own sound is heard. Left out, it always is
+  // (src/main/helper/previewSound.ts)
+  sound?: boolean;
   onLoad?: () => void;
 }
 
@@ -32,6 +41,7 @@ export const Iframe = ({
   ref,
   transparent,
   still = false,
+  sound,
   onLoad,
 }: IframeProps) => {
   const t = useT();
@@ -43,18 +53,21 @@ export const Iframe = ({
   // Each rest ends with a new frame
   useImperativeHandle(ref, () => frame.current!, [resting]);
 
-  const sendStill = () =>
-    frame.current?.contentWindow?.postMessage(
-      still ? PREVIEW_HOLD : PREVIEW_PLAY,
-      "*",
-    );
-  const onStill = useEffectEvent(sendStill);
-  useEffect(() => onStill(), [still]);
+  const tell = (message: string) =>
+    frame.current?.contentWindow?.postMessage(message, "*");
+  const onAsked = useEffectEvent(tell);
+  // It opens muted, or its first sound would be out before it's told
+  const mutes = sound !== undefined;
+  useEffect(() => {
+    if (mutes) onAsked(sound ? PREVIEW_UNMUTE : PREVIEW_MUTE);
+  }, [mutes, sound]);
+  useEffect(() => onAsked(still ? PREVIEW_HOLD : PREVIEW_PLAY), [still]);
 
   const loaded = () => {
     setLoading(false);
-    // Each new page plays until it's told
-    if (still) sendStill();
+    // Each new page plays, muted if it may be, until it's told
+    if (sound) tell(PREVIEW_UNMUTE);
+    if (still) tell(PREVIEW_HOLD);
     onLoad?.();
   };
 
@@ -82,8 +95,11 @@ export const Iframe = ({
       /[#?]/g,
       encodeURIComponent,
     );
-    return `local-resource://${encoded}${transparent ? "?transparent" : ""}`;
-  }, [source, transparent]);
+    const asks = [transparent && "transparent", mutes && "muted"]
+      .filter(Boolean)
+      .join("&");
+    return `local-resource://${encoded}${asks && `?${asks}`}`;
+  }, [source, transparent, mutes]);
 
   return (
     <>

@@ -1,4 +1,5 @@
 import { APP_EVENTS_RESPONSE, FEEDBACK_CODES } from "@/common/types";
+import { PREVIEW_MUTE } from "@/common/util";
 import type { AppHandlerVariables } from "@/types";
 import { app, Menu, net, protocol, windows } from "@test/electron";
 import { adblockScheme } from "@tokioapp/adblock";
@@ -113,7 +114,7 @@ describe("main process entry", () => {
     expect(protocol.registerSchemesAsPrivileged).toHaveBeenCalledWith([
       {
         scheme: "local-resource",
-        privileges: { corsEnabled: true, supportFetchAPI: true },
+        privileges: { corsEnabled: true, supportFetchAPI: true, stream: true },
       },
       // Videos play from it
       { scheme: "tokio-media", privileges: { stream: true } },
@@ -250,6 +251,46 @@ describe("main process entry", () => {
       expect(opaque).toContain("background-color");
       expect(clear).not.toContain("background-color");
       expect(clear).toContain("overflow:hidden");
+    });
+
+    it("mutes a preview that asks for it, and no other", async () => {
+      await start();
+      mocks.services.path.folders = {
+        overlaysFolder: join(folder, "overlays"),
+      };
+      net.fetch.mockImplementation(async () => new Response("<p>Jar</p>"));
+      const [, handle] = protocol.handle.mock.calls[0];
+      const file = join(folder, "overlays", "gift-jar", "index.html");
+      const url = pathToFileURL(file).href.replace(/^file:/, "local-resource:");
+      const page = async (asks: string) =>
+        (await handle(new Request(`${url}${asks}`))).text();
+
+      expect(await page("?muted")).toContain(PREVIEW_MUTE);
+      expect(await page("?transparent&muted")).toContain(PREVIEW_MUTE);
+      expect(await page("?transparent")).not.toContain(PREVIEW_MUTE);
+    });
+
+    // Without the part a player asks for, a long sound's length is Infinity
+    it("serves an overlay's own sounds and videos in parts, with CORS", async () => {
+      await start();
+      mocks.services.path.folders = {
+        overlaysFolder: join(folder, "overlays"),
+      };
+      const [, handle] = protocol.handle.mock.calls[0];
+      const file = join(folder, "overlays", "gift-jar", "ding.mp3");
+      await writeFile(file, "0123456789");
+
+      const res = await handle(
+        new Request(
+          pathToFileURL(file).href.replace(/^file:/, "local-resource:"),
+          { headers: { Range: "bytes=2-4" } },
+        ),
+      );
+
+      expect(res.status).toBe(206);
+      expect(res.headers.get("Content-Range")).toBe("bytes 2-4/10");
+      expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
+      expect(await res.text()).toBe("234");
     });
 
     it("refuses anything outside it", async () => {

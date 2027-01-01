@@ -456,14 +456,17 @@ export function StudioStage({
     layer.elements.map((element) => ({ element, layer: layer.id })),
   );
   // What plays sound on the canvas: videos, sounds with something to play, web
-  // pages, and embedded alerts, whose Test can show a video
+  // pages, installed overlays, which may have their own, and embedded alerts,
+  // whose Test can show a video
   const audible = elements.some(
     ({ element }) =>
       (element.kind === "media" && element.video) ||
       (element.kind === "sound" && (!!element.src || !!element.speech)) ||
       (element.kind === "overlay" &&
         (element.source?.type === "alert" ||
-          (element.source?.type === "url" && !!element.src))),
+          ((element.source?.type === "url" ||
+            element.source?.type === "installed") &&
+            !!element.src))),
   );
 
   // While cropping, its element drawn whole and unrounded, where all of its

@@ -244,7 +244,7 @@ type Props = {
   // The action of a game's overlay a Test lit last; a new object each time
   run?: { id: string } | null;
   // An embedded alert's media while a Test shows it, and Canvas sound, which
-  // a web page follows too
+  // a web page and an installed overlay follow too
   test?: AlertTest | null;
   sound?: boolean;
   onTestEnd?: (key: number) => void;
@@ -281,7 +281,13 @@ export function Embed({
     const app = element.src && installed.find((o) => o.id === source.id);
     // Named, so the overlay shows its own samples instead of trying a socket
     content = app ? (
-      <Iframe source={app.path} name={app.id} transparent still={still} />
+      <Iframe
+        source={app.path}
+        name={app.id}
+        transparent
+        still={still}
+        sound={sound}
+      />
     ) : (
       <Placeholder text={t("studio.embed.removed")} />
     );

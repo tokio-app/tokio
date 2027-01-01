@@ -1,6 +1,12 @@
 import { OverlayApp, Platform } from "@/common/types";
 import { PlatformsContext } from "@/context/platforms";
-import { getOverlayURL, PREVIEW_HOLD, PREVIEW_PLAY } from "@/common/util";
+import {
+  getOverlayURL,
+  PREVIEW_HOLD,
+  PREVIEW_MUTE,
+  PREVIEW_PLAY,
+  PREVIEW_UNMUTE,
+} from "@/common/util";
 import { overlayApp } from "@test/fixtures";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -181,6 +187,26 @@ describe("OverlayView", () => {
     expect(last()).toBe(PREVIEW_PLAY);
     act(() => customize.blur());
     expect(last()).toBe(PREVIEW_HOLD);
+  });
+
+  it("is heard only while it's pointed at, and the full size one always", async () => {
+    const { user } = setup();
+    const frame = screen.getByTitle<HTMLIFrameElement>("Viewer for gift-jar");
+    expect(frame.getAttribute("src")).toMatch(/\?muted$/);
+    const posted = vi.spyOn(frame.contentWindow!, "postMessage");
+    fireEvent.load(frame);
+    expect(posted).not.toHaveBeenCalledWith(PREVIEW_UNMUTE, "*");
+
+    await user.hover(screen.getByRole("button", { name: "Test" }));
+    expect(posted).toHaveBeenCalledWith(PREVIEW_UNMUTE, "*");
+    posted.mockClear();
+    await user.click(screen.getByRole("button", { name: "Full size" }));
+    expect(posted).toHaveBeenCalledWith(PREVIEW_MUTE, "*");
+    expect(
+      within(screen.getByRole("dialog"))
+        .getByTitle("Viewer for gift-jar")
+        .getAttribute("src"),
+    ).not.toContain("muted");
   });
 
   it("plays the full size one instead of the card's", async () => {
