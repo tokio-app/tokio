@@ -3,11 +3,11 @@
 // script: ServerService's `page`.
 window.TokioPage = (() => {
   /**
-   * A streaming app can stream a page the browser counts as hidden (TikTok
-   * LIVE Studio behind a full-screen game). Chromium then runs its timers
-   * once a second, and once a minute after five minutes, so pop-ups would
-   * stay on screen and videos would run past their cut. A worker's timers
-   * aren't held back: each timer waits in both, and the first to end rings.
+   * A streaming app can stream a page the browser counts as hidden. Chromium
+   * then runs its timers once a second, and once a minute after five minutes,
+   * so pop-ups would stay on screen and videos would run past their cut. A
+   * worker's timers aren't held back: each timer waits in both, and the first
+   * to end rings.
    */
   const keepTime = () => {
     const code = `onmessage = ({ data: [turn, ms] }) =>

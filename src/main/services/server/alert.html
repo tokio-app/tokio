@@ -45,11 +45,11 @@
       // How long a video can stand still
       const STUCK_MS = 3000;
 
-      // A streaming app can stream a page the browser counts as hidden
-      // (TikTok LIVE Studio behind a full-screen game). Chromium then turns
-      // off a playing video's picture 10 s in, while its sound and clock go
-      // on, and pauses a muted one, unless the page drew the video in the
-      // last 5 s. So the video is drawn into a canvas no one sees as it plays.
+      // A streaming app can stream a page the browser counts as hidden.
+      // Chromium then turns off a playing video's picture 10 s in, while its
+      // sound and clock go on, and pauses a muted one, unless the page drew
+      // the video in the last 5 s. So the video is drawn into a canvas no one
+      // sees as it plays.
       const keeper =
         typeof CanvasRenderingContext2D === "undefined"
           ? null

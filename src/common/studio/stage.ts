@@ -1170,14 +1170,13 @@ export function createStage(
   // What plays messages, made with the first
   let context: AudioContext | undefined;
 
-  // A streaming app can stream a page the browser counts as hidden (TikTok
-  // LIVE Studio behind a full-screen game). Chromium then turns off the
-  // picture of a video with sound 10 s after the page hides or the video
-  // seeks, for good on that player, while its sound and clock go on, and
-  // pauses a muted one, unless the page drew the video in the last 5 s. So on
-  // stream each video is drawn into a canvas no one sees: on its timeupdate
-  // while it plays, which timers can't be throttled out of, and every
-  // KEEP_DRAWN_MS while it waits.
+  // A streaming app can stream a page the browser counts as hidden. Chromium
+  // then turns off the picture of a video with sound 10 s after the page
+  // hides or the video seeks, for good on that player, while its sound and
+  // clock go on, and pauses a muted one, unless the page drew the video in the
+  // last 5 s. So on stream each video is drawn into a canvas no one sees: on
+  // its timeupdate while it plays, which timers can't be throttled out of, and
+  // every KEEP_DRAWN_MS while it waits.
   let keeper: CanvasRenderingContext2D | null | undefined;
   const drawnAt = new WeakMap<HTMLVideoElement, number>();
   const keepDrawn = (video: HTMLVideoElement) => {
