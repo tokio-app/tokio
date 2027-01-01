@@ -1456,7 +1456,7 @@ describe("init events", () => {
                   pictures: ["rose.png"],
                   event: "Rose",
                   withText: false,
-                  eventCount: 0,
+                  eventCount: "",
                   image: "/games/minecraft/pictures/my%20tnt.png",
                   name: "Boom",
                   count: "",

@@ -120,7 +120,7 @@ const overlayData: GamesOverlayData = {
       pictures: ["rose.png"],
       event: "Rose",
       withText: false,
-      eventCount: 0,
+      eventCount: "",
       image: "/games/minecraft/pictures/c0ffee.png",
       name: "Boom",
       count: "",

@@ -102,7 +102,7 @@ describe("gameOverlayRows", () => {
         pictures: ["Rose.png"],
         event: "Rose",
         withText: false,
-        eventCount: 0,
+        eventCount: "",
         image: "/games/minecraft/pictures/abc.png",
         name: "TNT",
         count: "",
@@ -115,7 +115,7 @@ describe("gameOverlayRows", () => {
         pictures: [EVENT_SPRITES[TOKIO_EVENTS.FOLLOW]],
         event: "Follow",
         withText: false,
-        eventCount: 0,
+        eventCount: "",
         image: null,
         name: "Zombie",
         count: "",
@@ -186,13 +186,13 @@ describe("gameOverlayRows", () => {
       pictures: [EVENT_SPRITES[TOKIO_EVENTS.CHAT]],
       event: "“tnt”",
       withText: true,
-      eventCount: 0,
+      eventCount: "",
     });
     expect(rows(likes)[0]).toMatchObject({
       pictures: [EVENT_SPRITES[TOKIO_EVENTS.LIKE]],
       event: "100 likes",
       withText: false,
-      eventCount: 100,
+      eventCount: "100",
     });
   });
 });
@@ -582,9 +582,15 @@ describe("gameEventCount", () => {
     const likes = (n: number) =>
       action((a) => (a.likes_every = n), TOKIO_EVENTS.LIKE);
 
-    expect(gameEventCount(likes(100))).toBe(100);
-    expect(gameEventCount(likes(1))).toBe(0);
-    expect(gameEventCount(action((a) => (a.likes_every = 100)))).toBe(0);
+    expect(gameEventCount(likes(100), "en")).toBe("100");
+    expect(gameEventCount(likes(10_000), "en")).toBe("10K");
+    expect(gameEventCount(likes(1), "en")).toBe("");
+    expect(
+      gameEventCount(
+        action((a) => (a.likes_every = 100)),
+        "en",
+      ),
+    ).toBe("");
   });
 });
 
@@ -972,6 +978,26 @@ describe("Mod games", () => {
     // A ball action first counts how many, not a length
     const balls = playrooms([step("rain_balls", 5), step("add_time", 60)]);
     expect(rows(balls)[0]).toMatchObject({ count: "5", timed: false });
+  });
+
+  it("shortens big amounts on the overlay, not in what ran", () => {
+    const rain = playrooms([step("rain_balls", 100_000)]);
+    const pay = playrooms([
+      step("money_give", 50_000),
+      step("rain_balls", 12_500),
+    ]);
+
+    expect(rows(rain)[0].count).toBe("100K");
+    expect(rows(pay)[0]).toMatchObject({
+      count: "50K €",
+      name: "Give money, Rain balls ×12.5K",
+    });
+    expect(gameStepsText(pay, "en")).toBe(
+      "Give money 50K €, Rain balls ×12.5K",
+    );
+    expect(modStepName("playrooms", step("rain_balls", 100_000), "en")).toBe(
+      "Rain balls ×100000",
+    );
   });
 
   it("names its actions in the language, counting only those with amounts", () => {

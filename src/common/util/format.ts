@@ -1,3 +1,8 @@
+// ICU writes Spanish "3.5 K" below 10,000 but "52.4 k" above, so one row
+// would mix them: "K" throughout
+const withBigK = (short: string, language: string) =>
+  language.startsWith("es") ? short.replace(/k$/, "K") : short;
+
 // Made once per language, a busy LIVE formats stats many times a second
 const formats = new Map<
   string,
@@ -20,13 +25,31 @@ export function formatStat(value: number, language: string) {
     };
     formats.set(language, format);
   }
-  const short = format.short.format(value);
   return {
-    // ICU writes Spanish "3.5 K" below 10,000 but "52.4 k" above, so one
-    // row would mix them: "K" throughout
-    short: language.startsWith("es") ? short.replace(/k$/, "K") : short,
+    short: withBigK(format.short.format(value), language),
     full: format.full.format(value),
   };
+}
+
+const amountFormats = new Map<string, Intl.NumberFormat>();
+
+/**
+ * What a viewer gets for a gift, as the language writes it: short from ten
+ * thousand on (12.5K, 100K), where that's never the longer one, and never
+ * rounded up.
+ */
+export function formatAmount(amount: number, language: string) {
+  if (amount < 10_000) return String(amount);
+  let format = amountFormats.get(language);
+  if (!format) {
+    format = new Intl.NumberFormat(language, {
+      notation: "compact",
+      maximumSignificantDigits: 3,
+      roundingMode: "trunc",
+    });
+    amountFormats.set(language, format);
+  }
+  return withBigK(format.format(amount), language);
 }
 
 const moneyFormats = new Map<
