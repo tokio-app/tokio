@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, formatMoney, formatSeconds } from "./format";
+import {
+  formatAmount,
+  formatDuration,
+  formatMoney,
+  formatSeconds,
+} from "./format";
 
 describe("formatDuration", () => {
   it("gives hours, minutes and seconds", () => {
@@ -15,6 +20,23 @@ describe("formatDuration", () => {
   // The renderer's clock can be a little behind main's
   it("never goes below zero", () => {
     expect(formatDuration(-1500)).toBe("00:00:00");
+  });
+});
+
+describe("formatAmount", () => {
+  it("is whole below ten thousand, then short, never rounded up", () => {
+    const shown = (...amounts: number[]) =>
+      amounts.map((amount) => formatAmount(amount, "en"));
+
+    expect(shown(5, 1250, 9999)).toEqual(["5", "1250", "9999"]);
+    expect(shown(10_000, 12_500)).toEqual(["10K", "12.5K"]);
+    expect(shown(99_999, 100_000)).toEqual(["99.9K", "100K"]);
+    expect(shown(999_999, 1_250_000)).toEqual(["999K", "1.25M"]);
+  });
+
+  it("writes them as Spanish does, with a capital K", () => {
+    expect(formatAmount(12_500, "es-419")).toBe("12.5\u00a0K");
+    expect(formatAmount(100_000, "es-419")).toBe("100\u00a0K");
   });
 });
 

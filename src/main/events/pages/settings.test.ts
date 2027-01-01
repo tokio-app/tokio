@@ -1114,7 +1114,7 @@ describe("settings events", () => {
                 pictures: [EVENT_SPRITES[TOKIO_EVENTS.FOLLOW]],
                 event: "Follow",
                 withText: false,
-                eventCount: 0,
+                eventCount: "",
                 image: null,
                 name: "Stream's action",
                 count: "",

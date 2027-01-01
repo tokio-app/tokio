@@ -368,7 +368,7 @@ test("keeps a games overlay's numbers whole, clear of the event's sticker", asyn
   const { games } = JSON.parse(
     await readFile(data("profiles", "default.json"), "utf8"),
   );
-  const actions = [5, 200_000, 100_000_000].map((amount) => ({
+  const actions = [5, 200_000, 12_345_678].map((amount) => ({
     id: crypto.randomUUID(),
     enabled: true,
     edition: "shredabillion",
@@ -419,7 +419,7 @@ test("keeps a games overlay's numbers whole, clear of the event's sticker", asyn
   });
   const overlay = await windowWith("games/shredabillion/");
   const counts = overlay.locator(".games-slot-result .games-count");
-  await expect(counts).toHaveText(["5", "200000", "100000000"]);
+  await expect(counts).toHaveText(["5", "200K", "12.3M"]);
 
   for (const row of await overlay.locator(".games-row").all()) {
     const count = row.locator(".games-slot-result .games-count");

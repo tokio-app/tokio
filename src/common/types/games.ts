@@ -124,14 +124,15 @@ export type GameOverlayRow = {
   pictures: string[];
   event: string;
   withText: boolean;
-  // How many likes it takes, in the picture's corner; 0 for none
-  eventCount: number;
+  // How many likes it takes, in the picture's corner: "100", "10K"; "" for
+  // none
+  eventCount: string;
   // Where the action's picture loads from, null for none
   image: string | null;
   // Empty for none
   name: string;
   // How many of what it makes, or its morph's seconds, in the picture's
-  // corner: "5", "30 s"; "" for none
+  // corner: "5", "100K", "30 s"; "" for none
   count: string;
   // Its count is a morph's seconds, which Sticker puts on the top right,
   // clear of the sticker

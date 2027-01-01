@@ -21,7 +21,7 @@ const row = (
   pictures: [],
   event: "Any gift",
   withText: false,
-  eventCount: 0,
+  eventCount: "",
   image: `/games/minecraft/pictures/${id}.png`,
   name: id.toUpperCase(),
   count: "",
@@ -268,7 +268,7 @@ describe("games overlay", () => {
           row("a", {
             pictures: ["https://cdn/heart.svg"],
             event: "100 likes",
-            eventCount: 100,
+            eventCount: "100",
           }),
           row("b", {
             pictures: ["https://cdn/chat.svg"],

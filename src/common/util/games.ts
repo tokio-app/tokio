@@ -37,6 +37,7 @@ import {
   modPicture,
 } from "../games/pictures";
 import { EVENT_SPRITES } from "../games/sprites";
+import { formatAmount } from "./format";
 
 export { MOD_ACTIONS, type ModAction, type ModUnit };
 
@@ -104,9 +105,12 @@ export const MOD_UNIT_TEXTS: Record<ModUnit, MessageKey> = {
   percent: "mods.amount.percent",
 };
 
-// An amount in its unit: "60 s", "500 €", "$500", "50 %"
-const modAmountText = (language: string, unit: ModUnit, amount: number) =>
-  translate(language, MOD_UNIT_TEXTS[unit], { seconds: amount, amount });
+// An amount in its unit: "60 s", "100K €", "$500", "50 %"
+const modAmountText = (
+  language: string,
+  unit: ModUnit,
+  amount: number | string,
+) => translate(language, MOD_UNIT_TEXTS[unit], { seconds: amount, amount });
 
 // Its name beside its amount, whose percent sign says what "(%)" does
 const besideAmount = (language: string, { name }: ModAction) =>
@@ -372,12 +376,15 @@ export function gameEventText(
 
 /**
  * How many likes a Like action takes, shown in its heart's corner like the
- * action's count. 0 for every like, and for other events.
+ * action's count: "100", "10K". "" for every like, and for other events.
  */
-export function gameEventCount({ trigger, likes_every }: GameAction) {
+export function gameEventCount(
+  { trigger, likes_every }: GameAction,
+  language: string,
+) {
   return trigger.type === TOKIO_EVENTS.LIKE && likes_every > 1
-    ? likes_every
-    : 0;
+    ? formatAmount(likes_every, language)
+    : "";
 }
 
 // What an action does, with nothing of its trigger or its overlay
@@ -399,7 +406,7 @@ const firstCounted = ({ edition, steps }: ActionSteps) =>
 /**
  * How many of its first mob or item the action makes, how long its morph
  * lasts, or its first counted mod step's amount, shown in its picture's
- * corner like an inventory's stack: "5", "30 s". "" for one, or none.
+ * corner like an inventory's stack: "5", "100K", "30 s". "" for one, or none.
  */
 export function gameCount(action: ActionSteps, language: string) {
   const first = firstCounted(action);
@@ -410,10 +417,10 @@ export function gameCount(action: ActionSteps, language: string) {
   }
   const unit = first?.type === "mod" && modUnitOf(action.edition, first.action);
   if (first?.type === "mod" && unit) {
-    return modAmountText(language, unit, first.amount);
+    return modAmountText(language, unit, formatAmount(first.amount, language));
   }
   const amount = first && "amount" in first ? first.amount : 0;
-  return amount > 1 ? String(amount) : "";
+  return amount > 1 ? formatAmount(amount, language) : "";
 }
 
 // Whether the picture's corner count is a length: a morph's or seconds'
@@ -452,7 +459,7 @@ export function gameStepsText(
     name === undefined
       ? []
       : amount > 1 && step !== first
-        ? `${name} ×${amount}`
+        ? `${name} ×${formatAmount(amount, language)}`
         : name;
   // Without a list (Roblox), the name is the id itself, none when empty
   const listed = (list: Names | undefined, id: string) =>
@@ -507,7 +514,7 @@ export function gameStepsText(
           const name = besideAmount(language, known);
           return step === first
             ? name
-            : `${name} ${modAmountText(language, known.unit, step.amount)}`;
+            : `${name} ${modAmountText(language, known.unit, formatAmount(step.amount, language))}`;
         }
         return named(step, t(known.name), known.amount ? step.amount : 1);
       }
@@ -620,7 +627,7 @@ export function gameOverlayRows(
         event: overlay.event.trim() || gameEventText(action, gifts, language),
         // A chat's message shows beside its bubble
         withText: action.trigger.type === TOKIO_EVENTS.CHAT,
-        eventCount: gameEventCount(action),
+        eventCount: gameEventCount(action, language),
         image,
         name,
         count,

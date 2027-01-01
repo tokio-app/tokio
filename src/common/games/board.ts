@@ -30,8 +30,8 @@ const sharpen = (img: HTMLImageElement) =>
     img.naturalWidth > 0 && img.naturalWidth * 2 <= img.clientWidth,
   );
 
-// A count wider than its picture, like 100000000, shrinks to a bit more than
-// it: it would run over the arrow, or be cut at the source's edge
+// A count wider than its picture, like Large's 12.5K, shrinks to a bit more
+// than it: it would run over the arrow, or be cut at the source's edge
 const narrow = (count: HTMLElement) => {
   count.style.removeProperty("--games-narrow");
   const room = count.parentElement!.offsetWidth * 1.15;
@@ -96,11 +96,7 @@ export function createGamesBoard(root: HTMLElement, { room, onDraw }: Options) {
     // The pictures of one side, taking turns in one slot, with how many in
     // the corner like an inventory's stack. One that doesn't load goes, and
     // with none left the side shows its text again.
-    const slot = (
-      sources: string[],
-      result: boolean,
-      count: string | number,
-    ) => {
+    const slot = (sources: string[], result: boolean, count: string) => {
       const box = document.createElement("span");
       box.className = result ? "games-slot games-slot-result" : "games-slot";
       for (const src of sources) {
@@ -127,7 +123,7 @@ export function createGamesBoard(root: HTMLElement, { room, onDraw }: Options) {
         box.append(img);
       }
       show(box);
-      if (count) box.append(text(String(count), "games-count"));
+      if (count) box.append(text(count, "games-count"));
       return box;
     };
 

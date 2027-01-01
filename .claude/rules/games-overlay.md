@@ -31,6 +31,7 @@ Builds on `.claude/rules/games.md`. On a game's overlay, each shown action is a 
 - Several pictures crossfade every `ROTATE_MS`. In one at a time a row starts from its first and its turn lasts until each has shown.
 - **Chat** has `withText`: its side never gets `has-picture`, so its message shows by its bubble, with **Pictures only** too, and its settings keep the event text field.
 - With a picture, the first mob's, item's or mod step's amount (`gameCount`) goes on its corner like a stack and leaves the automatic name; without one it stays in the name.
+- Amounts and likes are short from 10,000 on (`formatAmount`: 12.5K, 100K), and never rounded up, since they say what a gift gets. Under that the short form is no shorter (1.5K) or longer (1.25K). What ran (`modStepName`) keeps the whole number.
 - A timed morph before any mob or item counts too: its seconds go on the picture's corner and never in the name, so without a picture they don't show (the user's call). In Sticker they, and a mod step's seconds, sit top right, since bottom right runs under the sticker (`games-timed`, the user's call). An amount stays bottom right while it fits beside the sticker, and wraps to the top when it doesn't: the user saw 100000 lose its first digit there. The wrap is the stylesheet's, so it holds for any font and size.
 - **Pictures only** is the look's job, so rows carry both texts: it hides a text next to a picture, and a side without a picture keeps its text.
 
