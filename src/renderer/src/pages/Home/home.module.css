@@ -464,9 +464,9 @@
   border-top: 1px solid var(--border);
 }
 
-/* Values on one line, labels free to wrap in Spanish. Each tile draws the
-   hairlines over and before it; the ones along the edge fall outside and are
-   clipped. */
+/* Values on one line, labels free to wrap under them in Spanish and
+   Portuguese, so a tile fills from the top. Each tile draws the hairlines over
+   and before it; the ones along the edge fall outside and are clipped. */
 .stats {
   display: grid;
   grid-auto-rows: minmax(0, 1fr);
@@ -476,12 +476,11 @@
 .stat {
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: var(--space-2);
   min-width: 0;
   min-height: var(--tile);
   margin: -1px 0 0 -1px;
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5);
+  padding: var(--space-4) var(--space-2) var(--space-2) var(--space-5);
   border-top: 1px solid var(--border);
   border-left: 1px solid var(--border);
 }
@@ -498,14 +497,15 @@
   min-height: calc(2 * var(--tile));
 }
 
+.stat .stat_label {
+  line-height: 1.2;
+}
+
 .two_tops .stat {
+  justify-content: center;
   gap: var(--space-1);
   min-height: 0;
   padding-block: var(--space-1);
-}
-
-.two_tops .stat .stat_label {
-  line-height: 1.2;
 }
 
 .two_tops .top {

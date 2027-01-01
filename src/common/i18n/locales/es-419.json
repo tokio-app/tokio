@@ -477,7 +477,7 @@
   "settings.server.description": "Envía tus overlays a tu app de streaming.",
   "settings.server.enable": "Activar el servidor",
   "settings.server.address": "Dirección de red",
-  "settings.server.addressHint": "(para una app de streaming en otra computadora)",
+  "settings.server.addressHint": "(para transmitir desde otra computadora)",
   "settings.server.noAddress": "No se encontró una dirección de red.",
   "settings.server.copyAddress": "Copiar dirección",
   "settings.server.confirmTitle": "¿Activar el servidor de overlays?",
