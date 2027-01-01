@@ -314,6 +314,25 @@ describe("Music", () => {
     });
   });
 
+  // Neither the old command nor the new one would work meanwhile
+  it("saves a command once it's left, never half of it", async () => {
+    const { user } = await setup();
+    const next = screen.getByPlaceholderText("!next");
+
+    await user.clear(next);
+    for (const key of "!skip") {
+      await user.type(next, key);
+      await wait(300);
+    }
+    expect(sent(APP_EVENTS.UPDATE_MUSIC_SETTINGS)).toEqual([]);
+
+    await user.tab();
+    expect((await saved()).controls.next).toEqual({
+      enabled: true,
+      command: "!skip",
+    });
+  });
+
   it("changes who may request songs and the limits", async () => {
     const { user } = await setup();
     expect(screen.getByText("Who can use song requests.")).toBeInTheDocument();

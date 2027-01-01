@@ -68,6 +68,7 @@ Builds on `.claude/rules/games.md`. On a game's overlay, each shown action is a 
 - Horizontal calls columns rows, but the saved `columns` and `column` and the URLs stay the same: column 2 becomes row 2.
 - **Text** is one choice saved as two switches, `pictures_only` and `text_below` (`textPlace`), which MCP sets one by one.
 - On the stage each row has a button over it, placed by what `OverlayPreview` measures (`onDraw`): in most formats a row is only cells of its column's grid, with no box of its own.
+- **Name** and **Event text** save as they're typed, unlike what a LIVE reads (`.claude/rules/renderer.md`, Keyboard), so the stage follows them (the user's call).
 - One at a time turns to the picked action and stays on it (the board's `hold`). A Test of another shows that one for its turn.
 - The game's page and the editor both edit `games` (`useGameSettings`). Leaving one sends its last change before the other asks for the profile, and main answers after it's saved (`getProfileData`'s `fresh`).
 
