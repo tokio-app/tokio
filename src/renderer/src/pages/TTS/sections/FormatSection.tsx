@@ -6,6 +6,7 @@ import {
   Input,
   RadioGroup,
   Section,
+  SettledInput,
   VariableList,
 } from "@/components";
 import { usePlatforms } from "@/context/platforms";
@@ -66,14 +67,14 @@ export function FormatSection({ format, update }: Props) {
             label: (
               <>
                 {t("tts.format.custom")}
-                <Input
+                <SettledInput
                   className={styles.trigger_input}
                   placeholder="!tts"
                   value={custom ? format.trigger.value : ""}
                   disabled={!custom}
-                  onChange={(e) =>
+                  onChange={(value) =>
                     update((f) => {
-                      f.trigger.value = e.target.value;
+                      f.trigger.value = value;
                     })
                   }
                 />

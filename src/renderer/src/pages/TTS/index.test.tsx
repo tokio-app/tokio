@@ -412,11 +412,28 @@ describe("TTS", () => {
       value: "!tts",
     });
 
-    await user.clear(customTrigger());
-    await user.type(customTrigger(), "!speak");
+    typeAndLeave(customTrigger(), "!speak");
     expect((await saved()).format.trigger).toEqual({
       mode: "custom",
       value: "!speak",
+    });
+  });
+
+  // At its "!", TTS would read every other command in chat
+  it("saves the custom command once it's left, never half of it", async () => {
+    const { user } = await setup();
+
+    await user.clear(customTrigger());
+    for (const key of "!voice") {
+      await user.type(customTrigger(), key);
+      await wait(300);
+    }
+    expect(sent(APP_EVENTS.UPDATE_TTS_SETTINGS)).toEqual([]);
+
+    await user.keyboard("{Enter}");
+    expect((await saved()).format.trigger).toEqual({
+      mode: "custom",
+      value: "!voice",
     });
   });
 

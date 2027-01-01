@@ -1,6 +1,6 @@
 import { MessageKey } from "@/common/i18n";
 import { Profile } from "@/common/schemas";
-import { Check, Input, Section } from "@/components";
+import { Check, Section, SettledInput } from "@/components";
 import { Updater } from "@/hooks";
 import { useT } from "@/ui/i18n";
 import styles from "../music.module.css";
@@ -40,15 +40,15 @@ export function ControlsSection({ controls, update }: Props) {
                 }
               />
             </div>
-            <Input
+            <SettledInput
               className={styles.control_command}
               aria-label={t(label)}
               placeholder={`!${key}`}
               value={controls[key].command}
               disabled={!controls[key].enabled}
-              onChange={(e) =>
+              onChange={(command) =>
                 update((c) => {
-                  c[key].command = e.target.value;
+                  c[key].command = command;
                 })
               }
             />
