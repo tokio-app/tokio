@@ -308,13 +308,7 @@ export function DashboardSection(props: Props) {
       );
     }
     if (now) {
-      return (
-        <span
-          className={cx(styles.line_state, now === "connected" && styles.up)}
-        >
-          {t(STATES[now])}
-        </span>
-      );
+      return <span className={styles.line_state}>{t(STATES[now])}</span>;
     }
     // Down while the others are live
     return busy ? (
@@ -467,7 +461,7 @@ export function DashboardSection(props: Props) {
               press(tab);
             }}
           >
-            <div className={styles.line_field}>
+            <div className={cx(styles.line_field, on(tab) && styles.line_on)}>
               {field(tab)}
               {state(tab)}
             </div>

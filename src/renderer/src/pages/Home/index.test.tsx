@@ -391,6 +391,8 @@ describe("Home", () => {
     it("draws each minute, with the live count for this one", async () => {
       await renderApp();
       await connected();
+      // The first minute's peak is the count over it
+      expect(page().queryByText(/^Peak/)).toBeNull();
       await session({ startedAt: Date.now(), viewers: [10, 30, 20] });
 
       await views(25);
@@ -406,17 +408,22 @@ describe("Home", () => {
       await session({ startedAt: Date.now(), viewers: [10, 30, 20] });
       await views(25);
       vi.spyOn(chart(), "getBoundingClientRect").mockReturnValue(
-        new DOMRect(0, 0, 200, 72),
+        new DOMRect(0, 0, 300, 72),
       );
 
-      // Halfway across: the second of three minutes
-      await user.pointer({ target: chart(), coords: { clientX: 100 } });
+      // Ten pixels a minute, in the half hour it has room for
+      await user.pointer({ target: chart(), coords: { clientX: 15 } });
 
       expect(chart()).toHaveTextContent("30");
       expect(chart()).toHaveTextContent("00:01:00");
 
+      // Minutes still to come say nothing
+      await user.pointer({ target: chart(), coords: { clientX: 150 } });
+      expect(chart()).toHaveTextContent("");
+
+      await user.pointer({ target: chart(), coords: { clientX: 15 } });
       await user.unhover(chart());
-      expect(chart()).not.toHaveTextContent("00:01:00");
+      expect(chart()).toHaveTextContent("");
     });
   });
 

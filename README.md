@@ -10,7 +10,7 @@
   </p>
 </div>
 
-![Tokio's Home during a LIVE: the viewers with their line, the LIVE's numbers and top gifters, the features, and the activity feed with the song playing](.github/screenshots/dashboard.png)
+![Tokio's Home during a LIVE: the viewers in a bar for each minute, the LIVE's numbers and top gifters, the features, and the activity feed with the song playing](.github/screenshots/dashboard.png)
 
 Tokio is a desktop app for Windows, macOS and Linux. It connects to one platform or several at once, and its overlays work in OBS, TikTok LIVE Studio and any streaming app that can show a web page.
 

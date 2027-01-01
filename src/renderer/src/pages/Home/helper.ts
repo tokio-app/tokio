@@ -201,16 +201,21 @@ export function liveView(
   };
 }
 
-// The chart's points, x and y from 0 to 100 with y down, as the SVG's viewBox
-// reads them: the peak at the top, 0 on the baseline, a lone point on the
-// right edge, where now is
-export function chartPoints(values: number[]): { x: number; y: number }[] {
-  const peak = Math.max(0, ...values);
-  const last = values.length - 1;
-  return values.map((value, i) => ({
-    x: last > 0 ? (i / last) * 100 : 100,
-    y: peak > 0 ? 100 - (value / peak) * 100 : 100,
-  }));
+// The chart's bars: one a minute, with room for the rest of the first half
+// hour, then of the hour. Past it each takes as many minutes as it needs for
+// the LIVE to fit, and shows their highest count.
+export function viewerBars(values: number[]): {
+  bars: number[];
+  slots: number;
+  minutes: number;
+} {
+  const slots = values.length <= 30 ? 30 : 60;
+  const minutes = Math.ceil(values.length / slots);
+  const bars = Array.from(
+    { length: Math.ceil(values.length / minutes) },
+    (_, i) => Math.max(...values.slice(i * minutes, (i + 1) * minutes)),
+  );
+  return { bars, slots, minutes };
 }
 
 // Every music provider names a song "name - artist". A song's name can hold
@@ -220,12 +225,6 @@ export function songParts(title: string): { name: string; artist: string } {
   const at = title.lastIndexOf(" - ");
   if (at === -1) return { name: title, artist: "" };
   return { name: title.slice(0, at), artist: title.slice(at + 3) };
-}
-
-// The point nearest a spot across the chart, given as a share of its width
-export function nearestIndex(ratio: number, count: number): number {
-  if (count <= 1) return 0;
-  return Math.round(Math.min(Math.max(ratio, 0), 1) * (count - 1));
 }
 
 // "kai joined", "kai and yui joined", "kai, yui, and 3 others joined"

@@ -1,7 +1,8 @@
 import { MessageKey } from "@/common/i18n";
 import { Gifter, LiveSession, Platform } from "@/common/types";
 import { Currency } from "@/common/util";
-import { Avatar, Section } from "@/components";
+import { Avatar } from "@/components";
+import { cx, formatStat } from "@/helper";
 import { amountLabel } from "@/helper/gifts";
 import { useLanguage, useT } from "@/ui/i18n";
 import styles from "../home.module.css";
@@ -9,7 +10,7 @@ import { LiveGifters, liveView, HomeTab, Views } from "../helper";
 import { StatValue } from "./StatValue";
 import { ViewersChart } from "./ViewersChart";
 
-// The tiles in a row, as home.module.css's .stats sets it
+// The most tiles in a row
 const STATS_ROW = 6;
 
 // Each currency's top, named by what it ranks: TikTok's gifts, Kick's Kicks,
@@ -36,7 +37,7 @@ interface Props {
   gifters: LiveGifters;
 }
 
-// Only while LIVE: the viewers and their line, the numbers and top gifters
+// Only while LIVE: the viewers and their bars, the numbers and top gifters
 // of the tab's platform, or of all of them
 export function LiveSection({ tab, platforms, ...numbers }: Props) {
   const t = useT();
@@ -47,7 +48,15 @@ export function LiveSection({ tab, platforms, ...numbers }: Props) {
     numbers,
   );
 
+  const tops = gifters ? (subGifters ? 2 : 1) : 0;
+  // Alone, a row of up to six, then two even ones: 4 and 3, 4 and 4, 5 and 4
+  const alone =
+    stats.length > STATS_ROW ? Math.ceil(stats.length / 2) : stats.length;
+  // Three by two beside one top, one under the other beside two
+  const columns = [alone, 3, 1][tops];
+
   return (
+    // One board, ruled like the features' under it
     <div className={styles.live}>
       <div className={styles.pulse}>
         <div className={styles.hero}>
@@ -57,47 +66,46 @@ export function LiveSection({ tab, platforms, ...numbers }: Props) {
         <ViewersChart viewers={minutes} liveCount={viewers} />
       </div>
 
-      <div
-        className={styles.stats}
-        // Past a row of six, two even rows: 4 and 3, 4 and 4, 5 and 4
-        style={
-          stats.length > STATS_ROW
-            ? {
-                gridTemplateColumns: `repeat(${Math.ceil(stats.length / 2)}, minmax(0, 1fr))`,
-              }
-            : undefined
-        }
-      >
-        {stats.map(({ label, value, money }) => (
-          <div key={label} className={styles.stat}>
-            <StatValue
-              value={value}
-              money={money}
-              className={styles.stat_value}
-            />
-            <span className={styles.stat_label}>{t(label)}</span>
-          </div>
-        ))}
-      </div>
+      <div className={cx(styles.details, tops === 2 && styles.two_tops)}>
+        <div
+          className={styles.stats}
+          style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+        >
+          {stats.map(({ label, value, money }) => (
+            <div key={label} className={styles.stat}>
+              <StatValue
+                value={value}
+                money={money}
+                className={styles.stat_value}
+              />
+              <span className={styles.stat_label}>{t(label)}</span>
+            </div>
+          ))}
+        </div>
 
-      {gifters && (
-        <div className={styles.tops}>
+        {gifters && (
           <TopList
             title={t(MONEY_TOPS[gifters.currency].title)}
             empty={t(MONEY_TOPS[gifters.currency].empty)}
             list={gifters.list}
-            label={(g) => amountLabel(g.coins, gifters.currency, language)}
+            // The titles of Kicks and Bits say what they count
+            label={(g) =>
+              gifters.currency === "coins" || gifters.currency === "usd"
+                ? amountLabel(g.coins, gifters.currency, language)
+                : formatStat(g.coins, language).full
+            }
           />
-          {subGifters && (
-            <TopList
-              title={t("home.gifters.subs")}
-              empty={t("home.gifters.emptySubs")}
-              list={subGifters}
-              label={(g) => t("gifts.giftSubs", { count: g.giftSubs })}
-            />
-          )}
-        </div>
-      )}
+        )}
+        {subGifters && (
+          <TopList
+            title={t("home.gifters.subs")}
+            empty={t("home.gifters.emptySubs")}
+            list={subGifters}
+            // The title says what they are
+            label={(g) => formatStat(g.giftSubs, language).full}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -112,10 +120,11 @@ interface TopProps {
   label: (gifter: Gifter) => string;
 }
 
-// A top's first three, in a row
+// A top's first three
 function TopList({ title, empty, list, label }: TopProps) {
   return (
-    <Section title={title}>
+    <section className={styles.top}>
+      <h2 className={styles.stat_label}>{title}</h2>
       {list.length === 0 ? (
         <p className={styles.quiet}>{empty}</p>
       ) : (
@@ -136,13 +145,13 @@ function TopList({ title, empty, list, label }: TopProps) {
                   >
                     {name}
                   </span>
-                  <span className={styles.gifter_coins}>{label(gifter)}</span>
+                  <span className={styles.gifter_amount}>{label(gifter)}</span>
                 </span>
               </li>
             );
           })}
         </ol>
       )}
-    </Section>
+    </section>
   );
 }
