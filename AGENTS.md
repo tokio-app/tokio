@@ -113,6 +113,7 @@ Procedures live in `.claude/skills/<name>/SKILL.md`. Claude Code offers each one
 **Other agents:** before doing one of these tasks, read its `SKILL.md`.
 
 - `release`: publish a version, only when the user asks
+- `deploy-api`: deploy the online API to production, only when the user runs it
 - `verify`: run the checks a change needs
 - `sync-docs`: update the docs and the other repos a change affects
 - `optimize-docs`: measure, audit and trim the agent docs
@@ -221,6 +222,7 @@ Each has its own `AGENTS.md`, and the `sync-docs` skill says what a change needs
 - The overlay SDK, `@tokioapp/overlay` (`../tokio-event-loader`): the `live-event` skill.
 - The TikTok connector, `@tokioapp/connector` (`../tokio-connector`): `.claude/rules/connector.md`.
 - The ad blocker, `@tokioapp/adblock` (`../tokio-adblock`): `.claude/rules/music.md`.
+- The online API, `tokio-app/api` (`../tokio-api`): the reports (`.claude/rules/report.md`) and the Roblox relay. The `deploy-api` skill deploys it.
 
 ## Conventions
 
