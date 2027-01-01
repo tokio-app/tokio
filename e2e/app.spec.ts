@@ -57,6 +57,8 @@ const args = [
   ...(process.env.CI && process.platform === "linux" ? ["--no-sandbox"] : []),
   // Chromium's own test camera, so camera elements stream on any machine
   "--use-fake-device-for-media-stream",
+  // Nothing out loud, and what would be heard is measured on any machine
+  "--disable-audio-output",
 ];
 
 // English whatever the machine's language, as the tests read the English
@@ -306,13 +308,23 @@ test("plays the preview for a moment, then only while it's pointed at", async ()
     await page.waitForTimeout(250);
     return (await body.getAttribute("data-frames")) !== before;
   };
+  // Its own sound file, which jsdom can't load or hear
+  const heard = () =>
+    app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows().some((win) =>
+        win.webContents.isCurrentlyAudible(),
+      ),
+    );
 
   await page.mouse.move(0, 0);
   await expect.poll(moves).toBe(false);
+  expect(await heard()).toBe(false);
   await page.getByRole("heading", { name: "E2E Overlay", level: 3 }).hover();
   await expect.poll(moves).toBe(true);
+  await expect.poll(heard).toBe(true);
   await page.mouse.move(0, 0);
   await expect.poll(moves).toBe(false);
+  await expect.poll(heard).toBe(false);
 });
 
 test("serves the overlay once the server is on", async () => {

@@ -5,8 +5,9 @@
  * the clock they read. Unloading it would start it over each time. Only
  * previews get it, so it runs in Tokio's own Chromium, never on stream.
  *
- * shortcut: animated pictures (GIF, WebP), workers and shadow roots go on,
- * hold them too once an overlay needs it.
+ * shortcut: animated pictures (GIF, WebP), workers, shadow roots and sound
+ * from outside the page's own players go on, hold them too once an overlay
+ * needs it.
  *
  * Main inlines it as a classic script (inlineScript in
  * electron.vite.config.ts), so it imports nothing.

@@ -228,7 +228,11 @@ function Tile({ choice, current, onClick }: TileProps) {
     <li className={cx(picker.choice, current && picker.chosen)} {...pointing}>
       <div className={styles.source_picture} aria-hidden>
         {choice.overlay ? (
-          <OverlayPreview overlay={choice.overlay} still={!pointed} />
+          <OverlayPreview
+            overlay={choice.overlay}
+            still={!pointed}
+            sound={false}
+          />
         ) : (
           choice.picture
         )}

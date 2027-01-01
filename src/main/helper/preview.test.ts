@@ -7,6 +7,8 @@ import {
   getMediaPreviewURL,
   getPicturePreviewURL,
   getSoundPreviewURL,
+  PREVIEW_HOLD,
+  PREVIEW_MUTE,
   PREVIEW_READY,
 } from "@/common/util";
 import {
@@ -237,6 +239,26 @@ describe("withPreviewStyles", () => {
 
     // One without a doctype is in quirks mode anyway
     expect(await text("<head></head>")).toMatch(/^<script>/);
+  });
+
+  // It wraps what the overlay plays with, and hears the window's messages
+  // before previewHold.ts, which takes an unknown one for a test's
+  it("puts what mutes a muted preview before everything else", async () => {
+    const text = async (muted: boolean) =>
+      (
+        await withPreviewStyles(
+          new Response(page),
+          "/a/index.html",
+          true,
+          muted,
+        )
+      ).text();
+
+    const html = await text(true);
+    expect(html.indexOf(PREVIEW_MUTE)).toBeGreaterThan(0);
+    expect(html.indexOf(PREVIEW_MUTE)).toBeLessThan(html.indexOf(PREVIEW_HOLD));
+    expect(html.indexOf(PREVIEW_HOLD)).toBeLessThan(html.indexOf("<html>"));
+    expect(await text(false)).not.toContain(PREVIEW_MUTE);
   });
 
   it("hides the scrollbars, since previews can't be scrolled", async () => {

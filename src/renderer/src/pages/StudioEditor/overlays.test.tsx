@@ -6,7 +6,9 @@ import {
   createAction,
   createAlert,
   PREVIEW_HOLD,
+  PREVIEW_MUTE,
   PREVIEW_PLAY,
+  PREVIEW_UNMUTE,
 } from "@/common/util";
 import { overlayApp, profileReply, studioOverlay } from "@test/fixtures";
 import { send, sent } from "@test/ipc";
@@ -359,6 +361,10 @@ describe("the overlay picker", () => {
     expect(posted).toHaveBeenLastCalledWith(PREVIEW_PLAY, "*");
     await user.hover(tile("Top Likes"));
     expect(posted).toHaveBeenLastCalledWith(PREVIEW_HOLD, "*");
+
+    // Silent all along, whatever it plays
+    expect(frame.getAttribute("src")).toMatch(/\?muted$/);
+    expect(posted).not.toHaveBeenCalledWith(PREVIEW_UNMUTE, "*");
   });
 
   it("says why a tab has nothing to pick", async () => {
@@ -578,6 +584,33 @@ describe("an overlay on the canvas", () => {
     fireEvent.pointerMove(canvas(), { clientX: 50, clientY: 50 });
     fireEvent.pointerLeave(canvas());
     expect(jarTold()).toBe(PREVIEW_HOLD);
+  });
+
+  it("is heard only while Canvas sound is on", async () => {
+    const sound = () => page().getByRole("button", { name: "Canvas sound" });
+    const removed = elementOf("overlay", {
+      source: { type: "installed", id: "gone" },
+    });
+    await open(holding(removed, title));
+    await installed();
+    expect(sound()).toBeDisabled();
+
+    await studio(holding(jar, title));
+    const frame = within(drawn(jar.id)).getByTitle<HTMLIFrameElement>(
+      "Viewer for gift-jar",
+    );
+    const muted = frame.getAttribute("src");
+    expect(muted).toMatch(/\?transparent&muted$/);
+    const posted = vi.spyOn(frame.contentWindow!, "postMessage");
+    fireEvent.load(frame);
+    expect(posted).not.toHaveBeenCalledWith(PREVIEW_UNMUTE, "*");
+
+    fireEvent.click(sound());
+    expect(posted).toHaveBeenLastCalledWith(PREVIEW_UNMUTE, "*");
+    fireEvent.click(sound());
+    expect(posted).toHaveBeenLastCalledWith(PREVIEW_MUTE, "*");
+    // In the same page, which a new one would start over
+    expect(frame.getAttribute("src")).toBe(muted);
   });
 
   it("plays while it's selected with the keyboard on the canvas", async () => {

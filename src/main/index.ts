@@ -82,12 +82,13 @@ if (!primary) app.quit();
 
 // Overlay previews load their files from local-resource:, which has no origin.
 // Without CORS on it, Chromium blocks module scripts, crossorigin styles, fonts
-// and fetch, so overlays built with Vite never run. See withPreviewCORS.
+// and fetch, so overlays built with Vite never run. See withPreviewCORS. Their
+// own sounds and videos need streaming.
 // Schemes can only be registered before the app is ready.
 protocol.registerSchemesAsPrivileged([
   {
     scheme: "local-resource",
-    privileges: { corsEnabled: true, supportFetchAPI: true },
+    privileges: { corsEnabled: true, supportFetchAPI: true, stream: true },
   },
   // The media library's thumbnails, the sounds and the Minecraft pictures,
   // see mediaFile. Videos need streaming.
@@ -260,11 +261,20 @@ app.whenReady().then(async () => {
       services.pathManagerService.folders?.overlaysFolder,
     );
     if (!file) return new Response(null, { status: 404 });
+    // Only a player asks for a part
+    const range = request.headers.get("range");
+    if (range) return withPreviewCORS(await videoResponse(file, range));
 
     const res = await net.fetch(pathToFileURL(file).href);
-    const transparent =
-      URL.parse(request.url)?.searchParams.has("transparent") ?? false;
-    return withPreviewCORS(await withPreviewStyles(res, file, transparent));
+    const asks = URL.parse(request.url)?.searchParams;
+    return withPreviewCORS(
+      await withPreviewStyles(
+        res,
+        file,
+        asks?.has("transparent"),
+        asks?.has("muted"),
+      ),
+    );
   });
 
   // The media library, for the alerts' thumbnails, the sound library, for

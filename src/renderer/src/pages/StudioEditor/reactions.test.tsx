@@ -1270,7 +1270,7 @@ describe("StudioEditor", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("frames an installed overlay from disk, transparent, and says when it's gone", async () => {
+  it("frames an installed overlay from disk, transparent and muted, and says when it's gone", async () => {
     const jar = elementOf("overlay", {
       source: { type: "installed", id: "gift-jar" },
     });
@@ -1286,7 +1286,9 @@ describe("StudioEditor", () => {
 
     const frame = within(drawn(jar.id)).getByTitle("Viewer for gift-jar");
     expect(frame).toHaveAttribute("name", "TOKIO_APP-gift-jar");
-    expect(frame.getAttribute("src")).toMatch(/index\.html\?transparent$/);
+    expect(frame.getAttribute("src")).toMatch(
+      /index\.html\?transparent&muted$/,
+    );
     expect(drawn(gone.id)).toHaveTextContent(/^This overlay was removed\./);
   });
 

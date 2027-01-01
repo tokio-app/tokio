@@ -1,7 +1,13 @@
 import { createRef } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { PREVIEW_HOLD, PREVIEW_PLAY, PREVIEW_READY } from "@/common/util";
+import {
+  PREVIEW_HOLD,
+  PREVIEW_MUTE,
+  PREVIEW_PLAY,
+  PREVIEW_READY,
+  PREVIEW_UNMUTE,
+} from "@/common/util";
 import { RestingContext } from "@/context/resting";
 import { Iframe } from ".";
 
@@ -176,12 +182,56 @@ describe("Iframe", () => {
     expect(posted.mock.calls).toEqual([[PREVIEW_HOLD, "*"]]);
   });
 
+  it("opens muted and follows its sound, once it may be silent", () => {
+    const ui = (sound?: boolean, resting = false) => (
+      <RestingContext value={resting}>
+        <Iframe name="gift-jar" source="C:\overlays\index.html" sound={sound} />
+      </RestingContext>
+    );
+    const { rerender } = render(ui(false));
+    const muted = "local-resource:///C:/overlays/index.html?muted";
+    expect(src()).toBe(muted);
+    const spy = () => vi.spyOn(frame().contentWindow!, "postMessage");
+    let posted = spy();
+    fireEvent.load(frame());
+    expect(posted).not.toHaveBeenCalled();
+
+    // The same page: another URL would start it over
+    rerender(ui(true));
+    expect(src()).toBe(muted);
+    expect(posted).toHaveBeenLastCalledWith(PREVIEW_UNMUTE, "*");
+    rerender(ui(false));
+    expect(posted).toHaveBeenLastCalledWith(PREVIEW_MUTE, "*");
+
+    // The window's rest ends with a new page, muted until it's told
+    rerender(ui(true, true));
+    rerender(ui(true));
+    posted = spy();
+    fireEvent.load(frame());
+    expect(posted.mock.calls).toEqual([[PREVIEW_UNMUTE, "*"]]);
+  });
+
   it("asks main to leave out the preview's background when transparent", () => {
     render(
       <Iframe name="gift-jar" source="C:\overlays\index.html" transparent />,
     );
 
     expect(src()).toBe("local-resource:///C:/overlays/index.html?transparent");
+  });
+
+  it("asks for both, transparent and muted", () => {
+    render(
+      <Iframe
+        name="gift-jar"
+        source="C:\overlays\index.html"
+        transparent
+        sound={false}
+      />,
+    );
+
+    expect(src()).toBe(
+      "local-resource:///C:/overlays/index.html?transparent&muted",
+    );
   });
 
   it("keeps a ? in the path apart from the transparent query", () => {

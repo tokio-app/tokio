@@ -129,3 +129,8 @@ export const PREVIEW_READY = "tokio:preview-ready";
 // (src/main/helper/previewHold.ts, which imports nothing and repeats them).
 export const PREVIEW_HOLD = "tokio:preview-hold";
 export const PREVIEW_PLAY = "tokio:preview-play";
+
+// And whether one that opens with ?muted is heard
+// (src/main/helper/previewSound.ts, the same way).
+export const PREVIEW_MUTE = "tokio:preview-mute";
+export const PREVIEW_UNMUTE = "tokio:preview-unmute";

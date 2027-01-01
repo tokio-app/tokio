@@ -9,6 +9,7 @@ import { openAsBlob } from "node:fs";
 import { basename, extname, join, resolve } from "node:path";
 import { isInside } from "./path";
 import PREVIEW_HOLD_SCRIPT from "./previewHold.ts?script";
+import PREVIEW_SOUND_SCRIPT from "./previewSound.ts?script";
 
 // --background-primary in src/ui/styles/tokens.css, what previews sit on
 const PREVIEW_BACKGROUND = "#121212";
@@ -169,7 +170,8 @@ export function withPreviewCORS(res: Response): Response {
  * sample photos from a host that never answered kept its preview behind the
  * spinner. An overlay whose CSP blocks the script shows on load.
  *
- * And it can hold the overlay still when the Iframe asks (previewHold.ts).
+ * And it can hold the overlay still when the Iframe asks (previewHold.ts). A
+ * `muted` one (`?muted`) is silent until the Iframe says so (previewSound.ts).
  *
  * The files and what the overlay server sends stay as they are. Other files
  * pass through.
@@ -178,6 +180,7 @@ export async function withPreviewStyles(
   res: Response,
   path: string,
   transparent = false,
+  muted = false,
 ): Promise<Response> {
   if (!res.ok || !/\.html?$/i.test(path)) return res;
 
@@ -189,10 +192,13 @@ export async function withPreviewStyles(
   // after the doctype, or the page would switch to quirks mode
   const doctype = /<!doctype[^>]*>/i.exec(page);
   const start = doctype ? doctype.index + doctype[0].length : 0;
-  const hold = `<script>${PREVIEW_HOLD_SCRIPT}</script>`;
+  const first = (muted ? [PREVIEW_SOUND_SCRIPT] : [])
+    .concat(PREVIEW_HOLD_SCRIPT)
+    .map((script) => `<script>${script}</script>`)
+    .join("");
   // The rest after everything else, so it wins over the overlay's own styles
   const ready = `<script>addEventListener("DOMContentLoaded",()=>parent.postMessage("${PREVIEW_READY}","*"))</script>`;
-  const html = `${page.slice(0, start)}${hold}${page.slice(start)}<style>${background}html,body{overflow:hidden!important}</style>${ready}`;
+  const html = `${page.slice(0, start)}${first}${page.slice(start)}<style>${background}html,body{overflow:hidden!important}</style>${ready}`;
   const headers = new Headers(res.headers);
   headers.delete("content-length");
   // As it's written here. Chromium looks for a page's own charset only near
