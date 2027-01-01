@@ -3,13 +3,12 @@ import { gifter, liveSession, liveTotals } from "@test/fixtures";
 import { describe, expect, it } from "vitest";
 import {
   alertsStatus,
-  chartPoints,
   joinedText,
   livePlatforms,
   liveView,
-  nearestIndex,
   overlaysStatus,
   songParts,
+  viewerBars,
 } from "./helper";
 
 const totals = (gifts: number, coins: number) => liveTotals({ gifts, coins });
@@ -188,38 +187,28 @@ describe("liveView", () => {
   });
 });
 
-describe("chartPoints", () => {
-  it("spreads the points across, from 0 on the baseline to the peak on top", () => {
-    expect(chartPoints([0, 20, 40])).toEqual([
-      { x: 0, y: 100 },
-      { x: 50, y: 50 },
-      { x: 100, y: 0 },
-    ]);
+describe("viewerBars", () => {
+  const upTo = (count: number) => Array.from({ length: count }, (_, i) => i);
+
+  it("gives each minute a bar, in half an hour, then in an hour", () => {
+    expect(viewerBars([12])).toEqual({ bars: [12], slots: 30, minutes: 1 });
+    expect(viewerBars(upTo(30))).toMatchObject({ slots: 30, minutes: 1 });
+    expect(viewerBars(upTo(31))).toEqual({
+      bars: upTo(31),
+      slots: 60,
+      minutes: 1,
+    });
+    expect(viewerBars(upTo(60))).toMatchObject({ slots: 60, minutes: 1 });
   });
 
-  it("puts a lone point on the right edge", () => {
-    expect(chartPoints([12])).toEqual([{ x: 100, y: 0 }]);
-  });
+  it("gives each bar more minutes past an hour, and their highest count", () => {
+    const { bars, slots, minutes } = viewerBars([7, 3, ...upTo(58), 5]);
 
-  it("keeps a LIVE with no viewers on the baseline", () => {
-    expect(chartPoints([0, 0])).toEqual([
-      { x: 0, y: 100 },
-      { x: 100, y: 100 },
-    ]);
-  });
-});
-
-describe("nearestIndex", () => {
-  it("snaps to the nearest point", () => {
-    expect(nearestIndex(0.2, 3)).toBe(0);
-    expect(nearestIndex(0.3, 3)).toBe(1);
-    expect(nearestIndex(0.9, 3)).toBe(2);
-  });
-
-  it("stays on the chart past its edges", () => {
-    expect(nearestIndex(-0.5, 3)).toBe(0);
-    expect(nearestIndex(1.5, 3)).toBe(2);
-    expect(nearestIndex(0.7, 1)).toBe(0);
+    expect({ slots, minutes }).toEqual({ slots: 60, minutes: 2 });
+    expect(bars).toHaveLength(31);
+    expect(bars.slice(0, 3)).toEqual([7, 1, 3]);
+    // The last one has only the current minute yet
+    expect(bars.at(-1)).toBe(5);
   });
 });
 

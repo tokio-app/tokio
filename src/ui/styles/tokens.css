@@ -61,6 +61,8 @@
   --font-2xl: 24px;
   --font-3xl: 36px;
   --font-4xl: 48px;
+  /* Home's viewer count alone */
+  --font-5xl: 64px;
 
   /* Controls */
   --control-height: 36px;

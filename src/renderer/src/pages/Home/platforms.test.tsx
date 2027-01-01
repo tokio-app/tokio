@@ -641,7 +641,7 @@ describe("Home's platforms", () => {
     expect(stat("New followers")).toBeNull();
     expect(stat("Likes")).toBeNull();
     // Kicks are Kick's money, not gifts, with gifted subs topped apart
-    expect(top("Top Kicks")).toEqual(["1KKai30 Kicks"]);
+    expect(top("Top Kicks")).toEqual(["1KKai30"]);
     expect(page().getByText("No gifted subs yet")).toBeVisible();
 
     // Each currency on its own, and no top gifters, which would mix them
@@ -704,11 +704,8 @@ describe("Home's platforms", () => {
 
     await user.click(tab("Twitch"));
     expect(value("Gifted subs")).toHaveTextContent("0");
-    expect(top("Top Bits")).toEqual(["1DDi1,500 Bits"]);
-    expect(top("Top gifted subs")).toEqual([
-      "1BBo5 gifted subs",
-      "2DDi2 gifted subs",
-    ]);
+    expect(top("Top Bits")).toEqual(["1DDi1,500"]);
+    expect(top("Top gifted subs")).toEqual(["1BBo5", "2DDi2"]);
 
     await user.click(tab("YouTube"));
     expect(value("Super Chats")).toHaveTextContent("$1.23K");
