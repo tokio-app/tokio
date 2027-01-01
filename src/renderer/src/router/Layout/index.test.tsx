@@ -48,6 +48,17 @@ describe("Layout", () => {
     ]);
   });
 
+  it("opens the report window from the sidebar, staying on the page", async () => {
+    const { user, router } = await renderApp("/tts");
+
+    await user.click(
+      sidebar().getByRole("button", { name: "Problems and ideas" }),
+    );
+
+    expect(sent(APP_EVENTS.OPEN_REPORT)).toHaveLength(1);
+    expect(router.state.location.pathname).toBe("/tts");
+  });
+
   it("marks the page that's open", async () => {
     await renderApp("/tts");
 

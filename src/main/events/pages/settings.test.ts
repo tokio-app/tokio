@@ -31,7 +31,14 @@ import type { DeviceCode, PlatformAccount } from "@/services/connector/common";
 import { TTSService } from "@/services/tts";
 import { language } from "@/helper/i18n";
 import { applyStoredShortcuts } from "@/helper/shortcuts";
-import { app, dialog, globalShortcut, shell } from "@test/electron";
+import {
+  app,
+  dialog,
+  globalShortcut,
+  shell,
+  views,
+  windows,
+} from "@test/electron";
 import { createHandler } from "@test/handler";
 import { strFromU8, unzipSync } from "fflate";
 import {
@@ -44,7 +51,7 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import settings from "./settings";
 
 // Runs a handler and returns everything it sent, in order
@@ -668,7 +675,7 @@ describe("settings events", () => {
           level: "warning",
           code: FEEDBACK_CODES.PROFILE_FILES_DELETE_FAILED,
           message:
-            'Profile "Stream" deleted, but some of its files are still on disk. To report it, export the logs in Settings → Logs.',
+            'Profile "Stream" deleted, but some of its files are still on disk. To report it, click Problems and ideas in the sidebar.',
         }),
       ]);
     });
@@ -1182,7 +1189,7 @@ describe("settings events", () => {
           level: "error",
           code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
           message:
-            "Tokio couldn't save the change. To report it, export the logs in Settings → Logs.",
+            "Tokio couldn't save the change. To report it, click Problems and ideas in the sidebar.",
         }),
       ]);
     });
@@ -1979,7 +1986,7 @@ describe("settings events", () => {
         const failure = {
           code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
           message:
-            "Tokio couldn't save the change. To report it, export the logs in Settings → Logs.",
+            "Tokio couldn't save the change. To report it, click Problems and ideas in the sidebar.",
         };
         expect(h.notices).toEqual([
           expect.objectContaining({ level: "error", ...failure }),
@@ -2132,7 +2139,7 @@ describe("settings events", () => {
       const failure = {
         code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
         message:
-          "Tokio couldn't save the change. To report it, export the logs in Settings → Logs.",
+          "Tokio couldn't save the change. To report it, click Problems and ideas in the sidebar.",
       };
       // It runs as saved in memory until the next start
       expect(setAutoUpdate).toHaveBeenCalledWith(false);
@@ -2395,6 +2402,46 @@ describe("settings events", () => {
           }),
         ]);
       }));
+  });
+
+  describe("OPEN_REPORT", () => {
+    const handler = () =>
+      createHandler({
+        pathManagerService: {
+          folders: { logsFolder: "logs" },
+          files: { logs: { system: "system.log" } },
+        },
+      });
+    afterEach(() => windows().at(-1)!.close());
+
+    it("opens the report window", async () => {
+      const h = handler();
+
+      await h.invoke(settings, APP_EVENTS.OPEN_REPORT);
+
+      expect(views().at(-2)!.webContents.getURL()).toContain("/report/app/");
+      expect(h.notices).toEqual([]);
+    });
+
+    it("says when the page can't load", async () => {
+      const h = handler();
+      app.once("browser-window-created", () =>
+        views()
+          .at(-1)!
+          .webContents.loadURL.mockRejectedValue(new Error("offline")),
+      );
+
+      await h.invoke(settings, APP_EVENTS.OPEN_REPORT);
+
+      expect(h.notices).toEqual([
+        expect.objectContaining({
+          level: "error",
+          code: FEEDBACK_CODES.REPORT_OPEN_FAILED,
+          message:
+            "Unable to open the report page. Check your internet connection, or try again later.",
+        }),
+      ]);
+    });
   });
 
   describe("SET_LANGUAGE", () => {

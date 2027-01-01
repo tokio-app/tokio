@@ -81,6 +81,8 @@
   align-items: center;
   justify-content: center;
   height: var(--rail-width);
+  border: 0;
+  background: none;
   color: var(--font-secondary);
   text-decoration: none;
   cursor: pointer;

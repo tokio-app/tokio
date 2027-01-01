@@ -4,7 +4,7 @@ import {
   FEEDBACK_CODES,
 } from "@/common/types";
 import { createStack } from "@/helper/events";
-import { AppFailure, logsPlace } from "@/helper/feedback";
+import { AppFailure, reportPlace } from "@/helper/feedback";
 import { t } from "@/helper/i18n";
 
 const events = createStack("system");
@@ -108,7 +108,7 @@ events.push(
     if (!saved) {
       throw new AppFailure(
         FEEDBACK_CODES.HISTORY_SAVE_FAILED,
-        t("main.lives.saveFailed", logsPlace()),
+        t("main.lives.saveFailed", reportPlace()),
         { logged: true },
       );
     }

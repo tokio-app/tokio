@@ -53,10 +53,12 @@ export abstract class MusicProvider extends TokioEmitter {
 
 const TITLE_BAR_HEIGHT = 40;
 
-// A window with the title bar on top and the content view under it
+// A window with the title bar on top and the content view under it. The report
+// window is one too (src/main/helper/reportWindow.ts).
 export function createWindow(
   content: WebContentsView,
   logFile: () => string | undefined,
+  { width, height } = { width: 1280, height: 840 },
 ) {
   const APP_ICON = join(__dirname, "../../resources/icon.png");
   const APP_PRELOAD = join(__dirname, "../preload/index.cjs");
@@ -64,8 +66,8 @@ export function createWindow(
   // No bigger than the screen, which on a 1366x768 laptop is shorter than 840
   const { workAreaSize } = screen.getPrimaryDisplay();
   const _shellWindow = new BrowserWindow({
-    width: Math.min(1280, workAreaSize.width),
-    height: Math.min(840, workAreaSize.height),
+    width: Math.min(width, workAreaSize.width),
+    height: Math.min(height, workAreaSize.height),
     show: false,
     title: "Tokio",
     center: true,

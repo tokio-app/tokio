@@ -77,7 +77,15 @@ const fakeSession = () => ({
 
 export class FakeWebContents extends EventEmitter {
   // Messages from this page only, which main can handle without ipcMain
-  readonly ipc = new EventEmitter();
+  readonly ipc = Object.assign(new EventEmitter(), {
+    handle:
+      vi.fn<
+        (
+          channel: string,
+          listener: (event: { senderFrame: { url: string } | null }) => unknown,
+        ) => void
+      >(),
+  });
   readonly session = {
     clearStorageData: vi.fn(async () => {}),
     ...fakeSession(),
@@ -141,6 +149,7 @@ export class FakeWebContents extends EventEmitter {
 export class FakeWebContentsView {
   readonly webContents = new FakeWebContents();
   readonly setBounds = vi.fn<(bounds: Bounds) => void>();
+  readonly setBackgroundColor = vi.fn<(color: string) => void>();
 
   constructor(
     readonly options: { webPreferences?: Record<string, unknown> } = {},
@@ -378,6 +387,7 @@ function createFakes() {
     ipcMain: new EventEmitter(),
     ipcRenderer: Object.assign(new EventEmitter(), {
       send: vi.fn<(channel: string, ...args: unknown[]) => void>(),
+      invoke: vi.fn<(channel: string) => Promise<unknown>>(),
     }),
     contextBridge: {
       exposeInMainWorld: vi.fn<(key: string, api: unknown) => void>(),

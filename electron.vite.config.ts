@@ -95,8 +95,17 @@ export default defineConfig({
     plugins: [licenseBanner(MAIN_LICENSE_BANNER), inlineScript()],
   },
   preload: {
-    // A sandboxed preload can't load ES modules.
-    build: { rollupOptions: { output: { format: "cjs" } } },
+    // A sandboxed preload can't load ES modules, nor another file: the two
+    // never share code that isn't a type, which would go in one.
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve("src/preload/index.ts"),
+          report: resolve("src/preload/report.ts"),
+        },
+        output: { format: "cjs" },
+      },
+    },
   },
   renderer: {
     resolve: {

@@ -33,7 +33,7 @@ The `verify` skill picks the checks a change needs, the Linux run in WSL include
 ## Layout
 
 - `src/main/`: Electron main process (services, IPC event handlers, window setup)
-- `src/preload/`: the typed `window.api.emit` / `window.api.on` bridge. The windows are sandboxed, so it builds as CommonJS (`out/preload/index.cjs`) and can load only `electron` at runtime; anything else it imports must be bundled, like `src/common`.
+- `src/preload/`: the typed `window.api.emit` / `window.api.on` bridge. The windows are sandboxed, so it builds as CommonJS (`out/preload/index.cjs`) and can load only `electron` at runtime; anything else it imports must be bundled, like `src/common`. `report.ts` is the report window's own.
 - `src/renderer/`: main React UI (pages, components, contexts, router)
 - `src/music/`: separate music window UI, built as a single file into `music-out/`
 - `src/common/`: shared by both processes (Zod schemas, event types, constants, utils, the locale files in `src/common/i18n`). It must not import from `src/main` or `src/renderer`, and must stay free of Node/Electron-only APIs if the renderer uses it.
@@ -68,6 +68,7 @@ Notes for one area live in `.claude/rules/`. Claude Code loads each one when it 
 - `i18n.md`: the locale files, translating in the windows and main, and the language setting
 - `app-lifecycle.md`: single instance, tray, windows and quitting
 - `logging.md`: the log files, what goes at which level, Detailed logs and the export
+- `report.md`: the window that sends reports, whose form is a page of the website's
 - `store.md`: the store, the profile files and profile switches
 - `ci.md`: CI, packaging and releases
 - `updates.md`: the auto-updater

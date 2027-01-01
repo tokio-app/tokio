@@ -23,6 +23,7 @@ import {
   LuGamepad2,
   LuInfo,
   LuListMusic,
+  LuMessageSquareWarning,
   LuPartyPopper,
   LuPencilRuler,
   LuPictureInPicture2,
@@ -42,7 +43,14 @@ const NAV_ITEMS = [
   { to: "/music", label: "nav.music", icon: LuListMusic },
   { to: "/games", label: "nav.games", icon: LuGamepad2 },
   // Pinned to the bottom of the sidebar from here on
-  { to: "/tools", label: "nav.tools", icon: LuFlaskConical, bottom: true },
+  {
+    // A window of its own, so a button
+    opens: APP_EVENTS.OPEN_REPORT,
+    label: "nav.report",
+    icon: LuMessageSquareWarning,
+    bottom: true,
+  },
+  { to: "/tools", label: "nav.tools", icon: LuFlaskConical },
   // Shows the license notices, keep it in the sidebar
   { to: "/about", label: "nav.about", icon: LuInfo },
   { to: "/settings", label: "nav.settings", icon: LuSettings },
@@ -153,22 +161,39 @@ export function Layout() {
           className={styles.sidebar}
           data-names={namesHidden ? "hidden" : undefined}
         >
-          {NAV_ITEMS.map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              className={`${styles.sidebar_item} ${
+          {NAV_ITEMS.map((item) => {
+            const props = {
+              className: `${styles.sidebar_item} ${
                 "bottom" in item ? styles.sidebar_item_bottom : ""
-              }`}
-              activeProps={{ className: styles.sidebar_item_active }}
-              onMouseEnter={() => setNamesHidden(false)}
-              onFocus={() => setNamesHidden(false)}
-            >
-              {/* The tour's pieces (components/Tour), by their page */}
-              <item.icon size={20} data-tour={item.to} />
+              }`,
+              onMouseEnter: () => setNamesHidden(false),
+              onFocus: () => setNamesHidden(false),
+            };
+            const name = (
               <span className={styles.sidebar_name}>{t(item.label)}</span>
-            </Link>
-          ))}
+            );
+            return "to" in item ? (
+              <Link
+                key={item.label}
+                to={item.to}
+                activeProps={{ className: styles.sidebar_item_active }}
+                {...props}
+              >
+                {/* The tour's pieces (components/Tour), by their page */}
+                <item.icon size={20} data-tour={item.to} />
+                {name}
+              </Link>
+            ) : (
+              <button
+                key={item.label}
+                onClick={() => window.api.emit(item.opens)}
+                {...props}
+              >
+                <item.icon size={20} />
+                {name}
+              </button>
+            );
+          })}
         </nav>
 
         {/* Focusable for the skip link, and for a dialog that closes after

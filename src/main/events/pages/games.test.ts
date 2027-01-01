@@ -206,7 +206,7 @@ describe("games events", () => {
       const error = {
         code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
         message:
-          "Tokio couldn't save the change. To report it, export the logs in Settings → Logs.",
+          "Tokio couldn't save the change. To report it, click Problems and ideas in the sidebar.",
       };
       expect(h.replies(APP_EVENTS_RESPONSE.GAMES)).toEqual([
         { success: true, data: { settings: on, status: waiting } },

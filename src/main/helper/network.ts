@@ -26,14 +26,18 @@ export function isOverlayURL(url: string): boolean {
 const withoutHash = (url: string) => url.split("#")[0];
 
 /**
- * Keeps an app page from navigating to another one, e.g. through a link.
- * Reloads, Vite's included, emit will-navigate to the same URL and go through.
+ * Keeps a page from navigating to another one, e.g. through a link, which
+ * `elsewhere` gets. Reloads, Vite's included, emit will-navigate to the same
+ * URL and go through.
  */
-export function stayOnPage(contents: WebContents) {
+export function stayOnPage(
+  contents: WebContents,
+  elsewhere?: (url: string) => void,
+) {
   contents.on("will-navigate", (event) => {
-    if (withoutHash(event.url) !== withoutHash(contents.getURL())) {
-      event.preventDefault();
-    }
+    if (withoutHash(event.url) === withoutHash(contents.getURL())) return;
+    event.preventDefault();
+    elsewhere?.(event.url);
   });
 }
 
@@ -90,6 +94,11 @@ export function logPageErrors(
   );
 }
 
+/** Opens a web or mail link in the browser, and nothing else. */
+export function openOutside(url: string) {
+  if (/^(https?|mailto):/.test(url)) shell.openExternal(url).catch(() => {});
+}
+
 /**
  * Opens the web and mail links a page would open in a new window in the
  * browser instead, and denies every new window.
@@ -97,9 +106,7 @@ export function logPageErrors(
 export function openLinksOutside(contents: WebContents) {
   contents.setWindowOpenHandler(({ url }) => {
     // A Shift-click on a sidebar link opens the page's own file: URL.
-    if (/^(https?|mailto):/.test(url)) {
-      shell.openExternal(url).catch(() => {});
-    }
+    openOutside(url);
     return { action: "deny" };
   });
 }

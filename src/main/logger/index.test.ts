@@ -260,6 +260,17 @@ describe("Logger", () => {
       expect(long).toContain("line 1999");
     });
 
+    it("gives the same newest entries without the zip", async () => {
+      Logger.error("broke", file);
+
+      const report = await Logger.report(dir);
+
+      expect(report).toMatch(/\[error\] broke$/);
+      expect(report).toBe(
+        strFromU8(unzipSync(await Logger.zip(dir))["report.txt"]),
+      );
+    });
+
     it("keeps the newest errors when Detailed logs fill the report", async () => {
       const at = (i: number) =>
         localTime(new Date(new Date(2026, 11, 31, 20).getTime() + i * 1000));

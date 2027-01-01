@@ -204,6 +204,36 @@ test("opens every page from the sidebar", async () => {
   ).toBeVisible();
 });
 
+test("opens the report page in a window of its own, which gets the logs", async () => {
+  // The website, without the network
+  await app.evaluate(({ session }) =>
+    session.fromPartition("report").protocol.handle(
+      "https",
+      () =>
+        new Response("<!doctype html><title>Report</title>", {
+          headers: { "content-type": "text/html" },
+        }),
+    ),
+  );
+
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Problems and ideas" })
+    .click();
+
+  const report = await windowWith(`report/app/?version=${version}`);
+  expect(await report.evaluate<string>("tokio.logs()")).toContain(
+    `<System> Tokio ${version}`,
+  );
+  // Never the app's own requests
+  expect(await report.evaluate(() => "api" in window)).toBe(false);
+
+  const closed = report.waitForEvent("close");
+  const titleBar = await windowWith("music-out/index.html");
+  await titleBar.getByRole("button", { name: "Close" }).click();
+  await closed;
+});
+
 test("creates a profile and saves it", async () => {
   await page
     .getByRole("navigation")
