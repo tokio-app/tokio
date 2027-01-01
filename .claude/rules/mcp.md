@@ -41,7 +41,7 @@ paths:
 
 - Twitch's sign-in and sign-out (`TWITCH_SIGN_IN`, `TWITCH_SIGN_OUT`): they need the streamer at a browser. `get_status` says only whether it's signed in (`live.twitch`), never the token.
 - The dialog handlers, since they'd open dialogs on stream.
-- `EXPORT_*`, `IMPORT_OVERLAY`, `REQ_FQDN`, `INSTALL_UPDATE`, `LOAD_APP` and the window events.
+- `EXPORT_*`, `IMPORT_OVERLAY`, `REQ_FQDN`, `INSTALL_UPDATE`, `LOAD_APP` and the window events, `OPEN_REPORT` included: only a person sends a report.
 - The game mods' installs (the user's call: program code going into a game's folder): `INSTALL_MOD`, `REMOVE_MOD`, `PICK_MOD_FOLDER` and `SET_MOD_UPDATES`, so the `app` section has no `mod_updates`. The games' sections only report the mod (`.claude/rules/mod-installs.md`).
 - `SET_SERVER`, which would cut MCP and every overlay, and the remote settings.
 - `SEND_OVERLAY_DATA` and `CLONE_VOICE`.

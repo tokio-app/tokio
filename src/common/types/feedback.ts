@@ -34,6 +34,7 @@ export enum FEEDBACK_CODES {
   DEBUG_LOGS_DISABLED = "debug_logs_disabled",
   LOGS_EXPORTED = "logs_exported",
   LOGS_EXPORT_FAILED = "logs_export_failed",
+  REPORT_OPEN_FAILED = "report_open_failed",
 
   // LIVE CONTROLS
   SHORTCUT_TAKEN = "shortcut_taken",

@@ -150,7 +150,11 @@ export const SERVICES: { name: string; note: string }[] = [
   },
   {
     name: "GitHub",
-    note: "Update checks and downloads, from Tokio's releases, and the official overlays (their list, previews and downloads), from the releases of tokio-app/overlays, and the game mods (their list and downloads), from the releases of tokio-app/game-mods.",
+    note: "Update checks and downloads, from Tokio's releases, and the official overlays (their list, previews and downloads), from the releases of tokio-app/overlays, and the game mods (their list and downloads), from the releases of tokio-app/game-mods. It also hosts Tokio's website, whose report page Tokio opens (tokio.ialfaro.com), and keeps the reports.",
+  },
+  {
+    name: "Cloudflare",
+    note: "Reports, with the check that whoever sends one isn't a bot (Turnstile, challenges.cloudflare.com), and Tokio's own server, which posts them on GitHub (api.tokio.ialfaro.com).",
   },
   {
     name: "MyInstants",

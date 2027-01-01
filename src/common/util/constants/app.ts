@@ -32,6 +32,9 @@ export const MOD_DOCS_URLS: Record<ModGame, string> = {
   howtofish: "https://tokio.ialfaro.com/docs/features/games/how-to-fish/",
 };
 
+// The channel the report window's preload asks main for the logs on
+export const REPORT_LOGS = "app:report:logs";
+
 // NOTE: DO NOT CHANGE. Tokio's relay to its Roblox games (tokio-app/api's
 // API.md): every Tokio has it built in.
 export const ROBLOX_API_URL = "https://api.tokio.ialfaro.com/v1";

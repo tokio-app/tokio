@@ -1,5 +1,5 @@
 import { track } from "@/helper/quit";
-import { strFromU8, strToU8, zipSync } from "fflate";
+import { strToU8, zipSync } from "fflate";
 import { appendFile, readdir, readFile, rename, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { inspect } from "node:util";
@@ -149,22 +149,31 @@ export default class Logger {
   }
 
   /**
-   * Zips every log in the folder, the backups too, once the writes still
-   * running are done, with the newest lines of them all in one file. Lines
-   * from before logs left names out lose them here.
+   * Every log in the folder by its file, the backups too, once the writes
+   * still running are done. Lines from before logs left names out lose them
+   * here.
    */
-  public static async zip(folder: string): Promise<Uint8Array> {
+  private static async read(folder: string): Promise<Record<string, string>> {
     await Promise.all(Logger._writes.values());
-    const files: Record<string, Uint8Array> = {};
+    const logs: Record<string, string> = {};
     for (const name of await readdir(folder)) {
       if (!name.endsWith(".log")) continue;
-      files[name] = strToU8(
-        redactOld(await readFile(join(folder, name), "utf-8")),
-      );
+      logs[name] = redactOld(await readFile(join(folder, name), "utf-8"));
     }
-    files[REPORT_FILE] = strToU8(
-      latest(Object.values(files).map((file) => strFromU8(file))),
-    );
+    return logs;
+  }
+
+  /** The newest lines of every log, for a report. */
+  public static async report(folder: string): Promise<string> {
+    return latest(Object.values(await Logger.read(folder)));
+  }
+
+  /** Zips every log, with what a report would take of them in one file. */
+  public static async zip(folder: string): Promise<Uint8Array> {
+    const logs = await Logger.read(folder);
+    const files: Record<string, Uint8Array> = {};
+    for (const [name, log] of Object.entries(logs)) files[name] = strToU8(log);
+    files[REPORT_FILE] = strToU8(latest(Object.values(logs)));
     // shortcut: zipSync blocks main while it compresses. Each log stays under
     // 5 MB, so switch to fflate's async zip if exports get slow.
     return zipSync(files);

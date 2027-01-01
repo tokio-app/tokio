@@ -11,11 +11,12 @@ import { SERVER_PORT, TRANSLATION_LANGUAGES } from "@/common/util";
 import { replyStudio } from "@/events/pages/studio";
 import { showOpenDialog, showSaveDialog } from "@/helper/dialog";
 import { createStack, replyFailure } from "@/helper/events";
-import { AppFailure, logsPlace, saveFailure } from "@/helper/feedback";
+import { AppFailure, reportPlace, saveFailure } from "@/helper/feedback";
 import { writeFileAtomic } from "@/helper/fs";
 import { sendGamesOverlay } from "@/helper/games";
 import { refreshTikTokGifts, usesTikTok } from "@/helper/gifts";
 import { language, setLanguage, t } from "@/helper/i18n";
+import { openReport } from "@/helper/reportWindow";
 import { takenShortcuts } from "@/helper/shortcuts";
 import { sendStudioOverlays } from "@/helper/studio";
 import Logger, { localTime } from "@/logger";
@@ -381,7 +382,7 @@ const deleteProfile = async (
       FEEDBACK_CODES.PROFILE_FILES_DELETE_FAILED,
       t("main.settings.profileFilesLeft", {
         name: listed.name,
-        ...logsPlace(),
+        ...reportPlace(),
       }),
     );
     return;
@@ -476,6 +477,21 @@ events.push(
     failure: {
       code: FEEDBACK_CODES.LOGS_EXPORT_FAILED,
       message: "main.failure.exportLogs",
+    },
+  },
+);
+
+events.push(
+  APP_EVENTS.OPEN_REPORT,
+  ({ pathManagerService }) =>
+    openReport(
+      pathManagerService.folders.logsFolder,
+      () => pathManagerService.files.logs.system,
+    ),
+  {
+    failure: {
+      code: FEEDBACK_CODES.REPORT_OPEN_FAILED,
+      message: "main.failure.openReport",
     },
   },
 );

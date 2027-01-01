@@ -64,19 +64,16 @@ export class AppFailure extends Error {
 }
 
 /**
- * Where a save failure sends the user to export the logs, for the texts'
- * {settings} and {section}: the section's own title, so they can't drift.
+ * Where a save failure sends the user to report it, for the texts' {report}:
+ * the sidebar button's own name, so they can't drift.
  */
-export const logsPlace = () => ({
-  settings: t("nav.settings"),
-  section: t("settings.logs.title"),
-});
+export const reportPlace = () => ({ report: t("nav.report") });
 
 // A store write that failed. JSONManagerService logged why.
 export const saveFailure = () =>
   new AppFailure(
     FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
-    t("main.saveFailed", logsPlace()),
+    t("main.saveFailed", reportPlace()),
     { logged: true },
   );
 

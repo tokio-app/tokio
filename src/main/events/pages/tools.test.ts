@@ -15,7 +15,7 @@ const browser = { id: "b2", name: "Browser" };
 const saveError = {
   code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
   message:
-    "Tokio couldn't save the change. To report it, export the logs in Settings → Logs.",
+    "Tokio couldn't save the change. To report it, click Problems and ideas in the sidebar.",
 };
 
 describe("tools events", () => {

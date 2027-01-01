@@ -74,6 +74,8 @@ export enum APP_EVENTS {
   IMPORT_ENTITY = "app:settings:import:entity",
   EXPORT_ENTITY = "app:settings:export:entity",
   EXPORT_LOGS = "app:settings:export:logs",
+  // Opens the report window, or brings it to the front
+  OPEN_REPORT = "app:report:open",
   SET_PROVIDER = "app:settings:set:provider",
   GET_VOICE_KEYS = "app:settings:get:voice-keys",
   SET_VOICE_KEY = "app:settings:set:voice-key",
@@ -335,6 +337,8 @@ export interface AppEventsMap {
   };
 
   [APP_EVENTS.EXPORT_LOGS]: void;
+
+  [APP_EVENTS.OPEN_REPORT]: void;
 
   [APP_EVENTS.SET_PROVIDER]: {
     name: string;

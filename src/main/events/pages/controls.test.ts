@@ -6,7 +6,7 @@ import {
   FEEDBACK_CODES,
 } from "@/common/types";
 import { defaultStoreData } from "@/common/util";
-import { logsPlace } from "@/helper/feedback";
+import { reportPlace } from "@/helper/feedback";
 import { t } from "@/helper/i18n";
 import Logger from "@/logger";
 import type { AlertAudio } from "@/services/alerts";
@@ -263,7 +263,7 @@ describe("SET_SHORTCUTS", () => {
 
     const failure = {
       code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
-      message: t("main.saveFailed", logsPlace()),
+      message: t("main.saveFailed", reportPlace()),
     };
     expect(globalShortcut.isRegistered("F9")).toBe(true);
     expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
@@ -398,7 +398,7 @@ describe("remote", () => {
 
       const failure = {
         code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
-        message: t("main.saveFailed", logsPlace()),
+        message: t("main.saveFailed", reportPlace()),
       };
       expect(h.replies(APP_EVENTS_RESPONSE.GET_SETTINGS)).toHaveLength(1);
       expect(h.notices).toEqual([expect.objectContaining(failure)]);

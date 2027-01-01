@@ -42,7 +42,7 @@ const overlay = (patch: Partial<StudioOverlay> = {}): StudioOverlay => ({
 const saveError = {
   code: FEEDBACK_CODES.SETTINGS_SAVE_FAILED,
   message:
-    "Tokio couldn't save the change. To report it, export the logs in Settings → Logs.",
+    "Tokio couldn't save the change. To report it, click Problems and ideas in the sidebar.",
 };
 
 // What sending a view reads, besides the store
