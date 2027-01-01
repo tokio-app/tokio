@@ -46,7 +46,7 @@ events.push(
 );
 ```
 
-- Texts the user sees come from `src/common/i18n/locales/` (`.claude/rules/i18n.md`): add the English to `en.json`'s `main.*` block and the same key to `es-419.json`. Messages made in the handler use `t(key, params)` from `@/helper/i18n`; `failure.message` is the key alone.
+- Texts the user sees come from `src/common/i18n/locales/` (`.claude/rules/i18n.md`): add the English to `en.json`'s `main.*` block and the same key to every other language's file. Messages made in the handler use `t(key, params)` from `@/helper/i18n`; `failure.message` is the key alone.
 - A user action that changes something calls `notifier.success(source, code, message)` after its reply (Feedback in `AGENTS.md`).
 - A push without a request: `win.webContents.send(APP_EVENTS_RESPONSE.<NAME>, data)`, with `undefined` for a `void` one.
 

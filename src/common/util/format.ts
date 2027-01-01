@@ -1,7 +1,19 @@
-// ICU writes Spanish "3.5 K" below 10,000 but "52.4 k" above, so one row
-// would mix them: "K" throughout
-const withBigK = (short: string, language: string) =>
-  language.startsWith("es") ? short.replace(/k$/, "K") : short;
+// A short number's letter where ICU's own won't do: it writes Spanish "3.5 K"
+// below 10,000 but "52.4 k" above, so one row would mix them, and Portuguese
+// "12,5 mil", longer than the number, where streamers write 12,5K
+const LETTERS: Record<string, [RegExp, string][]> = {
+  es: [[/k$/, "K"]],
+  pt: [
+    [/\smil$/, "K"],
+    [/\smi$/, "M"],
+    [/\sbi$/, "B"],
+  ],
+};
+const withLetter = (short: string, language: string) =>
+  (LETTERS[language.split("-")[0]] ?? []).reduce(
+    (text, [own, letter]) => text.replace(own, letter),
+    short,
+  );
 
 // Made once per language, a busy LIVE formats stats many times a second
 const formats = new Map<
@@ -26,7 +38,7 @@ export function formatStat(value: number, language: string) {
     formats.set(language, format);
   }
   return {
-    short: withBigK(format.short.format(value), language),
+    short: withLetter(format.short.format(value), language),
     full: format.full.format(value),
   };
 }
@@ -49,7 +61,7 @@ export function formatAmount(amount: number, language: string) {
     });
     amountFormats.set(language, format);
   }
-  return withBigK(format.format(amount), language);
+  return withLetter(format.format(amount), language);
 }
 
 const moneyFormats = new Map<
@@ -80,7 +92,10 @@ export function formatMoney(usd: number, language: string) {
     moneyFormats.set(language, format);
   }
   const full = format.cents.format(usd);
-  return { short: usd < 1000 ? full : format.compact.format(usd), full };
+  return {
+    short: usd < 1000 ? full : withLetter(format.compact.format(usd), language),
+    full,
+  };
 }
 
 /**

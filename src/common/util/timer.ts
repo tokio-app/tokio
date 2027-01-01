@@ -1,4 +1,4 @@
-import { translate } from "../i18n";
+import { formatNumber, translate } from "../i18n";
 import type { TimerSettings } from "../schemas/timer";
 import {
   TOKIO_EVENTS,
@@ -41,12 +41,14 @@ export const timerTriggersOn = (platforms: readonly Platform[]) => {
   };
 };
 
-// "5s", "0.5s", "1:30", "1:00:00", as the countdown timer shows time added.
-// The sign is the caller's.
-export function formatAdded(ms: number): string {
+// "5s", "0.5s" ("0,5s" in Portuguese), "1:30", "1:00:00", as the countdown
+// timer shows time added. The sign is the caller's.
+export function formatAdded(ms: number, language: string): string {
   const seconds = Math.abs(ms) / 1000;
   // Tenths under 10 s, so 0.5 s per coin doesn't read as 1 s
-  if (seconds < 10) return `${Math.round(seconds * 10) / 10}s`;
+  if (seconds < 10) {
+    return `${formatNumber(language, Math.round(seconds * 10) / 10)}s`;
+  }
   const total = Math.round(seconds);
   if (total < 60) return `${total}s`;
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -102,6 +104,6 @@ export function timerTriggers(
     .filter(([key, , s]) => s * multiplier > 0 && applies(key))
     .map(([, label, s]) => ({
       label: label.trim(),
-      value: `+${formatAdded(s * multiplier * 1000)}`,
+      value: `+${formatAdded(s * multiplier * 1000, language)}`,
     }));
 }

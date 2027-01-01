@@ -4,18 +4,23 @@ import { formatAdded, timerTriggers } from "./timer";
 
 describe("formatAdded", () => {
   it("gives seconds, then minutes, then hours", () => {
-    expect(formatAdded(5_000)).toBe("5s");
-    expect(formatAdded(30_000)).toBe("30s");
-    expect(formatAdded(90_000)).toBe("1:30");
-    expect(formatAdded(3_600_000)).toBe("1:00:00");
-    expect(formatAdded(3_725_000)).toBe("1:02:05");
+    expect(formatAdded(5_000, "en")).toBe("5s");
+    expect(formatAdded(30_000, "en")).toBe("30s");
+    expect(formatAdded(90_000, "en")).toBe("1:30");
+    expect(formatAdded(3_600_000, "en")).toBe("1:00:00");
+    expect(formatAdded(3_725_000, "en")).toBe("1:02:05");
   });
 
   it("keeps tenths under 10 s, rounds to the second above, and drops the sign", () => {
-    expect(formatAdded(500)).toBe("0.5s");
-    expect(formatAdded(1_520)).toBe("1.5s");
-    expect(formatAdded(59_600)).toBe("1:00");
-    expect(formatAdded(-300_000)).toBe("5:00");
+    expect(formatAdded(500, "en")).toBe("0.5s");
+    expect(formatAdded(1_520, "en")).toBe("1.5s");
+    expect(formatAdded(59_600, "en")).toBe("1:00");
+    expect(formatAdded(-300_000, "en")).toBe("5:00");
+  });
+
+  it("writes tenths as the language does", () => {
+    expect(formatAdded(1_520, "es-419")).toBe("1.5s");
+    expect(formatAdded(1_520, "pt-BR")).toBe("1,5s");
   });
 });
 

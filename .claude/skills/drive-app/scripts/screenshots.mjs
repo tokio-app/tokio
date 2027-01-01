@@ -4,8 +4,8 @@
 //
 //   node .claude/skills/drive-app/scripts/drive.mjs --scale 2 .claude/skills/drive-app/scripts/screenshots.mjs
 //
-// With --lang es-419 it takes only the docs' screenshots, in Spanish, into
-// their language's folder (screenshots/es/).
+// With --lang es-419 or pt-BR it takes only the docs' screenshots, in that
+// language, into its folder (screenshots/es/, screenshots/pt/).
 //
 // The README's are 1200x800 whatever the scale; the docs' are crops of what
 // each section describes, at the device scale, so --scale 2 keeps them sharp.
@@ -71,6 +71,38 @@ const TYPED = {
     "Dance for 30 s": "Baila 30 s",
     "Jackpot dare": "Reto sorpresa",
   },
+  pt: {
+    "Thanks for the follow, {username}!": "Valeu por seguir, {username}!",
+    "brb, getting a drink": "vc joga demais",
+    brb: "vc",
+    "be right back": "você",
+    "good game": "bom jogo",
+    "say {username} sent {count} {gift}":
+      "say {username} enviou {count} {gift}",
+    "Object successfully summoned": "Objeto invocado com êxito",
+    "Gave Diamond * 3 to Steve": "Deu Diamante * 3 para Steve",
+    "The block couldn't be placed": "O bloco não pôde ser colocado",
+    "My overlay": "Meu overlay",
+    "Just Chatting": "Só na conversa",
+    "Thank followers": "Agradecer seguidores",
+    "Big gifts": "Presentes grandes",
+    Shares: "Compartilhamentos",
+    Regulars: "Da casa",
+    "this song is a vibe 🎶": "essa música é boa demais 🎶",
+    "hi from Lisbon 👋": "oi de Salvador 👋",
+    "{likes} likes": "{likes} curtidas",
+    "My voice": "Minha voz",
+    "my-voice.wav": "minha-voz.wav",
+    "Which game next?": "Qual o próximo jogo?",
+    "Signed jersey": "Camisa autografada",
+    "Dare wheel": "Roleta de desafios",
+    "Sing a song": "Cante algo",
+    "10 push-ups": "10 flexões",
+    "Talk in an accent": "Imite um robô",
+    "Eat a lemon": "Coma um limão",
+    "Dance for 30 s": "Dance por 30 s",
+    "Jackpot dare": "Desafio bônus",
+  },
 };
 
 // Chat translation's test, by the app's language: a viewer's message in
@@ -87,6 +119,12 @@ const TRANSLATED = {
     text: "what a good song! what's it called?",
     from: "en",
     translation: "¡qué buena canción! ¿cómo se llama?",
+  },
+  pt: {
+    to: "pt",
+    text: "what a good song! what's it called?",
+    from: "en",
+    translation: "que música boa! qual é o nome?",
   },
 };
 
@@ -582,7 +620,9 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
       await editor
         .getByRole("spinbutton", { name: tr("Start", "alerts.cut.start") })
         .fill(start);
-      await editor.getByRole("spinbutton", { name: tr("End") }).fill(end);
+      await editor
+        .getByRole("spinbutton", { name: tr("End", "alerts.cut.end") })
+        .fill(end);
       await crop("alerts-cut", editor);
     }
 
@@ -873,9 +913,10 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
     .getByRole("combobox", { name: tr("Step") })
     .last()
     .click();
-  await page.getByRole("option", { name: tr("Command"), exact: true }).click();
+  const command = tr("Command", "games.steps.command");
+  await page.getByRole("option", { name: command, exact: true }).click();
   await page
-    .getByRole("textbox", { name: tr("Command") })
+    .getByRole("textbox", { name: command })
     .fill(say("say {username} sent {count} {gift}"));
   await crop("games-actions", actions);
 
@@ -2036,7 +2077,7 @@ export default async ({ app, page, home, push, toggle, lang = "en" }) => {
   await profiles.click();
 
   // Home, LIVE, last: what main would push while connected
-  await open(tr("Home"), tr("Dashboard"));
+  await open(tr("Home", "nav.home"), tr("Dashboard"));
   await toggle(page.getByRole("checkbox", { name: tr("TTS"), exact: true }));
   await crop("home-features", section(tr("Active features")));
   await page.getByTitle(tr("Feed settings")).click();

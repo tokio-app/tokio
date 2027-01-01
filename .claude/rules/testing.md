@@ -30,7 +30,7 @@ paths:
 - Test IPC handlers with `createHandler(stubs)` from `@test/handler`: partial service stubs (anything else the handler reaches for fails the test), fake windows and a real `Notifier`. `invoke(stack, APP_EVENTS.X, data)` runs a page's handler as the Handler does; read `replies(channel)`, `pushed(channel)`, `notices`, or `sent()` for all in order.
   - `createHandler(stubs, { stack })` gives code that runs a request in main a `handler.invoke` that runs that stack's handlers: its replies reach `pushed`, all but `PRIVATE_REPLIES`.
   - `eventSource()` stands in for the connector's and the music service's live events.
-- Main's language is English in every test; `setLanguage("es-419")` tests the Spanish.
+- Main's language is English in every test; `setLanguage("es-419")` tests the Spanish, `"pt-BR"` the Portuguese.
 - Give services a temp folder (`mkdtemp`) through their setters or `initialize`, stub `fetch` with `vi.stubGlobal`, and use fake timers for the queues.
 - The Windows TTS script runs for real, on Windows only (`describe.runIf`).
 - Pages main serves, like the alert overlay page, run in `JSDOM` (`runScripts: "dangerously"`), loaded from a real `ServerService(0)` so their WebSocket connects (`src/main/services/server/index.test.ts`). jsdom doesn't play media: stub `HTMLMediaElement.prototype.play` in `beforeParse`. Close the window before the server stops, or the page keeps reconnecting.

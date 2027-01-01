@@ -1,3 +1,5 @@
+import { formatDate } from "@/helper/format";
+
 // Days are "YYYY-MM-DD", the value's format, read and written as local dates
 
 export const pad = (n: number) => String(n).padStart(2, "0");
@@ -80,15 +82,9 @@ export function formatValue(
 ) {
   if (!date) return null;
   const shown = fromIso(date);
-  if (!time) {
-    return new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(
-      shown,
-    );
+  if (time) {
+    const [hours, minutes] = time.split(":").map(Number);
+    shown.setHours(hours, minutes);
   }
-  const [hours, minutes] = time.split(":").map(Number);
-  shown.setHours(hours, minutes);
-  return new Intl.DateTimeFormat(language, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(shown);
+  return formatDate(shown.getTime(), language, time ? "shortTime" : "short");
 }

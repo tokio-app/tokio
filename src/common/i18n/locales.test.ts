@@ -37,7 +37,7 @@ const tags = (texts: string[]) => names(texts, /<\/?(\w+)>/g);
 
 const english = entries(files.find((f) => f.tag === "en")!.text);
 
-describe.each(files)("$tag.json", ({ tag, text }) => {
+describe.each(files)("$tag", ({ tag, text }) => {
   it("is named by a canonical language tag, in UTF-8 without a BOM", () => {
     expect(Intl.getCanonicalLocales(tag)).toEqual([tag]);
     expect(text.charCodeAt(0)).not.toBe(0xfeff);

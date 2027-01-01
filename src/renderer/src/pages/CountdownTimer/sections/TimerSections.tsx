@@ -185,7 +185,7 @@ function CountdownSection({
         <Modal
           title={t("tools.countdown.resetTitle")}
           description={t("tools.countdown.resetDescription", {
-            time: formatAdded(settings.start * 60_000),
+            time: formatAdded(settings.start * 60_000, language),
           })}
           confirmText={t("common.reset")}
           onClose={() => setResetting(false)}

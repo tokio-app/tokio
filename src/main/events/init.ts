@@ -860,6 +860,7 @@ const registerTimer = ({
         added,
         multiplier: settings.multiplier,
         look: settings.look,
+        language: language(),
         // The carousel's items, none while it's off
         triggers: settings.look.show_triggers
           ? timerTriggers(settings, language(), timer.platforms())
@@ -885,7 +886,7 @@ const registerTimer = ({
   server.onConnect((id) => {
     if (id === TIMER_PATH) server.sendToClient(TIMER_PATH, overlayMessage(0));
   });
-  // The carousel's automatic names are in the app's language
+  // The carousel's automatic names and the decimals are the app's language's
   onLanguage(() => server.sendToClient(TIMER_PATH, overlayMessage(0)));
 };
 
