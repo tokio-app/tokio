@@ -9,6 +9,7 @@ import {
   STUDIO_PATH,
   TIMER_PATH,
 } from "../util/constants/server";
+import { Translations } from "./overlay";
 import { knownPlatforms, MOD_GAMES } from "./profile";
 
 // Paths Tokio serves itself: the phone remote and its API at /remote/, and
@@ -39,7 +40,10 @@ export const CatalogOverlaySchema = z.object({
     .refine((id) => !RESERVED_IDS.includes(id)),
   name: z.string(),
   version: z.string(),
+  // In English, with its other languages in `translations`. Catalogs published
+  // before them have none.
   description: z.string(),
+  translations: Translations,
   // Whether it has settings
   config: z.boolean(),
   // The zip, its size in bytes and its SHA-256
