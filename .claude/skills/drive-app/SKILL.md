@@ -37,11 +37,11 @@ argument-hint: "[what to check]"
 
 `scripts/screenshots.mjs` is a steps file that retakes the README's screenshots into `.github/screenshots/` (the whole window, 1200×800) and the website docs' into `../tokio-web/src/assets/screenshots/` (crops of what each docs section describes), with made-up viewers: `node .claude/skills/drive-app/scripts/drive.mjs --scale 2 --fake-camera .claude/skills/drive-app/scripts/screenshots.mjs`. It needs the network for the official overlays, `--fake-camera` for Overlay Studio's camera, which it waits for, and Microsoft Edge for the phone remote's page (Playwright's `msedge` channel, as a phone shows it). A docs crop is named after its file, which the docs reference; a new one needs a line in the docs page that shows it. The English run also exports the Games page's drawings (`GameArt.tsx`) to `../tokio-web/src/assets/games/`, for the website's own cards.
 
-The website is in English and Spanish, so retake both:
+The website is in English, Spanish and Portuguese, so retake all three:
 
-- Add `--lang es-419` to the same command for the Spanish crops. They go to `../tokio-web/src/assets/screenshots/es/`, and the README stays English.
+- Add `--lang es-419` or `--lang pt-BR` to the same command for the other languages' crops. They go to `es/` and `pt/` in `../tokio-web/src/assets/screenshots/`, and the README stays English.
 - Every UI text the script looks for goes through `tr()`: the text is found in `en.json`, and its key is read in the run's language. A text with `{params}`, or one whose keys translate differently, passes its key.
-- What a streamer or viewer typed goes through `say()`, with its Spanish in `TYPED`. A new typed text that a picture shows needs a line there. The Spanish docs' alt texts name what the Spanish pictures show.
+- What a streamer or viewer typed goes through `say()`, with its translations in `TYPED`. A new typed text that a picture shows needs a line there for each language. Each language's alt texts name what its own pictures show.
 
 A run rewrites every picture, and most differ only by chance (made-up IDs, dates counted from today, sample photos, animation frames, a blinking caret). Keep only the changes you meant and `git checkout` the rest.
 

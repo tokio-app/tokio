@@ -4,7 +4,7 @@ import { cutPart, formatAdded } from "@/common/util";
 import { Btn, NumberInput, Spinner } from "@/components";
 import { cx } from "@/helper";
 import { useAudio, useIpcListener } from "@/hooks";
-import { useT } from "@/ui/i18n";
+import { useLanguage, useT } from "@/ui/i18n";
 import {
   KeyboardEvent,
   PointerEvent,
@@ -35,7 +35,6 @@ const MIN_PART = 0.1;
 const STEP = 0.1;
 
 const round = (seconds: number) => Math.round(seconds * 100) / 100;
-const seconds = (value: number) => formatAdded(value * 1000);
 
 type Props = {
   sound: Sound;
@@ -171,6 +170,8 @@ export function CutTrack({
   max = Infinity,
 }: CutTrackProps) {
   const t = useT();
+  const language = useLanguage();
+  const seconds = (value: number) => formatAdded(value * 1000, language);
   const box = useRef<HTMLDivElement>(null);
   const handles = useRef<Record<Handle, HTMLDivElement | null>>({
     start: null,

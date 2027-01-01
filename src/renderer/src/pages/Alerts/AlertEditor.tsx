@@ -673,6 +673,7 @@ function MediaPreview({
   onUnshown: () => void;
 }) {
   const t = useT();
+  const language = useLanguage();
   const [length, setLength] = useState(NaN);
   // Pauses the video at its cut's end
   const stop = useRef<number>(undefined);
@@ -768,6 +769,7 @@ function MediaPreview({
         <span className={styles.preview_length}>
           {formatAdded(
             Math.min(partLength(media, length), MEDIA_MAX_DURATION) * 1000,
+            language,
           )}
         </span>
       )}

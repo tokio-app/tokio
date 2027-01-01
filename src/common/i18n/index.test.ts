@@ -13,6 +13,7 @@ describe("APP_LANGUAGES", () => {
     expect(APP_LANGUAGES).toEqual([
       { tag: "en", name: "English" },
       { tag: "es-419", name: "Español" },
+      { tag: "pt-BR", name: "Português (Brasil)" },
     ]);
     expect(DEFAULT_LANGUAGE).toBe("en");
   });
@@ -32,6 +33,20 @@ describe("translate", () => {
     expect(translate("en", "alerts.editor.title", { other: "x" })).toBe(
       "{trigger} alert",
     );
+  });
+
+  it("writes decimals as the language does, and whole numbers as they are", () => {
+    const speed = (language: string) =>
+      translate(language, "common.speed", { speed: 1.25 });
+    expect(speed("en")).toBe("Speed (1.25x)");
+    expect(speed("es-419")).toBe("Velocidad (1.25x)");
+    expect(speed("pt-BR")).toBe("Velocidade (1,25x)");
+    expect(
+      translate("pt-BR", "components.overlayModal.sliderValue", {
+        name: "Largura",
+        value: 1200,
+      }),
+    ).toBe("Largura (1200)");
   });
 
   it("picks the plural form from {count}, formatted for the language", () => {
@@ -72,6 +87,8 @@ describe("resolveLanguage", () => {
   it("matches a system language exactly or by its base language", () => {
     expect(resolveLanguage("system", ["es-419"])).toBe("es-419");
     expect(resolveLanguage("system", ["ES"])).toBe("es-419");
+    expect(resolveLanguage("system", ["pt-BR"])).toBe("pt-BR");
+    expect(resolveLanguage("system", ["pt-PT"])).toBe("pt-BR");
     expect(resolveLanguage("system", ["fr-FR", "en-GB"])).toBe("en");
     expect(resolveLanguage("system", ["fr-FR", "es"])).toBe("es-419");
   });

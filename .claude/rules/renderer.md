@@ -14,7 +14,7 @@ Profile sections save through `useEditableSettings`, single fields through `useA
 - Home is the one page without `Page`: its grid cancels Layout's `.content` padding, so change both together (`.claude/rules/live-session.md`).
 - A page opened from another page (Official overlays, the tools) gets a path under its parent's (`/overlays/official`, `/tools/fans`), which keeps the parent's sidebar item active, and a `BackButton` before its first heading (`Section`'s `icon`).
 - Tools lists its tools one row each, with no icons, chevrons or cards (the user's call). A new tool gets a page under `/tools/` and a row there.
-- Leave room for Spanish, which runs about 25% longer.
+- Leave room for Spanish and Portuguese, which run about 25% longer.
 - A secret the window shows (a key, the remote's link and QR, Twitch's sign-in code) stays hidden until **Show**: streamers show their screen.
 - Components are folders re-exported from `components/index.tsx`. Use the primitives in `components/Elements` before creating new ones; they take colors from the tokens, not props.
 - `Modal` is the only modal shell. A search in a header is a `SearchToggle`, a media library to pick from a `LibraryPicker`, a value to copy a `CopyField` (its `title` says what it copies) or a row's `CopyButton`.

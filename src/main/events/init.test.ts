@@ -2649,6 +2649,7 @@ describe("init events", () => {
         added,
         multiplier: s.timer.settings.multiplier,
         look: s.timer.settings.look,
+        language: "en",
         triggers: [],
       },
     });
@@ -2750,6 +2751,7 @@ describe("init events", () => {
       expect(overlayPushes(s)).toEqual([
         expect.objectContaining({
           data: expect.objectContaining({
+            language: "es-419",
             triggers: timerTriggers(s.timer.settings, "es-419"),
           }),
         }),

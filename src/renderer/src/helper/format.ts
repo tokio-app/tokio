@@ -46,6 +46,14 @@ const DATE_STYLES = {
 
 export type DateStyle = keyof typeof DATE_STYLES;
 
+// Portuguese's "31 de out. de 2026" doesn't fit a list, "31/10/2026" does
+const PORTUGUESE_STYLES: Partial<
+  Record<DateStyle, Intl.DateTimeFormatOptions>
+> = {
+  short: { dateStyle: "short" },
+  shortTime: { dateStyle: "short", timeStyle: "short" },
+};
+
 // Made once per language and style, a list of LIVEs formats many dates
 const dateFormats = new Map<string, Intl.DateTimeFormat>();
 
@@ -54,7 +62,8 @@ export function formatDate(ms: number, language: string, style: DateStyle) {
   const key = `${language} ${style}`;
   let format = dateFormats.get(key);
   if (!format) {
-    format = new Intl.DateTimeFormat(language, DATE_STYLES[style]);
+    const own = language.startsWith("pt") && PORTUGUESE_STYLES[style];
+    format = new Intl.DateTimeFormat(language, own || DATE_STYLES[style]);
     dateFormats.set(key, format);
   }
   return format.format(ms);

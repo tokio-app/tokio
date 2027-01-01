@@ -133,7 +133,7 @@ When a procedure changes, update its skill with it.
 
 ### Languages
 
-Tokio is in English and Spanish, following the system's language unless **Settings → Language** picks one (`.claude/rules/i18n.md`).
+Tokio is in English, Spanish and Brazilian Portuguese, following the system's language unless **Settings → Language** picks one (`.claude/rules/i18n.md`).
 
 - Every text the user or the stream sees comes from `src/common/i18n/locales/<tag>.json`. A new language is one new file there; `yarn test` checks it against `en.json`.
 - The windows use `useT()` (`@/ui/i18n`), main uses `t()` (`@/helper/i18n`), and helpers that write text take the `language`. Logs stay English.
@@ -205,7 +205,7 @@ Tokio's source is MIT; treat license compliance as part of every change.
 
 ## Website
 
-The website (`https://tokio.ialfaro.com`, repo `tokio-app/website`, locally `../tokio-web`) has its own `AGENTS.md`. Its pull requests go to its `dev`, and only its `main` is published, so pages about something unreleased wait there for the release (the user's call). Update it, in English and Spanish (the `sync-docs` skill says where), when any of these change:
+The website (`https://tokio.ialfaro.com`, repo `tokio-app/website`, locally `../tokio-web`) has its own `AGENTS.md`. Its pull requests go to its `dev`, and only its `main` is published, so pages about something unreleased wait there for the release (the user's call). Update it, in every language Tokio has (the `sync-docs` skill says where), when any of these change:
 
 - features, settings, the platforms Tokio connects to and their setup, chat commands or install steps (its docs describe them in full; the README only sums them up)
 - the overlay format (`info.yaml`, `OverlayConfigSchema`, the `tokio-setup` script block), the server port or hostname, `TOKIO_EVENTS` names and payloads (including `platform` on users and gifters), or the other messages overlays get (`TokioPayload`)

@@ -8,7 +8,8 @@ export type MessageKey = WithoutForm<Extract<keyof typeof en, string>>;
 
 /**
  * Values for a text's `{name}`s. `{count}` also picks the plural form and is
- * formatted for the language; pass ports, versions and ids as strings.
+ * formatted for the language, as is any number with decimals; pass ports,
+ * versions and ids as strings.
  */
 export type Params = Record<string, string | number>;
 
@@ -61,6 +62,10 @@ function lookup(language: string, key: string, count: number | undefined) {
   return texts[`${key}#${form}`] ?? texts[`${key}#other`] ?? texts[key];
 }
 
+/** A number as the language writes it: 1,234.5 or 1.234,5. */
+export const formatNumber = (language: string, value: number) =>
+  numberFormat(language).format(value);
+
 /**
  * The key's text in the language, else in English, with the params filled
  * in. A `{name}` with no param stays as it is: some texts show variables.
@@ -78,8 +83,9 @@ export function translate(
   return text.replace(/\{(\w+)\}/g, (match, name: string) => {
     if (!Object.hasOwn(params, name)) return match;
     const value = params[name];
-    return name === "count" && typeof value === "number"
-      ? numberFormat(lang).format(value)
+    return typeof value === "number" &&
+      (name === "count" || !Number.isInteger(value))
+      ? formatNumber(lang, value)
       : String(value);
   });
 }

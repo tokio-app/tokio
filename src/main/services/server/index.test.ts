@@ -960,6 +960,7 @@ describe("ServerService", () => {
       remaining: 3_600_000,
       added: 0,
       multiplier: 1,
+      language: "en",
       ...patch,
       look: { ...look, ...lookPatch },
     });
@@ -1114,6 +1115,15 @@ describe("ServerService", () => {
         send(timerState({ added: 1500 }));
 
         await vi.waitFor(() => expect(el("slot").textContent).toBe("+1.5s"));
+      });
+
+      it("writes tenths and the multiplier as Tokio's language does", async () => {
+        const patch = { language: "pt-BR", multiplier: 1.5 };
+        send(timerState(patch));
+        await vi.waitFor(() => expect(el("slot").textContent).toBe("×1,5"));
+
+        send(timerState({ ...patch, added: 1500 }));
+        await vi.waitFor(() => expect(el("slot").textContent).toBe("+1,5s"));
       });
 
       it("shows the triggers one at a time, as text", async () => {

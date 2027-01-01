@@ -83,7 +83,7 @@ export function SettingField({ field, gifts, onChange, onReset }: Props) {
         undefined,
         t("components.overlayModal.sliderValue", {
           name: field.name,
-          value: String(field.attributes.value),
+          value: field.attributes.value,
         }),
       );
 

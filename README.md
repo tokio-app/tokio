@@ -60,7 +60,7 @@ Tokio is a desktop app for Windows, macOS and Linux. It connects to one platform
 - [Fans](https://tokio.ialfaro.com/docs/features/fans/): your TikTok fan club, and your subscribers and members on the other platforms.
 - [Profiles](https://tokio.ialfaro.com/docs/features/profiles-and-settings/): separate settings for different streams.
 
-Tokio is in English and Spanish. It follows your system's language, and **Settings → Language** changes it.
+Tokio is in English, Spanish and Brazilian Portuguese. It follows your system's language, and **Settings → Language** changes it.
 
 ## Getting started
 

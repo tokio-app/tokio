@@ -29,6 +29,11 @@ describe("openReport", () => {
     expect((await open()).page.getURL()).toBe(
       `${SITE}/es/report/app/?version=1.0.0`,
     );
+    windows().forEach((win) => win.close());
+    setLanguage("pt-BR");
+    expect((await open()).page.getURL()).toBe(
+      `${SITE}/pt/report/app/?version=1.0.0`,
+    );
   });
 
   it("brings the open window to the front instead of opening another", async () => {

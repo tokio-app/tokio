@@ -10,10 +10,16 @@ const SITE = "https://tokio.ialfaro.com";
 
 const onSite = (url?: string) => !!url && URL.parse(url)?.origin === SITE;
 
+// The site's languages besides English, which is at its root
+const SITE_LANGUAGES = ["es", "pt"];
+
 // The website's page with the report form alone. In Tokio's language, or in
 // English where the site doesn't have it.
-const reportPage = () =>
-  `${SITE}${language().startsWith("es") ? "/es" : ""}/report/app/?version=${app.getVersion()}`;
+const reportPage = () => {
+  const [base] = language().split("-");
+  const path = SITE_LANGUAGES.includes(base) ? `/${base}` : "";
+  return `${SITE}${path}/report/app/?version=${app.getVersion()}`;
+};
 
 let opened: BrowserWindow | null = null;
 

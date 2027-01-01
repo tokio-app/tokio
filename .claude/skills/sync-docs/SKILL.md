@@ -15,17 +15,17 @@ Read the diff before writing anything: `git diff` for uncommitted work, `git dif
 
 ## Where it goes
 
-- `README.md`: a short overview, with a line per feature, the three steps to get started, building and the license; the details go in the website's docs. Retake its screenshots (`.github/screenshots/`) and the website's (`src/assets/screenshots/`, and `es/` with `--lang es-419`) with the `drive-app` skill's `scripts/screenshots.mjs` when a page they show changes visibly.
+- `README.md`: a short overview, with a line per feature, the three steps to get started, building and the license; the details go in the website's docs. Retake its screenshots (`.github/screenshots/`) and the website's (`src/assets/screenshots/`, with `es/` and `pt/` by `--lang`) with the `drive-app` skill's `scripts/screenshots.mjs` when a page they show changes visibly.
 - `AGENTS.md` for rules that cross areas, `.claude/rules/<topic>.md` for one area (keep its `paths` right; a new area gets its own rule), and `.claude/skills/<name>/SKILL.md` when a procedure changed. A feature doesn't get a rule line per part: a rule gets only what the next agent to change that code would get wrong without it (see Writing).
 - The notices, when licensed parts, react-icons sets or online services change (Licensing in `AGENTS.md`).
-- The website, `../tokio-web`, for what the Website section of `AGENTS.md` lists. Read its `AGENTS.md` first. Its docs, in `src/content/docs/docs/`, are the full reference for features, settings, chat commands, install steps, platforms and the overlay setup; the services are in `src/i18n/en.json` (`about.services`). Every change lands in Spanish too: the docs' copies in `src/content/docs/es/docs/` and `src/i18n/es.json`.
+- The website, `../tokio-web`, for what the Website section of `AGENTS.md` lists. Read its `AGENTS.md` first. Its docs, in `src/content/docs/docs/`, are the full reference for features, settings, chat commands, install steps, platforms and the overlay setup; the services are in `src/i18n/en.json` (`about.services`). Every change lands in Spanish and Portuguese too: the docs' copies in `src/content/docs/es/docs/` and `pt/docs/`, and `src/i18n/es.json` and `pt.json`.
 - The overlays repo, `../tokio-overlays`: `scripts/lib/schema.js` and `scripts/lib/validate.js` when `OverlayMetaSchema`, `OverlayConfigSchema`, `SCRIPT_REGEX` or what `processOverlay` accepts change, and `.github/ISSUE_TEMPLATE/overlay_request.yml` when `TOKIO_EVENTS` change.
 - The overlay SDK, `../tokio-event-loader` (`@tokioapp/overlay`): its copy of the event names and payload types in `src/types/index.ts`, and the preview messages.
 
 ## Writing
 
 - Check each fact against the code. Don't describe behavior you haven't confirmed.
-- Match each doc's voice. The README and the website: plain English, second person, short sentences, UI names in bold (**Settings → Overlay server**). The website's Spanish: the Spanish section of `.claude/rules/i18n.md`, the `humanizer` skill, and the app's own Spanish for every UI name (`es-419.json`). `AGENTS.md`, rules and skills: terse, with names and paths in backticks.
+- Match each doc's voice. The README and the website: plain English, second person, short sentences, UI names in bold (**Settings → Overlay server**). The website's Spanish and Portuguese: their sections of `.claude/rules/i18n.md`, the `humanizer` skill, and the app's own words for every UI name (`es-419.json`, `pt-BR.json`). `AGENTS.md`, rules and skills: terse, with names and paths in backticks.
 - `AGENTS.md` and the rules are read by an agent about to change the code, who can read it too. They hold:
   - the user's calls, marked "(the user's call)";
   - gotchas, with the reason the obvious way breaks;

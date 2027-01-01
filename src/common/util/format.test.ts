@@ -4,6 +4,7 @@ import {
   formatDuration,
   formatMoney,
   formatSeconds,
+  formatStat,
 } from "./format";
 
 describe("formatDuration", () => {
@@ -20,6 +21,17 @@ describe("formatDuration", () => {
   // The renderer's clock can be a little behind main's
   it("never goes below zero", () => {
     expect(formatDuration(-1500)).toBe("00:00:00");
+  });
+});
+
+describe("formatStat", () => {
+  it("is never longer in Portuguese than the number", () => {
+    const shown = (value: number) => formatStat(value, "pt-BR");
+
+    expect(shown(1234)).toEqual({ short: "1,2K", full: "1.234" });
+    expect(shown(100_000).short).toBe("100K");
+    expect(shown(1_250_000).short).toBe("1,3M");
+    expect(shown(2_000_000_000).short).toBe("2B");
   });
 });
 
@@ -55,6 +67,11 @@ describe("formatMoney", () => {
 
   it("writes them as Spanish does", () => {
     expect(formatMoney(57.4, "es-419").full).toBe("USD\u00a057.40");
+    expect(formatMoney(12_345, "es-419").short).toBe("USD\u00a012.3\u00a0K");
+  });
+
+  it("writes them as Portuguese does, with a K", () => {
+    expect(formatMoney(12_345, "pt-BR").short).toBe("US$\u00a012,3K");
   });
 });
 

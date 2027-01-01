@@ -560,7 +560,7 @@ export function AlertItem({
               <span className={styles.media_text}>
                 <span className={styles.text}>{media.name}</span>
                 <span className={styles.detail}>
-                  {formatAdded(media.duration * 1000)}
+                  {formatAdded(media.duration * 1000, language)}
                 </span>
               </span>
             </span>

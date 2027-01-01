@@ -66,6 +66,14 @@ describe("formatDate", () => {
     expect(formatDate(night, "es-419", "short")).toBe("31 oct 2026");
   });
 
+  it("writes Portuguese's short dates in numbers, as its words don't fit", () => {
+    expect(formatDate(night, "pt-BR", "short")).toBe("31/10/2026");
+    expect(formatDate(night, "pt-BR", "shortTime")).toBe("31/10/2026, 20:14");
+    expect(formatDate(night, "pt-BR", "long")).toBe(
+      "sábado, 31 de outubro de 2026",
+    );
+  });
+
   it("keeps each language's formats apart", () => {
     expect(formatDate(night, "en", "long")).toMatch(/^Saturday/);
     expect(formatDate(night, "es-419", "long")).toMatch(/^sábado/);

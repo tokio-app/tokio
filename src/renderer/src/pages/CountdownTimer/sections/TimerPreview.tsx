@@ -1,3 +1,4 @@
+import { formatNumber } from "@/common/i18n";
 import { TimerSettings } from "@/common/schemas";
 import { formatAdded, timerTriggers } from "@/common/util";
 import { cx, fontFamily, formatDuration } from "@/helper";
@@ -106,13 +107,13 @@ export function TimerPreview({ timer, settings, bare }: Props) {
             }}
           >
             {shown.ms > 0 ? "+" : "−"}
-            {formatAdded(shown.ms)}
+            {formatAdded(shown.ms, language)}
           </span>
         ) : (
           look.show_multiplier &&
           settings.multiplier !== 1 && (
             <span style={{ color: look.accent_color }}>
-              ×{+settings.multiplier.toFixed(2)}
+              ×{formatNumber(language, +settings.multiplier.toFixed(2))}
             </span>
           )
         )}
