@@ -3,7 +3,7 @@ import { CustomGift, OverlayConfigRedux } from "../types/overlay";
 import { FONT_MAX_LENGTH } from "./timer";
 
 // The text beside it in other languages, by language code
-const Translations = z.record(z.string(), z.string()).optional();
+export const Translations = z.record(z.string(), z.string()).optional();
 
 const SectionSchema = z.object({
   name: z.string(),
@@ -404,17 +404,25 @@ export function cellField(
 }
 
 /**
+ * The text in the language, or its base language (`es` for `es-419`), where
+ * the translations beside it have it.
+ */
+export const inLanguage = <T>(
+  text: T,
+  translations: z.infer<typeof Translations>,
+  language: string,
+) => translations?.[language] ?? translations?.[language.split("-")[0]] ?? text;
+
+/**
  * The config with its names, table column names, placeholders and option
- * labels in the language, or its base language (`es` for `es-419`), where
- * it has them.
+ * labels in the language, where it has them.
  */
 export function localizeOverlayConfig(
   config: OverlayConfig,
   language: string,
 ): OverlayConfig {
-  const base = language.split("-")[0];
   const local = <T>(text: T, translations?: Record<string, string>) =>
-    translations?.[language] ?? translations?.[base] ?? text;
+    inLanguage(text, translations, language);
   const localize = (field: OverlayConfigField | OverlayConfigColumn) => {
     field.name = local(field.name, field.translations);
     if (field.type === "input" && field.attributes.placeholder !== undefined) {

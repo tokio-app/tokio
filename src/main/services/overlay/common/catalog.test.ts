@@ -40,6 +40,17 @@ describe("parseCatalog", () => {
     expect(parseCatalog(catalog)).toEqual({ overlays: [entry()], dropped: [] });
   });
 
+  it("keeps a description's other languages", () => {
+    const translated = entry({
+      translations: { es: "Los regalos caen en un frasco." },
+    });
+
+    expect(parseCatalog({ schema: 1, overlays: [translated] })).toEqual({
+      overlays: [translated],
+      dropped: [],
+    });
+  });
+
   it("drops entries it can't read or that aren't in the overlays' releases", () => {
     const { overlays, dropped } = parseCatalog({
       schema: 1,

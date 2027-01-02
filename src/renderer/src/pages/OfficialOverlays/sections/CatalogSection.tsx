@@ -1,4 +1,4 @@
-import { CatalogOverlay } from "@/common/schemas";
+import { CatalogOverlay, inLanguage } from "@/common/schemas";
 import {
   APP_EVENTS,
   APP_EVENTS_RESPONSE,
@@ -17,7 +17,7 @@ import {
   Spinner,
 } from "@/components";
 import { useIpcListener, useIpcRequest } from "@/hooks";
-import { useT } from "@/ui/i18n";
+import { useLanguage, useT } from "@/ui/i18n";
 import { useState } from "react";
 import { FiCheck, FiTrash2 } from "react-icons/fi";
 import { LuDownload, LuRefreshCw } from "react-icons/lu";
@@ -135,6 +135,11 @@ export function CatalogSection({ overlays, platforms }: Props) {
   );
 }
 
+const describe = (
+  { description, translations }: CatalogOverlay,
+  language: string,
+) => inLanguage(description, translations, language);
+
 interface ListProps {
   catalog: CatalogOverlay[] | null;
   // Shows only the overlays whose name or description has it
@@ -160,6 +165,7 @@ function CatalogList({
   onRemove,
 }: ListProps) {
   const t = useT();
+  const language = useLanguage();
   if (error) return <EmptyState>{error}</EmptyState>;
   if (!catalog) {
     return (
@@ -183,7 +189,7 @@ function CatalogList({
   // By what the card shows: you may not know an overlay's name yet
   const needle = search.trim().toLowerCase();
   const shown = usable.filter((entry) =>
-    [entry.name, entry.description].some((text) =>
+    [entry.name, describe(entry, language)].some((text) =>
       text.toLowerCase().includes(needle),
     ),
   );
@@ -217,6 +223,7 @@ interface CardProps {
 
 function CatalogCard({ entry, state, busy, onInstall, onRemove }: CardProps) {
   const t = useT();
+  const language = useLanguage();
   // The preview can't load offline, the placeholder shows instead
   const [broken, setBroken] = useState(false);
 
@@ -253,7 +260,7 @@ function CatalogCard({ entry, state, busy, onInstall, onRemove }: CardProps) {
         />
       </div>
 
-      <p className={styles.description}>{entry.description}</p>
+      <p className={styles.description}>{describe(entry, language)}</p>
     </div>
   );
 }

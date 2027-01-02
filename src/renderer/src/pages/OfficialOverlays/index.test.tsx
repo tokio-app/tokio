@@ -9,7 +9,7 @@ import {
 import { send, sent } from "@test/ipc";
 import { renderApp } from "@test/render";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 const GIFT_JAR = catalogEntry("gift-jar", {
   name: "Gift Jar",
@@ -35,6 +35,9 @@ const loading = () =>
   page().queryByRole("status", { name: "Loading" }) !== null;
 
 describe("OfficialOverlays", () => {
+  // A test in another language sets it
+  afterEach(() => history.replaceState(null, "", "/"));
+
   it("asks main for the installed overlays and the catalog", async () => {
     await renderApp("/overlays/official");
 
@@ -128,6 +131,25 @@ describe("OfficialOverlays", () => {
     expect(
       page().getByText("Fills a jar with the gifts of your LIVE."),
     ).toBeInTheDocument();
+  });
+
+  it("shows and finds descriptions in Tokio's language, else in English", async () => {
+    history.replaceState(null, "", "?lang=pt-BR");
+    const { user } = await renderApp("/overlays/official");
+    await catalog(
+      { ...GIFT_JAR, translations: { pt: "Enche um pote de presentes." } },
+      { ...TOP_LIKES, description: "The viewers who like the most." },
+    );
+
+    expect(page().getByText("Enche um pote de presentes.")).toBeVisible();
+    expect(page().queryByText(GIFT_JAR.description)).toBeNull();
+    expect(page().getByText("The viewers who like the most.")).toBeVisible();
+
+    await user.click(page().getByRole("button", { name: "Buscar" }));
+    await user.type(page().getByPlaceholderText("Buscar overlays..."), "pote");
+
+    expect(page().getByRole("heading", { name: "Gift Jar" })).toBeVisible();
+    expect(page().queryByRole("heading", { name: "Top Likes" })).toBeNull();
   });
 
   it("finds overlays by name or description", async () => {
